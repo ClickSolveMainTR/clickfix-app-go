@@ -17,7 +17,16 @@ const (
 	KindAck     = "ack"
 	KindOffline = "offline"
 	KindHandoff = "handoff"
+	// KindHandoffFollowUp is a message after the handoff notice while no
+	// person has taken the conversation (CF-254): the AI agent's next safe
+	// message, or the waiting note.
+	KindHandoffFollowUp = "handoff_followup"
 )
+
+// FollowUpRepeat is how long after the handoff notice (or the last waiting
+// note) another waiting note may go out. The AI agent's own follow-up
+// messages answer the customer's messages and are not limited by it.
+const FollowUpRepeat = 10 * time.Minute
 
 // Locales the texts are kept in.
 var Locales = []string{"tr", "en"}
@@ -82,6 +91,15 @@ func HandoffSentence(locale string) string {
 		return "I have passed your conversation to our team; a representative will get back to you shortly."
 	}
 	return "Konuşmanızı ekibimize aktardım; bir temsilci en kısa sürede size dönecek."
+}
+
+// WaitingNote tells a customer who writes again after the handoff that the
+// conversation is still with the team (CF-254).
+func WaitingNote(locale string) string {
+	if strings.HasPrefix(strings.ToLower(locale), "en") {
+		return "Your conversation is with our team; a representative will get back to you as soon as possible. You can add any further details here."
+	}
+	return "Talebiniz ekibimizde; bir temsilci en kısa sürede size dönecek. Eklemek istediğiniz ayrıntıları buraya yazabilirsiniz."
 }
 
 // Normalize fills missing texts from the defaults and trims the rest; it

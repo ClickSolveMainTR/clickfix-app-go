@@ -153,6 +153,14 @@ type HandoffNotifier interface {
 	NotifyHandoff(ctx context.Context, org, conversationID int64, message string) (sent bool, err error)
 }
 
+// HandoffFollower answers a customer who writes again after the handoff
+// notice while no person has the conversation (CF-254). The notifier may
+// implement it; message is the agent's safe message for this turn ("" for
+// the waiting note).
+type HandoffFollower interface {
+	FollowUpHandoff(ctx context.Context, org, conversationID int64, message string) (sent bool, err error)
+}
+
 // handoffKind is why the agent hands a conversation to a person, which
 // decides whether the customer hears about it.
 type handoffKind int
@@ -196,6 +204,21 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 	sent, err := s.Notices.NotifyHandoff(ctx, org, conv.ID, message)
 	if err != nil {
 		slog.WarnContext(ctx, "ai_handoff_notice_failed", "organization_id", org, "conversation_id", conv.ID, "error", err)
+		return false
+	}
+	if sent || kind == handoffQuiet {
+		return sent
+	}
+	// The notice went out on an earlier message. While nobody has taken the
+	// conversation the customer still gets an answer (CF-254): the agent's
+	// own safe message, or the waiting note.
+	follower, ok := s.Notices.(HandoffFollower)
+	if !ok || !s.unattended(ctx, org, conv.ID) {
+		return false
+	}
+	sent, err = follower.FollowUpHandoff(ctx, org, conv.ID, message)
+	if err != nil {
+		slog.WarnContext(ctx, "ai_handoff_followup_failed", "organization_id", org, "conversation_id", conv.ID, "error", err)
 		return false
 	}
 	return sent
