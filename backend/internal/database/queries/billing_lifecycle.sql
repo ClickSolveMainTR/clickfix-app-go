@@ -1,7 +1,7 @@
 -- name: BillingLockOrganization :one
-SELECT id FROM organizations WHERE uuid=$1 FOR UPDATE;
+SELECT id FROM organizations WHERE uuid=$1 FOR NO KEY UPDATE;
 -- name: BillingLockOrganizationID :one
-SELECT id FROM organizations WHERE id=$1 FOR UPDATE;
+SELECT id FROM organizations WHERE id=$1 FOR NO KEY UPDATE;
 -- name: BillingGetOrganizationID :one
 SELECT id FROM organizations WHERE uuid=$1;
 -- name: BillingRevision :one
