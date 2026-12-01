@@ -295,7 +295,7 @@ func (q *Queries) BillingListTransitions(ctx context.Context, arg BillingListTra
 }
 
 const billingLockOrganization = `-- name: BillingLockOrganization :one
-SELECT id FROM organizations WHERE uuid=$1 FOR UPDATE
+SELECT id FROM organizations WHERE uuid=$1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) BillingLockOrganization(ctx context.Context, argUuid uuid.UUID) (int64, error) {
@@ -306,7 +306,7 @@ func (q *Queries) BillingLockOrganization(ctx context.Context, argUuid uuid.UUID
 }
 
 const billingLockOrganizationID = `-- name: BillingLockOrganizationID :one
-SELECT id FROM organizations WHERE id=$1 FOR UPDATE
+SELECT id FROM organizations WHERE id=$1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) BillingLockOrganizationID(ctx context.Context, id int64) (int64, error) {
