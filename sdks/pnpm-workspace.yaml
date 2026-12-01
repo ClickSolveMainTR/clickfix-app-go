@@ -10,6 +10,8 @@ overrides:
   "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
   "glob@>=9.0.0 <=14.0.1": "^14.0.2"
   "@babel/core@<7.29.6": "^7.29.6"
+  # GHSA-ghv9-86vm-4v8m (critical): via jest/execa and @react-native dev tooling
+  "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
 
 # GHSA-fc5q-39xc-vjpf (picomatch <=4.0.7, ReDoS via repeated extglobs): no patched
 # release on npm yet (latest is 4.0.7). picomatch only sees glob patterns from build
