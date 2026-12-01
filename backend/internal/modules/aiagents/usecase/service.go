@@ -243,11 +243,15 @@ func New(repo *repository.Store, engine Engine, sender BotSender) *Service {
 
 // Consumer answers inbound customer messages. It has its own queue
 // (queue.QueueAI) and worker service so that no other background work can
-// delay an answer (CF-251). Resolution bookkeeping moved to
+// delay an answer (CF-251). It is Detached (CF-252): the model calls take
+// seconds, and an ambient transaction held that long kept SLA and
+// organization locks that every other AI call of the organization waited on.
+// Each job is unique through AIAgentClaim, so a redelivery does no double
+// work. Resolution bookkeeping moved to
 // ResolutionConsumer; this handler still accepts those events for tasks
 // enqueued before the split.
 func (s *Service) Consumer() eventdispatch.Consumer {
-	return eventdispatch.Consumer{Name: "ai.conversation", Queue: queue.QueueAI, Events: []string{events.MessagesReceived}, Handle: s.handleEvent}
+	return eventdispatch.Consumer{Name: "ai.conversation", Queue: queue.QueueAI, Events: []string{events.MessagesReceived}, Handle: s.handleEvent, Detached: true}
 }
 
 // ResolutionConsumer counts AI resolutions (conversation resolved, bot

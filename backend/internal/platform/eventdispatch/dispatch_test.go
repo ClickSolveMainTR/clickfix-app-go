@@ -221,6 +221,55 @@ func TestProcessorRunsConsumerOncePerEvent(t *testing.T) {
 	}
 }
 
+// A Detached consumer runs without the consumer transaction, so a lock it
+// takes is not held until the marker commits; the marker still follows the
+// handler's outcome (CF-252).
+func TestProcessorDetachedConsumer(t *testing.T) {
+	pool, q := testPool(t)
+	ctx := context.Background()
+	var calls atomic.Int32
+	fail := atomic.Bool{}
+	fail.Store(true)
+	name := "test-detached-" + uuid.NewString()[:8]
+	reg, _ := eventdispatch.NewRegistry(eventdispatch.Consumer{
+		Name:     name,
+		Events:   []string{events.ConversationCreated},
+		Detached: true,
+		Handle: func(ctx context.Context, ev events.Event) error {
+			calls.Add(1)
+			if _, ok := dbtx.Tx(ctx); ok {
+				return errors.New("detached consumer got the consumer transaction")
+			}
+			if fail.Load() {
+				return errors.New("transient")
+			}
+			return nil
+		},
+	})
+	proc := eventdispatch.NewProcessor(reg, pool, q, nil)
+	ev := events.New(events.ConversationCreated)
+	cleanup(t, pool, ev.EventID)
+
+	if err := proc.Process(ctx, name, ev); err == nil || !strings.Contains(err.Error(), "transient") {
+		t.Fatalf("expected transient handler error, got %v", err)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM event_consumptions WHERE event_id = $1", ev.EventID); n != 0 {
+		t.Fatalf("failed handler left marker")
+	}
+	fail.Store(false)
+	for range 3 {
+		if err := proc.Process(ctx, name, ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("handler calls = %d, want 2 (one failure, one success)", got)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM event_consumptions WHERE event_id = $1", ev.EventID); n != 1 {
+		t.Fatalf("markers = %d, want 1", n)
+	}
+}
+
 func redisOpt(t *testing.T) asynq.RedisClientOpt {
 	t.Helper()
 	raw := os.Getenv("TEST_REDIS_URL")

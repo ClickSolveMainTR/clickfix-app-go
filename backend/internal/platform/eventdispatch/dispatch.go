@@ -56,7 +56,8 @@ const (
 )
 
 // Handler processes one event. The context carries the consumer transaction
-// (dbtx.Tx); repositories that read it commit together with the idempotency marker.
+// (dbtx.Tx), unless the consumer is Detached; repositories that read it commit
+// together with the idempotency marker.
 type Handler func(ctx context.Context, ev events.Event) error
 
 // Consumer is a named durable subscriber.
@@ -72,6 +73,13 @@ type Consumer struct {
 	// events queue. A latency-bound consumer names its own queue so the
 	// other consumers' backlog cannot delay it (CF-251).
 	Queue string
+	// Detached runs Handle without the ambient consumer transaction: the
+	// handler's repositories use their own short transactions. The
+	// idempotency marker is still written only after Handle succeeds. Use it
+	// for a handler that waits on slow outside calls (an AI model) and is
+	// idempotent on its own; otherwise every lock taken through dbtx stays
+	// held for the whole call (CF-252).
+	Detached bool
 }
 
 func (c Consumer) matches(name string) bool {
@@ -376,7 +384,13 @@ func (p *Processor) process(ctx context.Context, c Consumer, ev events.Event) er
 		p.log.Info("event_consumer_duplicate_skipped", "consumer", c.Name, "event", ev.Name, "event_id", ev.EventID.String())
 		return nil
 	}
-	if err := c.Handle(dbtx.WithTx(ctx, tx), ev); err != nil {
+	handleCtx := dbtx.WithTx(ctx, tx)
+	if c.Detached {
+		// The open transaction holds only the event_consumptions row, which
+		// makes a concurrent duplicate delivery wait and then skip.
+		handleCtx = ctx
+	}
+	if err := c.Handle(handleCtx, ev); err != nil {
 		return fmt.Errorf("eventdispatch: %s: %w", c.Name, err)
 	}
 	if err := tx.Commit(ctx); err != nil {
