@@ -466,3 +466,70 @@ func TestBuiltInToolOutputsFitTheResultLimit(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// CF-254: after the handoff notice the customer who writes again while no
+// person has the conversation still gets an answer: the model's next safe
+// message as is, or (no safe message) the waiting note at most once per
+// FollowUpRepeat. Once a person owns the conversation the agent is quiet.
+func TestHandoffFollowUpWhileUnattended(t *testing.T) {
+	const personal = "Anladım, şablonu bulamıyorsunuz. Hangi ekrandan denediğinizi ve sürüm bilginizi paylaşır mısınız?"
+	for name, tc := range map[string]struct {
+		text string
+		want []string // customer-visible posts after messages 1, 2, 3 (clock +11m before 3)
+	}{
+		"safe message follows every turn": {text: personal, want: []string{
+			personal + "\n\n" + autoreply.HandoffSentence("tr"), personal, personal,
+		}},
+		"no safe message: waiting note, rate limited": {text: "İadenizi başlattım, 3 gün içinde hesabınızda olur.", want: []string{
+			autoreply.Defaults().Handoff.Text.Get("tr"), autoreply.WaitingNote("tr"),
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			fake := &taskFake{}
+			engine, org, actor, _ := fastFixture(t, fake)
+			raw, _ := json.Marshal(model.Reply{Text: tc.text, Handoff: true, Confidence: 0.2, Summary: "s", Citations: []uuid.UUID{}})
+			fake.reply = func(context.Context, ai.Request, int) (ai.Result, error) { return ai.Result{Text: string(raw)}, nil }
+			c, msg := conversationFixture(t, engine, org)
+			poster := &textPoster{pool: engine.Repo.Billing.Pool}
+			now := time.Now().UTC()
+			notices := autoreply.New(engine.Repo.Billing.Q, poster, nil, nil, nil).WithClock(func() time.Time { return now })
+			svc := New(&repository.Store{Repository: engine.Repo.Billing}, engine, &fakeBot{})
+			svc.Notices = notices
+			saveConfig(t, svc, org, actor, nil)
+			pool := engine.Repo.Billing.Pool
+			inbound := func(text string) uuid.UUID {
+				var id uuid.UUID
+				if err := pool.QueryRow(ctx, "INSERT INTO messages(organization_id,conversation_id,direction,sender_type,sender_contact_id,kind,status,content) VALUES($1,$2,'in','contact',$3,'text','received',$4) RETURNING uuid", org, c.ID, c.ContactID, text).Scan(&id); err != nil {
+					t.Fatal(err)
+				}
+				return id
+			}
+			if err := svc.Inbound(ctx, org, msg.Uuid); err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.Inbound(ctx, org, inbound("Hâlâ bulamadım")); err != nil {
+				t.Fatal(err)
+			}
+			now = now.Add(autoreply.FollowUpRepeat + time.Minute)
+			if err := svc.Inbound(ctx, org, inbound("Kimse yok mu?")); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(poster.texts, "|"); got != strings.Join(tc.want, "|") {
+				t.Fatalf("customer read %q\nwant %q", got, strings.Join(tc.want, "|"))
+			}
+			// A person takes the conversation: the agent stays quiet.
+			if _, err := pool.Exec(ctx, "UPDATE conversations SET assignee_user_id=$1 WHERE id=$2", actor, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			now = now.Add(autoreply.FollowUpRepeat + time.Minute)
+			before := len(poster.texts)
+			if err := svc.Inbound(ctx, org, inbound("Merhaba?")); err != nil {
+				t.Fatal(err)
+			}
+			if len(poster.texts) != before {
+				t.Fatalf("assigned conversation got %q", poster.texts[before:])
+			}
+		})
+	}
+}

@@ -267,6 +267,53 @@ func (s *Service) NotifyHandoff(ctx context.Context, org, conversationID int64, 
 	return true, nil
 }
 
+// FollowUpHandoff answers a customer who writes again after the handoff
+// notice while no person has the conversation (CF-254); without it they
+// would hear nothing until someone takes over. message is the AI agent's
+// own safe message for this turn (what it still needs); it is sent as is,
+// without repeating the handoff sentence. "" sends the waiting note, at most
+// once per FollowUpRepeat. Nothing is sent before the handoff notice or when
+// the organization turned the handoff notice off; sent reports whether this
+// call posted a message. The caller checks that the conversation is
+// unattended.
+func (s *Service) FollowUpHandoff(ctx context.Context, org, conversationID int64, message string) (bool, error) {
+	if s.poster == nil {
+		return false, nil
+	}
+	notice, err := s.q.LastAutoReplyAt(ctx, db.LastAutoReplyAtParams{OrganizationID: org, ConversationID: conversationID, Kind: KindHandoff})
+	if err != nil || !notice.Valid {
+		return false, err
+	}
+	settings, err := s.Get(ctx, org)
+	if err != nil {
+		return false, err
+	}
+	locale := s.locale(ctx, org)
+	if settings.Render(KindHandoff, locale, nil) == "" {
+		return false, nil
+	}
+	text := strings.TrimSpace(message)
+	if text == "" {
+		last, err := s.q.LastAutoReplyAt(ctx, db.LastAutoReplyAtParams{OrganizationID: org, ConversationID: conversationID, Kind: KindHandoffFollowUp})
+		if err != nil {
+			return false, err
+		}
+		latest := notice.Time
+		if last.Valid && last.Time.After(latest) {
+			latest = last.Time
+		}
+		if s.now().Sub(latest) < FollowUpRepeat {
+			return false, nil
+		}
+		text = WaitingNote(locale)
+	}
+	if _, err := s.poster.PostAuto(ctx, org, conversationID, KindHandoffFollowUp, text); err != nil {
+		s.log.Warn("auto_reply_post_failed", "organization_id", org, "conversation_id", conversationID, "kind", KindHandoffFollowUp, "error", err)
+		return false, nil
+	}
+	return true, nil
+}
+
 // locale is the organization's locale ("tr" when unknown).
 func (s *Service) locale(ctx context.Context, org int64) string {
 	o, err := s.q.GetOrganizationByID(ctx, org)
