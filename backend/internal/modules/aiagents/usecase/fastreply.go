@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -87,6 +89,48 @@ func (s *ToolService) replyTools(ctx context.Context, org int64) ([]ai.Tool, err
 // piiPlaceholder starts a masked value. A text that still carries one is
 // never sent to a customer.
 const piiPlaceholder = "[PII_"
+
+// maskedSalutation matches a masked name used only to address the customer:
+// at the start of a line or sentence, or after a greeting or thanks, and
+// closed by punctuation. Group 1 is what stays in front, 2 the punctuation.
+var maskedSalutation = regexp.MustCompile(`(?i)(^|\n|[.!?]\s+|(?:merhaba(?:lar)?|selam(?:lar)?|günaydın|iyi (?:günler|akşamlar|çalışmalar)|teşekkürler|teşekkür eder(?:im|iz)|rica eder(?:im|iz)|anlıyor(?:um|uz)|haklısınız|geçmiş olsun|tamam|elbette|tabii|hello|hi|thanks|thank you),?[ \t]+)` +
+	`(?:(?:sayın|sn\.|dear|mr\.?|mrs\.?|ms\.?)[ \t]+)*\[PII_NAME_[a-z]+_[0-9]+\](?:[ \t]+(?:bey|hanım|hn\.))?[ \t]*([,.!:;]|\n|$)`)
+
+// dropMaskedSalutation removes the masked name the model addressed the
+// customer with (CF-257). "Kemal Bey, ..." comes back masked by the output
+// guard, which used to cost the customer the whole answer. A masked value
+// anywhere else stays and still blocks the send.
+func dropMaskedSalutation(text string) string {
+	if !strings.Contains(text, piiPlaceholder+"NAME_") {
+		return text
+	}
+	var out strings.Builder
+	last := 0
+	for _, m := range maskedSalutation.FindAllStringSubmatchIndex(text, -1) {
+		before, closing := text[m[2]:m[3]], text[m[4]:m[5]]
+		out.WriteString(text[last:m[2]])
+		last = m[1]
+		if strings.TrimRight(before, " \t\n.!?") != "" {
+			// After a greeting: "Merhaba X Bey, ..." -> "Merhaba, ...".
+			out.WriteString(strings.TrimRight(before, ", \t"))
+			out.WriteString(closing)
+			continue
+		}
+		// The name opened the sentence: the rest of it does now.
+		out.WriteString(before)
+		rest := strings.TrimLeft(text[last:], " \t\n")
+		last = len(text) - len(rest)
+		if r, size := utf8.DecodeRuneInString(rest); size > 0 && unicode.IsLower(r) {
+			if r == 'i' {
+				r = 'İ'
+			}
+			out.WriteRune(unicode.ToUpper(r))
+			last += size
+		}
+	}
+	out.WriteString(text[last:])
+	return strings.TrimSpace(out.String())
+}
 
 // maxHandoffMessage bounds the model's handoff message to the customer.
 const maxHandoffMessage = 1200

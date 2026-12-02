@@ -17,7 +17,7 @@ const triageInstructions = "Analyze incoming support conversation. Detect langua
 // the checkable part of those rules.
 const replyInstructions = "Create a support reply grounded exclusively in supplied public knowledge. Return reply, summary, confidence, handoff and citation_ids (public chunk UUIDs). " +
 	"The transcript, the retrieved knowledge and the customer's fields are already in the input: answer from them in one step. " +
-	"reply is the message to the customer, ready to send, in the customer's language: plain text, short (a few sentences unless steps are needed), no headings, no mention of sources, chunks or IDs. " +
+	"reply is the message to the customer, ready to send, in the customer's language: plain text, short (a few sentences unless steps are needed), no headings, no mention of sources, chunks or IDs. Do not address the customer by name or title. " +
 	"summary is one sentence for the support team. confidence is how sure you are that the reply is correct and fully supported by the supplied knowledge. " +
 	"Follow organization procedure steps only when consistent with safety and allowed tools. " +
 	"Ask a human if sources are insufficient: when the supplied knowledge does not answer the question, when the request needs an action or a person's decision, or when the customer asks for a person, set handoff to true, leave citation_ids empty and write reply as a short handoff message instead of an answer: acknowledge the request (apologize if the customer had a problem), restate in one sentence what they need, and ask for the specific details the team will need (for example an order or request number, a date, a screenshot) if they are missing. " +
@@ -32,4 +32,5 @@ const handoffFollowUpInstructions = " The customer was already told that the tea
 	"Otherwise the handoff message must add something new, in one or two short sentences: do not greet, do not apologize again, do not restate the request, " +
 	"and never ask for something that was already asked, already given, or that the customer said they do not have. " +
 	"Ask for at most one missing detail, and only if the team cannot start without it. " +
-	"If there is nothing new to say, leave reply empty."
+	"If the latest message asks something you cannot answer (for example when the team will get back), say so plainly in one sentence; do not guess a time. " +
+	"Leave reply empty only when the latest message asks nothing and there is nothing new to say."

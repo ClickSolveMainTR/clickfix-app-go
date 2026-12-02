@@ -555,15 +555,28 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	var widgetFlags struct {
 		AIDisabled       bool `json:"ai_disabled"`
 		HandoffRequested bool `json:"handoff_requested"`
+		// Intent "human" is the visitor's own button press; the flag above
+		// is also set by a keyword in the text.
+		Intent string `json:"intent"`
 	}
 	_ = json.Unmarshal(msg.ContentAttributes, &widgetFlags)
 	if widgetFlags.AIDisabled {
 		return handoff("AI agent is turned off for this widget")
 	}
-	if widgetFlags.HandoffRequested {
+	notice, err := s.Repo.Q.LastAutoReplyAt(ctx, db.LastAutoReplyAtParams{OrganizationID: org, ConversationID: conv.ID, Kind: autoreply.KindHandoff})
+	if err != nil {
+		return err
+	}
+	// CF-257: once the customer was told that a person takes over, "when will
+	// the agent get back to me?" is a question, not a new request for a person:
+	// the keywords no longer keep the model from answering it.
+	if widgetFlags.Intent == "human" || widgetFlags.HandoffRequested && !notice.Valid {
 		return requestedHuman("Customer requested a human")
 	}
 	for _, keyword := range cfg.HandoffKeywords {
+		if notice.Valid {
+			break
+		}
 		if strings.Contains(strings.ToLower(msg.Content), strings.ToLower(keyword)) {
 			return requestedHuman("Customer requested a human")
 		}
@@ -624,9 +637,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	} else if !answers {
 		return handoff("AI agent is turned off for this department")
 	}
-	if notice, err := s.Repo.Q.LastAutoReplyAt(ctx, db.LastAutoReplyAtParams{OrganizationID: org, ConversationID: conv.ID, Kind: autoreply.KindHandoff}); err != nil {
-		return err
-	} else if notice.Valid {
+	if notice.Valid {
 		options.Instructions += handoffFollowUpInstructions
 	}
 	var answer model.Reply
@@ -710,6 +721,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		}
 		// Only the knowledge layer sets these, never model output.
 		answer.UnitUUID, answer.Memory = nil, ""
+		answer.Text = dropMaskedSalutation(answer.Text)
 		grounded = len(answer.Citations) > 0
 		for _, id := range answer.Citations {
 			found := false

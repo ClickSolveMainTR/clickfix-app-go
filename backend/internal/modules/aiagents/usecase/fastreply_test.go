@@ -559,7 +559,7 @@ func TestHandoffFollowUpSaysSomethingNewOrWaits(t *testing.T) {
 	var prompted []bool
 	fake.reply = func(_ context.Context, req ai.Request, _ int) (ai.Result, error) {
 		raw, _ := json.Marshal(req)
-		followUp := strings.Contains(string(raw), "leave reply empty")
+		followUp := strings.Contains(string(raw), "Leave reply empty")
 		prompted = append(prompted, followUp)
 		text := first
 		if followUp {
@@ -594,5 +594,95 @@ func TestHandoffFollowUpSaysSomethingNewOrWaits(t *testing.T) {
 	want := first + "\n\n" + autoreply.HandoffSentence("tr", true) + "|" + autoreply.WaitingNote("tr", true)
 	if got := strings.Join(poster.texts, "|"); got != want {
 		t.Fatalf("customer read %q\nwant %q", got, want)
+	}
+}
+
+// CF-257: a masked name that only addresses the customer is dropped; a masked
+// value that carries meaning stays, so the text is still never sent.
+func TestDropMaskedSalutation(t *testing.T) {
+	const name = "[PII_NAME_lpiacpgi_0]"
+	for in, want := range map[string]string{
+		name + " Bey, endişenizi anlıyorum. EDM'yi arayın.":            "Endişenizi anlıyorum. EDM'yi arayın.",
+		name + " Hanım, iadeyi cihazdan yapın.":                        "İadeyi cihazdan yapın.",
+		"Merhaba " + name + " Bey, dosyayı ekleyin.":                   "Merhaba, dosyayı ekleyin.",
+		"Merhaba, Sayın " + name + ", dosyayı ekleyin.":                "Merhaba, dosyayı ekleyin.",
+		"Fotoğraf için teşekkürler " + name + " Bey. Kutuyu saklayın.": "Fotoğraf için teşekkürler. Kutuyu saklayın.",
+		"Bilgiler tamam. " + name + " Bey, dosyayı ekleyin.":           "Bilgiler tamam. Dosyayı ekleyin.",
+		"Sizi " + name + " Bey arayacak.":                              "Sizi " + name + " Bey arayacak.",
+		name + " Bey sizi arayacak.":                                   name + " Bey sizi arayacak.",
+		"Bize [PII_EMAIL_lpiacpgi_1] adresinden yazın.":                "Bize [PII_EMAIL_lpiacpgi_1] adresinden yazın.",
+		"Merhaba, dosyayı ekleyin.":                                    "Merhaba, dosyayı ekleyin.",
+	} {
+		if got := dropMaskedSalutation(in); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+// CF-257: "Kemal Bey, ..." is masked by the output guard; the grounded answer
+// still reaches the customer, without the name.
+func TestAnswerAddressedByNameIsSent(t *testing.T) {
+	ctx := context.Background()
+	fake := &taskFake{}
+	engine, org, actor, chunk := fastFixture(t, fake)
+	fake.reply = func(context.Context, ai.Request, int) (ai.Result, error) {
+		raw, _ := json.Marshal(model.Reply{Text: "Kemal Bey, kargonuz 2 iş günü sürer.", Summary: "s", Confidence: 0.95, Citations: []uuid.UUID{chunk}})
+		return ai.Result{Text: string(raw)}, nil
+	}
+	_, msg := conversationFixture(t, engine, org)
+	bot := &textBot{}
+	svc := New(&repository.Store{Repository: engine.Repo.Billing}, engine, bot)
+	saveConfig(t, svc, org, actor, nil)
+	if err := svc.Inbound(ctx, org, msg.Uuid); err != nil {
+		t.Fatal(err)
+	}
+	if len(bot.texts) != 1 || bot.texts[0] != "Kargonuz 2 iş günü sürer." {
+		t.Fatalf("sent %q", bot.texts)
+	}
+}
+
+// CF-257: a handoff keyword hands over at once the first time; after the
+// notice the same word no longer keeps the model from answering.
+func TestHandoffKeywordAfterTheNoticeIsAnswered(t *testing.T) {
+	const answer = "Dönüş saati için kesin bir süre veremiyorum, kaydınız ekibimizde."
+	ctx := context.Background()
+	fake := &taskFake{}
+	engine, org, actor, _ := fastFixture(t, fake)
+	calls := 0
+	fake.reply = func(context.Context, ai.Request, int) (ai.Result, error) {
+		calls++
+		raw, _ := json.Marshal(model.Reply{Text: answer, Handoff: true, Confidence: 0.4, Summary: "s", Citations: []uuid.UUID{}})
+		return ai.Result{Text: string(raw)}, nil
+	}
+	c, _ := conversationFixture(t, engine, org)
+	pool := engine.Repo.Billing.Pool
+	poster := &textPoster{pool: pool}
+	svc := New(&repository.Store{Repository: engine.Repo.Billing}, engine, &fakeBot{})
+	svc.Notices = autoreply.New(engine.Repo.Billing.Q, poster, nil, nil, nil)
+	saveConfig(t, svc, org, actor, func(cfg *model.Config) { cfg.HandoffKeywords = []string{"temsilci"} })
+	send := func(text, attributes string) {
+		t.Helper()
+		var id uuid.UUID
+		if err := pool.QueryRow(ctx, "INSERT INTO messages(organization_id,conversation_id,direction,sender_type,sender_contact_id,kind,status,content,content_attributes) VALUES($1,$2,'in','contact',$3,'text','received',$4,$5::jsonb) RETURNING uuid", org, c.ID, c.ContactID, text, attributes).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.Inbound(ctx, org, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("Bir temsilci ile görüşmek istiyorum", `{}`)
+	if calls != 0 || len(poster.texts) != 1 {
+		t.Fatalf("first request: calls=%d posts=%q", calls, poster.texts)
+	}
+	send("Temsilci ne zaman döner?", `{}`)
+	// The widget flags the same keyword on the message itself.
+	send("Temsilci bugün döner mi?", `{"handoff_requested":true}`)
+	if calls != 2 || len(poster.texts) != 3 || poster.texts[1] != answer || poster.texts[2] != answer {
+		t.Fatalf("after the notice: calls=%d posts=%q", calls, poster.texts)
+	}
+	// The visitor's own button still asks for a person without a model call.
+	send("", `{"handoff_requested":true,"intent":"human"}`)
+	if calls != 2 {
+		t.Fatalf("button press reached the model (%d calls)", calls)
 	}
 }
