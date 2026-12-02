@@ -23,3 +23,13 @@ const replyInstructions = "Create a support reply grounded exclusively in suppli
 	"Ask a human if sources are insufficient: when the supplied knowledge does not answer the question, when the request needs an action or a person's decision, or when the customer asks for a person, set handoff to true, leave citation_ids empty and write reply as a short handoff message instead of an answer: acknowledge the request (apologize if the customer had a problem), restate in one sentence what they need, and ask for the specific details the team will need (for example an order or request number, a date, a screenshot) if they are missing. " +
 	"A handoff message states no facts, prices, policies, deadlines or promises, gives no instructions and no links, and does not mention the transfer itself (the system adds that sentence). " +
 	"Never claim actions were executed, started or scheduled. Do not disclose internal data."
+
+// handoffFollowUpInstructions joins replyInstructions once the customer was
+// told that a person takes over (CF-256): without it every further turn
+// apologized, restated the question and asked for the same details again.
+const handoffFollowUpInstructions = " The customer was already told that the team takes over and has read every bot message in the transcript. " +
+	"If the supplied knowledge answers the latest message, answer it as usual. " +
+	"Otherwise the handoff message must add something new, in one or two short sentences: do not greet, do not apologize again, do not restate the request, " +
+	"and never ask for something that was already asked, already given, or that the customer said they do not have. " +
+	"Ask for at most one missing detail, and only if the team cannot start without it. " +
+	"If there is nothing new to say, leave reply empty."
