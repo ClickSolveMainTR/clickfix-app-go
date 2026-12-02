@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -87,6 +89,58 @@ func (s *ToolService) replyTools(ctx context.Context, org int64) ([]ai.Tool, err
 // piiPlaceholder starts a masked value. A text that still carries one is
 // never sent to a customer.
 const piiPlaceholder = "[PII_"
+
+// maskedName is a masked name with its form of address.
+const maskedName = `(?:(?:sayın|sn\.|dear|mr\.?|mrs\.?|ms\.?)[ \t]+)*\[PII_NAME_[a-z]+_[0-9]+\](?:[ \t]+(?:bey|hanım|hn\.))?[ \t]*`
+
+// A masked name only addresses the customer when it opens a sentence and a
+// comma or exclamation mark closes it ("X Bey, ..."), or when it follows a
+// greeting or thanks ("Merhaba X Bey, ..."). The word before a sentence end
+// has four letters or more, so "Dr. X, ..." is not one.
+var (
+	openingName  = regexp.MustCompile(`(?i)(^|\n[ \t]*|\p{L}{4,}[.!?]\s+)` + maskedName + `[,!][ \t]*`)
+	greetingName = regexp.MustCompile(`(?i)((?:^|[^\p{L}])(?:merhaba(?:lar)?|selam(?:lar)?|günaydın|iyi (?:günler|akşamlar|çalışmalar)|teşekkürler|teşekkür eder(?:im|iz)|rica eder(?:im|iz)|anlıyor(?:um|uz)|haklısınız|geçmiş olsun|hello|hi|thanks|thank you)),?[ \t]+` + maskedName + `([,.!]|$)`)
+)
+
+// dropMaskedSalutation removes the masked name the model addressed the
+// customer with (CF-257). "Kemal Bey, ..." comes back masked by the output
+// guard, which used to cost the customer the whole answer. A masked value
+// anywhere else stays and still blocks the send.
+func dropMaskedSalutation(text, locale string) string {
+	if !strings.Contains(text, piiPlaceholder+"NAME_") {
+		return text
+	}
+	text = greetingName.ReplaceAllString(text, "${1}${2}")
+	var out strings.Builder
+	last := 0
+	for _, m := range openingName.FindAllStringSubmatchIndex(text, -1) {
+		out.WriteString(text[last:m[3]])
+		rest := text[m[1]:]
+		capital := capitalized(rest, locale)
+		out.WriteString(capital)
+		last = len(text) - len(rest)
+		if capital != "" {
+			_, size := utf8.DecodeRuneInString(rest)
+			last += size
+		}
+	}
+	out.WriteString(text[last:])
+	return strings.TrimSpace(out.String())
+}
+
+// capitalized returns the upper-case first letter of a sentence that lost its
+// opening name, or "" when it stays as written (a link, "iPhone").
+func capitalized(sentence, locale string) string {
+	word, _, _ := strings.Cut(sentence, " ")
+	r, size := utf8.DecodeRuneInString(word)
+	if size == 0 || !unicode.IsLower(r) || strings.Contains(word, "://") || strings.ContainsFunc(word[size:], unicode.IsUpper) {
+		return ""
+	}
+	if r == 'i' && strings.HasPrefix(locale, "tr") {
+		return "İ"
+	}
+	return string(unicode.ToUpper(r))
+}
 
 // maxHandoffMessage bounds the model's handoff message to the customer.
 const maxHandoffMessage = 1200
