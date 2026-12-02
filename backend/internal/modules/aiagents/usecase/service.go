@@ -567,19 +567,18 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	if err != nil {
 		return err
 	}
+	asksPerson := widgetFlags.HandoffRequested || slices.ContainsFunc(cfg.HandoffKeywords, func(keyword string) bool {
+		return strings.Contains(strings.ToLower(msg.Content), strings.ToLower(keyword))
+	})
 	// CF-257: once the customer was told that a person takes over, "when will
 	// the agent get back to me?" is a question, not a new request for a person:
 	// the keywords no longer keep the model from answering it.
-	if widgetFlags.Intent == "human" || widgetFlags.HandoffRequested && !notice.Valid {
+	if widgetFlags.Intent == "human" || asksPerson && !notice.Valid {
 		return requestedHuman("Customer requested a human")
 	}
-	for _, keyword := range cfg.HandoffKeywords {
-		if notice.Valid {
-			break
-		}
-		if strings.Contains(strings.ToLower(msg.Content), strings.ToLower(keyword)) {
-			return requestedHuman("Customer requested a human")
-		}
+	if asksPerson {
+		// Whatever stops the model below still leaves the waiting note.
+		handoff = requestedHuman
 	}
 	// Categories are an allowlist; a missing/uncertain triage never grants autonomy.
 	if len(cfg.Categories) > 0 {
@@ -643,7 +642,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	var answer model.Reply
 	run := core.RunResult{}
 	grounded := false
-	if memory.Hit() && memory.Unit.Visibility == "public" && procedure == nil && system.Text == "" && !system.Grounded {
+	if !asksPerson && memory.Hit() && memory.Unit.Visibility == "public" && procedure == nil && system.Text == "" && !system.Grounded {
 		unit := memory.Unit.UUID
 		answer = model.Reply{Text: memory.Unit.Answer, Summary: ai.NewMasker().Mask(msg.Content), Confidence: 1, Citations: []uuid.UUID{}, UnitUUID: &unit, Memory: memory.Outcome}
 		grounded = true
@@ -721,7 +720,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		}
 		// Only the knowledge layer sets these, never model output.
 		answer.UnitUUID, answer.Memory = nil, ""
-		answer.Text = dropMaskedSalutation(answer.Text)
+		answer.Text = dropMaskedSalutation(answer.Text, cfg.Locale)
 		grounded = len(answer.Citations) > 0
 		for _, id := range answer.Citations {
 			found := false

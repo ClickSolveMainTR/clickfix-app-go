@@ -90,46 +90,56 @@ func (s *ToolService) replyTools(ctx context.Context, org int64) ([]ai.Tool, err
 // never sent to a customer.
 const piiPlaceholder = "[PII_"
 
-// maskedSalutation matches a masked name used only to address the customer:
-// at the start of a line or sentence, or after a greeting or thanks, and
-// closed by punctuation. Group 1 is what stays in front, 2 the punctuation.
-var maskedSalutation = regexp.MustCompile(`(?i)(^|\n|[.!?]\s+|(?:merhaba(?:lar)?|selam(?:lar)?|günaydın|iyi (?:günler|akşamlar|çalışmalar)|teşekkürler|teşekkür eder(?:im|iz)|rica eder(?:im|iz)|anlıyor(?:um|uz)|haklısınız|geçmiş olsun|tamam|elbette|tabii|hello|hi|thanks|thank you),?[ \t]+)` +
-	`(?:(?:sayın|sn\.|dear|mr\.?|mrs\.?|ms\.?)[ \t]+)*\[PII_NAME_[a-z]+_[0-9]+\](?:[ \t]+(?:bey|hanım|hn\.))?[ \t]*([,.!:;]|\n|$)`)
+// maskedName is a masked name with its form of address.
+const maskedName = `(?:(?:sayın|sn\.|dear|mr\.?|mrs\.?|ms\.?)[ \t]+)*\[PII_NAME_[a-z]+_[0-9]+\](?:[ \t]+(?:bey|hanım|hn\.))?[ \t]*`
+
+// A masked name only addresses the customer when it opens a sentence and a
+// comma or exclamation mark closes it ("X Bey, ..."), or when it follows a
+// greeting or thanks ("Merhaba X Bey, ..."). The word before a sentence end
+// has four letters or more, so "Dr. X, ..." is not one.
+var (
+	openingName  = regexp.MustCompile(`(?i)(^|\n[ \t]*|\p{L}{4,}[.!?]\s+)` + maskedName + `[,!][ \t]*`)
+	greetingName = regexp.MustCompile(`(?i)((?:^|[^\p{L}])(?:merhaba(?:lar)?|selam(?:lar)?|günaydın|iyi (?:günler|akşamlar|çalışmalar)|teşekkürler|teşekkür eder(?:im|iz)|rica eder(?:im|iz)|anlıyor(?:um|uz)|haklısınız|geçmiş olsun|hello|hi|thanks|thank you)),?[ \t]+` + maskedName + `([,.!]|$)`)
+)
 
 // dropMaskedSalutation removes the masked name the model addressed the
 // customer with (CF-257). "Kemal Bey, ..." comes back masked by the output
 // guard, which used to cost the customer the whole answer. A masked value
 // anywhere else stays and still blocks the send.
-func dropMaskedSalutation(text string) string {
+func dropMaskedSalutation(text, locale string) string {
 	if !strings.Contains(text, piiPlaceholder+"NAME_") {
 		return text
 	}
+	text = greetingName.ReplaceAllString(text, "${1}${2}")
 	var out strings.Builder
 	last := 0
-	for _, m := range maskedSalutation.FindAllStringSubmatchIndex(text, -1) {
-		before, closing := text[m[2]:m[3]], text[m[4]:m[5]]
-		out.WriteString(text[last:m[2]])
-		last = m[1]
-		if strings.TrimRight(before, " \t\n.!?") != "" {
-			// After a greeting: "Merhaba X Bey, ..." -> "Merhaba, ...".
-			out.WriteString(strings.TrimRight(before, ", \t"))
-			out.WriteString(closing)
-			continue
-		}
-		// The name opened the sentence: the rest of it does now.
-		out.WriteString(before)
-		rest := strings.TrimLeft(text[last:], " \t\n")
+	for _, m := range openingName.FindAllStringSubmatchIndex(text, -1) {
+		out.WriteString(text[last:m[3]])
+		rest := text[m[1]:]
+		capital := capitalized(rest, locale)
+		out.WriteString(capital)
 		last = len(text) - len(rest)
-		if r, size := utf8.DecodeRuneInString(rest); size > 0 && unicode.IsLower(r) {
-			if r == 'i' {
-				r = 'İ'
-			}
-			out.WriteRune(unicode.ToUpper(r))
+		if capital != "" {
+			_, size := utf8.DecodeRuneInString(rest)
 			last += size
 		}
 	}
 	out.WriteString(text[last:])
 	return strings.TrimSpace(out.String())
+}
+
+// capitalized returns the upper-case first letter of a sentence that lost its
+// opening name, or "" when it stays as written (a link, "iPhone").
+func capitalized(sentence, locale string) string {
+	word, _, _ := strings.Cut(sentence, " ")
+	r, size := utf8.DecodeRuneInString(word)
+	if size == 0 || !unicode.IsLower(r) || strings.Contains(word, "://") || strings.ContainsFunc(word[size:], unicode.IsUpper) {
+		return ""
+	}
+	if r == 'i' && strings.HasPrefix(locale, "tr") {
+		return "İ"
+	}
+	return string(unicode.ToUpper(r))
 }
 
 // maxHandoffMessage bounds the model's handoff message to the customer.

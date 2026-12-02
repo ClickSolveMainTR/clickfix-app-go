@@ -613,7 +613,26 @@ func TestDropMaskedSalutation(t *testing.T) {
 		"Bize [PII_EMAIL_lpiacpgi_1] adresinden yazın.":                "Bize [PII_EMAIL_lpiacpgi_1] adresinden yazın.",
 		"Merhaba, dosyayı ekleyin.":                                    "Merhaba, dosyayı ekleyin.",
 	} {
-		if got := dropMaskedSalutation(in); got != want {
+		if got := dropMaskedSalutation(in, "tr"); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+	// A name that carries meaning is kept, so the text stays blocked.
+	for _, in := range []string{
+		"Randevunuz Dr. " + name + ".",
+		"Randevunuz Dr. " + name + ", saat 14.00.",
+		"Başvuru sahibi:\n" + name + "\nTelefon: yok",
+		"Depo: Delhi " + name + ".",
+	} {
+		if got := dropMaskedSalutation(in, "tr"); got != in {
+			t.Errorf("%q became %q", in, got)
+		}
+	}
+	for in, want := range map[string]string{
+		name + ", it is shipped.":          "It is shipped.",
+		name + ", iPhone orders ship now.": "iPhone orders ship now.",
+	} {
+		if got := dropMaskedSalutation(in, "en"); got != want {
 			t.Errorf("%q\n got %q\nwant %q", in, got, want)
 		}
 	}
@@ -679,6 +698,17 @@ func TestHandoffKeywordAfterTheNoticeIsAnswered(t *testing.T) {
 	send("Temsilci bugün döner mi?", `{"handoff_requested":true}`)
 	if calls != 2 || len(poster.texts) != 3 || poster.texts[1] != answer || poster.texts[2] != answer {
 		t.Fatalf("after the notice: calls=%d posts=%q", calls, poster.texts)
+	}
+	// Stopped by the category allowlist, the customer still hears something.
+	saveConfig(t, svc, org, actor, func(cfg *model.Config) {
+		cfg.HandoffKeywords, cfg.Categories = []string{"temsilci"}, []string{"yalnız-bu"}
+	})
+	if _, err := pool.Exec(ctx, "UPDATE messages SET created_at=created_at-interval '1 hour' WHERE conversation_id=$1", c.ID); err != nil {
+		t.Fatal(err)
+	}
+	send("Temsilci istiyorum", `{}`)
+	if calls != 2 || len(poster.texts) != 4 || poster.texts[3] != autoreply.WaitingNote("tr", true) {
+		t.Fatalf("category miss: calls=%d posts=%q", calls, poster.texts)
 	}
 	// The visitor's own button still asks for a person without a model call.
 	send("", `{"handoff_requested":true,"intent":"human"}`)
