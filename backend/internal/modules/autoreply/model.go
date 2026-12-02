@@ -24,9 +24,14 @@ const (
 )
 
 // FollowUpRepeat is how long after the handoff notice (or the last waiting
-// note) another waiting note may go out. The AI agent's own follow-up
+// note) another waiting note may go out; the first one only waits
+// FollowUpFirst. The AI agent's own follow-up
 // messages answer the customer's messages and are not limited by it.
 const FollowUpRepeat = 10 * time.Minute
+
+// FollowUpFirst keeps a burst of messages right after the handoff notice from
+// getting a waiting note on top of it (CF-256).
+const FollowUpFirst = 30 * time.Second
 
 // Locales the texts are kept in.
 var Locales = []string{"tr", "en"}
@@ -83,23 +88,45 @@ func Defaults() Settings {
 	}
 }
 
+// english reports whether a locale reads the English texts.
+func english(locale string) bool { return strings.HasPrefix(strings.ToLower(locale), "en") }
+
 // HandoffSentence is the fixed sentence that closes the AI agent's own
 // handoff message (CF-251), so the customer always reads that a person takes
-// over, whatever the model wrote before it.
-func HandoffSentence(locale string) string {
-	if strings.HasPrefix(strings.ToLower(locale), "en") {
+// over, whatever the model wrote before it. Outside working hours it points
+// to the opening instead of promising a quick answer (CF-256).
+func HandoffSentence(locale string, open bool) string {
+	switch {
+	case english(locale) && open:
 		return "I have passed your conversation to our team; a representative will get back to you shortly."
+	case english(locale):
+		return "I have passed your conversation to our team; a representative will get back to you when our working hours start."
+	case open:
+		return "Konuşmanızı ekibimize aktardım; bir temsilci en kısa sürede size dönecek."
 	}
-	return "Konuşmanızı ekibimize aktardım; bir temsilci en kısa sürede size dönecek."
+	return "Konuşmanızı ekibimize aktardım; çalışma saatlerimiz başladığında bir temsilci size dönecek."
 }
 
 // WaitingNote tells a customer who writes again after the handoff that the
-// conversation is still with the team (CF-254).
-func WaitingNote(locale string) string {
-	if strings.HasPrefix(strings.ToLower(locale), "en") {
-		return "Your conversation is with our team; a representative will get back to you as soon as possible. You can add any further details here."
+// team reads what they added (CF-254).
+func WaitingNote(locale string, open bool) string {
+	switch {
+	case english(locale) && open:
+		return "Your message is added to the conversation and our team will see it. A representative has to answer this one and will reply here."
+	case english(locale):
+		return "Your message is added to the conversation and our team will see it. A representative has to answer this one and will reply here when our working hours start."
+	case open:
+		return "Mesajınız konuşmaya eklendi, ekibimiz görecek. Bu konuda yanıtı bir temsilcimiz buradan verecek."
 	}
-	return "Talebiniz ekibimizde; bir temsilci en kısa sürede size dönecek. Eklemek istediğiniz ayrıntıları buraya yazabilirsiniz."
+	return "Mesajınız konuşmaya eklendi, ekibimiz görecek. Bu konuda yanıtı çalışma saatlerimiz başladığında bir temsilcimiz buradan verecek."
+}
+
+// closedHandoff is the default handoff notice outside working hours.
+func closedHandoff(locale string) string {
+	if english(locale) {
+		return HandoffSentence(locale, false) + " Meanwhile, sharing details such as your order or request number and the date will help us assist you faster."
+	}
+	return HandoffSentence(locale, false) + " Bu sırada sipariş ya da talep numarası ve tarih gibi ayrıntıları paylaşırsanız daha hızlı yardımcı olabiliriz."
 }
 
 // Normalize fills missing texts from the defaults and trims the rest; it

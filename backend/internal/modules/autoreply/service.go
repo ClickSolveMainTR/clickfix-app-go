@@ -253,12 +253,16 @@ func (s *Service) NotifyHandoff(ctx context.Context, org, conversationID int64, 
 	if text == "" {
 		return false, nil
 	}
+	open := s.open(ctx, org)
+	custom := text != Defaults().Render(KindHandoff, locale, nil)
 	if message = strings.TrimSpace(message); message != "" {
-		closing := HandoffSentence(locale)
-		if text != Defaults().Render(KindHandoff, locale, nil) {
+		closing := HandoffSentence(locale, open)
+		if custom {
 			closing = text
 		}
 		text = message + "\n\n" + closing
+	} else if !custom && !open {
+		text = closedHandoff(locale)
 	}
 	if _, err := s.poster.PostAuto(ctx, org, conversationID, KindHandoff, text); err != nil {
 		s.log.Warn("auto_reply_post_failed", "organization_id", org, "conversation_id", conversationID, "kind", KindHandoff, "error", err)
@@ -271,8 +275,9 @@ func (s *Service) NotifyHandoff(ctx context.Context, org, conversationID int64, 
 // notice while no person has the conversation (CF-254); without it they
 // would hear nothing until someone takes over. message is the AI agent's
 // own safe message for this turn (what it still needs); it is sent as is,
-// without repeating the handoff sentence. "" sends the waiting note, at most
-// once per FollowUpRepeat. Nothing is sent before the handoff notice or when
+// without repeating the handoff sentence. "" (nothing new to say, or no safe
+// text) sends the waiting note: the first one FollowUpFirst after the notice,
+// then at most once per FollowUpRepeat. Nothing is sent before the handoff notice or when
 // the organization turned the handoff notice off; sent reports whether this
 // call posted a message. The caller checks that the conversation is
 // unattended.
@@ -298,20 +303,34 @@ func (s *Service) FollowUpHandoff(ctx context.Context, org, conversationID int64
 		if err != nil {
 			return false, err
 		}
-		latest := notice.Time
-		if last.Valid && last.Time.After(latest) {
-			latest = last.Time
+		latest, quiet := notice.Time, FollowUpFirst
+		if last.Valid {
+			latest, quiet = last.Time, FollowUpRepeat
 		}
-		if s.now().Sub(latest) < FollowUpRepeat {
+		if s.now().Sub(latest) < quiet {
 			return false, nil
 		}
-		text = WaitingNote(locale)
+		text = WaitingNote(locale, s.open(ctx, org))
 	}
 	if _, err := s.poster.PostAuto(ctx, org, conversationID, KindHandoffFollowUp, text); err != nil {
 		s.log.Warn("auto_reply_post_failed", "organization_id", org, "conversation_id", conversationID, "kind", KindHandoffFollowUp, "error", err)
 		return false, nil
 	}
 	return true, nil
+}
+
+// open reports whether the organization is in working hours now (true
+// without a schedule or when it cannot be read).
+func (s *Service) open(ctx context.Context, org int64) bool {
+	if s.hours == nil {
+		return true
+	}
+	st, err := s.hours.HoursState(ctx, org, s.now())
+	if err != nil {
+		s.log.Warn("auto_reply_hours_failed", "organization_id", org, "error", err)
+		return true
+	}
+	return st.Open
 }
 
 // locale is the organization's locale ("tr" when unknown).

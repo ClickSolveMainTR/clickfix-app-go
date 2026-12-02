@@ -69,10 +69,24 @@ func TestRenderAndDefaults(t *testing.T) {
 
 // CF-251: the sentence that closes the AI agent's own handoff message.
 func TestHandoffSentence(t *testing.T) {
-	if tr, en := HandoffSentence("tr"), HandoffSentence("en-US"); !strings.Contains(tr, "ekibimize aktardım") || !strings.Contains(en, "passed your conversation to our team") {
+	if tr, en := HandoffSentence("tr", true), HandoffSentence("en-US", true); !strings.Contains(tr, "ekibimize aktardım") || !strings.Contains(en, "passed your conversation to our team") {
 		t.Fatalf("tr=%q en=%q", tr, en)
 	}
-	if HandoffSentence("") != HandoffSentence("tr") {
+	if HandoffSentence("", true) != HandoffSentence("tr", true) {
 		t.Fatal("an unknown locale reads Turkish, like the other texts")
+	}
+}
+
+// CF-256: outside working hours no text promises a quick answer.
+func TestClosedTextsPointToTheOpening(t *testing.T) {
+	for _, text := range []string{HandoffSentence("tr", false), WaitingNote("tr", false), closedHandoff("tr")} {
+		if !strings.Contains(text, "çalışma saatlerimiz başladığında") || strings.Contains(text, "en kısa sürede") {
+			t.Errorf("tr: %q", text)
+		}
+	}
+	for _, text := range []string{HandoffSentence("en", false), WaitingNote("en", false), closedHandoff("en")} {
+		if !strings.Contains(text, "when our working hours start") || strings.Contains(text, "shortly") {
+			t.Errorf("en: %q", text)
+		}
 	}
 }

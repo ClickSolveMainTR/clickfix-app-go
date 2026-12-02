@@ -110,6 +110,11 @@ var actionClaim = regexp.MustCompile(`(^|[^\p{L}])(` +
 	`|(i|we)('ll|\s+will)\s+(refund|cancel|update|change|create|open|issue|process|send|reset|approve|complete|fix|resolve|remove|add|activate|book|schedule|call)` +
 	`)($|[^\p{L}])`)
 
+// quotedWords matches a short quotation (up to three words): the customer's
+// own words or a status on their screen ("tamamlandı"), not a claim of ours
+// (CF-256). A longer quotation is still checked.
+var quotedWords = regexp.MustCompile(`["“”]\s*[\p{L}\p{N}]+(\s+[\p{L}\p{N}]+){0,2}\s*["“”]`)
+
 // safeHandoffMessage decides whether the model's own handoff message may go
 // to the customer in place of the generic notice (CF-251). It holds no fact
 // the application can check against a source, so it must be short, carry no
@@ -123,7 +128,7 @@ func safeHandoffMessage(text string) bool {
 	if strings.Contains(text, piiPlaceholder) || ai.Guard(text) != nil || handoffLink.MatchString(text) {
 		return false
 	}
-	return !actionClaim.MatchString(strings.ToLower(text))
+	return !actionClaim.MatchString(strings.ToLower(quotedWords.ReplaceAllString(text, " ")))
 }
 
 // replyTrace times one customer reply from the stored inbound message to

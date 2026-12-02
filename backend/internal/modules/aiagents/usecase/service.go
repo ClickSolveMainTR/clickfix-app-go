@@ -18,6 +18,7 @@ import (
 	coremodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/model"
 	core "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/usecase"
 	memmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aimemory/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/autoreply"
 	billingrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/repository"
 	sysmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/model"
 	systems "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/usecase"
@@ -622,6 +623,11 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		return err
 	} else if !answers {
 		return handoff("AI agent is turned off for this department")
+	}
+	if notice, err := s.Repo.Q.LastAutoReplyAt(ctx, db.LastAutoReplyAtParams{OrganizationID: org, ConversationID: conv.ID, Kind: autoreply.KindHandoff}); err != nil {
+		return err
+	} else if notice.Valid {
+		options.Instructions += handoffFollowUpInstructions
 	}
 	var answer model.Reply
 	run := core.RunResult{}
