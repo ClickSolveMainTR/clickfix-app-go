@@ -40,12 +40,23 @@ func setup(t *testing.T) *fixture {
 	q := db.New(pool)
 	f := &fixture{pool: pool, now: time.Now().UTC().Truncate(time.Second)}
 	f.svc = usecase.New(pool, q, outbox.NewStore(pool, q), nil).WithClock(func() time.Time { return f.now })
+	f.svc.WithResyncer(inlineResyncer{f.svc})
 	f.org = scalar(t, pool, "INSERT INTO organizations (slug, name) VALUES ($1, 'SLA test') RETURNING id", "sla-"+uuid.NewString()[:12])
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM outbox_events WHERE organization_id = $1", f.org)
 		_, _ = pool.Exec(context.Background(), "DELETE FROM organizations WHERE id = $1", f.org)
 	})
 	return f
+}
+
+// inlineResyncer runs the resync a policy or schedule change schedules before
+// the change returns. Without a queue the service runs it in a goroutine, which
+// could read the test clock, lose the race to the test's next steps and then
+// resume a paused clock at that old instant.
+type inlineResyncer struct{ svc *usecase.Service }
+
+func (r inlineResyncer) EnqueueSLAResync(ctx context.Context, orgID int64) error {
+	return r.svc.ResyncOrganization(ctx, orgID)
 }
 
 func scalar(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int64 {
