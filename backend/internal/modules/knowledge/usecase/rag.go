@@ -220,11 +220,20 @@ func (r *RAG) Index(ctx context.Context, org int64, id uuid.UUID) error {
 		if len(parts) > 256 {
 			return fmt.Errorf("knowledge: article exceeds 256 chunks")
 		}
+		// The embedding provider only reads masked text. The stored chunk of a
+		// public article keeps its contact details: masked here, the support
+		// number could never reach a customer again (CF-259).
+		masked := make([]string, len(parts))
 		for i := range parts {
-			parts[i] = masker.Mask(parts[i])
+			masked[i] = masker.Mask(parts[i])
+			if published.Visibility == "public" {
+				parts[i] = ai.MaskUnpublishable(parts[i])
+			} else {
+				parts[i] = masked[i]
+			}
 		}
 		if len(parts) > 0 {
-			embedded, embedErr := r.Embedder.Embed(ctx, parts)
+			embedded, embedErr := r.Embedder.Embed(ctx, masked)
 			vectors, err = embedded.Vectors, embedErr
 			if err != nil {
 				if reason := SkipReason(err); reason != "" {
