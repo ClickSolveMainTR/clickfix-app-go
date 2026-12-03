@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -714,5 +715,58 @@ func TestHandoffKeywordAfterTheNoticeIsAnswered(t *testing.T) {
 	send("", `{"handoff_requested":true,"intent":"human"}`)
 	if calls != 2 {
 		t.Fatalf("button press reached the model (%d calls)", calls)
+	}
+}
+
+// CF-258: one sentence that claims an action no longer drops the whole
+// handoff message, and nothing that may depend on the claim is left behind.
+func TestDropActionClaims(t *testing.T) {
+	for text, want := range map[string]string{
+		// Writing down what the customer said is no action.
+		"Notunuzu talebe ekledim: vergi levhası hazır olacak. Kesin bir süre veremiyorum.": "Notunuzu talebe ekledim: vergi levhası hazır olacak. Kesin bir süre veremiyorum.",
+		"Elimde doğrulanmış bilgi yok. Not olarak ekledim: gövdeyi yeniden yazıyorsunuz.":  "Elimde doğrulanmış bilgi yok. Not olarak ekledim: gövdeyi yeniden yazıyorsunuz.",
+		// The claim and its outcome go, the question stays.
+		"Yaşadığınız sorun için üzgünüz. İadenizi başlattım. 3 gün içinde hesabınızda olur. Sipariş numaranızı yazar mısınız?": "Yaşadığınız sorun için üzgünüz. Sipariş numaranızı yazar mısınız?",
+		"Siparişiniz iptal edildi. Ne zaman döneceğimizi söyleyemiyoruz.":                                                      "Ne zaman döneceğimizi söyleyemiyoruz.",
+		"We have refunded your order. It will arrive in 3 days. Could you share the order number?":                             "Could you share the order number?",
+		"İadenizi başlattım, 3 gün içinde hesabınızda olur.":                                                                   "",
+		// A short word or a number does not end a sentence.
+		"Sn. yetkili, kaydınız 3. sırada oluşturuldu.": "",
+		// Adding something to an order is an action.
+		"Ürünü siparişinize ekledim. Yarın kargoda.": "",
+	} {
+		if got := dropActionClaims(text); got != want {
+			t.Errorf("dropActionClaims(%q)\n got %q\nwant %q", text, got, want)
+		}
+	}
+}
+
+// CF-258: a reply run gives the published support number back although the
+// organization does not unmask, and keeps the customer's number masked.
+func TestReplyRunKeepsThePublishedSupportNumber(t *testing.T) {
+	ctx := context.Background()
+	fake := &taskFake{}
+	engine, org, _, chunk := fastFixture(t, fake)
+	if _, err := engine.Repo.Billing.Pool.Exec(ctx, "UPDATE ai_policies SET allow_unmask = false WHERE organization_id = $1", org); err != nil {
+		t.Fatal(err)
+	}
+	engine.RAG = fakeSources{citation: kbmodel.Citation{ChunkUUID: chunk, ArticleUUID: uuid.New(), Version: 1, Content: "Destek hattı: 0216 606 6282", Locale: "tr"}}
+	fake.reply = func(_ context.Context, req ai.Request, _ int) (ai.Result, error) {
+		seen := regexp.MustCompile(`\[PII_PHONE_[a-z]+_[0-9]+\]`).FindAllString(req.Turns[0].Text, -1)
+		if len(seen) != 2 || strings.Contains(req.Turns[0].Text, "0216") {
+			t.Errorf("provider input: %q", req.Turns[0].Text)
+		}
+		raw, _ := json.Marshal(model.Reply{Text: strings.Join(seen, " / "), Summary: "Numara", Confidence: 0.9, Citations: []uuid.UUID{chunk}})
+		return ai.Result{Text: string(raw)}, nil
+	}
+	c, _ := conversationFixture(t, engine, org)
+	run, err := engine.RunAgent(ctx, org, 0, coremodel.RunInput{Task: "reply", Input: "Numaram 0532 111 22 33, sizi nasıl ararım?", Locale: "tr", Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, core.AgentOptions{
+		ConversationID: c.ID, Instructions: replyInstructions, Schema: replySchema,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(run.Text, "0216 606 6282") || strings.Contains(run.Text, "0532") {
+		t.Fatalf("answer %q", run.Text)
 	}
 }

@@ -103,6 +103,9 @@ type Masker struct {
 	nonce     string
 	originals map[string]string
 	byValue   map[string]string
+	// published holds the contact details read from public knowledge, by
+	// contactKey (CF-258).
+	published map[string]bool
 }
 
 func NewMasker() *Masker {
@@ -110,7 +113,7 @@ func NewMasker() *Masker {
 	if _, err := rand.Read(raw[:]); err != nil {
 		panic("crypto randomness unavailable")
 	}
-	return &Masker{nonce: strings.NewReplacer("0", "g", "1", "h", "2", "i", "3", "j", "4", "k", "5", "l", "6", "m", "7", "n", "8", "o", "9", "p").Replace(hex.EncodeToString(raw[:])), originals: map[string]string{}, byValue: map[string]string{}}
+	return &Masker{nonce: strings.NewReplacer("0", "g", "1", "h", "2", "i", "3", "j", "4", "k", "5", "l", "6", "m", "7", "n", "8", "o", "9", "p").Replace(hex.EncodeToString(raw[:])), originals: map[string]string{}, byValue: map[string]string{}, published: map[string]bool{}}
 }
 
 func (m *Masker) Mask(text string) string {
@@ -128,17 +131,58 @@ func (m *Masker) Mask(text string) string {
 	return text
 }
 
+// MaskPublished masks text the organization published for everyone. Its
+// contact details (the support number in a help article) are not a
+// customer's: Render gives them back even when unmasking is off (CF-258).
+func (m *Masker) MaskPublished(text string) string {
+	masked := m.Mask(text)
+	for token, value := range m.originals {
+		if key := contactKey(token, value); key != "" && strings.Contains(masked, token) {
+			m.published[key] = true
+		}
+	}
+	return masked
+}
+
+// contactKey compares a contact detail regardless of how it is written. It is
+// empty for every other kind: names, identity, card and bank numbers stay
+// masked even when an article carries them.
+func contactKey(token, value string) string {
+	kind, _, _ := strings.Cut(strings.TrimPrefix(token, "[PII_"), "_")
+	switch kind {
+	case "PHONE":
+		digits := strings.Map(func(r rune) rune {
+			if r < '0' || r > '9' {
+				return -1
+			}
+			return r
+		}, value)
+		return kind + digits[max(0, len(digits)-10):]
+	case "EMAIL", "ADDRESS", "COMPANY":
+		return kind + strings.ToLower(strings.Join(strings.Fields(value), " "))
+	}
+	return ""
+}
+
 // Render unmasks only this run's known placeholders when a trusted caller and org
 // policy allow it. Newly generated personal information is always masked first.
+// Published contact details always come back.
 func (m *Masker) Render(text string, allowed bool) string {
 	// A separate map prevents new output PII from becoming authorized originals.
-	text = NewMasker().Mask(text)
-	if !allowed {
-		return text
+	output := NewMasker()
+	text = output.Mask(text)
+	restore := func(originals map[string]string, all bool) {
+		for token, value := range originals {
+			if all {
+				text = strings.ReplaceAll(text, token, value)
+			} else if m.published[contactKey(token, value)] {
+				// One line: the text may be JSON.
+				text = strings.ReplaceAll(text, token, strings.Join(strings.Fields(value), " "))
+			}
+		}
 	}
-	for token, value := range m.originals {
-		text = strings.ReplaceAll(text, token, value)
-	}
+	restore(output.originals, false)
+	restore(m.originals, allowed)
 	return text
 }
 
