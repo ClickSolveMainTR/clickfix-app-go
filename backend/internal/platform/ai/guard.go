@@ -144,6 +144,20 @@ func (m *Masker) MaskPublished(text string) string {
 	return masked
 }
 
+// MaskUnpublishable masks text of a public article for storage: its contact
+// details stay, everything an article should not carry (names, identity, card
+// and bank numbers) does not (CF-259).
+func MaskUnpublishable(text string) string {
+	m := NewMasker()
+	text = m.Mask(text)
+	for token, value := range m.originals {
+		if contactKey(token, value) != "" {
+			text = strings.ReplaceAll(text, token, value)
+		}
+	}
+	return text
+}
+
 // contactKey compares a contact detail regardless of how it is written. It is
 // empty for every other kind: names, identity, card and bank numbers stay
 // masked even when an article carries them.

@@ -46,3 +46,12 @@ func TestRenderKeepsPublishedValuesOnOneLine(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestMaskUnpublishableKeepsContactDetailsOnly(t *testing.T) {
+	got := MaskUnpublishable("Ayşe Hanım, 0216 606 6282, destek@example.com, TCKN 12345678901, kart 4111 1111 1111 1111")
+	for text, want := range map[string]bool{"0216 606 6282": true, "destek@example.com": true, "Ayşe": false, "12345678901": false, "4111": false} {
+		if strings.Contains(got, text) != want {
+			t.Errorf("%q in %q, want %v", text, got, want)
+		}
+	}
+}

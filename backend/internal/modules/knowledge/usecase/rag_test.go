@@ -156,8 +156,12 @@ func TestKnowledgeVersionsPublicationAndTenantIsolation(t *testing.T) {
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("published %+v %v", hits, err)
 	}
-	if strings.Contains(hits[0].Content, "alice@example.com") {
-		t.Fatal("PII in embeddings/citations")
+	// CF-259: a public article's contact details are stored, never embedded.
+	if !strings.Contains(hits[0].Content, "alice@example.com") {
+		t.Fatalf("published contact lost: %q", hits[0].Content)
+	}
+	if sent := strings.Join(rag.Embedder.(*fakeEmbedding).input, " "); strings.Contains(sent, "alice@example.com") {
+		t.Fatal("PII in embeddings")
 	}
 	original := hits[0]
 	in.Version = article.Version
@@ -223,6 +227,35 @@ func TestKnowledgeVersionsPublicationAndTenantIsolation(t *testing.T) {
 	}
 	if _, err = svc.Repo.Q.KnowledgeArticle(ctx, db.KnowledgeArticleParams{OrganizationID: org, Uuid: article.Uuid}); err == nil {
 		t.Fatal("deleted readable")
+	}
+}
+
+// CF-259: only the contact details of a public article are stored as written.
+func TestIndexKeepsOnlyPublishedContactDetails(t *testing.T) {
+	svc, rag, org, _, actor := kbFixture(t)
+	ctx := context.Background()
+	for visibility, want := range map[string]bool{"public": true, "internal": false} {
+		article, err := svc.SaveArticle(ctx, org, actor, uuid.New(), model.ArticleInput{Slug: "destek-" + visibility, Locale: "tr", Title: "Destek " + visibility,
+			Body: "Destek hattı: 0216 606 6282. Sorumlu: Ayşe Hanım, TCKN 12345678901.", Visibility: visibility}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = svc.Publish(ctx, org, article.Uuid, article.Version, true); err != nil {
+			t.Fatal(err)
+		}
+		if err = rag.Index(ctx, org, article.Uuid); err != nil {
+			t.Fatal(err)
+		}
+		var content string
+		if err = svc.Repo.Pool.QueryRow(ctx, "SELECT content FROM knowledge_chunks WHERE organization_id=$1 AND article_id=$2", org, article.ID).Scan(&content); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(content, "0216 606 6282") != want || strings.Contains(content, "Ayşe") || strings.Contains(content, "12345678901") {
+			t.Errorf("%s article stored as %q", visibility, content)
+		}
+	}
+	if sent := strings.Join(rag.Embedder.(*fakeEmbedding).input, " "); strings.Contains(sent, "0216") {
+		t.Errorf("provider read %q", sent)
 	}
 }
 
