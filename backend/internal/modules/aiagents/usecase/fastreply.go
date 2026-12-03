@@ -186,12 +186,15 @@ var (
 	// cannotSay matches "I cannot give a time": it states nothing about the
 	// request.
 	cannotSay = regexp.MustCompile(`(^|[^\p{L}])(\p{L}*(veremiyor|söyleyemiyor|bilemiyor|paylaşamıyor)(um|uz)|(i|we)\s+(can't|cannot)\s+(say|give|tell|confirm))($|[^\p{L}])`)
+	// secondClause: a number or another clause in the sentence can still
+	// carry the outcome ("it takes 3 days, could you share ...?").
+	secondClause = regexp.MustCompile(`[0-9,;:–—]|\s(ama|ancak|fakat|ve|but|and)\s`)
 )
 
 // dropActionClaims removes the sentences that claim an action, so that one of
 // them no longer costs the customer the whole handoff message (CF-258). What
 // follows a claim may describe its outcome ("it arrives in 3 days"): from
-// there on only questions and "I cannot say" stay.
+// there on only plain questions and "I cannot say" stay.
 func dropActionClaims(text string) string {
 	if !claimsAction(text) {
 		return text
@@ -203,7 +206,8 @@ func dropActionClaims(text string) string {
 			claimed = true
 			return
 		}
-		if claimed && !strings.HasSuffix(strings.TrimSpace(sentence), "?") && !cannotSay.MatchString(strings.ToLower(sentence)) {
+		if claimed && (secondClause.MatchString(strings.ToLower(sentence)) ||
+			!strings.HasSuffix(strings.TrimSpace(sentence), "?") && !cannotSay.MatchString(strings.ToLower(sentence))) {
 			return
 		}
 		out.WriteString(sentence)

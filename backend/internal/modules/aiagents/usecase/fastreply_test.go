@@ -730,6 +730,9 @@ func TestDropActionClaims(t *testing.T) {
 		"Siparişiniz iptal edildi. Ne zaman döneceğimizi söyleyemiyoruz.":                                                      "Ne zaman döneceğimizi söyleyemiyoruz.",
 		"We have refunded your order. It will arrive in 3 days. Could you share the order number?":                             "Could you share the order number?",
 		"İadenizi başlattım, 3 gün içinde hesabınızda olur.":                                                                   "",
+		// An outcome inside the question or the "cannot say" goes with the claim.
+		"İadenizi başlattım. 3 gün sürer, sipariş numaranızı yazar mısınız?": "",
+		"İadenizi başlattım. Süreyi söyleyemiyorum ama iade bu hafta gelir.": "",
 		// A short word or a number does not end a sentence.
 		"Sn. yetkili, kaydınız 3. sırada oluşturuldu.": "",
 		// Adding something to an order is an action.
