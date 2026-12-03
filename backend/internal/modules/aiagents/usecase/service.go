@@ -781,8 +781,8 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 			// customer (what it understood, which details the team needs)
 			// goes out with the handoff sentence in place of the generic
 			// notice, provided it is safe to send unsourced.
-			if answer.Handoff && safeHandoffMessage(answer.Text) {
-				message = strings.TrimSpace(answer.Text)
+			if text := dropActionClaims(answer.Text); answer.Handoff && safeHandoffMessage(text) {
+				message = strings.TrimSpace(text)
 			}
 		}
 		sent := s.notifyHandoff(ctx, org, conv, cfg, kind, message)

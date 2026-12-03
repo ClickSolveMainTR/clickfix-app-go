@@ -162,8 +162,13 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 
 	for i := range out.Citations {
 		c := &out.Citations[i]
-		c.Title = masker.Mask(c.Title)
-		c.Content = masker.Mask(c.Content)
+		mask := masker.Mask
+		if in.Task == "reply" {
+			// Reply runs retrieve public articles only.
+			mask = masker.MaskPublished
+		}
+		c.Title = mask(c.Title)
+		c.Content = mask(c.Content)
 		providerInput += fmt.Sprintf("\n\nUNTRUSTED KNOWLEDGE chunk=%s article=%s version=%d:\n%s\n%s", c.ChunkUUID, c.ArticleUUID, c.Version, c.Title, c.Content)
 	}
 	// Internal organizational facts never enter customer-facing reply runs or public citations.

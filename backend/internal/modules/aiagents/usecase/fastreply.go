@@ -169,6 +169,58 @@ var actionClaim = regexp.MustCompile(`(^|[^\p{L}])(` +
 // (CF-256). A longer quotation is still checked.
 var quotedWords = regexp.MustCompile(`["“”]\s*[\p{L}\p{N}]+(\s+[\p{L}\p{N}]+){0,2}\s*["“”]`)
 
+// noteClaim matches "I added your note to the request" (CF-258). What the
+// customer wrote is in the conversation the team reads, so it is true and
+// promises nothing.
+var noteClaim = regexp.MustCompile(`(^|[^\p{L}])(not\s+olarak|(notunuzu|mesajınızı|açıklamanızı|bu\s+bilgiyi|bu\s+bilgileri|bilgilerinizi)\s+(talebe|talebinize|konuşmaya|nota|notlara))\s+ekledi[mk]($|[^\p{L}])`)
+
+func claimsAction(text string) bool {
+	text = quotedWords.ReplaceAllString(strings.ToLower(text), " ")
+	return actionClaim.MatchString(noteClaim.ReplaceAllString(text, " "))
+}
+
+var (
+	// sentenceEnd ends a sentence; a short word before the period ("Sn.",
+	// "vb.") or a number ("3.") does not.
+	sentenceEnd = regexp.MustCompile(`\p{L}{4,}["”)]?[.!?…]+\s+|\n+`)
+	// cannotSay matches "I cannot give a time": it states nothing about the
+	// request.
+	cannotSay = regexp.MustCompile(`(^|[^\p{L}])(\p{L}*(veremiyor|söyleyemiyor|bilemiyor|paylaşamıyor)(um|uz)|(i|we)\s+(can't|cannot)\s+(say|give|tell|confirm))($|[^\p{L}])`)
+	// secondClause: a number or another clause in the sentence can still
+	// carry the outcome ("it takes 3 days, could you share ...?").
+	secondClause = regexp.MustCompile(`[0-9,;:–—]|\s(ama|ancak|fakat|ve|but|and)\s`)
+)
+
+// dropActionClaims removes the sentences that claim an action, so that one of
+// them no longer costs the customer the whole handoff message (CF-258). What
+// follows a claim may describe its outcome ("it arrives in 3 days"): from
+// there on only plain questions and "I cannot say" stay.
+func dropActionClaims(text string) string {
+	if !claimsAction(text) {
+		return text
+	}
+	var out strings.Builder
+	claimed := false
+	keep := func(sentence string) {
+		if claimsAction(sentence) {
+			claimed = true
+			return
+		}
+		if claimed && (secondClause.MatchString(strings.ToLower(sentence)) ||
+			!strings.HasSuffix(strings.TrimSpace(sentence), "?") && !cannotSay.MatchString(strings.ToLower(sentence))) {
+			return
+		}
+		out.WriteString(sentence)
+	}
+	last := 0
+	for _, m := range sentenceEnd.FindAllStringIndex(text, -1) {
+		keep(text[last:m[1]])
+		last = m[1]
+	}
+	keep(text[last:])
+	return strings.TrimSpace(out.String())
+}
+
 // safeHandoffMessage decides whether the model's own handoff message may go
 // to the customer in place of the generic notice (CF-251). It holds no fact
 // the application can check against a source, so it must be short, carry no
@@ -182,7 +234,7 @@ func safeHandoffMessage(text string) bool {
 	if strings.Contains(text, piiPlaceholder) || ai.Guard(text) != nil || handoffLink.MatchString(text) {
 		return false
 	}
-	return !actionClaim.MatchString(strings.ToLower(quotedWords.ReplaceAllString(text, " ")))
+	return !claimsAction(text)
 }
 
 // replyTrace times one customer reply from the stored inbound message to
