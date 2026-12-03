@@ -169,10 +169,11 @@ var actionClaim = regexp.MustCompile(`(^|[^\p{L}])(` +
 // (CF-256). A longer quotation is still checked.
 var quotedWords = regexp.MustCompile(`["“”]\s*[\p{L}\p{N}]+(\s+[\p{L}\p{N}]+){0,2}\s*["“”]`)
 
-// noteClaim matches "I added your note to the request" (CF-258). What the
+// noteClaim matches "I added your note (to the request)" (CF-258). What the
 // customer wrote is in the conversation the team reads, so it is true and
-// promises nothing.
-var noteClaim = regexp.MustCompile(`(^|[^\p{L}])(not\s+olarak|(notunuzu|mesajınızı|açıklamanızı|bu\s+bilgiyi|bu\s+bilgileri|bilgilerinizi)\s+(talebe|talebinize|konuşmaya|nota|notlara))\s+ekledi[mk]($|[^\p{L}])`)
+// promises nothing. Without a target it must open the sentence: a note added
+// to an order is an action (CF-260).
+var noteClaim = regexp.MustCompile(`(^|[^\p{L}])(not\s+olarak|(notunuzu|notlarınızı|mesajınızı|açıklamanızı|bu\s+bilgiyi|bu\s+bilgileri|bilgilerinizi)\s+(talebe|talebinize|konuşmaya|nota|notlara))\s+ekledi[mk]($|[^\p{L}])|(^|[.!?]\s+|\n\s*)(notunuzu|notlarınızı)\s+ekledi[mk]($|[^\p{L}])`)
 
 func claimsAction(text string) bool {
 	text = quotedWords.ReplaceAllString(strings.ToLower(text), " ")

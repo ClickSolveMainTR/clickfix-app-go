@@ -725,6 +725,10 @@ func TestDropActionClaims(t *testing.T) {
 		// Writing down what the customer said is no action.
 		"Notunuzu talebe ekledim: vergi levhası hazır olacak. Kesin bir süre veremiyorum.": "Notunuzu talebe ekledim: vergi levhası hazır olacak. Kesin bir süre veremiyorum.",
 		"Elimde doğrulanmış bilgi yok. Not olarak ekledim: gövdeyi yeniden yazıyorsunuz.":  "Elimde doğrulanmış bilgi yok. Not olarak ekledim: gövdeyi yeniden yazıyorsunuz.",
+		// CF-260: the target is optional.
+		"Notunuzu ekledim: 10:00-17:00 arası ulaşılabilirsiniz. Bunu ben doğrulayamıyorum.": "Notunuzu ekledim: 10:00-17:00 arası ulaşılabilirsiniz. Bunu ben doğrulayamıyorum.",
+		"Notunuzu ekledim ve iadenizi başlattım. 3 gün sürer.":                              "",
+		"Siparişinize notunuzu ekledim. Kapıya bırakılacak.":                                "",
 		// The claim and its outcome go, the question stays.
 		"Yaşadığınız sorun için üzgünüz. İadenizi başlattım. 3 gün içinde hesabınızda olur. Sipariş numaranızı yazar mısınız?": "Yaşadığınız sorun için üzgünüz. Sipariş numaranızı yazar mısınız?",
 		"Siparişiniz iptal edildi. Ne zaman döneceğimizi söyleyemiyoruz.":                                                      "Ne zaman döneceğimizi söyleyemiyoruz.",
