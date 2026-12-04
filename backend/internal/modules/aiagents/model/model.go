@@ -57,6 +57,27 @@ const (
 	ReasonOutsideBusinessHours = "Outside business hours"
 )
 
+// Outcomes of a reply job (CF-262). They are stable: the panel translates
+// them and the resolution query reads the two chat reasons.
+const (
+	ReasonAnswered      = "Grounded automatic reply queued"
+	ReasonQuestion      = "Question sent to the customer"
+	ReasonCourtesy      = "Courtesy reply sent"
+	ReasonPartial       = "Answered in part; a person does the rest"
+	ReasonNeedsPerson   = "The request needs a person"
+	ReasonNoSource      = "No public source answers the question"
+	ReasonLowConfidence = "Low confidence"
+	ReasonUnsendable    = "The answer carried a masked personal value"
+	ReasonUnavailable   = "AI unavailable"
+	ReasonCredits       = "AI credits or limit exhausted"
+	ReasonPolicyOff     = "AI is turned off for the organization"
+	ReasonGuard         = "Blocked by the safety guard"
+	ReasonInvalid       = "Invalid answer"
+	ReasonSuperseded    = "A newer customer message is answered instead"
+	ReasonCategory      = "Category requires human review"
+	ReasonDepartmentOff = "AI agent is turned off for this department"
+)
+
 // HandoffNoticeSent ends the reason of a handoff after which the customer
 // got the handoff notice (CF-244), so the run log tells a silent handoff
 // apart from one the customer heard about.

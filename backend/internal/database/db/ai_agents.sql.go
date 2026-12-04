@@ -346,11 +346,30 @@ func (q *Queries) AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInbou
 	return column_1, err
 }
 
+const aIAgentQuestionsAsked = `-- name: AIAgentQuestionsAsked :one
+SELECT count(*) FROM ai_agent_jobs WHERE organization_id=$1 AND conversation_id=$2
+AND task='reply' AND status='completed' AND reason='Question sent to the customer'
+`
+
+type AIAgentQuestionsAskedParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+// Clarifying questions the agent sent in a conversation (CF-262).
+func (q *Queries) AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, aIAgentQuestionsAsked, arg.OrganizationID, arg.ConversationID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const aIAgentResolution = `-- name: AIAgentResolution :one
 INSERT INTO ai_resolutions(organization_id,conversation_id)
 SELECT c.organization_id,c.id FROM conversations c
 WHERE c.organization_id=$1 AND c.uuid=$2 AND c.status='resolved'
-AND EXISTS(SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id=c.organization_id AND j.conversation_id=c.id AND j.task='reply' AND j.status='completed')
+AND EXISTS(SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id=c.organization_id AND j.conversation_id=c.id AND j.task='reply' AND j.status='completed'
+  AND j.reason NOT IN ('Question sent to the customer','Courtesy reply sent'))
 AND EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id AND m.sender_type='bot' AND m.status IN ('sent','delivered','read') AND m.deleted_at IS NULL)
 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id AND m.sender_type='agent' AND m.direction='out' AND m.deleted_at IS NULL)
 ON CONFLICT DO NOTHING RETURNING id, organization_id, conversation_id, created_at
@@ -361,6 +380,7 @@ type AIAgentResolutionParams struct {
 	Uuid           uuid.UUID `json:"uuid"`
 }
 
+// A question or a courtesy alone resolves nothing (CF-262).
 func (q *Queries) AIAgentResolution(ctx context.Context, arg AIAgentResolutionParams) (AiResolution, error) {
 	row := q.db.QueryRow(ctx, aIAgentResolution, arg.OrganizationID, arg.Uuid)
 	var i AiResolution

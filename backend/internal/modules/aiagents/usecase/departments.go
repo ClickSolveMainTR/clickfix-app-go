@@ -121,6 +121,26 @@ func (s *Service) routeDepartment(ctx context.Context, org int64, msg db.Message
 	return fresh
 }
 
+// routesBeforeReply reports whether the department prediction has to precede
+// the reply: a department the conversation may go to changes the answer. Only
+// then the customer waits for it (about two seconds, CF-262); otherwise it
+// serves the team and follows the reply. Unknown keeps the safe order.
+func (s *Service) routesBeforeReply(ctx context.Context, org int64, conv db.Conversation) bool {
+	if s.Departments == nil || conv.DepartmentID.Valid || conv.DepartmentRoutedAt.Valid {
+		return false
+	}
+	candidates, err := s.Departments.Candidates(ctx, org, conv.BrandID)
+	if err != nil {
+		return true
+	}
+	for _, c := range candidates {
+		if c.ShapesReply {
+			return true
+		}
+	}
+	return false
+}
+
 // departmentAI applies the department's AI settings to a reply: ok false
 // means the AI does not answer in this department.
 func (s *Service) departmentAI(ctx context.Context, org int64, conv db.Conversation, options *core.AgentOptions) (bool, error) {

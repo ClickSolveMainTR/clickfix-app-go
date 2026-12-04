@@ -1025,7 +1025,7 @@ func (s *Service) Candidates(ctx context.Context, org int64, brand pgtype.UUID) 
 		if r.BrandID.Valid && (!brand.Valid || r.BrandID != brand) {
 			continue
 		}
-		out = append(out, model.Candidate{UUID: r.Uuid, Name: r.Name, Description: r.Description, RoutingHint: r.RoutingHint})
+		out = append(out, model.Candidate{UUID: r.Uuid, Name: r.Name, Description: r.Description, RoutingHint: r.RoutingHint, ShapesReply: r.ShapesReply})
 	}
 	return out, nil
 }

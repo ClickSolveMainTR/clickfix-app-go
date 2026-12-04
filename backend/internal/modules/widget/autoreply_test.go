@@ -177,4 +177,27 @@ func TestAutoRepliesReachTheVisitor(t *testing.T) {
 	if n != 0 {
 		t.Fatal("disabled acknowledgement must send nothing")
 	}
+
+	// 4. CF-262: the live AI agent answers within seconds, so "we will get
+	// back to you in 2 hours" does not precede it. A draft-mode agent sends
+	// nothing, so the acknowledgement stays.
+	if _, err := auto.Put(ctx, e.org, autoreply.Defaults()); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		mode string
+		want int
+	}{{"autonomous", 0}, {"draft", 1}} {
+		if _, err := e.pool.Exec(ctx, `INSERT INTO ai_agent_configs(organization_id, config) VALUES($1, jsonb_build_object('mode', $2::text, 'channels', jsonb_build_array('widget')))
+			ON CONFLICT(organization_id) DO UPDATE SET config = excluded.config`, e.org, tc.mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := auto.OnMessage(ctx, e.org, last); err != nil {
+			t.Fatal(err)
+		}
+		_ = e.pool.QueryRow(ctx, "SELECT count(*) FROM messages WHERE organization_id = $1 AND conversation_id = $2 AND sender_type = 'bot'", e.org, otherConv.ID).Scan(&n)
+		if n != tc.want {
+			t.Fatalf("%s agent: %d acknowledgements, want %d", tc.mode, n, tc.want)
+		}
+	}
 }

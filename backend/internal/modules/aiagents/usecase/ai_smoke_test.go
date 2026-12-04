@@ -62,7 +62,7 @@ func TestAISmoke(t *testing.T) {
 
 			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 			start := time.Now()
-			out, err := engine.RunAgent(ctx, org, actor, coremodel.RunInput{Task: task, Input: conversation, Locale: "tr", Retrieve: task == "reply", MaxTokens: maxTokens}, core.AgentOptions{Instructions: instruction, Schema: schema})
+			out, err := engine.RunAgent(ctx, org, actor, coremodel.RunInput{Task: task, Input: conversation, Locale: "tr", Retrieve: task == "reply", MaxTokens: maxTokens}, core.AgentOptions{Instructions: instruction, Schema: schema, ShortSources: true})
 			cancel()
 			valid := err == nil && json.Valid([]byte(out.Text)) && ai.ValidateJSON(schema, []byte(out.Text)) == nil
 			fmt.Printf("smoke case=%d task=%s model=%s valid_json=%t latency_ms=%d error=%t input_tokens=%d output_tokens=%d cache_read_tokens=%d stop_reason=%s\n", i+1, task, ai.ModelForTask(task), valid, time.Since(start).Milliseconds(), err != nil, out.InputTokens, out.OutputTokens, out.CacheReadTokens, out.StopReason)

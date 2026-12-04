@@ -130,10 +130,16 @@ WHERE organization_id = sqlc.arg(organization_id) AND widget_visible
 ORDER BY sort_order, lower(name), id;
 
 -- name: ListRoutingDepartments :many
--- Candidates of the AI department prediction.
-SELECT id, uuid, name, description, routing_hint, brand_id FROM departments
-WHERE organization_id = sqlc.arg(organization_id)
-ORDER BY sort_order, lower(name), id
+-- Candidates of the AI department prediction. shapes_reply: the AI answers
+-- differently in this department (turned off, own instructions or own
+-- knowledge), so the prediction has to precede the reply (CF-262).
+SELECT d.id, d.uuid, d.name, d.description, d.routing_hint, d.brand_id,
+       (NOT d.ai_enabled OR d.ai_instructions <> ''
+        OR EXISTS (SELECT 1 FROM knowledge_articles a WHERE a.organization_id = d.organization_id AND a.department_id = d.id)
+        OR EXISTS (SELECT 1 FROM department_knowledge_shares s WHERE s.organization_id = d.organization_id AND s.department_id = d.id))::boolean AS shapes_reply
+FROM departments d
+WHERE d.organization_id = sqlc.arg(organization_id)
+ORDER BY d.sort_order, lower(d.name), d.id
 LIMIT 50;
 
 -- name: GetConversationDepartment :one

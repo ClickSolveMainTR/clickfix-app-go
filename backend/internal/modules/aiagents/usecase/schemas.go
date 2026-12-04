@@ -33,8 +33,10 @@ func makeTriageSchema() map[string]any {
 
 var replySchema = objectSchema(map[string]any{
 	"reply": textSchema(6000), "summary": textSchema(2000), "confidence": confidenceSchema(),
-	"handoff":      map[string]any{"type": "boolean"},
-	"citation_ids": map[string]any{"type": "array", "maxItems": 10, "items": map[string]any{"type": "string", "format": "uuid"}},
+	"handoff": map[string]any{"type": "boolean"},
+	// The model cites the short source labels of its input; the run turns
+	// them into chunk UUIDs (core.AgentOptions.ShortSources).
+	"citation_ids": map[string]any{"type": "array", "maxItems": 10, "items": textSchema(40)},
 })
 
 // copilotSchema keeps the composer's text free of headings, quotes and notes

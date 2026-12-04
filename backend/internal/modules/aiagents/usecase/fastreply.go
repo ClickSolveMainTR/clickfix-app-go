@@ -98,7 +98,9 @@ const maskedName = `(?:(?:sayın|sn\.|dear|mr\.?|mrs\.?|ms\.?)[ \t]+)*\[PII_NAME
 // greeting or thanks ("Merhaba X Bey, ..."). The word before a sentence end
 // has four letters or more, so "Dr. X, ..." is not one.
 var (
-	openingName  = regexp.MustCompile(`(?i)(^|\n[ \t]*|\p{L}{4,}[.!?]\s+)` + maskedName + `[,!][ \t]*`)
+	openingName = regexp.MustCompile(`(?i)(^|\n[ \t]*|\p{L}{4,}[.!?]\s+)` + maskedName + `[,!][ \t]*`)
+	// titledName is a masked name that is a sentence of its own ("X Bey.").
+	titledName   = regexp.MustCompile(`(?i)^\[PII_NAME_[a-z]+_[0-9]+\][ \t]+(?:bey|hanım|hn)\.[ \t]+`)
 	greetingName = regexp.MustCompile(`(?i)((?:^|[^\p{L}])(?:merhaba(?:lar)?|selam(?:lar)?|günaydın|iyi (?:günler|akşamlar|çalışmalar)|teşekkürler|teşekkür eder(?:im|iz)|rica eder(?:im|iz)|anlıyor(?:um|uz)|haklısınız|geçmiş olsun|hello|hi|thanks|thank you)),?[ \t]+` + maskedName + `([,.!]|$)`)
 )
 
@@ -110,6 +112,7 @@ func dropMaskedSalutation(text, locale string) string {
 	if !strings.Contains(text, piiPlaceholder+"NAME_") {
 		return text
 	}
+	text = titledName.ReplaceAllString(strings.TrimSpace(text), "")
 	text = greetingName.ReplaceAllString(text, "${1}${2}")
 	var out strings.Builder
 	last := 0
@@ -142,8 +145,11 @@ func capitalized(sentence, locale string) string {
 	return string(unicode.ToUpper(r))
 }
 
-// maxHandoffMessage bounds the model's handoff message to the customer.
-const maxHandoffMessage = 1200
+// The model's handoff message to the customer has these bounds.
+const (
+	minHandoffMessage = 15
+	maxHandoffMessage = 1200
+)
 
 var handoffLink = regexp.MustCompile(`(?i)(https?://|www\.)`)
 
@@ -265,9 +271,15 @@ func onlyMissingKnowledge(text string) string {
 // The reply instructions ask for exactly that; this is the backstop.
 func safeHandoffMessage(text string) bool {
 	text = strings.TrimSpace(text)
-	if n := len([]rune(text)); n < 15 || n > maxHandoffMessage {
+	if n := utf8.RuneCountInString(text); n < minHandoffMessage || n > maxHandoffMessage {
 		return false
 	}
+	return safeUnsourced(text)
+}
+
+// safeUnsourced is the checkable part of "this text needs no source": no
+// masked value, accepted by the output guard, no link and no claimed action.
+func safeUnsourced(text string) bool {
 	if strings.Contains(text, piiPlaceholder) || ai.Guard(text) != nil || handoffLink.MatchString(text) {
 		return false
 	}
