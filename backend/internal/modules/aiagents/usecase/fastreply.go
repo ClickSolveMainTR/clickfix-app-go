@@ -222,6 +222,42 @@ func dropActionClaims(text string) string {
 	return strings.TrimSpace(out.String())
 }
 
+var (
+	anySentenceEnd = regexp.MustCompile(`[.!?…]+\s+|\n+`)
+	// missingKnowledge matches a sentence that ends in "there is no
+	// information" or "I cannot say", or opens with it in English.
+	missingKnowledge = regexp.MustCompile(`(^|[^\p{L}])(bilgi(m|miz)?\s+(yok|bulunmuyor|yer\s+almıyor)` +
+		`|(veremiyor|söyleyemiyor|bilemiyor|paylaşamıyor|yazamıyor|doğrulayamıyor|yanıtlayamıyor|cevaplayamıyor)(um|uz))[.!…\s]*$` +
+		`|^(i|we)\s+(don't|do\s+not)\s+have\s+(any\s+|the\s+|this\s+|that\s+|enough\s+)?information[^,]*$` +
+		`|^(i|we)\s+(can't|cannot)\s+(say|tell|confirm)[^,]*$`)
+	// statesMore matches what can carry a fact next to it: a number, a
+	// contrast or reason, or a clause with its own verb ("it ships
+	// tomorrow, but I cannot say when"). It errs on the side of dropping.
+	statesMore = regexp.MustCompile(`[0-9%;:–—]|(^|[^\p{L}])(ama|ancak|fakat|çünkü|but|because|and|so)($|[^\p{L}])` +
+		`|\p{L}(d[ıiuü]r|t[ıiuü]r|yor|yoruz|yorum|[ae]ca[kğ]|[ae]ce[kğ]|[aeıiuü]r|m[ae]z|d[ıiuü]|t[ıiuü]|m[ıiuü]ş)(,|\s+ve\s)|(^|[^\p{L}])(var|yok)(,|\s+ve\s)`)
+)
+
+// onlyMissingKnowledge keeps the sentences of an unsourced answer that only
+// say the information is missing (CF-261). Everything else in it may be an
+// invented fact and goes.
+func onlyMissingKnowledge(text string) string {
+	var kept []string
+	last := 0
+	keep := func(sentence string) {
+		sentence = strings.TrimSpace(sentence)
+		lower := strings.ToLower(sentence)
+		if missingKnowledge.MatchString(lower) && !statesMore.MatchString(lower) {
+			kept = append(kept, sentence)
+		}
+	}
+	for _, m := range anySentenceEnd.FindAllStringIndex(text, -1) {
+		keep(text[last:m[1]])
+		last = m[1]
+	}
+	keep(text[last:])
+	return strings.Join(kept, " ")
+}
+
 // safeHandoffMessage decides whether the model's own handoff message may go
 // to the customer in place of the generic notice (CF-251). It holds no fact
 // the application can check against a source, so it must be short, carry no

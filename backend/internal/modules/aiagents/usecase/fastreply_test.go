@@ -172,7 +172,7 @@ func (p *textPoster) PostAuto(ctx context.Context, org, conv int64, kind, conten
 // sentence instead of the generic notice. A message that claims an action,
 // links somewhere or carries a masked value, and an answer the model did not
 // mark as a handoff, still get the generic notice; the bot never posts them
-// as an answer.
+// as an answer. Of the latter only "I do not know" sentences go out (CF-261).
 func TestHandoffSendsTheModelsOwnMessage(t *testing.T) {
 	const personal = "Yaşadığınız sorun için üzgünüm. Siparişinizin size ulaşmadığını anladım. Sipariş numaranızı paylaşır mısınız?"
 	generic := autoreply.Defaults().Handoff.Text.Get("tr")
@@ -189,8 +189,10 @@ func TestHandoffSendsTheModelsOwnMessage(t *testing.T) {
 		"message links somewhere":             {reply: model.Reply{Text: "Lütfen https://example.com/iade adresinden formu doldurun, ekibimiz dönecek.", Handoff: true, Confidence: 0.2}, want: generic},
 		"message carries a masked value":      {reply: model.Reply{Text: "Size [PII_PHONE_abc_0] numarasından ulaşmaya çalışacağız, lütfen bekleyin.", Handoff: true, Confidence: 0.2}, want: generic},
 		"unsourced answer, not a handoff":     {reply: model.Reply{Text: "Kargonuz yarın gelir, merak etmeyin lütfen.", Confidence: 0.95}, want: generic},
-		"organization turned the notice off":  {reply: model.Reply{Text: personal, Handoff: true, Confidence: 0.2}, disabled: true},
-		"draft mode never speaks":             {reply: model.Reply{Text: personal, Handoff: true, Confidence: 0.2}, mode: "draft"},
+		"unsourced, only says it does not know": {reply: model.Reply{Text: "Elimdeki bilgilerde KDV oranı konusunda bir bilgi yok. Oran genelde yüksektir. Ekibin ne zaman döneceğini söyleyemiyorum.", Confidence: 0.8},
+			want: "Elimdeki bilgilerde KDV oranı konusunda bir bilgi yok. Ekibin ne zaman döneceğini söyleyemiyorum.\n\n" + autoreply.HandoffSentence("tr", true)},
+		"organization turned the notice off": {reply: model.Reply{Text: personal, Handoff: true, Confidence: 0.2}, disabled: true},
+		"draft mode never speaks":            {reply: model.Reply{Text: personal, Handoff: true, Confidence: 0.2}, mode: "draft"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -720,6 +722,28 @@ func TestHandoffKeywordAfterTheNoticeIsAnswered(t *testing.T) {
 
 // CF-258: one sentence that claims an action no longer drops the whole
 // handoff message, and nothing that may depend on the claim is left behind.
+func TestOnlyMissingKnowledge(t *testing.T) {
+	for text, want := range map[string]string{
+		// The reply of 3 December that never reached the customer.
+		"Elimdeki bilgilerde KDV oranı, programda ürün bazında oranın nereden değiştirileceği ve geçmiş faturaların düzeltilmesi konusunda bir bilgi yok. Bu nedenle bunları şu an net olarak yazamıyorum. Ekibin ne zaman döneceğine dair de kesin bir zaman veremiyorum. Anlaşılan o ki bu konuda ekibimizin size yardımcı olması gerekiyor.": "Elimdeki bilgilerde KDV oranı, programda ürün bazında oranın nereden değiştirileceği ve geçmiş faturaların düzeltilmesi konusunda bir bilgi yok. Bu nedenle bunları şu an net olarak yazamıyorum. Ekibin ne zaman döneceğine dair de kesin bir zaman veremiyorum.",
+		"I don't have information about the VAT rate. It is usually low.": "I don't have information about the VAT rate.",
+		"Kargonuz yarın gelir, merak etmeyin lütfen.":                     "",
+		"Kargonuz yarın gelir, saatini söyleyemiyorum.":                   "",
+		"Stok var. Kesin saatini söyleyemiyorum.":                         "Kesin saatini söyleyemiyorum.",
+		"Stokta var ve teslim saatini söyleyemiyorum.":                    "",
+		"İade ücretsizdir, süresini söyleyemiyorum.":                      "",
+		"Oranı söyleyemiyorum ama genelde düşük olur.":                    "",
+		"Oran %20 ancak kesin bilgi veremiyorum.":                         "",
+		"Bu konuda bilgi yok diye düşünmeyin, iade alabilirsiniz.":        "",
+		"I cannot say when, it ships tomorrow.":                           "",
+		"":                                                                "",
+	} {
+		if got := onlyMissingKnowledge(text); got != want {
+			t.Errorf("onlyMissingKnowledge(%q)=%q want %q", text, got, want)
+		}
+	}
+}
+
 func TestDropActionClaims(t *testing.T) {
 	for text, want := range map[string]string{
 		// Writing down what the customer said is no action.
