@@ -75,7 +75,7 @@ func handoffReason(answer model.Reply, grounded bool) string {
 func runFailureReason(err error) string {
 	switch {
 	case errors.Is(err, coremodel.ErrCredits), errors.Is(err, coremodel.ErrBudget), errors.Is(err, coremodel.ErrDaily):
-		return model.ReasonCredits
+		return model.ReasonUsageLimit
 	case errors.Is(err, coremodel.ErrDisabled):
 		return model.ReasonPolicyOff
 	case errors.Is(err, ai.ErrInjection):
