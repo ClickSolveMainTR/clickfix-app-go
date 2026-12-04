@@ -76,7 +76,7 @@ const OUTCOME_VARIANT = {
   handoff: "outline",
   running: "outline",
   uninvolved: "outline",
-  failed: "destructive",
+  failed: "danger",
 } as const;
 
 /**

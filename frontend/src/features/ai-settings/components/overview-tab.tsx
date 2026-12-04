@@ -30,7 +30,6 @@ import type { AISettingsTabProps } from "./tab-registry";
 /** Credits at or below this (without a wallet alert threshold) count as low. */
 const LOW_CREDITS = 50;
 
-const AI = routes.cms.settings.ai;
 const HOURS = `${routes.cms.settings.sla}?tab=hours`;
 
 /**
