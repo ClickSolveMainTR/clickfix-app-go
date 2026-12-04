@@ -5,6 +5,7 @@ import { tenantRequest } from "@/lib/api/tenant-request";
 type Schemas = components["schemas"];
 
 export type AIAgentConfig = Schemas["AIAgentConfig"];
+export type AIAgentActivity = Schemas["AIAgentActivity"];
 export type AIAgentMode = AIAgentConfig["mode"];
 export type AIProcedureRecord = Schemas["AIProcedureRecord"];
 export type AIProcedureInput = Schemas["AIProcedureInput"];
@@ -52,6 +53,10 @@ export const aiSettingsService = {
       body,
       silent: true,
     });
+  },
+
+  activity(slug: string) {
+    return tenantRequest<AIAgentActivity>(slug, "GET", `${AI}/agent/activity`);
   },
 
   procedures(slug: string, limit = 100, offset = 0) {

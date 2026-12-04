@@ -64,3 +64,29 @@ WHERE organization_id = sqlc.arg(organization_id)
   AND NOT (CASE WHEN jsonb_typeof(config->'channels') = 'array' THEN config->'channels' ELSE '[]'::jsonb END) ? sqlc.arg(channel_type)::text
   AND jsonb_array_length(CASE WHEN jsonb_typeof(config->'channels') = 'array' THEN config->'channels' ELSE '[]'::jsonb END) < 20
 RETURNING revision;
+
+-- name: AIAgentRecentReplies :many
+-- The newest reply jobs with their conversation (CF-263). summary is the
+-- model's or the masked text, never the raw message.
+SELECT j.uuid, j.status, j.reason, j.created_at, j.updated_at, j.run_uuid,
+  COALESCE(j.result->>'summary', '')::text AS summary,
+  c.uuid AS conversation_uuid, c.number AS conversation_number, c.channel_type,
+  GREATEST(EXTRACT(EPOCH FROM j.updated_at - m.created_at), 0)::float8 AS seconds
+FROM ai_agent_jobs j
+JOIN conversations c ON c.organization_id = j.organization_id AND c.id = j.conversation_id AND c.deleted_at IS NULL
+JOIN messages m ON m.organization_id = j.organization_id AND m.id = j.message_id
+WHERE j.organization_id = $1 AND j.task = 'reply' AND j.status <> 'skipped'
+ORDER BY j.id DESC LIMIT $2;
+
+-- name: AIAgentReplyCounts :many
+SELECT status, reason, count(*) AS total FROM ai_agent_jobs
+WHERE organization_id = sqlc.arg(organization_id) AND task = 'reply' AND status <> 'skipped'
+  AND created_at >= sqlc.arg(since)::timestamptz
+GROUP BY status, reason;
+
+-- name: AIAgentReplySeconds :one
+-- Median wait of the customers the agent answered: message to queued answer.
+SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY GREATEST(EXTRACT(EPOCH FROM j.updated_at - m.created_at), 0)), 0)::float8 AS median
+FROM ai_agent_jobs j JOIN messages m ON m.organization_id = j.organization_id AND m.id = j.message_id
+WHERE j.organization_id = sqlc.arg(organization_id) AND j.task = 'reply' AND j.status = 'completed'
+  AND j.created_at >= sqlc.arg(since)::timestamptz;

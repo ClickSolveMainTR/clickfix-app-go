@@ -30,6 +30,12 @@ type Querier interface {
 	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
 	// Clarifying questions the agent sent in a conversation (CF-262).
 	AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error)
+	// The newest reply jobs with their conversation (CF-263). summary is the
+	// model's or the masked text, never the raw message.
+	AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRepliesParams) ([]AIAgentRecentRepliesRow, error)
+	AIAgentReplyCounts(ctx context.Context, arg AIAgentReplyCountsParams) ([]AIAgentReplyCountsRow, error)
+	// Median wait of the customers the agent answered: message to queued answer.
+	AIAgentReplySeconds(ctx context.Context, arg AIAgentReplySecondsParams) (float64, error)
 	// A question or a courtesy alone resolves nothing (CF-262).
 	AIAgentResolution(ctx context.Context, arg AIAgentResolutionParams) (AiResolution, error)
 	AIAgentSaveConfig(ctx context.Context, arg AIAgentSaveConfigParams) (AiAgentConfig, error)

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { EntitySectionCard } from "@/components/entity";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,14 +30,12 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { routes } from "@/config/routes";
-import { channelsService } from "@/features/channels/services/channels.service";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
-import { agentKey } from "../hooks/use-agent-channels";
+import { activityKey, agentKey } from "../hooks/use-agent-channels";
 import { aiErrorMessage, isConflict } from "../lib/errors";
 import {
   aiSettingsService,
@@ -57,11 +56,12 @@ const MODES: { value: AIAgentMode; icon: typeof Bot }[] = [
 export { agentKey };
 
 /**
- * "Ajan" tab (CF-64): mode, triage, persona, channel/category scope,
- * working-hours restriction (the SLA schedule, CF-198), confidence
- * threshold and handoff keywords. The config endpoint has no
- * server-side revision check, so the form re-reads the revision right before
- * saving and asks before overwriting someone else's change.
+ * "Cevaplama" tab (CF-64, CF-263): who answers the customer (mode), how the
+ * agent talks, when a person takes over; confidence, categories and triage
+ * are fine tuning. Channels are switched on the "Durum" tab. The config
+ * endpoint has no server-side revision check, so the form re-reads the
+ * revision right before saving and asks before overwriting someone else's
+ * change.
  */
 export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
   const { t } = useLocale();
@@ -70,15 +70,6 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
     queryKey: agentKey(slug),
     queryFn: () => aiSettingsService.agent(slug),
   });
-  const channelTypes = useQuery({
-    queryKey: ["tenant", slug, "channels", "types"],
-    queryFn: () => channelsService.types(slug).then((r) => r.items),
-  });
-  const channels = useQuery({
-    queryKey: ["tenant", slug, "channels", "list"],
-    queryFn: () => channelsService.list(slug).then((r) => r.items),
-  });
-
   const [form, setForm] = useState<AIAgentConfig | null>(null);
   const [baseRevision, setBaseRevision] = useState(0);
   const [stale, setStale] = useState<number | null>(null);
@@ -114,20 +105,6 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
   ) => setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
   const readOnly = !canWrite;
 
-  const connectedTypes = new Set((channels.data ?? []).map((c) => c.type));
-  const typeOptions = Array.from(
-    new Set([
-      ...(channelTypes.data ?? []).map((c) => c.type),
-      ...form.channels,
-    ]),
-  ).filter((type) => type !== "test" || connectedTypes.has(type));
-
-  const channelLabel = (type: string) => {
-    const key = `channels.types.${type}`;
-    const label = t(key);
-    return label === key ? type : label;
-  };
-
   const reload = async () => {
     const fresh = await qc.fetchQuery({
       queryKey: agentKey(slug),
@@ -154,6 +131,7 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
       setForm(saved.config);
       setBaseRevision(saved.revision);
       setStale(null);
+      void qc.invalidateQueries({ queryKey: activityKey(slug) });
       appToast.success(t("ai_settings.agent.saved"));
     } catch (error) {
       if (isConflict(error)) setStale(baseRevision + 1);
@@ -240,33 +218,32 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
                 );
               })}
             </RadioGroup>
+            {activeWithoutChannels && (
+              <Alert className="mt-4">
+                <AlertTriangle className="size-4" />
+                <AlertDescription>
+                  <p>
+                    {t("ai_settings.agent.channels_empty_warning")}{" "}
+                    <Link
+                      href={`${routes.cms.settings.ai}?tab=overview`}
+                      className="text-foreground underline underline-offset-4"
+                    >
+                      {t("ai_settings.agent.channels_link")}
+                    </Link>
+                  </p>
+                </AlertDescription>
+              </Alert>
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {t("ai_settings.agent.behaviour_title")}
+              {t("ai_settings.agent.voice_title")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <Label htmlFor="ai-triage">
-                  {t("ai_settings.agent.triage")}
-                </Label>
-                <p className="text-muted-foreground text-xs">
-                  {t("ai_settings.agent.triage_hint")}
-                </p>
-              </div>
-              <Switch
-                id="ai-triage"
-                checked={form.triage_enabled}
-                disabled={readOnly}
-                onCheckedChange={(checked) => set("triage_enabled", checked)}
-              />
-            </div>
-
             <SettingRow
               label={t("ai_settings.agent.persona")}
               hint={t("ai_settings.agent.persona_hint")}
@@ -284,112 +261,6 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
               <p className="text-muted-foreground text-end text-xs tabular-nums">
                 {form.persona.length}/3000
               </p>
-            </SettingRow>
-
-            <SettingRow
-              label={t("ai_settings.agent.confidence")}
-              hint={t("ai_settings.agent.confidence_hint")}
-            >
-              <div className="flex items-center gap-4">
-                <Slider
-                  min={0.5}
-                  max={1}
-                  step={0.01}
-                  value={[form.confidence_threshold]}
-                  disabled={readOnly}
-                  aria-label={t("ai_settings.agent.confidence")}
-                  onValueChange={([value]) =>
-                    set("confidence_threshold", Math.round(value * 100) / 100)
-                  }
-                  className="flex-1"
-                />
-                <span className="w-12 text-end text-sm font-medium tabular-nums">
-                  %{Math.round(form.confidence_threshold * 100)}
-                </span>
-              </div>
-            </SettingRow>
-
-            <SettingRow
-              label={t("ai_settings.agent.handoff")}
-              hint={t("ai_settings.agent.handoff_hint")}
-              htmlFor="ai-handoff"
-            >
-              <TagInput
-                id="ai-handoff"
-                value={form.handoff_keywords}
-                onChange={(next) => set("handoff_keywords", next)}
-                placeholder={t("ai_settings.agent.handoff_placeholder")}
-                max={30}
-                disabled={readOnly}
-              />
-            </SettingRow>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {t("ai_settings.agent.scope_title")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <SettingRow
-              label={t("ai_settings.agent.channels")}
-              hint={t("ai_settings.agent.channels_hint")}
-            >
-              {activeWithoutChannels && (
-                <Alert>
-                  <AlertTriangle className="size-4" />
-                  <AlertDescription>
-                    {t("ai_settings.agent.channels_empty_warning")}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {channelTypes.isError ? (
-                <p className="text-destructive text-sm">
-                  {t("ai_settings.agent.channels_error")}
-                </p>
-              ) : (
-                <ToggleGroup
-                  type="multiple"
-                  variant="outline"
-                  spacing={2}
-                  className="flex flex-wrap justify-start"
-                  value={form.channels}
-                  disabled={readOnly}
-                  aria-label={t("ai_settings.agent.channels")}
-                  onValueChange={(next) => set("channels", next)}
-                >
-                  {typeOptions.map((type) => (
-                    <ToggleGroupItem key={type} value={type} className="gap-2">
-                      {channelLabel(type)}
-                      {connectedTypes.has(type) && (
-                        <>
-                          <span className="signal-dot" aria-hidden />
-                          <span className="sr-only">
-                            {t("ai_settings.agent.channel_connected")}
-                          </span>
-                        </>
-                      )}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              )}
-            </SettingRow>
-
-            <SettingRow
-              label={t("ai_settings.agent.categories")}
-              hint={t("ai_settings.agent.categories_hint")}
-              htmlFor="ai-categories"
-            >
-              <TagInput
-                id="ai-categories"
-                value={form.categories}
-                onChange={(next) => set("categories", next)}
-                placeholder={t("ai_settings.agent.categories_placeholder")}
-                max={50}
-                disabled={readOnly}
-              />
             </SettingRow>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -419,7 +290,30 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
                 </Select>
               </SettingRow>
             </div>
+          </CardContent>
+        </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {t("ai_settings.agent.handoff_title")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <SettingRow
+              label={t("ai_settings.agent.handoff")}
+              hint={t("ai_settings.agent.handoff_hint")}
+              htmlFor="ai-handoff"
+            >
+              <TagInput
+                id="ai-handoff"
+                value={form.handoff_keywords}
+                onChange={(next) => set("handoff_keywords", next)}
+                placeholder={t("ai_settings.agent.handoff_placeholder")}
+                max={30}
+                disabled={readOnly}
+              />
+            </SettingRow>
             <SettingRow
               label={t("ai_settings.agent.hours")}
               hint={t("ai_settings.agent.hours_hint")}
@@ -449,6 +343,69 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
             </SettingRow>
           </CardContent>
         </Card>
+
+        <EntitySectionCard
+          title={t("ai_settings.agent.fine_title")}
+          collapsible
+          defaultOpen={false}
+        >
+          <div className="space-y-6">
+            <SettingRow
+              label={t("ai_settings.agent.confidence")}
+              hint={t("ai_settings.agent.confidence_hint")}
+            >
+              <div className="flex items-center gap-4">
+                <Slider
+                  min={0.5}
+                  max={1}
+                  step={0.01}
+                  value={[form.confidence_threshold]}
+                  disabled={readOnly}
+                  aria-label={t("ai_settings.agent.confidence")}
+                  onValueChange={([value]) =>
+                    set("confidence_threshold", Math.round(value * 100) / 100)
+                  }
+                  className="flex-1"
+                />
+                <span className="w-12 text-end text-sm font-medium tabular-nums">
+                  %{Math.round(form.confidence_threshold * 100)}
+                </span>
+              </div>
+            </SettingRow>
+
+            <SettingRow
+              label={t("ai_settings.agent.categories")}
+              hint={t("ai_settings.agent.categories_hint")}
+              htmlFor="ai-categories"
+            >
+              <TagInput
+                id="ai-categories"
+                value={form.categories}
+                onChange={(next) => set("categories", next)}
+                placeholder={t("ai_settings.agent.categories_placeholder")}
+                max={50}
+                disabled={readOnly}
+              />
+            </SettingRow>
+
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="ai-triage">
+                  {t("ai_settings.agent.triage")}
+                </Label>
+                <p className="text-muted-foreground text-xs">
+                  {t("ai_settings.agent.triage_hint")}
+                </p>
+              </div>
+              <Switch
+                id="ai-triage"
+                checked={form.triage_enabled}
+                disabled={readOnly}
+                onCheckedChange={(checked) => set("triage_enabled", checked)}
+              />
+            </div>
+          </div>
+        </EntitySectionCard>
 
         {canWrite && (
           <div className="bg-background/95 sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 border-t px-1 py-3 backdrop-blur">

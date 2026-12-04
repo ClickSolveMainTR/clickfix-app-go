@@ -49,7 +49,7 @@ import {
   useMessages,
   useSendMessage,
 } from "../hooks/use-inbox";
-import { pickAgentDraft } from "../lib/agent-draft";
+import { pickAgentDraft, pickAgentNote } from "../lib/agent-draft";
 import { closingState } from "../lib/closing-text";
 import { aiCodeKey } from "../lib/copilot";
 import { useDrafts } from "../lib/drafts";
@@ -136,7 +136,10 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const copilotOn = canCopilot && !aiBlocked;
   const [menuOpen, setMenuOpen] = useState(false);
   const [asking, setAsking] = useState(false);
-  const agentDraft = useAgentDraft(conversation, canCopilot && canReply);
+  const { draft: agentDraft, note: agentNote } = useAgentDraft(
+    conversation,
+    canCopilot && canReply,
+  );
 
   // Persist drafts shortly after typing stops.
   useEffect(() => {
@@ -468,6 +471,21 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             if (!a && !copilot.current) copilot.setOpen(false);
           }}
         />
+      )}
+      {agentNote && (
+        <p className="text-muted-foreground mb-2 flex items-start gap-2 px-1 text-xs">
+          <Sparkles className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            {t("inbox.copilot.agent_note", {
+              reason: t(`ai_settings.reason.${agentNote.reasonCode}`),
+            })}{" "}
+            {t(
+              agentNote.notified
+                ? "inbox.copilot.agent_note_notified"
+                : "inbox.copilot.agent_note_silent",
+            )}
+          </span>
+        </p>
       )}
       {canCopilot && agentDraft && !copilot.open && !asking && (
         <button
@@ -818,7 +836,8 @@ function ModeTab({
  * Pending reply the autonomous agent drafted for review (CF-64 "draft"
  * mode), or the model's unsourced text of a handoff (CF-246). Refetched when
  * a message arrives and live on the inbox "ai.job_finished" event; hidden
- * once a teammate has answered after it was written. Shown only with the
+ * once a teammate has answered after it was written. The note says why the AI
+ * left the message to the team (CF-263). Shown only with the
  * copilot permission and the right to reply (the caller's `enabled`).
  */
 function useAgentDraft(conversation: ConversationDetail, enabled: boolean) {
@@ -835,7 +854,9 @@ function useAgentDraft(conversation: ConversationDetail, enabled: boolean) {
   });
   // Same query as the thread: no extra request.
   const messages = useMessages(enabled ? conversation.uuid : null);
-  return enabled
-    ? pickAgentDraft(jobs.data, conversation, messages.items)
-    : null;
+  if (!enabled) return { draft: null, note: null };
+  return {
+    draft: pickAgentDraft(jobs.data, conversation, messages.items),
+    note: pickAgentNote(jobs.data, conversation, messages.items),
+  };
 }

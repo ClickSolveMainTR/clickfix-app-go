@@ -13,34 +13,38 @@ ClickFix'te yapay zekâ üç şekilde çalışır:
 
 Yapay zekâ kullanımı planınızdaki yapay zekâ kredilerinden düşer. Kredi biterse ajan konuşmaları temsilcilere devreder.
 
-Ajan ayarlarını **Organizasyon → Yapay zekâ** sayfasında yaparsınız. Sayfada dört sekme vardır: **Ajan**, **Prosedürler**, **Araçlar** ve **Çalışma kaydı**.
+Ajan ayarlarını **Organizasyon → Yapay zekâ** sayfasında yaparsınız:
 
-## Çalışma modu [#mode]
+- **Durum**: AI'ın şu an müşterilere ne yaptığını tek cümleyle söyler. Son 24 saatin sonuçlarını, cevaplanmayan mesajların nedenini ve düzelteceğiniz yeri, son mesajları ve AI'ın hangi kanallarda açık olduğunu gösterir.
+- **Cevaplama**: müşteriye kimin cevap vereceği, AI'ın nasıl konuşacağı ve ne zaman ekibe devredeceği.
+- **Gelişmiş**: prosedürler, araçlar, açma, gizlilik ve sınırlar, çalışma kaydı, bilgi paneli ve ölçüm.
 
-| Mod           | Ne yapar                                                                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kapalı        | Ajan yanıt üretmez. Sınıflandırma açıksa yalnızca konu, öncelik ve özet çıkarılır.                                                                                     |
-| Sadece özet   | Her yeni mesajda konuşma sınıflandırılır ve temsilciler için özet çıkarılır; müşteriye hiçbir şey gönderilmez.                                                         |
-| Taslak + onay | Ajan bilgi bankasına dayanarak yanıt taslağı hazırlar; temsilci onaylayıp gönderir.                                                                                    |
-| Tam otonom    | Güven eşiği aşıldığında ve kaynak gösterebildiğinde yanıtı kendisi gönderir; aksi hâlde özetle temsilciye devreder. Konuşmaya bir temsilci yazdıysa ajan yanıt vermez. |
+## Müşteriye kim cevap versin? [#mode]
 
-Mod değişikliği hemen uygulanır. Yeni başlıyorsanız **Taslak + onay** ile başlayıp yanıt kalitesini gördükten sonra otonom moda geçmenizi öneririz.
+| Seçenek                          | Ne yapar                                                                                                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Yalnız ekip                      | AI cevap yazmaz.                                                                                                                                                             |
+| Yalnız ekip, AI özetlesin        | AI konuşmayı ekibiniz için özetler ve sınıflandırır; müşteriye hiçbir şey gitmez.                                                                                            |
+| AI taslak yazsın, ekip göndersin | AI cevabı hazırlar ve gelen kutusunda bekletir. Bir temsilci göndermeden müşteriye hiçbir şey gitmez.                                                                        |
+| AI cevap versin                  | Bilgi bankanızda cevap varsa AI hemen gönderir, gerekirse müşteriye soru sorar. Yalnız bir kısmını biliyorsa onu yazar, kalanını ekibe bırakır. Bir temsilci yazdıysa susar. |
+
+Değişiklik kaydedince geçerli olur. Yeni başlıyorsanız taslakla başlayıp cevapları gördükten sonra **AI cevap versin** seçeneğine geçmenizi öneririz.
 
 ## Davranış [#behavior]
 
-- **Otomatik sınıflandırma (triage)**: Gelen mesajların dilini, niyetini, kategorisini, duygusunu ve aciliyetini çıkarır.
-- **Persona ve yanıt tonu**: Markanızın sesi ve üslup tercihleri. Bu metin güvenlik kurallarını aşamaz.
-- **Güven eşiği**: Otonom modda yanıt yalnızca modelin güveni bu değerin üzerindeyse gönderilir; altında kalırsa taslak olarak bekler ve konuşma temsilciye devredilir.
-- **Devir anahtar kelimeleri**: Müşteri mesajında bu kelimelerden biri geçerse (ör. "temsilci") ajan konuşmayı hemen temsilciye devreder.
-- **Konuşma ekranındaki taslak bandı**: Ajan bir taslak hazırladığında yazma alanının üstünde "AI ajanı bir yanıt taslağı hazırladı" bandı belirir; sayfayı yenilemeniz gerekmez, iş bitince bant kendiliğinden gelir. Ajan emin olamayıp konuşmayı devrettiğinde modelin metni varsa bant **"Kaynaksız öneri, kontrol edin"** etiketiyle görünür. İki durumda da metin siz düzenleyip göndermeden müşteriye gitmez. Bant yalnızca konuşmaya yanıt yazma yetkisi olan temsilcilere (Copilot'u kullanabilenlere) görünür ve bir temsilci taslaktan sonra yanıt yazınca kaybolur.
+- **Üslup ve kurallar**: Markanızın nasıl konuştuğu. Ürün bilgisi buraya değil, bilgi bankasına yazılır.
+- **Devir kelimeleri**: Müşteri bu kelimelerden birini yazarsa (ör. "temsilci") konuşma hemen ekibe geçer.
+- **Ne kadar emin olmalı?**: Yüksek değer daha çok devir, düşük değer daha çok cevap demektir. Kaynağı olmayan bilgi hiç gönderilmez.
+- **Konuşmaları otomatik sınıflandır**: Dil, konu, duygu ve aciliyeti ekibiniz için çıkarır.
+- **Gelen kutusundaki AI satırı**: AI bir mesajı ekibe bıraktığında yazma alanının üstünde nedeni ve müşteriye bilgi verilip verilmediği yazar. Taslak varsa aynı yerde **İncele** düğmesiyle açılır; kaynağı doğrulanmamış metin **"Kaynaksız öneri, kontrol edin"** etiketini taşır. Siz göndermeden müşteriye gitmez ve bir temsilci yanıt yazınca kaybolur.
 
 ## Kapsam ve çalışma saatleri [#scope-and-working-hours]
 
-- **Kanallar**: Ajan yalnızca seçili kanal türlerinde çalışır. Hiç kanal seçilmezse devreye girmez.
-- **Kategoriler**: Doluysa ajan yalnızca sınıflandırmanın bu kategorilerden birini bulduğu konuşmalarda otonom yanıt verir.
-- **Yanıt dili**, **Saat dilimi**, **Günler** ve **Çalışma saatleri**.
+- **Kanallar**: **Durum** sekmesinden açılıp kapatılır. Hiçbir kanalda açık değilse AI cevap vermez.
+- **Yalnız bu konularda cevap ver**: Doluysa diğer konular ekibe gider.
+- **Çalışma saatleri**: İsterseniz AI yalnız çalışma saatlerinde cevap verir; saatler SLA takviminden gelir.
 
-Ayrıca her kanalın **Ayarlar** menüsündeki **AI ajanı** seçeneğiyle ajanı kanal bazında açıp kapatabilirsiniz.
+Her kanalın **Ayarlar** menüsündeki **AI ajanı** seçeneği de aynı anahtarı değiştirir.
 
 ## Bilgi kaynağı [#knowledge-source]
 

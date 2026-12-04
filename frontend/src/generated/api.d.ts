@@ -13980,6 +13980,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/ai/agent/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI agent state, last 24 hours and newest replies */
+        get: operations["getAIAgentActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/ai/agent": {
         parameters: {
             query?: never;
@@ -21103,8 +21120,61 @@ export interface components {
                 [key: string]: unknown;
             };
             reason: string;
+            reason_code: components["schemas"]["AIAgentReasonCode"];
+            outcome: components["schemas"]["AIAgentOutcome"];
+            /** @description The customer got the handoff message. */
+            customer_notified: boolean;
             /** Format: date-time */
             created_at: string;
+        };
+        /**
+         * @description Why a reply job ended the way it did.
+         * @enum {string}
+         */
+        AIAgentReasonCode: "running" | "answered" | "courtesy" | "question" | "partial" | "needs_person" | "no_source" | "low_confidence" | "not_sure" | "masked_value" | "guard" | "category" | "invalid_answer" | "unavailable" | "credits" | "policy_off" | "department_off" | "channel_off" | "outside_hours" | "superseded" | "person_requested" | "person_owns" | "widget_off" | "settings_changed" | "not_delivered" | "draft_ready" | "interrupted" | "other";
+        /** @enum {string} */
+        AIAgentOutcome: "running" | "answered" | "asked" | "partial" | "handoff" | "draft" | "failed" | "uninvolved";
+        AIAgentActivityItem: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            conversation_uuid: string;
+            conversation_number: number;
+            channel_type: string;
+            /** @description Masked; never the raw message. */
+            summary: string;
+            outcome: components["schemas"]["AIAgentOutcome"];
+            reason_code: components["schemas"]["AIAgentReasonCode"];
+            customer_notified: boolean;
+            /** @description Customer message to outcome. */
+            seconds: number;
+            /** Format: uuid */
+            run_uuid: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AIAgentActivity: {
+            /**
+             * @description The first state that applies.
+             * @enum {string}
+             */
+            state: "policy_off" | "off" | "summary" | "no_channels" | "failing" | "draft" | "outside_hours" | "live";
+            /** Format: date-time */
+            failing_since: string | null;
+            /** @description Reason code of the newest failure; empty unless failing. */
+            failing_code: string;
+            /** Format: date-time */
+            since: string;
+            /** @description Messages since `since` by AIAgentOutcome. */
+            outcomes: {
+                [key: string]: number;
+            };
+            /** @description Messages since `since` by AIAgentReasonCode. */
+            reasons: {
+                [key: string]: number;
+            };
+            median_seconds: number;
+            items: components["schemas"]["AIAgentActivityItem"][];
         };
         AIToolView: {
             /** Format: uuid */
@@ -63719,6 +63789,37 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getAIAgentActivity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Organization slug or UUID; authenticated membership required. */
+                "X-Organization": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["AIAgentActivity"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getConversationAgentConfig: {

@@ -36,3 +36,22 @@ func TestViewsKeepJSONBObjects(t *testing.T) {
 		t.Fatalf("tool view lost schema object: %v (%s)", err, raw)
 	}
 }
+
+// The inbox reads the draft from job.result: as base64 it never saw one.
+func TestJobViewKeepsTheResultObject(t *testing.T) {
+	raw, err := json.Marshal(viewJob(db.AiAgentJob{Task: "reply", Status: "draft", Reason: "Agent review required", Result: []byte(`{"reply":"Merhaba"}`)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Result struct {
+			Reply string `json:"reply"`
+		} `json:"result"`
+		Status     string `json:"status"`
+		ReasonCode string `json:"reason_code"`
+		Outcome    string `json:"outcome"`
+	}
+	if err = json.Unmarshal(raw, &out); err != nil || out.Result.Reply != "Merhaba" || out.Status != "draft" || out.ReasonCode != "draft_ready" || out.Outcome != "draft" {
+		t.Fatalf("job view %s: %v", raw, err)
+	}
+}

@@ -148,7 +148,37 @@ func (h *Handler) Jobs(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	response.JSON(w, r, 200, map[string]any{"items": rows, "total": count, "limit": q.Limit, "offset": q.Offset})
+	items := make([]jobView, len(rows))
+	for i, row := range rows {
+		items[i] = viewJob(row)
+	}
+	response.JSON(w, r, 200, map[string]any{"items": items, "total": count, "limit": q.Limit, "offset": q.Offset})
+}
+
+// jobView is an AI job for the conversation's agents. Result must be a JSON
+// object: as []byte it left the API as base64 and no draft was ever shown
+// (CF-263).
+type jobView struct {
+	db.AiAgentJob
+	OrganizationID *struct{}       `json:"organization_id,omitempty"`
+	ConversationID *struct{}       `json:"conversation_id,omitempty"`
+	MessageID      *struct{}       `json:"message_id,omitempty"`
+	Result         json.RawMessage `json:"result"`
+	ReasonCode     string          `json:"reason_code"`
+	Outcome        string          `json:"outcome"`
+	Notified       bool            `json:"customer_notified"`
+}
+
+func viewJob(row db.AiAgentJob) jobView {
+	out := jobView{AiAgentJob: row, Result: rawJSON(row.Result)}
+	out.ReasonCode, out.Outcome, out.Notified = model.Outcome(row.Status, row.Reason)
+	return out
+}
+
+// ActivityReport answers "is the AI working, and what did it do?" (CF-263).
+func (h *Handler) ActivityReport(w http.ResponseWriter, r *http.Request) {
+	out, err := h.Service.Activity(r.Context(), orgctx.Must(r.Context()).ID)
+	writeResult(w, r, out, err)
 }
 func (h *Handler) Copilot(w http.ResponseWriter, r *http.Request) {
 	id, ok := conversationID(w, r)
