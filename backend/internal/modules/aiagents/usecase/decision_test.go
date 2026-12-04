@@ -41,6 +41,20 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+// CF-264: a weakly sourced reply keeps its facts from the customer, not the
+// sentence that says what the agent does not know.
+func TestWeaklySourcedHandoffSaysWhatIsMissing(t *testing.T) {
+	source := []uuid.UUID{uuid.New()}
+	for text, want := range map[string]string{
+		"Dosyayı metin biçimine çevirip yükleyin. Dönüş saatini şu an söyleyemiyorum.": "Dönüş saatini şu an söyleyemiyorum.",
+		"Dosyayı metin biçimine çevirip yükleyin.":                                     "",
+	} {
+		if got := handoffMessage(model.Reply{Text: text, Confidence: 0.4, Handoff: true, Citations: source}, verdictHandoff); got != want {
+			t.Errorf("handoffMessage(%q)=%q want %q", text, got, want)
+		}
+	}
+}
+
 // A text without a source may go out only when it states nothing.
 func TestChatOnly(t *testing.T) {
 	for text, want := range map[string]bool{
