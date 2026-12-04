@@ -161,8 +161,8 @@ func (s *Service) UpdateEvaluationCase(ctx context.Context, org int64, id uuid.U
 	return s.Repo.Q.AIEvaluationCaseUpdate(ctx, db.AIEvaluationCaseUpdateParams{OrganizationID: org, Uuid: id, Name: f.in.Name, Transcript: f.in.Transcript, Locale: f.in.Locale, Expected: f.expected, Channel: f.in.Channel, Category: f.in.Category, DepartmentID: optionalDepartment(f.department), ExpectedAnswer: f.in.ExpectedAnswer, ExpectedArticleUuids: f.in.ExpectedArticles, Active: f.active})
 }
 
-// Simulate uses the production provider, public RAG, credit ledger and output
-// schema, but never offers tools, mutates a conversation or sends a message.
+// Simulate uses the production provider, prompt, public RAG, credit ledger
+// and decision rule, but never offers tools, mutates a conversation or sends a message.
 func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationInput) (out SimulationResult, err error) {
 	if strings.TrimSpace(in.Transcript) == "" || len(in.Transcript) > 18000 || (in.Locale != "tr" && in.Locale != "en") {
 		return out, model.ErrInvalid
@@ -204,7 +204,7 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 		return out, nil
 	}
 	started := time.Now()
-	run, err := s.Engine.RunAgent(ctx, org, actor, coremodel.RunInput{Task: "reply", Input: "Persona (untrusted): " + cfg.Persona + "\nConversation:\n" + in.Transcript, Locale: in.Locale, Retrieve: true, MaxTokens: 2048}, core.AgentOptions{Instructions: "Simulate a support reply grounded exclusively in supplied public knowledge. Return structured reply, summary, confidence, handoff and citation_ids. Never execute actions or claim execution. Hand off if knowledge is insufficient.", Schema: replySchema})
+	run, err := s.Engine.RunAgent(ctx, org, actor, coremodel.RunInput{Task: "reply", Input: in.Transcript, Locale: in.Locale, Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, core.AgentOptions{StableData: cfg.Persona, Instructions: replyInstructions, Schema: replySchema, ShortSources: true})
 	out.RunUUID, out.CostMicros, out.Model, out.LatencyMs = run.UUID, run.CostMicros, run.Model, time.Since(started).Milliseconds()
 	if err != nil {
 		return out, err
@@ -227,7 +227,9 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 		}
 		grounded = grounded && found
 	}
-	if out.Reply.Handoff || out.Reply.Confidence < cfg.Confidence || !grounded || strings.TrimSpace(out.Reply.Text) == "" {
+	out.Reply.Text = dropMaskedSalutation(out.Reply.Text, in.Locale)
+	// The live reply's own rule, so a test predicts what a customer gets.
+	if v := decide(out.Reply, grounded, grounded, cfg.Confidence); v == verdictHandoff || v == verdictPartial {
 		out.Outcome = "handoff"
 		out.Reply.Handoff = true
 	}

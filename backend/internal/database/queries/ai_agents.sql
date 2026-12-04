@@ -32,13 +32,19 @@ SELECT * FROM ai_agent_configs WHERE organization_id=$1 FOR SHARE;
 SELECT EXISTS(SELECT 1 FROM messages WHERE organization_id=$1 AND conversation_id=$2 AND id>sqlc.arg(trigger_id)::bigint AND direction='in' AND deleted_at IS NULL)::boolean;
 
 -- name: AIAgentResolution :one
+-- A question or a courtesy alone resolves nothing (CF-262).
 INSERT INTO ai_resolutions(organization_id,conversation_id)
 SELECT c.organization_id,c.id FROM conversations c
 WHERE c.organization_id=$1 AND c.uuid=$2 AND c.status='resolved'
-AND EXISTS(SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id=c.organization_id AND j.conversation_id=c.id AND j.task='reply' AND j.status='completed')
+AND EXISTS(SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id=c.organization_id AND j.conversation_id=c.id AND j.task='reply' AND j.status='completed'
+  AND j.reason NOT IN ('Question sent to the customer','Courtesy reply sent'))
 AND EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id AND m.sender_type='bot' AND m.status IN ('sent','delivered','read') AND m.deleted_at IS NULL)
 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id AND m.sender_type='agent' AND m.direction='out' AND m.deleted_at IS NULL)
 ON CONFLICT DO NOTHING RETURNING *;
+-- name: AIAgentQuestionsAsked :one
+-- Clarifying questions the agent sent in a conversation (CF-262).
+SELECT count(*) FROM ai_agent_jobs WHERE organization_id=sqlc.arg(organization_id) AND conversation_id=sqlc.arg(conversation_id)
+AND task='reply' AND status='completed' AND reason='Question sent to the customer';
 -- name: AIAgentContactHistory :many
 SELECT uuid,subject,status,created_at,last_message_preview FROM conversations
 WHERE organization_id=$1 AND contact_id=$2 AND deleted_at IS NULL AND id<>sqlc.arg(current_conversation_id)

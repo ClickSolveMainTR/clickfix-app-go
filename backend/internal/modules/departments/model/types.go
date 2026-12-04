@@ -242,4 +242,7 @@ type Candidate struct {
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	RoutingHint string    `json:"routing_hint"`
+	// ShapesReply: the AI answers differently in this department (turned
+	// off, own instructions or own knowledge).
+	ShapesReply bool `json:"-"`
 }

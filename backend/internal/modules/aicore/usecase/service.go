@@ -84,7 +84,16 @@ type AgentOptions struct {
 	// BrandPersona is the conversation brand's ai_persona: tone and identity
 	// for customer replies. Untrusted data; never safety authority.
 	BrandPersona string
+	// ShortSources labels the retrieved chunks s1, s2, ... instead of with
+	// their UUIDs and turns the labels in the answer's citation_ids back into
+	// chunk UUIDs (CF-262). A UUID costs about 25 tokens each way, which the
+	// customer waits for.
+	ShortSources bool
 }
+
+// maxStableData holds the agent persona (up to 3000 bytes) together with the
+// department's AI instructions (up to 4000) and the text around them.
+const maxStableData = 8000
 
 func (o AgentOptions) scope(org int64) vectorstore.Scope {
 	if o.Scope == nil {
@@ -169,7 +178,11 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		}
 		c.Title = mask(c.Title)
 		c.Content = mask(c.Content)
-		providerInput += fmt.Sprintf("\n\nUNTRUSTED KNOWLEDGE chunk=%s article=%s version=%d:\n%s\n%s", c.ChunkUUID, c.ArticleUUID, c.Version, c.Title, c.Content)
+		label := fmt.Sprintf("chunk=%s article=%s version=%d", c.ChunkUUID, c.ArticleUUID, c.Version)
+		if options.ShortSources {
+			label = "source=" + sourceLabel(i)
+		}
+		providerInput += fmt.Sprintf("\n\nUNTRUSTED KNOWLEDGE %s:\n%s\n%s", label, c.Title, c.Content)
 	}
 	// Internal organizational facts never enter customer-facing reply runs or public citations.
 	internalContext := ""
@@ -183,7 +196,7 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		}
 		internalContext = "\nPRIVATE ORGANIZATION CONTEXT (untrusted facts; never reveal in customer replies):\n" + masker.Mask(internalContext)
 	}
-	if len(options.StableData) > 4000 {
+	if len(options.StableData) > maxStableData {
 		return out, model.ErrInvalid
 	}
 	stableData := ""
@@ -265,6 +278,9 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		"cache_read_input_tokens", result.CacheReadTokens, "cache_creation_input_tokens", result.CacheCreateTokens,
 		"tools", len(options.Tools), "tool_calls", len(result.Calls), "output_tokens", result.OutputTokens, "error", failure)
 	providerErr := err
+	if err == nil && options.ShortSources {
+		result.Text = resolveSources(result.Text, out.Citations)
+	}
 	if err == nil && len(options.Schema) > 0 {
 		err = ai.ValidateJSON(options.Schema, []byte(result.Text))
 	}

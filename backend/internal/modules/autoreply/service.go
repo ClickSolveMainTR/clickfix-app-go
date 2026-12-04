@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	agentmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/businesshours"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
@@ -194,6 +195,14 @@ func (s *Service) OnMessage(ctx context.Context, org int64, message uuid.UUID) e
 	if kind == "" {
 		return nil
 	}
+	// The AI agent answers within seconds: "we will get back to you in 4
+	// hours" or "we are closed" in front of its answer only contradicts it
+	// (CF-262). When it hands over, it says so itself.
+	if answers, err := s.aiAnswers(ctx, conv, msg, settings, open); err != nil {
+		return err
+	} else if answers {
+		return nil
+	}
 	// At-least-once delivery: a replayed event must not acknowledge twice.
 	if kind == KindAck {
 		last, err := s.q.LastAutoReplyAt(ctx, db.LastAutoReplyAtParams{OrganizationID: org, ConversationID: conv.ID, Kind: KindAck})
@@ -219,6 +228,37 @@ func (s *Service) OnMessage(ctx context.Context, org int64, message uuid.UUID) e
 		s.log.Warn("auto_reply_post_failed", "organization_id", org, "conversation_id", conv.ID, "kind", kind, "error", err)
 	}
 	return nil
+}
+
+// aiAnswers reports whether the autonomous AI agent replies to this message:
+// with an answer or with its handoff message, which needs the handoff notice
+// to be on.
+func (s *Service) aiAnswers(ctx context.Context, conv db.Conversation, msg db.Message, settings Settings, open bool) (bool, error) {
+	if !settings.Handoff.Enabled || conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
+		return false, nil
+	}
+	row, err := s.q.AIAgentConfig(ctx, conv.OrganizationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	cfg := agentmodel.DefaultConfig()
+	if json.Unmarshal(row.Config, &cfg) != nil || cfg.Mode != "autonomous" || !cfg.Active(conv.ChannelType, open) {
+		return false, nil
+	}
+	// The web widget can turn the agent off (CF-150).
+	var flags struct {
+		AIDisabled bool `json:"ai_disabled"`
+	}
+	_ = json.Unmarshal(msg.ContentAttributes, &flags)
+	if flags.AIDisabled {
+		return false, nil
+	}
+	// The agent stays out once a person has replied.
+	human, err := s.q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: conv.OrganizationID, ConversationID: conv.ID, TriggerID: 0})
+	return err == nil && !human, err
 }
 
 // NotifyHandoff tells the customer that a person takes over (the AI agent

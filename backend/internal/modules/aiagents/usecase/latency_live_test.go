@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -17,9 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 )
 
@@ -53,11 +49,8 @@ func TestLiveReplyLatency(t *testing.T) {
 	before := ai.NewAnthropic(key)
 	before.Client = &http.Client{Timeout: 90 * time.Second, Transport: dropThinking{http.DefaultTransport}}
 
-	chunkShipping, chunkReturn := uuid.New(), uuid.New()
-	knowledge := fmt.Sprintf("\n\nUNTRUSTED KNOWLEDGE chunk=%s article=%s version=1:\nKargo ve teslimat\nSiparişler 1 iş günü içinde kargoya verilir ve 2-4 iş günü içinde teslim edilir. Kargo takip numarası siparişiniz kargoya verildiğinde SMS ile gönderilir. 750 TL üzeri siparişlerde kargo ücretsizdir.",
-		chunkShipping, uuid.New()) +
-		fmt.Sprintf("\n\nUNTRUSTED KNOWLEDGE chunk=%s article=%s version=1:\nİade koşulları\nÜrünler teslimattan itibaren 14 gün içinde, kullanılmamış ve orijinal ambalajında iade edilebilir. İade talebi hesabınızdaki Siparişlerim sayfasından oluşturulur. Ücret iadesi, ürün depoya ulaştıktan sonra 5 iş günü içinde aynı ödeme yöntemine yapılır.",
-			chunkReturn, uuid.New())
+	knowledge := "\n\nUNTRUSTED KNOWLEDGE source=s1:\nKargo ve teslimat\nSiparişler 1 iş günü içinde kargoya verilir ve 2-4 iş günü içinde teslim edilir. Kargo takip numarası siparişiniz kargoya verildiğinde SMS ile gönderilir. 750 TL üzeri siparişlerde kargo ücretsizdir." +
+		"\n\nUNTRUSTED KNOWLEDGE source=s2:\nİade koşulları\nÜrünler teslimattan itibaren 14 gün içinde, kullanılmamış ve orijinal ambalajında iade edilebilir. İade talebi hesabınızdaki Siparişlerim sayfasından oluşturulur. Ücret iadesi, ürün depoya ulaştıktan sonra 5 iş günü içinde aynı ödeme yöntemine yapılır."
 	samples := []struct{ name, transcript string }{
 		{"answerable: delivery time", "contact: Merhaba, sipariş verirsem kaç günde elime ulaşır?\n"},
 		{"answerable: return window", "contact: Aldığım ürünü beğenmedim, iade edebilir miyim? Kaç gün sürem var?\n"},
@@ -149,7 +142,13 @@ func TestLiveReplyLatency(t *testing.T) {
 					continue
 				}
 				took = append(took, d)
-				var answer model.Reply
+				// The raw output cites source labels, not chunk UUIDs.
+				var answer struct {
+					Text       string   `json:"reply"`
+					Confidence float64  `json:"confidence"`
+					Handoff    bool     `json:"handoff"`
+					Citations  []string `json:"citation_ids"`
+				}
 				if json.Unmarshal([]byte(text), &answer) == nil && strings.Contains(v.name, "reply") {
 					if answer.Handoff {
 						handoffs++

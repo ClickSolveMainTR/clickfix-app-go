@@ -28,6 +28,9 @@ type Querier interface {
 	AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error)
 	AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams) ([]Message, error)
 	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
+	// Clarifying questions the agent sent in a conversation (CF-262).
+	AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error)
+	// A question or a courtesy alone resolves nothing (CF-262).
 	AIAgentResolution(ctx context.Context, arg AIAgentResolutionParams) (AiResolution, error)
 	AIAgentSaveConfig(ctx context.Context, arg AIAgentSaveConfigParams) (AiAgentConfig, error)
 	AIAgentStale(ctx context.Context, organizationID int64) error
@@ -1787,7 +1790,9 @@ type Querier interface {
 	// Members who may answer customers, with presence and skills.
 	ListRoutingAgents(ctx context.Context, organizationID int64) ([]ListRoutingAgentsRow, error)
 	ListRoutingConversationTagUUIDs(ctx context.Context, arg ListRoutingConversationTagUUIDsParams) ([]uuid.UUID, error)
-	// Candidates of the AI department prediction.
+	// Candidates of the AI department prediction. shapes_reply: the AI answers
+	// differently in this department (turned off, own instructions or own
+	// knowledge), so the prediction has to precede the reply (CF-262).
 	ListRoutingDepartments(ctx context.Context, organizationID int64) ([]ListRoutingDepartmentsRow, error)
 	ListRoutingEvents(ctx context.Context, arg ListRoutingEventsParams) ([]ListRoutingEventsRow, error)
 	ListRoutingRules(ctx context.Context, organizationID int64) ([]ListRoutingRulesRow, error)

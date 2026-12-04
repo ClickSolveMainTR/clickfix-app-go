@@ -1001,9 +1001,13 @@ func (q *Queries) ListDepartments(ctx context.Context, arg ListDepartmentsParams
 }
 
 const listRoutingDepartments = `-- name: ListRoutingDepartments :many
-SELECT id, uuid, name, description, routing_hint, brand_id FROM departments
-WHERE organization_id = $1
-ORDER BY sort_order, lower(name), id
+SELECT d.id, d.uuid, d.name, d.description, d.routing_hint, d.brand_id,
+       (NOT d.ai_enabled OR d.ai_instructions <> ''
+        OR EXISTS (SELECT 1 FROM knowledge_articles a WHERE a.organization_id = d.organization_id AND a.department_id = d.id)
+        OR EXISTS (SELECT 1 FROM department_knowledge_shares s WHERE s.organization_id = d.organization_id AND s.department_id = d.id))::boolean AS shapes_reply
+FROM departments d
+WHERE d.organization_id = $1
+ORDER BY d.sort_order, lower(d.name), d.id
 LIMIT 50
 `
 
@@ -1014,9 +1018,12 @@ type ListRoutingDepartmentsRow struct {
 	Description string      `json:"description"`
 	RoutingHint string      `json:"routing_hint"`
 	BrandID     pgtype.UUID `json:"brand_id"`
+	ShapesReply bool        `json:"shapes_reply"`
 }
 
-// Candidates of the AI department prediction.
+// Candidates of the AI department prediction. shapes_reply: the AI answers
+// differently in this department (turned off, own instructions or own
+// knowledge), so the prediction has to precede the reply (CF-262).
 func (q *Queries) ListRoutingDepartments(ctx context.Context, organizationID int64) ([]ListRoutingDepartmentsRow, error) {
 	rows, err := q.db.Query(ctx, listRoutingDepartments, organizationID)
 	if err != nil {
@@ -1033,6 +1040,7 @@ func (q *Queries) ListRoutingDepartments(ctx context.Context, organizationID int
 			&i.Description,
 			&i.RoutingHint,
 			&i.BrandID,
+			&i.ShapesReply,
 		); err != nil {
 			return nil, err
 		}

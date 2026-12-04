@@ -131,13 +131,13 @@ func runHandoffCase(t *testing.T, tc handoffCase) ([]int64, []db.AiAgentJob) {
 // is never sent. A draft-mode agent never speaks to the customer; a person
 // who already replied, or the organization's own setting, keeps it quiet.
 func TestHandoffNotifiesTheCustomer(t *testing.T) {
-	lowConfidence := "Low confidence or insufficient public sources"
+	lowConfidence := model.ReasonNoSource
 	for name, tc := range map[string]handoffCase{
 		"customer asked for a person":    {mode: "autonomous", text: "Bir temsilci ile görüşmek istiyorum", wantNotices: 1, wantReason: "Customer requested a human" + model.HandoffNoticeSent},
 		"answered before, unsure now":    {mode: "autonomous", text: "Kargom nerede?", spoke: true, wantNotices: 1, wantReason: lowConfidence + model.HandoffNoticeSent},
 		"never answered, no sources":     {mode: "autonomous", text: "Kargom nerede?", wantNotices: 1, wantReason: lowConfidence + model.HandoffNoticeSent},
 		"notice once per conversation":   {mode: "autonomous", text: "Kargom nerede?", followUps: 2, wantNotices: 1},
-		"AI unavailable":                 {mode: "autonomous", text: "Kargom nerede?", aiErr: errors.New("provider down"), wantNotices: 1, wantReason: "AI unavailable, guard rejected, or credits exhausted" + model.HandoffNoticeSent},
+		"AI unavailable":                 {mode: "autonomous", text: "Kargom nerede?", aiErr: errors.New("provider down"), wantNotices: 1, wantReason: model.ReasonUnavailable + model.HandoffNoticeSent},
 		"draft mode stays quiet":         {mode: "draft", text: "Kargom nerede?", wantNotices: 0, wantReason: lowConfidence},
 		"draft mode, asked for person":   {mode: "draft", text: "temsilci lütfen", spoke: true, wantNotices: 0},
 		"a person already replied":       {mode: "autonomous", text: "Kargom nerede?", human: true, wantNotices: 0, wantReason: "Human public reply exists in this conversation"},

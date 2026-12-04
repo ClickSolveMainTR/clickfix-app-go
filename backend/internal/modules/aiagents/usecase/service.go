@@ -49,6 +49,25 @@ type JobNotifier interface {
 	AIJobFinished(ctx context.Context, org, conversationID int64)
 }
 
+// Typist shows the customer a typing indicator while the answer is prepared
+// (CF-262). The JobNotifier may implement it.
+type Typist interface {
+	AITyping(ctx context.Context, org, conversationID int64)
+}
+
+// showTyping never delays the answer.
+func (s *Service) showTyping(ctx context.Context, org, conversationID int64) {
+	typist, ok := s.Live.(Typist)
+	if !ok {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		typist.AITyping(ctx, org, conversationID)
+	}()
+}
+
 // SystemProvider is the organization's connected system (CF-197): its
 // playbook intents go to triage, the matched playbook's concept data and
 // instructions go to the reply, and its AI-allowed actions are tools.
@@ -359,10 +378,22 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if err != nil {
 		return err
 	}
+	trace := newReplyTrace(msg)
+	triaging := cfg.TriageEnabled || cfg.Mode == "summary"
+	answering := cfg.Mode != "off" && cfg.Mode != "summary"
+	// CF-251: triage serves the agents; the customer waits for the reply.
+	// Triage stays in front only when the reply reads it (category
+	// allowlist, procedure or playbook by intent). Otherwise the customer is
+	// answered first and triage follows.
+	trace.triageFirst = triaging && (!answering || s.replyNeedsTriage(ctx, org, cfg))
 	// CF-215: a first message without the customer's pick gets the AI's
 	// department guess; knowledge and business context follow the
-	// conversation's department from here on.
-	conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+	// conversation's department from here on. It waits for the reply when no
+	// department would change it (CF-262).
+	routeLater := answering && !trace.triageFirst && !s.routesBeforeReply(ctx, org, conv)
+	if !routeLater {
+		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+	}
 	ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
 	if !cfg.TriageEnabled && cfg.Mode == "off" {
 		return nil
@@ -371,7 +402,6 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if err != nil {
 		return err
 	}
-	trace := newReplyTrace(msg)
 	// Retrieval depends on the conversation, not triage's category/intent.
 	// Cancel and join on all exits.
 	var knowledge <-chan core.RetrievalResult
@@ -397,13 +427,6 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 		found := s.lookupMemory(ctx, memoryQuery(org, memmodel.AudienceCustomer, cfg.Locale, conv, msg.Content))
 		memory = &found
 	}
-	triaging := cfg.TriageEnabled || cfg.Mode == "summary"
-	answering := cfg.Mode != "off" && cfg.Mode != "summary"
-	// CF-251: triage serves the agents; the customer waits for the reply.
-	// Triage stays in front only when the reply reads it (category
-	// allowlist, procedure or playbook by intent). Otherwise the customer is
-	// answered first and triage follows.
-	trace.triageFirst = triaging && (!answering || s.replyNeedsTriage(ctx, org, cfg))
 	if trace.triageFirst {
 		triageStarted := time.Now()
 		if err = s.triage(ctx, org, msg, conv, cfg, transcript); err != nil {
@@ -415,6 +438,10 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 		return nil
 	}
 	err = s.reply(ctx, org, msg, conv, cfg, revision, transcript, knowledge, memory, trace)
+	if routeLater {
+		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+		ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
+	}
 	if triaging && !trace.triageFirst {
 		// A failed reply is retried with the event; triage is not lost with it.
 		if triageErr := s.triage(ctx, org, msg, conv, cfg, transcript); err == nil {
@@ -485,6 +512,7 @@ func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db
 	return s.finish(ctx, job, result.UUID, status, reason, output, "ai.triage_completed")
 }
 
+// finish stores the outcome of a job and emits event ("" emits none).
 func (s *Service) finish(ctx context.Context, job db.AiAgentJob, run uuid.UUID, status, reason string, result any, event string) error {
 	raw, err := json.Marshal(result)
 	if err != nil {
@@ -496,6 +524,9 @@ func (s *Service) finish(ctx context.Context, job db.AiAgentJob, run uuid.UUID, 
 	err = s.Repo.Within(finishCtx, func(r *billingrepo.Repository) error {
 		if err := r.Q.AIAgentFinish(finishCtx, db.AIAgentFinishParams{OrganizationID: job.OrganizationID, ID: job.ID, Status: status, RunUuid: pgtype.UUID{Bytes: run, Valid: run != uuid.Nil}, Result: raw, Reason: reason}); err != nil {
 			return err
+		}
+		if event == "" {
+			return nil
 		}
 		ev := events.New(event).WithTenant(job.OrganizationID).WithEntity("ai_agent_jobs", &job.ID, &job.Uuid).
 			WithPayload(map[string]any{"conversation_id": job.ConversationID, "message_id": job.MessageID, "status": status, "result": result, "reason": reason})
@@ -534,6 +565,17 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		return s.finish(ctx, job, uuid.Nil, "handoff", noticeReason(reason, sent), model.Reply{Summary: ai.NewMasker().Mask(msg.Content)}, "ai.handoff")
 	}
 	handoff := func(reason string) error { return stepAside(handoffQuiet, reason) }
+	// superseded: the customer wrote again before this answer was ready. The
+	// newer message's own job reads the whole conversation and answers both;
+	// this one ends without a word (CF-262).
+	superseded := func(run uuid.UUID) (bool, error) {
+		newer, err := s.Repo.Q.AIAgentNewerInbound(ctx, db.AIAgentNewerInboundParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID})
+		if err != nil || !newer {
+			return false, err
+		}
+		trace.log(ctx, org, conv, msg, run, "skipped", "superseded")
+		return true, s.finish(ctx, job, run, "skipped", model.ReasonSuperseded, model.Reply{Summary: ai.NewMasker().Mask(msg.Content)}, "")
+	}
 	// The customer asked for a person: say so even when the agent never
 	// spoke in this conversation.
 	requestedHuman := func(reason string) error { return stepAside(handoffRequested, reason) }
@@ -576,9 +618,11 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	if widgetFlags.Intent == "human" || asksPerson && !notice.Valid {
 		return requestedHuman("Customer requested a human")
 	}
-	if asksPerson {
-		// Whatever stops the model below still leaves the waiting note.
-		handoff = requestedHuman
+	if done, err := superseded(uuid.Nil); done || err != nil {
+		return err
+	}
+	if cfg.Mode == "autonomous" {
+		s.showTyping(ctx, org, conv.ID)
 	}
 	// Categories are an allowlist; a missing/uncertain triage never grants autonomy.
 	if len(cfg.Categories) > 0 {
@@ -596,7 +640,9 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 			}
 		}
 		if !allowed {
-			return handoff("Category requires human review")
+			// No acknowledgement goes out when the agent is live, so this
+			// handoff must reach the customer (CF-262).
+			return stepAside(handoffUnanswered, model.ReasonCategory)
 		}
 	}
 	input := transcript
@@ -629,19 +675,30 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	scope := conversationScope(org, conv)
 	options := core.AgentOptions{
 		StableData: cfg.Persona, Knowledge: knowledge, ConversationID: conv.ID, Instructions: replyInstructions, Schema: replySchema,
-		Scope: &scope, BrandPersona: s.brandPersona(ctx, org, conv),
+		Scope: &scope, BrandPersona: s.brandPersona(ctx, org, conv), ShortSources: true,
 	}
 	if answers, err := s.departmentAI(ctx, org, conv, &options); err != nil {
 		return err
 	} else if !answers {
-		return handoff("AI agent is turned off for this department")
+		return stepAside(handoffUnanswered, model.ReasonDepartmentOff)
 	}
+	asked, err := s.Repo.Q.AIAgentQuestionsAsked(ctx, db.AIAgentQuestionsAskedParams{OrganizationID: org, ConversationID: conv.ID})
+	if err != nil {
+		return err
+	}
+	// A question keeps the agent in the conversation: not once a person was
+	// announced, and not without end.
+	mayAsk := !notice.Valid && asked < maxQuestions
 	if notice.Valid {
 		options.Instructions += handoffFollowUpInstructions
 	}
+	if !mayAsk {
+		options.Instructions += askLimitInstructions
+	}
 	var answer model.Reply
 	run := core.RunResult{}
-	grounded := false
+	// grounded: every statement has a source; cited: a public citation.
+	grounded, cited, generated := false, false, false
 	if !asksPerson && memory.Hit() && memory.Unit.Visibility == "public" && procedure == nil && system.Text == "" && !system.Grounded {
 		unit := memory.Unit.UUID
 		answer = model.Reply{Text: memory.Unit.Answer, Summary: ai.NewMasker().Mask(msg.Content), Confidence: 1, Citations: []uuid.UUID{}, UnitUUID: &unit, Memory: memory.Outcome}
@@ -684,13 +741,19 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 				return ai.ToolResult{Content: value}, err
 			}
 		}
-		if tools, runner := s.departmentTool(ctx, org, conv, options.Runner); len(tools) > 0 {
-			options.Tools, options.Runner = append(options.Tools, tools...), runner
+		// Before its first routing the conversation has no department to leave.
+		if conv.DepartmentID.Valid || conv.DepartmentRoutedAt.Valid {
+			if tools, runner := s.departmentTool(ctx, org, conv, options.Runner); len(tools) > 0 {
+				options.Tools, options.Runner = append(options.Tools, tools...), runner
+			}
 		}
 		trace.tools = len(options.Tools)
 		// giveUp ends the job when no usable answer came back: the customer
 		// hears the generic handoff notice, never an unchecked text.
 		giveUp := func(reason string, result model.Reply) error {
+			if done, err := superseded(run.UUID); done || err != nil {
+				return err
+			}
 			sent := s.notifyHandoff(ctx, org, conv, cfg, handoffUnanswered, "")
 			outcome := "handoff_silent"
 			if sent {
@@ -713,10 +776,10 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		if runErr != nil {
 			slog.WarnContext(ctx, "ai_reply_failed", "organization_id", org, "conversation_id", conv.ID, "run_uuid", run.UUID,
 				"timed_out", errors.Is(runErr, context.DeadlineExceeded), "error", clipInput(runErr.Error(), 300))
-			return giveUp("AI unavailable, guard rejected, or credits exhausted", model.Reply{Summary: ai.NewMasker().Mask(msg.Content)})
+			return giveUp(runFailureReason(runErr), model.Reply{Summary: ai.NewMasker().Mask(msg.Content)})
 		}
 		if err = json.Unmarshal([]byte(run.Text), &answer); err != nil {
-			return giveUp("Invalid answer", model.Reply{})
+			return giveUp(model.ReasonInvalid, model.Reply{})
 		}
 		// Only the knowledge layer sets these, never model output.
 		answer.UnitUUID, answer.Memory = nil, ""
@@ -731,25 +794,44 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 			}
 			grounded = grounded && found
 		}
+		cited, generated = grounded, true
 		// Connected system data about this customer grounds an answer that
 		// cites no public chunk (CF-197); a wrong citation still does not.
 		if system.Grounded && len(answer.Citations) == 0 {
 			grounded = true
 		}
-		// No unit, no valid source: the question is a knowledge gap.
-		if !grounded {
-			s.recordGap(ctx, memQuery, conv.ID)
-		}
+	}
+	if done, err := superseded(run.UUID); done || err != nil {
+		return err
+	}
+	v := decide(answer, grounded, cited, cfg.Confidence)
+	// No unit, no valid source: the question is a knowledge gap. A question
+	// back to the customer or a courtesy is not.
+	if generated && !grounded && v != verdictChat {
+		s.recordGap(ctx, memQuery, conv.ID)
 	}
 	status, reason := "draft", "Agent review required"
-	outcome := "draft"
-	// unanswered: the agent could not answer safely; the model's text stays
-	// a draft for the agent and the customer gets a handoff message.
+	outcome, sentReason := "answered", model.ReasonAnswered
+	// unanswered: a person has to continue; the model's text stays a draft
+	// for the agent and the customer gets a handoff message.
 	unanswered := false
-	// A text that still carries a masked value is never sent as is.
-	sendable := strings.TrimSpace(answer.Text) != "" && !strings.Contains(answer.Text, piiPlaceholder)
-	if answer.Handoff || answer.Confidence < cfg.Confidence || !grounded || !sendable {
-		status, reason, unanswered = "handoff", "Low confidence or insufficient public sources", true
+	switch v {
+	case verdictHandoff:
+		status, reason, unanswered = "handoff", handoffReason(answer, grounded), true
+	case verdictPartial:
+		status, reason, unanswered = "handoff", model.ReasonPartial, true
+	case verdictChat:
+		question := asksQuestion(answer.Text)
+		switch {
+		case notice.Valid || question && !mayAsk:
+			// The team has (or now gets) the conversation; the text is still
+			// the right thing to say.
+			status, reason, unanswered = "handoff", model.ReasonNeedsPerson, true
+		case question:
+			outcome, sentReason = "asked", model.ReasonQuestion
+		default:
+			outcome, sentReason = "courtesy", model.ReasonCourtesy
+		}
 	}
 	if status == "draft" && cfg.Mode == "autonomous" {
 		current, currentRevision, err := s.Repo.Config(ctx, org)
@@ -764,43 +846,39 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		} else if s.Sender == nil {
 			status, reason = "handoff", "Delivery unavailable"
 		} else if _, err = s.Sender.PostAI(ctx, org, msg.Uuid, answer.Text, revision); err != nil {
+			if done, err := superseded(run.UUID); done || err != nil {
+				return err
+			}
 			status, reason = "handoff", "Human intervened, channel window closed or delivery unavailable"
 		} else {
 			slog.InfoContext(ctx, "ai_stage", "stage", "message_queued", "message_uuid", msg.Uuid, "run_uuid", run.UUID)
-			status, reason, outcome = "completed", "Grounded automatic reply queued", "answered"
+			status, reason = "completed", sentReason
 			trace.replied = time.Now()
 		}
+	}
+	if status == "draft" {
+		outcome = "draft"
 	}
 	event := "ai.reply_suggested"
 	if status == "handoff" {
 		event = "ai.handoff"
 		kind, message := handoffQuiet, ""
 		if unanswered {
-			kind = handoffUnanswered
-			// CF-251: when the model itself hands off, its message to this
-			// customer (what it understood, which details the team needs)
-			// goes out with the handoff sentence in place of the generic
-			// notice, provided it is safe to send unsourced.
-			// CF-261: an unsourced answer the model did not mark as a handoff
-			// keeps only its "I do not have this information" sentences.
-			text := answer.Text
-			if !answer.Handoff {
-				text = ""
-				if !grounded && len(answer.Citations) == 0 {
-					text = onlyMissingKnowledge(answer.Text)
-				}
-			}
-			if text = dropActionClaims(text); safeHandoffMessage(text) {
-				message = strings.TrimSpace(text)
-			}
+			// The part of the model's reply that is safe to send goes out with
+			// the handoff sentence in place of the generic notice (CF-251).
+			kind, message = handoffUnanswered, handoffMessage(answer, v)
 		}
 		sent := s.notifyHandoff(ctx, org, conv, cfg, kind, message)
 		reason = noticeReason(reason, sent)
 		outcome = "handoff_silent"
 		if sent {
 			trace.replied = time.Now()
-			outcome = "handoff_template"
-			if message != "" {
+			switch {
+			case message == "":
+				outcome = "handoff_template"
+			case v == verdictPartial:
+				outcome = "handoff_partial"
+			default:
 				outcome = "handoff_personal"
 			}
 		}

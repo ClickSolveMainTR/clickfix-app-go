@@ -610,6 +610,7 @@ func TestDropMaskedSalutation(t *testing.T) {
 		"Merhaba " + name + " Bey, dosyayı ekleyin.":                   "Merhaba, dosyayı ekleyin.",
 		"Merhaba, Sayın " + name + ", dosyayı ekleyin.":                "Merhaba, dosyayı ekleyin.",
 		"Fotoğraf için teşekkürler " + name + " Bey. Kutuyu saklayın.": "Fotoğraf için teşekkürler. Kutuyu saklayın.",
+		name + " Bey. Fotoğrafı aldım.":                                "Fotoğrafı aldım.",
 		"Bilgiler tamam. " + name + " Bey, dosyayı ekleyin.":           "Bilgiler tamam. Dosyayı ekleyin.",
 		"Sizi " + name + " Bey arayacak.":                              "Sizi " + name + " Bey arayacak.",
 		name + " Bey sizi arayacak.":                                   name + " Bey sizi arayacak.",
