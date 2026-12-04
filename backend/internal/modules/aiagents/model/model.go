@@ -4,6 +4,7 @@ package model
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -147,4 +148,78 @@ type IssueMatch struct {
 	UUID  uuid.UUID `json:"uuid"`
 	Title string    `json:"title"`
 	Score float64   `json:"score"`
+}
+
+// Outcome groups of a reply job for the panel (CF-263).
+const (
+	OutcomeRunning  = "running"
+	OutcomeAnswered = "answered"
+	OutcomeAsked    = "asked"
+	OutcomePartial  = "partial"
+	OutcomeHandoff  = "handoff"
+	OutcomeDraft    = "draft"
+	// OutcomeFailed: the AI could not work at all (provider, credits, policy).
+	OutcomeFailed = "failed"
+	// OutcomeUninvolved: the agent was not supposed to answer (a person has
+	// the conversation, the channel or the hour is out of its scope).
+	OutcomeUninvolved = "uninvolved"
+)
+
+// outcomes maps a stored job reason to its stable code and group. Older
+// reasons stay listed so the history keeps its meaning.
+var outcomes = map[string][2]string{
+	ReasonAnswered:             {"answered", OutcomeAnswered},
+	ReasonCourtesy:             {"courtesy", OutcomeAnswered},
+	ReasonQuestion:             {"question", OutcomeAsked},
+	ReasonPartial:              {"partial", OutcomePartial},
+	ReasonNeedsPerson:          {"needs_person", OutcomeHandoff},
+	ReasonNoSource:             {"no_source", OutcomeHandoff},
+	ReasonLowConfidence:        {"low_confidence", OutcomeHandoff},
+	ReasonUnsendable:           {"masked_value", OutcomeHandoff},
+	ReasonGuard:                {"guard", OutcomeHandoff},
+	ReasonCategory:             {"category", OutcomeHandoff},
+	ReasonInvalid:              {"invalid_answer", OutcomeFailed},
+	ReasonUnavailable:          {"unavailable", OutcomeFailed},
+	ReasonCredits:              {"credits", OutcomeFailed},
+	ReasonPolicyOff:            {"policy_off", OutcomeFailed},
+	ReasonDepartmentOff:        {"department_off", OutcomeUninvolved},
+	ReasonChannelNotEnabled:    {"channel_off", OutcomeUninvolved},
+	ReasonOutsideBusinessHours: {"outside_hours", OutcomeUninvolved},
+	ReasonSuperseded:           {"superseded", OutcomeUninvolved},
+
+	"Customer requested a human":                                      {"person_requested", OutcomeHandoff},
+	"Human owns the conversation or conversation is closed":           {"person_owns", OutcomeUninvolved},
+	"Human public reply exists in this conversation":                  {"person_owns", OutcomeUninvolved},
+	"AI agent is turned off for this widget":                          {"widget_off", OutcomeUninvolved},
+	"Policy changed during generation":                                {"settings_changed", OutcomeHandoff},
+	"Delivery unavailable":                                            {"not_delivered", OutcomeHandoff},
+	"Human intervened, channel window closed or delivery unavailable": {"not_delivered", OutcomeHandoff},
+	"Agent review required":                                           {"draft_ready", OutcomeDraft},
+	"Interrupted execution; review AI run before retrying":            {"interrupted", OutcomeFailed},
+	"Low confidence or insufficient public sources":                   {"not_sure", OutcomeHandoff},
+	"AI unavailable, guard rejected, or credits exhausted":            {"unavailable", OutcomeFailed},
+	"Outside configured channels or business hours":                   {"channel_off", OutcomeUninvolved},
+}
+
+// Outcome is the stable reason code and the outcome group of a job, and
+// whether the customer got the handoff notice.
+func Outcome(status, reason string) (code, outcome string, notified bool) {
+	reason, notified = strings.CutSuffix(reason, HandoffNoticeSent)
+	if status == "running" {
+		return "running", OutcomeRunning, false
+	}
+	if known, ok := outcomes[reason]; ok {
+		return known[0], known[1], notified
+	}
+	switch status {
+	case "completed":
+		return "answered", OutcomeAnswered, notified
+	case "draft":
+		return "draft_ready", OutcomeDraft, notified
+	case "skipped":
+		return "other", OutcomeUninvolved, notified
+	case "unknown":
+		return "interrupted", OutcomeFailed, notified
+	}
+	return "other", OutcomeHandoff, notified
 }

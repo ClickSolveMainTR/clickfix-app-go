@@ -42,7 +42,7 @@
   "visibility.public": "Herkese açık",
   "visibility.internal": "İç kullanım",
   "visibility.public_hint": "Yayınlanınca yardım merkezinde, widget'ta ve müşteriye giden AI yanıtlarında kullanılır.",
-  "visibility.internal_hint": "Yalnızca ekibiniz ve AI ajanı görür; yardım merkezinde yayınlanmaz.",
+  "visibility.internal_hint": "Yalnızca ekibiniz görür; yardım merkezinde yayınlanmaz ve AI müşteriye cevap verirken kullanmaz.",
   "state.draft": "Taslak",
   "state.published": "Yayında",
   "state.changed": "Yayında, değişiklik var",

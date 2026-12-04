@@ -41,6 +41,8 @@ export type AISettingsTab = {
   component: ComponentType<AISettingsTabProps>;
   /** Shown only with this permission (default: the page's own). */
   permission?: string;
+  /** Behind "Gelişmiş": set up once or used to look into a problem (CF-263). */
+  advanced?: boolean;
 };
 
 /**
@@ -50,7 +52,7 @@ export type AISettingsTab = {
  */
 export const AI_SETTINGS_TABS: AISettingsTab[] = [
   {
-    // Default tab (CF-243): channels, warnings and automatic replies.
+    // Default tab (CF-243, CF-263): state, last 24 hours, channels, replies.
     id: "overview",
     labelKey: "ai_settings.tabs.overview",
     icon: LayoutDashboard,
@@ -64,30 +66,35 @@ export const AI_SETTINGS_TABS: AISettingsTab[] = [
   },
   {
     id: "procedures",
+    advanced: true,
     labelKey: "ai_settings.tabs.procedures",
     icon: ListOrdered,
     component: ProceduresTab,
   },
   {
     id: "tools",
+    advanced: true,
     labelKey: "ai_settings.tabs.tools",
     icon: Wrench,
     component: ToolsTab,
   },
   {
     id: "security",
+    advanced: true,
     labelKey: "ai_settings.tabs.security",
     icon: ShieldCheck,
     component: SecurityTab,
   },
   {
     id: "runs",
+    advanced: true,
     labelKey: "ai_settings.tabs.runs",
     icon: History,
     component: RunsTab,
   },
   {
     id: "insights",
+    advanced: true,
     labelKey: "ai_settings.tabs.insights",
     icon: Gauge,
     component: InsightsTab,
@@ -95,6 +102,7 @@ export const AI_SETTINGS_TABS: AISettingsTab[] = [
   },
   {
     id: "evaluation",
+    advanced: true,
     labelKey: "ai_settings.tabs.evaluation",
     icon: ClipboardCheck,
     component: EvaluationTab,

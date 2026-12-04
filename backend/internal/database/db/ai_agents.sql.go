@@ -364,6 +364,129 @@ func (q *Queries) AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestion
 	return count, err
 }
 
+const aIAgentRecentReplies = `-- name: AIAgentRecentReplies :many
+SELECT j.uuid, j.status, j.reason, j.created_at, j.updated_at, j.run_uuid,
+  COALESCE(j.result->>'summary', '')::text AS summary,
+  c.uuid AS conversation_uuid, c.number AS conversation_number, c.channel_type,
+  GREATEST(EXTRACT(EPOCH FROM j.updated_at - m.created_at), 0)::float8 AS seconds
+FROM ai_agent_jobs j
+JOIN conversations c ON c.organization_id = j.organization_id AND c.id = j.conversation_id AND c.deleted_at IS NULL
+JOIN messages m ON m.organization_id = j.organization_id AND m.id = j.message_id
+WHERE j.organization_id = $1 AND j.task = 'reply' AND j.status <> 'skipped'
+ORDER BY j.id DESC LIMIT $2
+`
+
+type AIAgentRecentRepliesParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	Limit          int32 `json:"limit"`
+}
+
+type AIAgentRecentRepliesRow struct {
+	Uuid               uuid.UUID          `json:"uuid"`
+	Status             string             `json:"status"`
+	Reason             string             `json:"reason"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	RunUuid            pgtype.UUID        `json:"run_uuid"`
+	Summary            string             `json:"summary"`
+	ConversationUuid   uuid.UUID          `json:"conversation_uuid"`
+	ConversationNumber int64              `json:"conversation_number"`
+	ChannelType        string             `json:"channel_type"`
+	Seconds            float64            `json:"seconds"`
+}
+
+// The newest reply jobs with their conversation (CF-263). summary is the
+// model's or the masked text, never the raw message.
+func (q *Queries) AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRepliesParams) ([]AIAgentRecentRepliesRow, error) {
+	rows, err := q.db.Query(ctx, aIAgentRecentReplies, arg.OrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AIAgentRecentRepliesRow{}
+	for rows.Next() {
+		var i AIAgentRecentRepliesRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Status,
+			&i.Reason,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RunUuid,
+			&i.Summary,
+			&i.ConversationUuid,
+			&i.ConversationNumber,
+			&i.ChannelType,
+			&i.Seconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const aIAgentReplyCounts = `-- name: AIAgentReplyCounts :many
+SELECT status, reason, count(*) AS total FROM ai_agent_jobs
+WHERE organization_id = $1 AND task = 'reply' AND status <> 'skipped'
+  AND created_at >= $2::timestamptz
+GROUP BY status, reason
+`
+
+type AIAgentReplyCountsParams struct {
+	OrganizationID int64              `json:"organization_id"`
+	Since          pgtype.Timestamptz `json:"since"`
+}
+
+type AIAgentReplyCountsRow struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+	Total  int64  `json:"total"`
+}
+
+func (q *Queries) AIAgentReplyCounts(ctx context.Context, arg AIAgentReplyCountsParams) ([]AIAgentReplyCountsRow, error) {
+	rows, err := q.db.Query(ctx, aIAgentReplyCounts, arg.OrganizationID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AIAgentReplyCountsRow{}
+	for rows.Next() {
+		var i AIAgentReplyCountsRow
+		if err := rows.Scan(&i.Status, &i.Reason, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const aIAgentReplySeconds = `-- name: AIAgentReplySeconds :one
+SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY GREATEST(EXTRACT(EPOCH FROM j.updated_at - m.created_at), 0)), 0)::float8 AS median
+FROM ai_agent_jobs j JOIN messages m ON m.organization_id = j.organization_id AND m.id = j.message_id
+WHERE j.organization_id = $1 AND j.task = 'reply' AND j.status = 'completed'
+  AND j.created_at >= $2::timestamptz
+`
+
+type AIAgentReplySecondsParams struct {
+	OrganizationID int64              `json:"organization_id"`
+	Since          pgtype.Timestamptz `json:"since"`
+}
+
+// Median wait of the customers the agent answered: message to queued answer.
+func (q *Queries) AIAgentReplySeconds(ctx context.Context, arg AIAgentReplySecondsParams) (float64, error) {
+	row := q.db.QueryRow(ctx, aIAgentReplySeconds, arg.OrganizationID, arg.Since)
+	var median float64
+	err := row.Scan(&median)
+	return median, err
+}
+
 const aIAgentResolution = `-- name: AIAgentResolution :one
 INSERT INTO ai_resolutions(organization_id,conversation_id)
 SELECT c.organization_id,c.id FROM conversations c

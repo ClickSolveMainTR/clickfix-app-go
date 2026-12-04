@@ -34679,6 +34679,66 @@ paths:
       }
     }
   }
+  "/v1/tenant/ai/agent/activity": {
+    "get": {
+      "tags": [
+        "AI"
+      ],
+      "operationId": "getAIAgentActivity",
+      "summary": "AI agent state, last 24 hours and newest replies",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "X-Organization",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Organization slug or UUID; authenticated membership required."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "success": {
+                    "type": "boolean"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/AIAgentActivity"
+                  },
+                  "meta": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "success",
+                  "data",
+                  "meta"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "$ref": "#/components/responses/Unauthenticated"
+        },
+        "403": {
+          "$ref": "#/components/responses/Forbidden"
+        }
+      }
+    }
+  }
   "/v1/tenant/ai/agent": {
     "get": {
       "tags": [
@@ -50502,6 +50562,16 @@ components:
           "type": "string",
           "maxLength": 2000
         },
+        "reason_code": {
+          "$ref": "#/components/schemas/AIAgentReasonCode"
+        },
+        "outcome": {
+          "$ref": "#/components/schemas/AIAgentOutcome"
+        },
+        "customer_notified": {
+          "type": "boolean",
+          "description": "The customer got the handoff message."
+        },
         "created_at": {
           "type": "string",
           "format": "date-time"
@@ -50514,7 +50584,184 @@ components:
         "run_uuid",
         "result",
         "reason",
+        "reason_code",
+        "outcome",
+        "customer_notified",
         "created_at"
+      ]
+    }
+    "AIAgentReasonCode": {
+      "type": "string",
+      "enum": [
+        "running",
+        "answered",
+        "courtesy",
+        "question",
+        "partial",
+        "needs_person",
+        "no_source",
+        "low_confidence",
+        "not_sure",
+        "masked_value",
+        "guard",
+        "category",
+        "invalid_answer",
+        "unavailable",
+        "credits",
+        "policy_off",
+        "department_off",
+        "channel_off",
+        "outside_hours",
+        "superseded",
+        "person_requested",
+        "person_owns",
+        "widget_off",
+        "settings_changed",
+        "not_delivered",
+        "draft_ready",
+        "interrupted",
+        "other"
+      ],
+      "description": "Why a reply job ended the way it did."
+    }
+    "AIAgentOutcome": {
+      "type": "string",
+      "enum": [
+        "running",
+        "answered",
+        "asked",
+        "partial",
+        "handoff",
+        "draft",
+        "failed",
+        "uninvolved"
+      ]
+    }
+    "AIAgentActivityItem": {
+      "type": "object",
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversation_uuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conversation_number": {
+          "type": "integer"
+        },
+        "channel_type": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string",
+          "description": "Masked; never the raw message."
+        },
+        "outcome": {
+          "$ref": "#/components/schemas/AIAgentOutcome"
+        },
+        "reason_code": {
+          "$ref": "#/components/schemas/AIAgentReasonCode"
+        },
+        "customer_notified": {
+          "type": "boolean"
+        },
+        "seconds": {
+          "type": "number",
+          "description": "Customer message to outcome."
+        },
+        "run_uuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uuid",
+        "conversation_uuid",
+        "conversation_number",
+        "channel_type",
+        "summary",
+        "outcome",
+        "reason_code",
+        "customer_notified",
+        "seconds",
+        "run_uuid",
+        "created_at"
+      ]
+    }
+    "AIAgentActivity": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "policy_off",
+            "off",
+            "summary",
+            "no_channels",
+            "failing",
+            "draft",
+            "outside_hours",
+            "live"
+          ],
+          "description": "The first state that applies."
+        },
+        "failing_since": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "failing_code": {
+          "type": "string",
+          "description": "Reason code of the newest failure; empty unless failing."
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Messages since `since` by AIAgentOutcome."
+        },
+        "reasons": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Messages since `since` by AIAgentReasonCode."
+        },
+        "median_seconds": {
+          "type": "number"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/AIAgentActivityItem"
+          }
+        }
+      },
+      "required": [
+        "state",
+        "failing_since",
+        "failing_code",
+        "since",
+        "outcomes",
+        "reasons",
+        "median_seconds",
+        "items"
       ]
     }
     "AIToolView": {

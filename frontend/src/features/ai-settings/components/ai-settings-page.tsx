@@ -1,9 +1,11 @@
 "use client";
 
+import { SlidersHorizontal } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ErrorState } from "@/components/common/error-state";
 import { EntityPage } from "@/components/entity/entity-page";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
@@ -29,7 +31,10 @@ export function AISettingsPage() {
   const tabs = AI_SETTINGS_TABS.filter(
     (x) => !x.permission || can(x.permission),
   );
-  const tab = tabs.some((x) => x.id === requested) ? requested : tabs[0].id;
+  const current = tabs.find((x) => x.id === requested) ?? tabs[0];
+  const tab = current.id;
+  const basic = tabs.filter((x) => !x.advanced);
+  const advanced = tabs.filter((x) => x.advanced);
   const selectTab = (value: string) => {
     const params = new URLSearchParams();
     params.set("tab", value);
@@ -65,15 +70,44 @@ export function AISettingsPage() {
         </p>
       )}
       <Tabs value={tab} onValueChange={selectTab} className="gap-4">
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div className="-mx-1 space-y-2 overflow-x-auto px-1 pb-1">
           <TabsList className="w-max">
-            {tabs.map(({ id, labelKey, icon: Icon }) => (
+            {basic.map(({ id, labelKey, icon: Icon }) => (
               <TabsTrigger key={id} value={id} className="flex-none gap-1.5">
                 <Icon className="size-4" />
                 {t(labelKey)}
               </TabsTrigger>
             ))}
+            {advanced.length > 0 && (
+              // Opens the first advanced tab, or stands for the open one.
+              <TabsTrigger
+                value={current.advanced ? tab : advanced[0].id}
+                className="flex-none gap-1.5"
+              >
+                <SlidersHorizontal className="size-4" />
+                {t("ai_settings.tabs.advanced")}
+              </TabsTrigger>
+            )}
           </TabsList>
+          {current.advanced && (
+            <nav
+              aria-label={t("ai_settings.tabs.advanced")}
+              className="flex w-max gap-1"
+            >
+              {advanced.map(({ id, labelKey, icon: Icon }) => (
+                <Button
+                  key={id}
+                  size="sm"
+                  variant={id === tab ? "secondary" : "ghost"}
+                  aria-current={id === tab ? "page" : undefined}
+                  onClick={() => selectTab(id)}
+                >
+                  <Icon className="size-4" />
+                  {t(labelKey)}
+                </Button>
+              ))}
+            </nav>
+          )}
         </div>
         {props.slug &&
           tabs.map(({ id, component: Tab }) => (

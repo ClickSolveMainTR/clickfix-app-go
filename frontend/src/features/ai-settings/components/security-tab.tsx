@@ -21,6 +21,7 @@ import { datetime } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
+import { activityKey } from "../hooks/use-agent-channels";
 import { aiErrorMessage } from "../lib/errors";
 import { formatMicros } from "../lib/format";
 import {
@@ -234,6 +235,7 @@ export function SecurityTab({ slug, canWrite }: AISettingsTabProps) {
     try {
       const saved = await aiSettingsService.savePolicy(slug, next);
       qc.setQueryData(policyKey(slug), saved);
+      void qc.invalidateQueries({ queryKey: activityKey(slug) });
       reset(saved);
       appToast.success(t("ai_settings.security.saved"));
     } catch (error) {

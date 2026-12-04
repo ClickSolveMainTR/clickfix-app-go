@@ -12,34 +12,38 @@ AI works in two ways in ClickFix:
 
 AI usage is charged against the AI credits in your plan. When credits run out, the agent hands conversations over to a human.
 
-Configure the agent under **Organization → AI**. The page has four tabs: **Agent**, **Procedures**, **Tools** and **Run log**.
+Configure the agent under **Organization → AI**:
 
-## Mode [#mode]
+- **Status**: says in one sentence what the AI does for customers right now. It shows the last 24 hours, why messages were not answered and where to fix it, the latest messages, and the channels the AI works in.
+- **Answering**: who answers the customer, how the AI talks and when it hands over to the team.
+- **Advanced**: procedures, tools, on/off, privacy and limits, run log, knowledge panel and evaluation.
 
-| Mode             | What it does                                                                                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Off              | The agent writes no replies. With triage on, only topic, priority and a summary are extracted.                                                                               |
-| Summary only     | Every new message is triaged and summarized for agents; nothing is sent to the customer.                                                                                     |
-| Draft + approval | The agent drafts a reply grounded in the knowledge base; an agent approves and sends it.                                                                                     |
-| Autonomous       | Sends the reply itself when it passes the confidence threshold and can cite a source; otherwise hands over to a human with a summary. Stays silent once a human has replied. |
+## Who answers the customer? [#mode]
 
-Mode changes apply immediately. If you're new, we recommend starting with **Draft + approval** and moving to autonomous once you're happy with the reply quality.
+| Option                    | What it does                                                                                                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Team only                 | The AI writes no replies.                                                                                                                                                                             |
+| Team only, AI summarizes  | The AI summarizes and classifies conversations for your team; nothing goes to the customer.                                                                                                           |
+| AI drafts, the team sends | The AI prepares the reply and keeps it in the inbox. Nothing reaches the customer until a teammate sends it.                                                                                          |
+| AI answers                | When your knowledge base has the answer the AI sends it at once and asks back if needed. If it knows only a part, it writes that and leaves the rest to the team. Silent once a teammate has written. |
+
+Changes apply when you save. If you're new, start with drafts and move to **AI answers** once you're happy with the replies.
 
 ## Behavior [#behavior]
 
-- **Automatic triage**: extracts the language, intent, category, sentiment and urgency of incoming messages.
-- **Persona and tone**: your brand voice and style preferences. This text can't override safety rules.
-- **Confidence threshold**: in autonomous mode a reply is sent only when the model's confidence is above this value; otherwise it waits as a draft and is handed to a human.
-- **Handoff keywords**: if a customer message contains one of these words (e.g. "agent"), the agent hands over to a human right away.
-- **Draft band in the conversation**: when the agent drafts a reply, an "The AI agent drafted a reply" band appears above the composer; it shows up live as soon as the job finishes, no reload needed. When the agent is unsure and hands the conversation over, the model's text (if any) appears labelled **"Unsourced suggestion, please check"**. In both cases nothing reaches the customer until you edit and send it. The band is shown only to members who can reply in the conversation (and so use Copilot), and disappears once a teammate replies after the draft.
+- **Tone and rules**: how your brand talks. Product facts belong in the knowledge base.
+- **Handover words**: if the customer writes one of these words (e.g. "agent"), the conversation goes to the team at once.
+- **How sure must it be?**: higher means more handovers, lower means more answers. Facts without a source are never sent.
+- **Classify conversations automatically**: extracts language, topic, sentiment and urgency for your team.
+- **AI line in the inbox**: when the AI leaves a message to the team, the reason and whether the customer was told appear above the composer. A draft opens there with **Review**; text without a verified source is labelled **"Unsourced suggestion, please check"**. Nothing reaches the customer until you send it, and the line disappears once a teammate replies.
 
 ## Scope and working hours [#scope-and-working-hours]
 
-- **Channels**: the agent only works on the selected channel types. With none selected it never steps in.
-- **Categories**: when set, the agent only replies autonomously in conversations triaged into one of these categories.
-- **Reply language**, **Time zone**, **Days** and **Working hours**.
+- **Channels**: switched on the **Status** tab. With none on, the AI never answers.
+- **Answer only these topics**: when set, other topics go to the team.
+- **Working hours**: the AI can be limited to working hours; they come from the SLA schedule.
 
-You can also switch the agent on or off per channel with the **AI agent** option in each channel's **Settings**.
+The **AI agent** option in each channel's **Settings** changes the same switch.
 
 ## Knowledge source [#knowledge-source]
 

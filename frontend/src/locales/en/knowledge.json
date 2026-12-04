@@ -42,7 +42,7 @@
   "visibility.public": "Public",
   "visibility.internal": "Internal",
   "visibility.public_hint": "Once published it is used in the help center, the widget and customer-facing AI answers.",
-  "visibility.internal_hint": "Only your team and the AI agent see it; it is never published in the help center.",
+  "visibility.internal_hint": "Only your team sees it; it is not published in the help center and the AI does not use it to answer customers.",
   "state.draft": "Draft",
   "state.published": "Published",
   "state.changed": "Published, has changes",

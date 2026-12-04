@@ -13,7 +13,7 @@ async function load(name) {
   );
 }
 
-const { pickAgentDraft } = await load("./agent-draft.ts");
+const { pickAgentDraft, pickAgentNote } = await load("./agent-draft.ts");
 
 const conv = {
   last_message_at: "2026-11-17T10:00:00Z",
@@ -102,4 +102,37 @@ test("without loaded messages the conversation summary decides", () => {
     last_message_direction: "out",
   };
   assert.equal(pickAgentDraft([job("draft")], answered), null);
+});
+
+test("a partial answer the customer already read is not offered again", () => {
+  const partial = { ...job("handoff"), reason_code: "partial" };
+  assert.ok(pickAgentDraft([partial], conv));
+  assert.equal(
+    pickAgentDraft([{ ...partial, customer_notified: true }], conv),
+    null,
+  );
+});
+
+test("the note says why the AI left the message to the team (CF-263)", () => {
+  const handoff = {
+    ...job("handoff", {}),
+    outcome: "handoff",
+    reason_code: "no_source",
+    customer_notified: true,
+  };
+  const later = "2026-11-17T10:00:05Z";
+  const bot = msg("bot", later);
+  assert.deepEqual(pickAgentNote([handoff], conv, [bot]), {
+    reasonCode: "no_source",
+    notified: true,
+  });
+  assert.equal(pickAgentNote([handoff], conv, [msg("agent", later)]), null);
+  assert.equal(pickAgentNote([handoff], conv), null);
+  // A job a newer message replaced does not hide the one that counts.
+  const skipped = { ...job("skipped"), outcome: "uninvolved" };
+  assert.ok(pickAgentNote([skipped, handoff], conv, [bot]));
+  assert.equal(
+    pickAgentNote([{ ...handoff, outcome: "uninvolved" }], conv, [bot]),
+    null,
+  );
 });

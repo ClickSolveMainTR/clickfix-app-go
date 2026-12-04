@@ -18,6 +18,9 @@ export type AgentDraftJob = {
   status: string;
   result: Record<string, unknown>;
   created_at: string;
+  reason_code?: string;
+  outcome?: string;
+  customer_notified?: boolean;
 };
 
 export type AgentDraftMessage = {
@@ -40,33 +43,63 @@ export type AgentDraft = {
   unsourced: boolean;
 };
 
-export function pickAgentDraft(
-  jobs: readonly AgentDraftJob[] | undefined,
+/** Whether a teammate answered the customer after the job. */
+function answeredSince(
+  job: AgentDraftJob,
   conversation: AgentDraftConversation,
-  messages: readonly AgentDraftMessage[] = [],
-): AgentDraft | null {
-  // Jobs come newest first: only the latest reply job counts.
-  const job = jobs?.find((j) => j.task === "reply");
-  if (!job || (job.status !== "draft" && job.status !== "handoff")) return null;
-  const reply = job.result.reply;
-  if (typeof reply !== "string" || !reply.trim()) return null;
+  messages: readonly AgentDraftMessage[],
+): boolean {
   const since = Date.parse(job.created_at);
-  if (messages.length > 0) {
-    const answered = messages.some(
+  if (messages.length > 0)
+    return messages.some(
       (m) =>
         m.direction === "out" &&
         !m.private &&
         m.sender.type === "agent" &&
         Date.parse(m.created_at) > since,
     );
-    if (answered) return null;
-  } else if (
-    // Messages not loaded: fall back to the conversation summary.
+  // Messages not loaded: fall back to the conversation summary.
+  return (
     conversation.last_message_direction === "out" &&
     Date.parse(conversation.last_message_at) > since
-  ) {
+  );
+}
+
+/** Why the AI left the latest customer message to the team (CF-263). */
+export type AgentNote = { reasonCode: string; notified: boolean };
+
+const NOTED = ["handoff", "partial", "failed"];
+
+export function pickAgentNote(
+  jobs: readonly AgentDraftJob[] | undefined,
+  conversation: AgentDraftConversation,
+  messages: readonly AgentDraftMessage[] = [],
+): AgentNote | null {
+  const job = jobs?.find((j) => j.task === "reply" && j.status !== "skipped");
+  if (!job?.reason_code || !NOTED.includes(job.outcome ?? "")) return null;
+  // The handoff notice is an outgoing message too: without the messages it
+  // cannot be told apart from a teammate's answer.
+  if (messages.length === 0 || answeredSince(job, conversation, messages))
     return null;
-  }
+  return {
+    reasonCode: job.reason_code,
+    notified: job.customer_notified ?? false,
+  };
+}
+
+export function pickAgentDraft(
+  jobs: readonly AgentDraftJob[] | undefined,
+  conversation: AgentDraftConversation,
+  messages: readonly AgentDraftMessage[] = [],
+): AgentDraft | null {
+  // Jobs come newest first: only the latest reply job counts.
+  const job = jobs?.find((j) => j.task === "reply" && j.status !== "skipped");
+  if (!job || (job.status !== "draft" && job.status !== "handoff")) return null;
+  // The sourced part already went to the customer (CF-263): not a draft.
+  if (job.reason_code === "partial" && job.customer_notified) return null;
+  const reply = job.result.reply;
+  if (typeof reply !== "string" || !reply.trim()) return null;
+  if (answeredSince(job, conversation, messages)) return null;
   const confidence = job.result.confidence;
   return {
     uuid: job.uuid,

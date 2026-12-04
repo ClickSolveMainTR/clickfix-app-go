@@ -10,6 +10,10 @@ import {
 export const agentKey = (slug: string) =>
   ["tenant", slug, "ai", "agent"] as const;
 
+/** State and last 24 hours of the AI (`GET /v1/tenant/ai/agent/activity`). */
+export const activityKey = (slug: string) =>
+  ["tenant", slug, "ai", "activity"] as const;
+
 /** The organization's AI agent config (`GET /v1/tenant/ai/agent`). */
 export function useAgentConfig(slug: string, enabled = true) {
   return useQuery({
@@ -53,6 +57,9 @@ export function useAgentChannelToggle(slug: string) {
         channels,
       });
     },
-    onSuccess: (saved) => qc.setQueryData(agentKey(slug), saved),
+    onSuccess: (saved) => {
+      qc.setQueryData(agentKey(slug), saved);
+      void qc.invalidateQueries({ queryKey: activityKey(slug) });
+    },
   });
 }
