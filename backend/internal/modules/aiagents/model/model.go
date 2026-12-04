@@ -70,7 +70,7 @@ const (
 	ReasonLowConfidence = "Low confidence"
 	ReasonUnsendable    = "The answer carried a masked personal value"
 	ReasonUnavailable   = "AI unavailable"
-	ReasonCredits       = "AI credits or limit exhausted"
+	ReasonUsageLimit    = "AI credits or limit exhausted"
 	ReasonPolicyOff     = "AI is turned off for the organization"
 	ReasonGuard         = "Blocked by the safety guard"
 	ReasonInvalid       = "Invalid answer"
