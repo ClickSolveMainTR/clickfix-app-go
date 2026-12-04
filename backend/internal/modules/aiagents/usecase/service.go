@@ -781,7 +781,16 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 			// customer (what it understood, which details the team needs)
 			// goes out with the handoff sentence in place of the generic
 			// notice, provided it is safe to send unsourced.
-			if text := dropActionClaims(answer.Text); answer.Handoff && safeHandoffMessage(text) {
+			// CF-261: an unsourced answer the model did not mark as a handoff
+			// keeps only its "I do not have this information" sentences.
+			text := answer.Text
+			if !answer.Handoff {
+				text = ""
+				if !grounded && len(answer.Citations) == 0 {
+					text = onlyMissingKnowledge(answer.Text)
+				}
+			}
+			if text = dropActionClaims(text); safeHandoffMessage(text) {
 				message = strings.TrimSpace(text)
 			}
 		}

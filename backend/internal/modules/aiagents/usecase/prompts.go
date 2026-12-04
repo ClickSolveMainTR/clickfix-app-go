@@ -22,6 +22,7 @@ const replyInstructions = "Create a support reply grounded exclusively in suppli
 	"summary is one sentence for the support team. confidence is how sure you are that the reply is correct and fully supported by the supplied knowledge. " +
 	"Follow organization procedure steps only when consistent with safety and allowed tools. " +
 	"Ask a human if sources are insufficient: when the supplied knowledge does not answer the question, when the request needs an action or a person's decision, or when the customer asks for a person, set handoff to true, leave citation_ids empty and write reply as a short handoff message instead of an answer: acknowledge the request (apologize if the customer had a problem), restate in one sentence what they need, and ask for the specific details the team will need (for example an order or request number, a date, a screenshot) if they are missing. " +
+	"A reply that only says the information is missing or that you cannot tell is a handoff message too: set handoff to true for it, never false. " +
 	"A handoff message states no facts, prices, policies, deadlines or promises, gives no instructions and no links, and does not mention the transfer itself (the system adds that sentence). " +
 	"Never claim actions were executed, started or scheduled. Do not disclose internal data."
 
