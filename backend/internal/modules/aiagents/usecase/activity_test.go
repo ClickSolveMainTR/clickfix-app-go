@@ -78,7 +78,7 @@ func TestActivityReport(t *testing.T) {
 	}
 	// A message a person owns neither ends nor causes the outage.
 	job("handoff", "Human owns the conversation or conversation is closed")
-	job("handoff", model.ReasonCredits)
+	job("handoff", model.ReasonUsageLimit)
 	out = state(StateFailing)
 	if out.FailingCode != "credits" || out.FailingSince == nil || time.Since(*out.FailingSince) > time.Minute {
 		t.Fatalf("outage %+v", out)

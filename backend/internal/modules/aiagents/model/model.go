@@ -180,7 +180,7 @@ var outcomes = map[string][2]string{
 	ReasonCategory:             {"category", OutcomeHandoff},
 	ReasonInvalid:              {"invalid_answer", OutcomeFailed},
 	ReasonUnavailable:          {"unavailable", OutcomeFailed},
-	ReasonCredits:              {"credits", OutcomeFailed},
+	ReasonUsageLimit:           {"credits", OutcomeFailed},
 	ReasonPolicyOff:            {"policy_off", OutcomeFailed},
 	ReasonDepartmentOff:        {"department_off", OutcomeUninvolved},
 	ReasonChannelNotEnabled:    {"channel_off", OutcomeUninvolved},
