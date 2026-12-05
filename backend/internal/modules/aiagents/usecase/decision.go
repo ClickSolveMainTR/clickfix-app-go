@@ -99,8 +99,10 @@ func handoffMessage(answer model.Reply, v verdict) string {
 	case v == verdictChat:
 		return strings.TrimSpace(text)
 	case len(answer.Citations) > 0:
-		// Facts whose source is unknown or too weak stay with the team.
-		text = ""
+		// Facts whose source is unknown or too weak stay with the team; that
+		// the information is missing may be said (CF-264), so that a direct
+		// question is not met with silence.
+		text = onlyMissingKnowledge(text)
 	case !answer.Handoff:
 		// CF-261: an unsourced answer the model did not mark as a handoff
 		// keeps only its "I do not have this information" sentences.
