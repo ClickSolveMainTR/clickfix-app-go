@@ -243,16 +243,33 @@ var (
 		`|\p{L}(d[ıiuü]r|t[ıiuü]r|yor|yoruz|yorum|[ae]ca[kğ]|[ae]ce[kğ]|[aeıiuü]r|m[ae]z|d[ıiuü]|t[ıiuü]|m[ıiuü]ş)(,|\s+ve\s)|(^|[^\p{L}])(var|yok)(,|\s+ve\s)`)
 )
 
+var (
+	// notFound matches "I could not find it in the information" (CF-265).
+	// It needs the word information or source: "I could not find your
+	// order" would be a claim about records the agent never read.
+	notFound = regexp.MustCompile(`(^|[^\p{L}])(bilgi|kaynak)\p{L}*\s+(\p{L}+\s+)?bulamadı(m|k)[.!…\s]*$` +
+		`|^(i|we)\s+(couldn't|could\s+not)\s+find\s+(it|this|that)\s+in\s+(my|our|the)\s+(information|sources)[.!…\s]*$`)
+	// missingClause ends the part of a sentence that says the information is
+	// missing where the model goes on with what the team will do or why
+	// ("…bilgi yok; ekibimiz netleştirecek", "…bilgi yok, bu yüzden …"). Only
+	// the part in front of it may stay (CF-265).
+	missingClause = regexp.MustCompile(`\s*;\s*|,\s+(bu\s+(yüzden|nedenle|sebeple)|ancak|ama|fakat|so|but)\s`)
+)
+
 // onlyMissingKnowledge keeps the sentences of an unsourced answer that only
 // say the information is missing (CF-261). Everything else in it may be an
-// invented fact and goes.
+// invented fact and goes; so does what follows the missing information in
+// the same sentence (CF-265).
 func onlyMissingKnowledge(text string) string {
 	var kept []string
 	last := 0
 	keep := func(sentence string) {
 		sentence = strings.TrimSpace(sentence)
+		if loc := missingClause.FindStringIndex(sentence); loc != nil {
+			sentence = strings.TrimSpace(sentence[:loc[0]]) + "."
+		}
 		lower := strings.ToLower(sentence)
-		if missingKnowledge.MatchString(lower) && !statesMore.MatchString(lower) {
+		if (missingKnowledge.MatchString(lower) || notFound.MatchString(lower)) && !statesMore.MatchString(lower) {
 			kept = append(kept, sentence)
 		}
 	}

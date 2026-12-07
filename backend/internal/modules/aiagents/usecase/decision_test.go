@@ -48,6 +48,8 @@ func TestWeaklySourcedHandoffSaysWhatIsMissing(t *testing.T) {
 	for text, want := range map[string]string{
 		"Dosyayı metin biçimine çevirip yükleyin. Dönüş saatini şu an söyleyemiyorum.": "Dönüş saatini şu an söyleyemiyorum.",
 		"Dosyayı metin biçimine çevirip yükleyin.":                                     "",
+		// CF-265: test turn of 7 December.
+		"Onayın telefonla mı yoksa bu konuşmadan yazılarak mı yapılacağına dair elimde bir bilgi yok; bunu ekibimiz size dönerken netleştirecektir. Saat değişikliği gerekirse önceden yazmanız yeterli.": "Onayın telefonla mı yoksa bu konuşmadan yazılarak mı yapılacağına dair elimde bir bilgi yok.",
 	} {
 		if got := handoffMessage(model.Reply{Text: text, Confidence: 0.4, Handoff: true, Citations: source}, verdictHandoff); got != want {
 			t.Errorf("handoffMessage(%q)=%q want %q", text, got, want)

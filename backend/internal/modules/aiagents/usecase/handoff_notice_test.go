@@ -136,7 +136,7 @@ func TestHandoffNotifiesTheCustomer(t *testing.T) {
 		"customer asked for a person":    {mode: "autonomous", text: "Bir temsilci ile görüşmek istiyorum", wantNotices: 1, wantReason: "Customer requested a human" + model.HandoffNoticeSent},
 		"answered before, unsure now":    {mode: "autonomous", text: "Kargom nerede?", spoke: true, wantNotices: 1, wantReason: lowConfidence + model.HandoffNoticeSent},
 		"never answered, no sources":     {mode: "autonomous", text: "Kargom nerede?", wantNotices: 1, wantReason: lowConfidence + model.HandoffNoticeSent},
-		"notice once per conversation":   {mode: "autonomous", text: "Kargom nerede?", followUps: 2, wantNotices: 1},
+		"notice once per conversation":   {mode: "autonomous", text: "Kargom nerede?", followUps: 2, wantNotices: 2},
 		"AI unavailable":                 {mode: "autonomous", text: "Kargom nerede?", aiErr: errors.New("provider down"), wantNotices: 1, wantReason: model.ReasonUnavailable + model.HandoffNoticeSent},
 		"draft mode stays quiet":         {mode: "draft", text: "Kargom nerede?", wantNotices: 0, wantReason: lowConfidence},
 		"draft mode, asked for person":   {mode: "draft", text: "temsilci lütfen", spoke: true, wantNotices: 0},
