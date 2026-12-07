@@ -782,6 +782,16 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		if err = json.Unmarshal([]byte(run.Text), &answer); err != nil {
 			return giveUp(model.ReasonInvalid, model.Reply{})
 		}
+		// CF-266: garbled letters are read back; a reply that cannot be
+		// read back reaches no customer.
+		repaired, readable := ai.RepairMojibake(answer.Text)
+		if repaired != answer.Text || !readable {
+			slog.WarnContext(ctx, "ai_reply_garbled", "organization_id", org, "conversation_id", conv.ID, "run_uuid", run.UUID, "repaired", readable)
+		}
+		if !readable {
+			return giveUp(model.ReasonInvalid, model.Reply{})
+		}
+		answer.Text = repaired
 		// Only the knowledge layer sets these, never model output.
 		answer.UnitUUID, answer.Memory = nil, ""
 		answer.Text = dropMaskedSalutation(answer.Text, cfg.Locale)
@@ -983,7 +993,11 @@ func (s *Service) Copilot(ctx context.Context, org, actor int64, id uuid.UUID, i
 	if json.Unmarshal([]byte(result.Text), &answer) != nil || strings.TrimSpace(answer.Text) == "" {
 		return result, ai.ErrInvalidOutput
 	}
-	result.Text = strings.TrimSpace(answer.Text)
+	text, readable := ai.RepairMojibake(answer.Text)
+	if !readable {
+		return result, ai.ErrInvalidOutput
+	}
+	result.Text = strings.TrimSpace(text)
 	return result, nil
 }
 
