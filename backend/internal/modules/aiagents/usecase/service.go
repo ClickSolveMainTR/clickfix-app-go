@@ -175,10 +175,10 @@ type HandoffNotifier interface {
 
 // HandoffFollower answers a customer who writes again after the handoff
 // notice while no person has the conversation (CF-254). The notifier may
-// implement it; message is the agent's safe message for this turn ("" for
-// the waiting note).
+// implement it; asked is when the customer's message arrived, message the
+// agent's safe message for this turn ("" for the waiting note).
 type HandoffFollower interface {
-	FollowUpHandoff(ctx context.Context, org, conversationID int64, message string) (sent bool, err error)
+	FollowUpHandoff(ctx context.Context, org, conversationID int64, asked time.Time, message string) (sent bool, err error)
 }
 
 // handoffKind is why the agent hands a conversation to a person, which
@@ -203,8 +203,9 @@ const (
 // over and reports whether the notice was posted. A draft-mode agent never
 // spoke to the customer, so a draft handoff stays silent. The notifier sends
 // the notice at most once per conversation. message is the agent's own
-// handoff message ("" for the organization's generic notice).
-func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversation, cfg model.Config, kind handoffKind, message string) bool {
+// handoff message ("" for the organization's generic notice); asked is when
+// the customer's message arrived.
+func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversation, cfg model.Config, kind handoffKind, asked time.Time, message string) bool {
 	if s.Notices == nil || cfg.Mode != "autonomous" {
 		return false
 	}
@@ -236,7 +237,7 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 	if !ok || !s.unattended(ctx, org, conv.ID) {
 		return false
 	}
-	sent, err = follower.FollowUpHandoff(ctx, org, conv.ID, message)
+	sent, err = follower.FollowUpHandoff(ctx, org, conv.ID, asked, message)
 	if err != nil {
 		slog.WarnContext(ctx, "ai_handoff_followup_failed", "organization_id", org, "conversation_id", conv.ID, "error", err)
 		return false
@@ -555,7 +556,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	}
 	// stepAside ends the job without an answer and logs its timing.
 	stepAside := func(kind handoffKind, reason string) error {
-		sent := s.notifyHandoff(ctx, org, conv, cfg, kind, "")
+		sent := s.notifyHandoff(ctx, org, conv, cfg, kind, msg.CreatedAt.Time, "")
 		outcome := "handoff_silent"
 		if sent {
 			outcome = "handoff_template"
@@ -754,7 +755,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 			if done, err := superseded(run.UUID); done || err != nil {
 				return err
 			}
-			sent := s.notifyHandoff(ctx, org, conv, cfg, handoffUnanswered, "")
+			sent := s.notifyHandoff(ctx, org, conv, cfg, handoffUnanswered, msg.CreatedAt.Time, "")
 			outcome := "handoff_silent"
 			if sent {
 				outcome = "handoff_template"
@@ -868,7 +869,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 			// the handoff sentence in place of the generic notice (CF-251).
 			kind, message = handoffUnanswered, handoffMessage(answer, v)
 		}
-		sent := s.notifyHandoff(ctx, org, conv, cfg, kind, message)
+		sent := s.notifyHandoff(ctx, org, conv, cfg, kind, msg.CreatedAt.Time, message)
 		reason = noticeReason(reason, sent)
 		outcome = "handoff_silent"
 		if sent {

@@ -488,8 +488,10 @@ func TestHandoffFollowUpWhileUnattended(t *testing.T) {
 		"safe message follows every turn": {text: personal, want: []string{
 			personal + "\n\n" + autoreply.HandoffSentence("tr", true), personal, personal,
 		}},
+		// CF-265: written after the notice, the second message gets the
+		// waiting note at once; the third only once FollowUpRepeat passed.
 		"no safe message: waiting note, rate limited": {text: "İadenizi başlattım, 3 gün içinde hesabınızda olur.", want: []string{
-			autoreply.Defaults().Handoff.Text.Get("tr"), autoreply.WaitingNote("tr", true),
+			autoreply.Defaults().Handoff.Text.Get("tr"), autoreply.WaitingNote("tr", true), autoreply.WaitingNote("tr", true),
 		}},
 		"outside working hours": {text: personal, closed: true, want: []string{
 			personal + "\n\n" + autoreply.HandoffSentence("tr", false), personal, personal,
@@ -737,7 +739,15 @@ func TestOnlyMissingKnowledge(t *testing.T) {
 		"Oran %20 ancak kesin bilgi veremiyorum.":                         "",
 		"Bu konuda bilgi yok diye düşünmeyin, iade alabilirsiniz.":        "",
 		"I cannot say when, it ships tomorrow.":                           "",
-		"":                                                                "",
+		// CF-265: the replies of 7 December that left the customer in silence.
+		"Onayın telefonla mı yoksa bu konuşmadan yazılarak mı yapılacağına dair elimde bir bilgi yok; bunu ekibimiz size dönerken netleştirecektir. Randevunuz, ekibimiz saati onayladığında kesinleşir.": "Onayın telefonla mı yoksa bu konuşmadan yazılarak mı yapılacağına dair elimde bir bilgi yok.",
+		"POS Servisi ayarının hangi menüde olduğunu elimdeki bilgilerde bulamadım; ayarı bulamazsanız bu konuşmaya yazın. İade PayGO cihazından yapılır.":                                                 "POS Servisi ayarının hangi menüde olduğunu elimdeki bilgilerde bulamadım.",
+		"Değişim fişi konusunda elimde bilgi yok, bu yüzden ekibimiz size dönecek.":                                                                                                                       "Değişim fişi konusunda elimde bilgi yok.",
+		"Bilgim yok, ama kargo yarın gelir.":          "Bilgim yok.",
+		"Kargo yarın gelir; saatini söyleyemiyorum.":  "",
+		"Siparişinizi bulamadım.":                     "",
+		"Kaynaklarımda 3 gün dediği halde bulamadım.": "",
+		"": "",
 	} {
 		if got := onlyMissingKnowledge(text); got != want {
 			t.Errorf("onlyMissingKnowledge(%q)=%q want %q", text, got, want)

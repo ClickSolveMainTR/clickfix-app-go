@@ -317,11 +317,14 @@ func (s *Service) NotifyHandoff(ctx context.Context, org, conversationID int64, 
 // own safe message for this turn (what it still needs); it is sent as is,
 // without repeating the handoff sentence. "" (nothing new to say, or no safe
 // text) sends the waiting note: the first one FollowUpFirst after the notice,
-// then at most once per FollowUpRepeat. Nothing is sent before the handoff notice or when
+// then at most once per FollowUpRepeat. asked is when the customer's message
+// arrived: one written after the notice was read gets the first waiting
+// note at once (CF-265); FollowUpFirst only keeps a burst sent with the
+// first message from answering twice. Nothing is sent before the handoff notice or when
 // the organization turned the handoff notice off; sent reports whether this
 // call posted a message. The caller checks that the conversation is
 // unattended.
-func (s *Service) FollowUpHandoff(ctx context.Context, org, conversationID int64, message string) (bool, error) {
+func (s *Service) FollowUpHandoff(ctx context.Context, org, conversationID int64, asked time.Time, message string) (bool, error) {
 	if s.poster == nil {
 		return false, nil
 	}
@@ -347,7 +350,8 @@ func (s *Service) FollowUpHandoff(ctx context.Context, org, conversationID int64
 		if last.Valid {
 			latest, quiet = last.Time, FollowUpRepeat
 		}
-		if s.now().Sub(latest) < quiet {
+		first := !last.Valid && asked.After(notice.Time)
+		if !first && s.now().Sub(latest) < quiet {
 			return false, nil
 		}
 		text = WaitingNote(locale, s.open(ctx, org))
