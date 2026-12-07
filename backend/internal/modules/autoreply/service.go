@@ -347,13 +347,11 @@ func (s *Service) FollowUpHandoff(ctx context.Context, org, conversationID int64
 			return false, err
 		}
 		latest, quiet := notice.Time, FollowUpFirst
-		switch {
-		case last.Valid:
+		if last.Valid {
 			latest, quiet = last.Time, FollowUpRepeat
-		case asked.After(notice.Time):
-			quiet = 0
 		}
-		if s.now().Sub(latest) < quiet {
+		first := !last.Valid && asked.After(notice.Time)
+		if !first && s.now().Sub(latest) < quiet {
 			return false, nil
 		}
 		text = WaitingNote(locale, s.open(ctx, org))

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +23,7 @@ import (
 type autoPoster struct {
 	t     *testing.T
 	pool  *pgxpool.Pool
-	posts []int64
+	posts []string // kind of each automatic reply
 }
 
 func (p *autoPoster) PostAuto(ctx context.Context, org, conv int64, kind, content string) (uuid.UUID, error) {
@@ -34,7 +33,7 @@ func (p *autoPoster) PostAuto(ctx context.Context, org, conv int64, kind, conten
 		VALUES($1,$2,'out','bot','text','queued',$3,$4) RETURNING uuid`, org, conv, content, attrs).Scan(&id); err != nil {
 		p.t.Fatal(err)
 	}
-	p.posts = append(p.posts, conv)
+	p.posts = append(p.posts, kind)
 	return id, nil
 }
 
@@ -48,10 +47,11 @@ type handoffCase struct {
 	aiErr       error  // the AI call fails
 	followUps   int    // further customer messages after the first
 	wantNotices int    // handoff notices posted
+	wantFollows int    // handoff follow-ups (agent's message or waiting note) posted
 	wantReason  string // reason of the first job ("" skips)
 }
 
-func runHandoffCase(t *testing.T, tc handoffCase) ([]int64, []db.AiAgentJob) {
+func runHandoffCase(t *testing.T, tc handoffCase) ([]string, []db.AiAgentJob) {
 	t.Helper()
 	ctx := context.Background()
 	raw, _ := json.Marshal(model.Reply{Text: "Unsupported draft answer", Summary: "s", Confidence: 0.3, Citations: []uuid.UUID{}})
@@ -136,7 +136,7 @@ func TestHandoffNotifiesTheCustomer(t *testing.T) {
 		"customer asked for a person":    {mode: "autonomous", text: "Bir temsilci ile görüşmek istiyorum", wantNotices: 1, wantReason: "Customer requested a human" + model.HandoffNoticeSent},
 		"answered before, unsure now":    {mode: "autonomous", text: "Kargom nerede?", spoke: true, wantNotices: 1, wantReason: lowConfidence + model.HandoffNoticeSent},
 		"never answered, no sources":     {mode: "autonomous", text: "Kargom nerede?", wantNotices: 1, wantReason: lowConfidence + model.HandoffNoticeSent},
-		"notice once per conversation":   {mode: "autonomous", text: "Kargom nerede?", followUps: 2, wantNotices: 2},
+		"notice once per conversation":   {mode: "autonomous", text: "Kargom nerede?", followUps: 2, wantNotices: 1, wantFollows: 1},
 		"AI unavailable":                 {mode: "autonomous", text: "Kargom nerede?", aiErr: errors.New("provider down"), wantNotices: 1, wantReason: model.ReasonUnavailable + model.HandoffNoticeSent},
 		"draft mode stays quiet":         {mode: "draft", text: "Kargom nerede?", wantNotices: 0, wantReason: lowConfidence},
 		"draft mode, asked for person":   {mode: "draft", text: "temsilci lütfen", spoke: true, wantNotices: 0},
@@ -146,18 +146,19 @@ func TestHandoffNotifiesTheCustomer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			posts, rows := runHandoffCase(t, tc)
-			if len(posts) != tc.wantNotices {
-				t.Fatalf("notices=%v want %d", posts, tc.wantNotices)
+			// CF-265: the first follow-up, written after the notice, gets the
+			// waiting note at once; the next one waits FollowUpRepeat.
+			count := map[string]int{}
+			for _, kind := range posts {
+				count[kind]++
+			}
+			if count["handoff"] != tc.wantNotices || count["handoff_followup"] != tc.wantFollows || len(posts) != tc.wantNotices+tc.wantFollows {
+				t.Fatalf("posts=%v want %d notices, %d follow-ups", posts, tc.wantNotices, tc.wantFollows)
 			}
 			// Jobs come newest first; the first message's job is last.
 			first := rows[len(rows)-1]
 			if tc.wantReason != "" && first.Reason != tc.wantReason {
 				t.Fatalf("reason %q want %q", first.Reason, tc.wantReason)
-			}
-			for _, r := range rows[:len(rows)-1] {
-				if strings.HasSuffix(r.Reason, model.HandoffNoticeSent) {
-					t.Fatalf("a follow-up must not send a second notice: %q", r.Reason)
-				}
 			}
 		})
 	}
