@@ -776,9 +776,11 @@ jobs:
           # Konteyner runner'ın systemd bellek sınırının dışında çalışır;
           # aynı makinedeki öbür runner'ları OOM'a sokmaması için kendi
           # sınırı var (makine 15 GB + 8 GB swap, 8 çekirdek, 3 runner).
+          # GitHub-hosted runners may have only 2 cores; never ask for more than exist.
+          cpus=$(( $(nproc) < 4 ? $(nproc) : 4 ))
           docker run --rm \
-            --memory 6g --memory-swap 8g --cpus 4 \
-            -e CARGO_BUILD_JOBS=4 \
+            --memory 6g --memory-swap 8g --cpus "$cpus" \
+            -e CARGO_BUILD_JOBS="$cpus" \
             --user "$(id -u):$(id -g)" \
             -v "$GITHUB_WORKSPACE:/src" \
             -v "$CACHE:/cache" \

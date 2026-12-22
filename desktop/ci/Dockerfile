@@ -4,7 +4,7 @@
 # Sürümler: Rust (rust-version >= 1.90), Go = sidecar/go.mod, Node =
 # frontend/.nvmrc, pnpm = package.json packageManager, golangci-lint =
 # ci.yml GOLANGCI_LINT_VERSION. Birini değiştirirken burayı da güncelleyin.
-FROM golang:1.26.11-trixie AS go
+FROM golang:1.26.12-trixie AS go
 FROM node:22.22.0-trixie-slim AS node
 FROM golangci/golangci-lint:v2.14.0 AS lint
 
