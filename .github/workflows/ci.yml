@@ -55,6 +55,10 @@ jobs:
   #   Dockerfiles, compose.prod.yml, deploy/** -> image-build
   #   docs/**, *.md, .github/**   -> nothing (ci.yml itself -> everything)
   #   Makefile, scripts/, other   -> backend, frontend, contracts
+  # Light mode (CF-267): a PR whose base is not main (the module integration
+  # branch) skips security, sdks, mobile, php, laravel, flutter, desktop and
+  # image-build, and golangci-lint reports only new issues. PRs into main,
+  # main pushes, the weekly run and the "ci-full" label run everything.
   changes:
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     outputs:
@@ -68,6 +72,7 @@ jobs:
       flutter: ${{ steps.filter.outputs.flutter }}
       desktop: ${{ steps.filter.outputs.desktop }}
       full: ${{ steps.filter.outputs.full }}
+      light: ${{ steps.filter.outputs.light }}
     steps:
       # Self-hosted only: a container job that ran as root (php) can leave
       # root-owned files in a runner's workspace, and every later checkout on
@@ -89,6 +94,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           CI_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'ci-full') }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           backend=false; frontend=false; contracts=false
           mobile=false; php=false; infra=false; laravel=false; flutter=false; desktop=false; full=false
@@ -128,6 +134,10 @@ jobs:
               *) backend=true; frontend=true; contracts=true ;;
             esac
           done <<< "$files"
+          light=false
+          if [ "$EVENT" = "pull_request" ] && [ "$BASE_REF" != "main" ] && [ "$full" != "true" ]; then
+            light=true
+          fi
           if [ "$full" = "true" ]; then
             backend=true; frontend=true; contracts=true; mobile=true; php=true; infra=true; laravel=true; flutter=true; desktop=true
           fi
@@ -135,8 +145,51 @@ jobs:
             echo "backend=$backend"; echo "frontend=$frontend"
             echo "contracts=$contracts"; echo "mobile=$mobile"
             echo "php=$php"; echo "infra=$infra"; echo "laravel=$laravel"; echo "flutter=$flutter"
-            echo "desktop=$desktop"; echo "full=$full"
+            echo "desktop=$desktop"; echo "full=$full"; echo "light=$light"
           } | tee -a "$GITHUB_OUTPUT"
+
+  # Lint, vet and the sqlc check run beside the test job (CF-267), so a
+  # backend PR waits for the slower of the two, not their sum.
+  backend-lint:
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+          # The self-hosted machine keeps its module cache; restoring over it fails on read-only files.
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - uses: sqlc-dev/setup-sqlc@v5
+        with:
+          sqlc-version: ${{ env.SQLC_VERSION }}
+      - name: sqlc generate is up to date
+        run: |
+          sqlc generate
+          git diff --exit-code -- internal/database/db
+      # Several self-hosted runners share one machine and one home directory.
+      # The action's cache restore and golangci-lint's default cache directory
+      # (~/.cache/golangci-lint) then collide between parallel jobs, which
+      # failed a run on the cache lock. Each runner gets its own directory,
+      # named after the runner (runners installed with a shared --work
+      # directory would otherwise still collide), kept between runs, and
+      # skips the action cache.
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        env:
+          GOLANGCI_LINT_CACHE: ${{ runner.environment != 'github-hosted' && format('{0}/../golangci-lint-cache-{1}', runner.temp, runner.name) || '' }}
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: backend
+          skip-cache: ${{ runner.environment != 'github-hosted' }}
+          only-new-issues: ${{ needs.changes.outputs.light == 'true' }}
+      - name: go vet
+        run: go vet ./...
 
   backend:
     needs: [changes]
@@ -194,30 +247,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
-      - uses: sqlc-dev/setup-sqlc@v5
-        with:
-          sqlc-version: ${{ env.SQLC_VERSION }}
-      - name: sqlc generate is up to date
-        run: |
-          sqlc generate
-          git diff --exit-code -- internal/database/db
-      # Several self-hosted runners share one machine and one home directory.
-      # The action's cache restore and golangci-lint's default cache directory
-      # (~/.cache/golangci-lint) then collide between parallel jobs, which
-      # failed a run on the cache lock. Each runner gets its own directory,
-      # named after the runner (runners installed with a shared --work
-      # directory would otherwise still collide), kept between runs, and
-      # skips the action cache.
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        env:
-          GOLANGCI_LINT_CACHE: ${{ runner.environment != 'github-hosted' && format('{0}/../golangci-lint-cache-{1}', runner.temp, runner.name) || '' }}
-        with:
-          version: ${{ env.GOLANGCI_LINT_VERSION }}
-          working-directory: backend
-          skip-cache: ${{ runner.environment != 'github-hosted' }}
-      - name: go vet
-        run: go vet ./...
       - name: Migrate test database
         run: go run -tags postgres "github.com/golang-migrate/migrate/v4/cmd/migrate@${MIGRATE_VERSION}" -path migrations -database "$TEST_DATABASE_URL" up
       # Down files of the newest migrations must undo them cleanly: roll the
@@ -274,7 +303,7 @@ jobs:
   # vulnerabilities, no high/critical production npm advisories.
   security:
     needs: [changes]
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    if: (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true') && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     steps:
       - uses: actions/checkout@v7
@@ -314,7 +343,7 @@ jobs:
   # Keep generator downloads/builds out of the fast contracts job.
   sdks:
     needs: [changes]
-    if: needs.changes.outputs.contracts == 'true'
+    if: needs.changes.outputs.contracts == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     env:
       GOMAXPROCS: '2'
@@ -405,7 +434,7 @@ jobs:
   # Packagist for the SDK itself.
   laravel:
     needs: [changes]
-    if: needs.changes.outputs.laravel == 'true'
+    if: needs.changes.outputs.laravel == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     name: laravel ${{ matrix.laravel }} php ${{ matrix.php }}
     strategy:
@@ -481,7 +510,7 @@ jobs:
   # already has the interpreter; Composer comes from the signed installer.
   php:
     needs: [changes]
-    if: needs.changes.outputs.php == 'true'
+    if: needs.changes.outputs.php == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     strategy:
       fail-fast: false
@@ -570,7 +599,7 @@ jobs:
   # while it is missing the step warns and skips instead of failing.
   flutter:
     needs: [changes]
-    if: needs.changes.outputs.flutter == 'true'
+    if: needs.changes.outputs.flutter == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     name: flutter ${{ matrix.package }}
     strategy:
@@ -674,7 +703,7 @@ jobs:
   # build here. Skips cleanly until mobile/ exists (CF-79).
   mobile:
     needs: [changes]
-    if: needs.changes.outputs.mobile == 'true'
+    if: needs.changes.outputs.mobile == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     defaults:
       run:
@@ -756,7 +785,7 @@ jobs:
   # Cargo, Go ve pnpm önbellekleri runner başına bir dizinde kalıcıdır.
   desktop:
     needs: [changes]
-    if: needs.changes.outputs.desktop == 'true'
+    if: needs.changes.outputs.desktop == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     timeout-minutes: 60
     steps:
@@ -802,7 +831,7 @@ jobs:
   # images are built once there, by publish-images (CF-241).
   image-build:
     needs: [changes]
-    if: needs.changes.outputs.infra == 'true'
+    if: needs.changes.outputs.infra == 'true' && needs.changes.outputs.light != 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     steps:
       - uses: actions/checkout@v7
@@ -826,7 +855,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [changes, backend, frontend, mobile, contracts, image-build, security, sdks, php, laravel, flutter, desktop]
+    needs: [changes, backend-lint, backend, frontend, mobile, contracts, image-build, security, sdks, php, laravel, flutter, desktop]
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
     steps:
       - name: All jobs green
