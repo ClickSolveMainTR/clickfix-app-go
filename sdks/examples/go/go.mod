@@ -1,6 +1,6 @@
 module clickfix-guide-examples
 
-go 1.26.11
+go 1.26.12
 
 require github.com/ClickSolveMainTR/clickfix-sdks/go v0.0.0
 
