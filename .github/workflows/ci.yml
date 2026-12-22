@@ -8,7 +8,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, work]
   workflow_dispatch:
   # Weekly full run (every job, whatever changed) so the image build stays
   # proven even when no merge touched its inputs.
@@ -55,9 +55,10 @@ jobs:
   #   Dockerfiles, compose.prod.yml, deploy/** -> image-build
   #   docs/**, *.md, .github/**   -> nothing (ci.yml itself -> everything)
   #   Makefile, scripts/, other   -> backend, frontend, contracts
-  # Light mode (CF-267): a PR whose base is not main (the module integration
-  # branch) skips security, sdks, mobile, php, laravel, flutter, desktop and
-  # image-build, and golangci-lint reports only new issues. PRs into main,
+  # Light mode (CF-267): a PR whose base is not main and a push to the module
+  # integration branch (work) skip security, sdks, mobile, php, laravel,
+  # flutter, desktop and image-build; golangci-lint reports only new issues
+  # and a ci.yml change runs backend, frontend and contracts. PRs into main,
   # main pushes, the weekly run and the "ci-full" label run everything.
   changes:
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","clickfix"]') }}
@@ -95,6 +96,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           CI_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'ci-full') }}
           BASE_REF: ${{ github.base_ref }}
+          REF: ${{ github.ref }}
         run: |
           backend=false; frontend=false; contracts=false
           mobile=false; php=false; infra=false; laravel=false; flutter=false; desktop=false; full=false
@@ -103,7 +105,9 @@ jobs:
             pull_request)
               [ "$CI_FULL" = "true" ] && full=true || files=$(git diff --name-only HEAD^1 HEAD) ;;
             push)
-              if base=$(git describe --tags --abbrev=0 --match 'v0.[0-9]*' HEAD^ 2>/dev/null); then
+              if [ "$REF" = "refs/heads/work" ]; then
+                files=$(git diff --name-only HEAD^ HEAD)
+              elif base=$(git describe --tags --abbrev=0 --match 'v0.[0-9]*' HEAD^ 2>/dev/null); then
                 echo "diff base: $base ($(git rev-parse --short "$base^{commit}"))"
                 files=$(git diff --name-only "$base" HEAD)
               else
@@ -135,10 +139,12 @@ jobs:
             esac
           done <<< "$files"
           light=false
-          if [ "$EVENT" = "pull_request" ] && [ "$BASE_REF" != "main" ] && [ "$full" != "true" ]; then
+          if { [ "$EVENT" = "pull_request" ] && [ "$BASE_REF" != "main" ] && [ "$CI_FULL" != "true" ]; } || [ "$REF" = "refs/heads/work" ]; then
             light=true
           fi
-          if [ "$full" = "true" ]; then
+          if [ "$full" = "true" ] && [ "$light" = "true" ]; then
+            backend=true; frontend=true; contracts=true
+          elif [ "$full" = "true" ]; then
             backend=true; frontend=true; contracts=true; mobile=true; php=true; infra=true; laravel=true; flutter=true; desktop=true
           fi
           {
