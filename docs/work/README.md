@@ -54,7 +54,7 @@ Yasaklar:
 
 ## CI kırılırsa
 
-PR'da yeşil geçen bir değişiklik birleştikten sonra `work` dalında CI kırılırsa, ilk fark eden kişi kendi kodu olmasa bile düzeltmeyi üstlenir ve kısa özeti ekip grubuna yazar. Mesai sonunda bitmemiş iş kendi dalınızda kalabilir; kırık kod ortak dala girmez.
+PR'da yeşil geçen bir değişiklik birleştikten sonra `work` dalında CI kırılırsa (conflict ya da iki PR'ın birbirini etkilemesi gibi), ilk fark eden kişi doğrudan müdahale etmez; kısa bir özetle ekip grubuna haber verir. Kimin düzelteceğine grupta hızlıca karar verilir, böylece aynı sorunla birden fazla kişi uğraşmaz. Mesai sonunda bitmemiş iş kendi dalınızda kalabilir; kırık kod ortak dala girmez.
 
 ## Engel olursa
 
