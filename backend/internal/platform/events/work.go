@@ -23,6 +23,13 @@ const (
 	WorkDepartmentMemberRemoved = "work.department.member_removed"
 )
 
+// Role events (TMS-8): the entity is the organization, department or team the
+// role is on. Everything below it is affected too.
+const (
+	WorkRoleGranted = "work.role.granted"
+	WorkRoleRevoked = "work.role.revoked"
+)
+
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only
 // field names, never values.
 type WorkPayload struct {

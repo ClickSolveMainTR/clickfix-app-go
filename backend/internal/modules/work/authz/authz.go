@@ -1,6 +1,7 @@
 // Package authz answers who may do what inside the work management module
 // (TMS-7). Organization roles (tenant.work.access) stay the outer gate; this
-// package decides per project, department and team. The default answer is no.
+// package decides per project, team, department and organization, and roles
+// reach down from a scope to what is below it (TMS-8). The default answer is no.
 package authz
 
 import (
@@ -12,10 +13,11 @@ import (
 
 // Object and subject types.
 const (
-	TypeUser       = "user"
-	TypeTeam       = "team"
-	TypeDepartment = "department"
-	TypeProject    = "project"
+	TypeUser         = "user"
+	TypeTeam         = "team"
+	TypeDepartment   = "department"
+	TypeOrganization = "organization"
+	TypeProject      = "project"
 )
 
 // Relations to ask for with Check and ListObjects.
@@ -36,6 +38,11 @@ const (
 // Member is the subject relation that names the members of a team or
 // department: Subject{Type: TypeTeam, ID: id, Relation: Member}.
 const Member = "member"
+
+// Parent links a project to its owner department, whose roles reach the
+// project: {Object: project, Relation: Parent, Subject: {Type: TypeDepartment, ID: id}}.
+// Write it with the project and replace it when the owner changes.
+const Parent = "parent"
 
 // ErrInvalid is a type, relation or subject the model does not allow. It is a
 // programming error, not a denial.

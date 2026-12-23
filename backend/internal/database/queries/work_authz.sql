@@ -31,7 +31,87 @@ UNION ALL
 SELECT 'team', c.id, 'parent', 'team', c.parent_id::bigint, ''
 FROM teams c
 WHERE c.organization_id = sqlc.arg(organization_id)
-  AND sqlc.arg(subject_type)::text = 'team' AND c.parent_id = ANY(sqlc.arg(subject_ids)::bigint[]);
+  AND sqlc.arg(subject_type)::text = 'team' AND c.parent_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+SELECT 'team', t.id, 'parent', 'department', t.department_id::bigint, ''
+FROM teams t
+WHERE t.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(subject_type)::text = 'department' AND t.department_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+SELECT 'department', d.id, 'parent', 'organization', d.organization_id, ''
+FROM departments d
+WHERE d.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(subject_type)::text = 'organization' AND d.organization_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+-- Sub-teams are in their parent's department, so these are whole branches
+-- without a department.
+SELECT 'team', t.id, 'parent', 'organization', t.organization_id, ''
+FROM teams t
+WHERE t.organization_id = sqlc.arg(organization_id) AND t.department_id IS NULL
+  AND sqlc.arg(subject_type)::text = 'organization' AND t.organization_id = ANY(sqlc.arg(subject_ids)::bigint[]);
+
+-- name: WorkMemberRoleObjects :many
+-- The objects on which a role is given to the members of the team, a team
+-- above it or its department, or to the members of the department (0 = not
+-- asked).
+WITH RECURSIVE up AS (
+    SELECT t.id, t.parent_id, t.department_id FROM teams t
+    WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(team_id)::bigint
+    UNION
+    SELECT p.id, p.parent_id, p.department_id FROM teams p JOIN up ON p.id = up.parent_id
+    WHERE p.organization_id = sqlc.arg(organization_id)
+)
+SELECT DISTINCT w.object_type, w.object_id FROM work_relation_tuples w
+WHERE w.organization_id = sqlc.arg(organization_id) AND w.subject_relation = 'member'
+  AND ((w.subject_type = 'team' AND w.subject_id IN (SELECT up.id FROM up))
+    OR (w.subject_type = 'department' AND (w.subject_id = sqlc.arg(department_id)::bigint
+        OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))));
+
+-- name: WorkBranchCarriesAccess :one
+-- Whether a role is given to the members of the team or of a team below it.
+WITH RECURSIVE down AS (
+    SELECT t.id FROM teams t
+    WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(team_id)::bigint
+    UNION
+    SELECT c.id FROM teams c JOIN down ON c.parent_id = down.id
+    WHERE c.organization_id = sqlc.arg(organization_id)
+)
+SELECT EXISTS (
+    SELECT 1 FROM work_relation_tuples w
+    WHERE w.organization_id = sqlc.arg(organization_id) AND w.subject_type = 'team'
+      AND w.subject_relation = 'member' AND w.subject_id IN (SELECT down.id FROM down)
+)::boolean;
+
+-- name: WorkListRoles :many
+-- Roles given directly on one organization, department or team. member_count
+-- is how many people a team or department subject stands for.
+SELECT w.relation, w.subject_type, w.created_at,
+       COALESCE(u.uuid, t.uuid, d.uuid)::uuid AS subject_uuid,
+       COALESCE(TRIM(u.name || ' ' || u.surname), t.name, d.name, '')::text AS subject_name,
+       (CASE w.subject_type
+            WHEN 'team' THEN (SELECT COUNT(*) FROM team_members tm
+                WHERE tm.organization_id = w.organization_id AND tm.team_id = w.subject_id)
+            WHEN 'department' THEN (SELECT COUNT(*) FROM (
+                SELECT dm.user_id FROM department_members dm
+                WHERE dm.organization_id = w.organization_id AND dm.department_id = w.subject_id
+                UNION
+                SELECT tm.user_id FROM team_members tm
+                JOIN teams dt ON dt.organization_id = tm.organization_id AND dt.id = tm.team_id
+                WHERE tm.organization_id = w.organization_id AND dt.department_id = w.subject_id) people)
+            ELSE 1 END)::bigint AS member_count
+FROM work_relation_tuples w
+LEFT JOIN users u ON w.subject_type = 'user' AND u.id = w.subject_id
+LEFT JOIN teams t ON w.subject_type = 'team' AND t.organization_id = w.organization_id AND t.id = w.subject_id
+LEFT JOIN departments d ON w.subject_type = 'department' AND d.organization_id = w.organization_id AND d.id = w.subject_id
+WHERE w.organization_id = sqlc.arg(organization_id)
+  AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id)
+ORDER BY w.id
+LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: WorkCountRoles :one
+SELECT COUNT(*)::bigint FROM work_relation_tuples w
+WHERE w.organization_id = sqlc.arg(organization_id)
+  AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id);
 
 -- name: WorkLockMembers :many
 -- FOR KEY SHARE on these three: a member, team or department that is being
@@ -50,13 +130,13 @@ SELECT id FROM departments
 WHERE organization_id = sqlc.arg(organization_id) AND id = ANY(sqlc.arg(ids)::bigint[])
 ORDER BY id FOR KEY SHARE;
 
--- name: WorkAddTuple :exec
+-- name: WorkAddTuple :execrows
 INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation)
 VALUES (sqlc.arg(organization_id), sqlc.arg(object_type), sqlc.arg(object_id), sqlc.arg(relation),
         sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(subject_relation))
 ON CONFLICT DO NOTHING;
 
--- name: WorkRemoveTuple :exec
+-- name: WorkRemoveTuple :execrows
 DELETE FROM work_relation_tuples
 WHERE organization_id = sqlc.arg(organization_id)
   AND object_type = sqlc.arg(object_type) AND object_id = sqlc.arg(object_id) AND relation = sqlc.arg(relation)

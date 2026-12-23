@@ -103,7 +103,7 @@ func TestReachThroughTeamsAndDepartments(t *testing.T) {
 		{2, CanEdit, TypeProject, []int64{11}},
 		{2, CanManage, TypeProject, []int64{}},
 		{3, CanView, TypeProject, []int64{12}},
-		// A department manager has no projects until roles exist (TMS-8).
+		// A department manager manages its teams; project 12 is not in it.
 		{4, CanManage, TypeDepartment, []int64{1}},
 		{4, CanView, TypeProject, []int64{}},
 		{5, CanView, TypeProject, []int64{}},
@@ -132,7 +132,7 @@ func TestInvalidQuestions(t *testing.T) {
 		"stored relation": func() (bool, error) { return s.Check(context.Background(), 1, User(1), Manager, project) },
 		"unknown type":    func() (bool, error) { return s.Check(context.Background(), 1, User(1), CanView, Object{"task", 1}) },
 		"not on this type": func() (bool, error) {
-			return s.Check(context.Background(), 1, User(1), CanView, Object{TypeDepartment, 1})
+			return s.Check(context.Background(), 1, User(1), CanView, Object{TypeUser, 1})
 		},
 		"team subject": func() (bool, error) {
 			return s.Check(context.Background(), 1, Subject{TypeTeam, 1, Member}, CanView, project)
@@ -147,7 +147,81 @@ func TestInvalidQuestions(t *testing.T) {
 	}
 }
 
-// Inheritance ("from") is not in the model until TMS-8; the engine has it.
+// organization 1 has departments 1 and 2 and team 9 without a department;
+// department 1 has team 1 > 2 > 3 and project 10, department 2 has team 4 and
+// project 20.
+func TestRolesReachDown(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := &memStore{tuples: tuples(t,
+		"department:1 parent organization:1",
+		"department:2 parent organization:1",
+		"team:9 parent organization:1",
+		"team:1 parent department:1",
+		"team:2 parent department:1",
+		"team:3 parent department:1",
+		"team:2 parent team:1",
+		"team:3 parent team:2",
+		"team:4 parent department:2",
+		"project:10 parent department:1",
+		"project:20 parent department:2",
+		"team:1 lead user:7",
+		"team:4 member user:8",
+
+		"organization:1 manager user:1",
+		"department:1 manager user:2",
+		"department:1 viewer user:3",
+		"department:1 editor user:4",
+		"team:2 manager user:5",
+		"project:10 manager user:6",
+		"department:1 viewer team:4#member",
+		// Roles add up: a lower one below does not take anything away.
+		"department:1 editor user:9",
+		"project:10 viewer user:9",
+		"department:2 viewer user:9",
+	)}
+	s, err := newService(st, nil, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	none := []int64{}
+	for _, c := range []struct {
+		what     string
+		user     int64
+		relation string
+		typ      string
+		want     []int64
+	}{
+		{"organization manager", 1, CanManage, TypeOrganization, []int64{1}},
+		{"organization manager", 1, CanManage, TypeDepartment, []int64{1, 2}},
+		{"organization manager", 1, CanManage, TypeTeam, []int64{1, 2, 3, 4, 9}},
+		{"organization manager", 1, CanManage, TypeProject, []int64{10, 20}},
+		{"department manager", 2, CanManage, TypeOrganization, none},
+		{"department manager", 2, CanView, TypeDepartment, []int64{1}},
+		{"department manager", 2, CanManage, TypeTeam, []int64{1, 2, 3}},
+		{"department manager", 2, CanManage, TypeProject, []int64{10}},
+		{"department viewer", 3, CanView, TypeProject, []int64{10}},
+		{"department viewer", 3, CanEdit, TypeProject, none},
+		{"department editor", 4, CanEdit, TypeProject, []int64{10}},
+		{"department editor", 4, CanManage, TypeProject, none},
+		{"team manager", 5, CanManage, TypeTeam, []int64{2, 3}},
+		{"team manager", 5, CanView, TypeProject, none},
+		{"project manager", 6, CanManage, TypeProject, []int64{10}},
+		{"project manager", 6, CanView, TypeDepartment, none},
+		{"team lead", 7, CanView, TypeTeam, none},
+		{"team lead", 7, CanView, TypeProject, none},
+		{"member of a team with a role", 8, CanView, TypeProject, []int64{10}},
+		{"member of a team with a role", 8, CanView, TypeTeam, []int64{1, 2, 3}},
+		{"roles add up", 9, CanEdit, TypeProject, []int64{10}},
+		{"roles add up", 9, CanView, TypeProject, []int64{10, 20}},
+	} {
+		got, err := s.ListObjects(ctx, 1, User(c.user), c.relation, c.typ)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %s on %s = %v, %v; want %v", c.what, c.relation, c.typ, got, err, c.want)
+		}
+	}
+}
+
 func TestReachInheritsAndEndsOnCycles(t *testing.T) {
 	t.Parallel()
 	m, err := parseModel(`model

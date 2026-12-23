@@ -20,8 +20,10 @@ var grants = map[string][]string{
 }
 
 // Fake is an authz.Checker and authz.Writer that knows only direct user
-// tuples; team and department subjects are refused. Writes ignore q, so they
-// do not roll back with the caller's transaction.
+// tuples; team and department subjects are refused. The owner department of a
+// project (authz.Parent) is accepted but gives nothing: roles are not
+// inherited here. Writes ignore q, so they do not roll back with the caller's
+// transaction.
 type Fake struct {
 	mu     sync.Mutex
 	tuples map[int64]map[authz.Tuple]bool
@@ -65,7 +67,8 @@ func (f *Fake) ListObjects(_ context.Context, orgID int64, subject authz.Subject
 // Write implements authz.Writer. An invalid tuple changes nothing.
 func (f *Fake) Write(_ context.Context, _ *db.Queries, orgID int64, add, remove []authz.Tuple) error {
 	for _, t := range slices.Concat(add, remove) {
-		if !slices.Contains(grants[authz.CanView], t.Relation) || t.Subject != authz.User(t.Subject.ID) {
+		owner := t.Object.Type == authz.TypeProject && t.Relation == authz.Parent && t.Subject == authz.Subject{Type: authz.TypeDepartment, ID: t.Subject.ID}
+		if !owner && (!slices.Contains(grants[authz.CanView], t.Relation) || t.Subject != authz.User(t.Subject.ID)) {
 			return fmt.Errorf("%w: cannot store %+v", authz.ErrInvalid, t)
 		}
 	}

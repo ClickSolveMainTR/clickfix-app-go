@@ -51,7 +51,7 @@ func New(pool *pgxpool.Pool, q *db.Queries, rdb *redis.Client, appEnv string) (*
 }
 
 func newService(st store, rdb *redis.Client, appEnv string) (*Service, error) {
-	m, err := parseModel(modelSource)
+	m, err := parsedModel()
 	if err != nil {
 		return nil, err
 	}
@@ -129,31 +129,43 @@ func (s *Service) key(orgID, version int64, subject Subject) string {
 // Write implements Writer. Users, teams and departments of added tuples must
 // belong to the organization; the caller vouches for the project.
 func (s *Service) Write(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple) error {
+	_, err := s.Change(ctx, q, orgID, add, remove)
+	return err
+}
+
+// Change is Write that also returns how many tuples were stored or removed; 0
+// means everything was already so.
+func (s *Service) Change(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple) (int64, error) {
+	changed := int64(0)
 	for _, t := range slices.Concat(add, remove) {
 		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) || structural[ref{t.Object.Type, t.Relation}] {
-			return fmt.Errorf("%w: cannot store %+v", ErrInvalid, t)
+			return 0, fmt.Errorf("%w: cannot store %+v", ErrInvalid, t)
 		}
 	}
 	if err := lockRecords(ctx, q, orgID, add); err != nil {
-		return err
+		return 0, err
 	}
 	for _, t := range remove {
-		if err := q.WorkRemoveTuple(ctx, db.WorkRemoveTupleParams{
+		n, err := q.WorkRemoveTuple(ctx, db.WorkRemoveTupleParams{
 			OrganizationID: orgID, ObjectType: t.Object.Type, ObjectID: t.Object.ID, Relation: t.Relation,
 			SubjectType: t.Subject.Type, SubjectID: t.Subject.ID, SubjectRelation: t.Subject.Relation,
-		}); err != nil {
-			return fmt.Errorf("authz: remove tuple: %w", err)
+		})
+		if err != nil {
+			return 0, fmt.Errorf("authz: remove tuple: %w", err)
 		}
+		changed += n
 	}
 	for _, t := range add {
-		if err := q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+		n, err := q.WorkAddTuple(ctx, db.WorkAddTupleParams{
 			OrganizationID: orgID, ObjectType: t.Object.Type, ObjectID: t.Object.ID, Relation: t.Relation,
 			SubjectType: t.Subject.Type, SubjectID: t.Subject.ID, SubjectRelation: t.Subject.Relation,
-		}); err != nil {
-			return fmt.Errorf("authz: add tuple: %w", err)
+		})
+		if err != nil {
+			return 0, fmt.Errorf("authz: add tuple: %w", err)
 		}
+		changed += n
 	}
-	return nil
+	return changed, nil
 }
 
 // DeleteObject implements Writer.
@@ -177,6 +189,9 @@ func lockRecords(ctx context.Context, q *db.Queries, orgID int64, tuples []Tuple
 	for _, t := range tuples {
 		want(t.Object.Type, t.Object.ID)
 		want(t.Subject.Type, t.Subject.ID)
+	}
+	if slices.ContainsFunc(ids[TypeOrganization], func(id int64) bool { return id != orgID }) {
+		return fmt.Errorf("%w: another organization", ErrInvalid)
 	}
 	for _, l := range []struct {
 		typ  string
@@ -224,19 +239,24 @@ func (p pgStore) snapshot(ctx context.Context, orgID int64, fn func(version int6
 		if err != nil {
 			return err
 		}
-		return fn(version, func(ctx context.Context, subjectType string, ids []int64) ([]Tuple, error) {
-			rows, err := q.WorkTuplesBySubjects(ctx, db.WorkTuplesBySubjectsParams{OrganizationID: orgID, SubjectType: subjectType, SubjectIds: ids})
-			if err != nil {
-				return nil, err
-			}
-			out := make([]Tuple, 0, len(rows))
-			for _, r := range rows {
-				out = append(out, Tuple{
-					Object: Object{Type: r.ObjectType, ID: r.ObjectID}, Relation: r.Relation,
-					Subject: Subject{Type: r.SubjectType, ID: r.SubjectID, Relation: r.SubjectRelation},
-				})
-			}
-			return out, nil
-		})
+		return fn(version, tupleReader(q, orgID))
 	})
+}
+
+// tupleReader reads the tuples of an organization with q.
+func tupleReader(q *db.Queries, orgID int64) readTuples {
+	return func(ctx context.Context, subjectType string, ids []int64) ([]Tuple, error) {
+		rows, err := q.WorkTuplesBySubjects(ctx, db.WorkTuplesBySubjectsParams{OrganizationID: orgID, SubjectType: subjectType, SubjectIds: ids})
+		if err != nil {
+			return nil, err
+		}
+		out := make([]Tuple, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, Tuple{
+				Object: Object{Type: r.ObjectType, ID: r.ObjectID}, Relation: r.Relation,
+				Subject: Subject{Type: r.SubjectType, ID: r.SubjectID, Relation: r.SubjectRelation},
+			})
+		}
+		return out, nil
+	}
 }

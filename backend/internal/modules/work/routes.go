@@ -26,20 +26,6 @@ func RegisterRoutes(
 	if resolver == nil {
 		return
 	}
-	gate := func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if err := svc.Gate(r.Context(), orgctx.Must(r.Context()).ID); err != nil {
-				if errors.Is(err, entitlement.ErrDenied) {
-					response.NotFound(w, r, "")
-					return
-				}
-				response.InternalErr(w, r, err, "")
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-
 	overview := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		out, err := svc.Overview(r.Context(), orgctx.Must(r.Context()))
 		if err != nil {
@@ -57,7 +43,24 @@ func RegisterRoutes(
 		overview,
 		middleware.Authenticate(tokens, loader),
 		middleware.RequireOrganization(resolver),
-		gate,
+		moduleGate(svc),
 		middleware.RequireTenantPermission(rbac.PermTenantWorkAccess),
 	))
+}
+
+// moduleGate answers 404 when the organization has the work module off.
+func moduleGate(svc *usecase.Service) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if err := svc.Gate(r.Context(), orgctx.Must(r.Context()).ID); err != nil {
+				if errors.Is(err, entitlement.ErrDenied) {
+					response.NotFound(w, r, "")
+					return
+				}
+				response.InternalErr(w, r, err, "")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

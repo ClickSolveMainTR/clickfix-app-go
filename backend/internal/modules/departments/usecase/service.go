@@ -19,6 +19,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	convusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
@@ -388,6 +389,16 @@ func (s *Service) setTeams(ctx context.Context, q *db.Queries, org, department i
 		}
 		if want == cur {
 			continue
+		}
+		// Work management access (TMS-8): the team's own, and the department's
+		// that its members would get.
+		if err := authz.MayMoveTeam(ctx, q, org, t.ID); err != nil {
+			return err
+		}
+		if want == own {
+			if err := authz.MayAddMembers(ctx, q, org, authz.Object{Type: authz.TypeDepartment, ID: department}); err != nil {
+				return err
+			}
 		}
 		if _, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: org, Uuid: t.Uuid, DepartmentID: want}); err != nil {
 			return err
