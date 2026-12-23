@@ -1,0 +1,27 @@
+model
+  schema 1.1
+
+type user
+
+# team relations and department member come from teams, team_members and
+# department_members; they are never written as tuples.
+type team
+  relations
+    define parent: [team]
+    define lead: [user]
+    define member: [user] or lead
+
+type department
+  relations
+    define member: [user, team#member]
+    define manager: [user]
+    define can_manage: manager
+
+type project
+  relations
+    define viewer: [user, team#member, department#member]
+    define editor: [user, team#member, department#member]
+    define manager: [user, team#member, department#member]
+    define can_manage: manager
+    define can_edit: editor or can_manage
+    define can_view: viewer or can_edit
