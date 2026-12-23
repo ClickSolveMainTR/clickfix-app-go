@@ -298,6 +298,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, usecase.ErrNotFound), errors.Is(err, usecase.ErrMemberNotFound):
 		response.NotFound(w, r, err.Error())
+	case errors.Is(err, usecase.ErrDepartmentForbidden):
+		response.Forbidden(w, r, err.Error())
 	case errors.Is(err, usecase.ErrNameTaken):
 		response.ErrorWithDetails(w, r, http.StatusConflict, response.CodeConflict, err.Error(), []response.Detail{{
 			Field: "name", Message: err.Error(), Code: "taken",

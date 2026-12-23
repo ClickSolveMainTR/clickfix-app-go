@@ -2208,6 +2208,13 @@ type DepartmentKnowledgeShare struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type DepartmentMember struct {
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   int64              `json:"department_id"`
+	UserID         int64              `json:"user_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type DesktopRelease struct {
 	ID                int64              `json:"id"`
 	Uuid              uuid.UUID          `json:"uuid"`
@@ -4465,6 +4472,7 @@ type Team struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 type TeamMember struct {

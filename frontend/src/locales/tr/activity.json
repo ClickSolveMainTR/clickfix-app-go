@@ -291,6 +291,8 @@
   "actions.departments.deleted": "Departman silindi",
   "actions.departments.shared": "Departman bilgisi paylaşıldı",
   "actions.departments.unshared": "Departman bilgi paylaşımı kaldırıldı",
+  "actions.departments.member_added": "Departmana üye eklendi",
+  "actions.departments.member_removed": "Üye departmandan çıkarıldı",
   "actions.departments.conversation_transferred": "Konuşma başka departmana devredildi",
   "resources.tenant.departments": "Departmanlar"
 }

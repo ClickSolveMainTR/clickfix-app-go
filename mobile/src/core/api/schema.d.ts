@@ -3833,7 +3833,7 @@ export interface paths {
         };
         /**
          * List departments
-         * @description `tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams).
+         * @description `tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams, or as a direct member).
          */
         get: operations["getTenantDepartments"];
         put?: never;
@@ -3842,6 +3842,26 @@ export interface paths {
          * @description `tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams.
          */
         post: operations["postTenantDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/departments/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Department and team tree
+         * @description `tenant.departments.read` + `tenant.teams.read` (TMS-4). Every department and every team as two flat lists. Teams nest without a depth limit: `parent_uuid` names the parent, parents come before their sub-teams, `depth` is 0 at the top level. Teams without a department have `department_uuid: null`.
+         */
+        get: operations["getTenantDepartmentTree"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3879,9 +3899,73 @@ export interface paths {
         head?: never;
         /**
          * Update a department
-         * @description `tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list.
+         * @description `tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list. Teams move with their sub-teams; a sub-team listed without its parent becomes a top-level team (TMS-4).
          */
         patch: operations["patchTenantDepartment"];
+        trace?: never;
+    };
+    "/v1/tenant/departments/{uuid}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the direct members of a department
+         * @description `tenant.departments.read` (TMS-4). People added to the department itself; members of its teams are not listed.
+         */
+        get: operations["getTenantDepartmentMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/departments/{uuid}/members/{userUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a direct member to a department
+         * @description `tenant.departments.write` (TMS-4). The user must be a member of the organization (`404` otherwise). A person can be in several departments; adding twice changes nothing. A direct member sees the department's knowledge like the members of its teams, but is not a lead and gets no conversations through it. Answers `status: member`.
+         */
+        put: operations["putTenantDepartmentMember"];
+        post?: never;
+        /**
+         * Remove a direct member from a department
+         * @description `tenant.departments.write` (TMS-4). Team memberships stay. `404` when the user is not a direct member.
+         */
+        delete: operations["deleteTenantDepartmentMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/members/{userUuid}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments and teams of a member
+         * @description `tenant.departments.read` + `tenant.teams.read` (TMS-4). `departments` are direct memberships only; `teams` are the teams the person is directly in, with the team role.
+         */
+        get: operations["getTenantMemberMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/tenant/departments/{uuid}/shares": {
@@ -4036,14 +4120,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a team
-         * @description `tenant.teams.write`. Answers `status: deleted`.
+         * @description `tenant.teams.write`. Sub-teams stay and move to the top level of their department (TMS-4). Answers `status: deleted`.
          */
         delete: operations["deleteTenantTeam"];
         options?: never;
         head?: never;
         /**
          * Update a team
-         * @description `tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply.
+         * @description `tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Taking over another department from the parent needs `tenant.departments.write` or membership of that department (`403` otherwise). `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`.
          */
         patch: operations["patchTenantTeam"];
         trace?: never;
@@ -26287,6 +26371,91 @@ export interface components {
             /** @description Complete team list of the department */
             team_uuids?: string[];
         };
+        DepartmentTree: {
+            departments: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                color: string;
+                /** Format: int32 */
+                sort_order: number;
+                /**
+                 * Format: int64
+                 * @description Direct members only
+                 */
+                member_count: number;
+            }[];
+            teams: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                color: string;
+                /** Format: uuid */
+                department_uuid: string | null;
+                /** Format: uuid */
+                parent_uuid: string | null;
+                /**
+                 * Format: int32
+                 * @description 0 at the top level
+                 */
+                depth: number;
+                /**
+                 * Format: int64
+                 * @description The team's own members, without its sub-teams
+                 */
+                member_count: number;
+            }[];
+        };
+        DepartmentMember: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            name: string;
+            surname: string;
+            status: string;
+            /** Format: date-time */
+            joined_at: string;
+        };
+        DepartmentMemberPage: {
+            items: components["schemas"]["DepartmentMember"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        MemberMemberships: {
+            departments: components["schemas"]["DepartmentRef"][];
+            teams: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                color: string;
+                /** @enum {string} */
+                role: "lead" | "member";
+                /** Format: uuid */
+                department_uuid: string | null;
+                /** Format: uuid */
+                parent_uuid: string | null;
+            }[];
+        };
+        EnvelopeDepartmentTree: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["DepartmentTree"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeDepartmentMemberPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["DepartmentMemberPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeMemberMemberships: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["MemberMemberships"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         DepartmentPage: {
             items: components["schemas"]["Department"][];
             /** Format: int64 */
@@ -26406,6 +26575,8 @@ export interface components {
             members?: components["schemas"]["TeamMember"][];
             /** @description Department of the team (CF-215); null = none */
             department?: components["schemas"]["DepartmentRef"] | null;
+            /** @description Parent team (TMS-4); null = top level */
+            parent?: components["schemas"]["DepartmentRef"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -26573,6 +26744,11 @@ export interface components {
              * @description Department of the team (CF-215); null takes it out, omitted keeps it
              */
             department_uuid?: string | null;
+            /**
+             * Format: uuid
+             * @description Parent team (TMS-4); the team joins the parent's department. null = top level, omitted keeps it
+             */
+            parent_uuid?: string | null;
         };
         SkillsInput: {
             skills: string[];
@@ -39883,6 +40059,34 @@ export interface operations {
             422: components["responses"]["ValidationError"];
         };
     };
+    getTenantDepartmentTree: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tree */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDepartmentTree"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
     getTenantDepartment: {
         parameters: {
             query?: never;
@@ -39985,6 +40189,140 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    getTenantDepartmentMembers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDepartmentMemberPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    putTenantDepartmentMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member of the department */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTenantDepartmentMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTenantMemberMemberships: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Memberships */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMemberMemberships"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getTenantDepartmentShares: {
