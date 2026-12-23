@@ -209,6 +209,8 @@ import (
 	widgetmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget"
 	widgethandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/handler"
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
+	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
+	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
@@ -581,6 +583,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		ok, _ := appointmentsLimiter.Allow(r.Context(), action, publicClientIP(r), limit, window)
 		return ok
 	}), tokens, loader, tenantResolver)
+	// Work management module (TMS-1).
+	workSvc := workusecase.New(entitlementService)
+	workmodule.RegisterRoutes(mux, workSvc, tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{

@@ -81,8 +81,11 @@ tags:
     description: Public web widget visitor API (CORS, visitor token; called by the embeddable SDK)
   - name: Mobile
     description: Mobile OS surfaces (CF-152) - widget tokens and widget API, iOS Live Activity push tokens and settings
+  - name: Work
+    description: Work management (TMS-1)
 
 paths:
+  "/v1/work": {"get": {"operationId": "getWorkOverview", "summary": "Get work management overview for the current organization", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkOverview"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/tenant/compliance/retention": {"get": {"operationId": "getRetentionPolicy", "summary": "getRetentionPolicy", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/RetentionPolicy"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}, "put": {"operationId": "putRetentionPolicy", "summary": "Set opt-in retention; 0 disables a category. Delete purges content and hides FK tombstones.", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/RetentionPolicy"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RetentionPolicy"}}}}}}
   "/v1/tenant/compliance/contacts/{uuid}/requests": {"post": {"operationId": "createDataSubjectRequest", "summary": "Queue an organization data subject export or erasure; requires tenant.settings.write", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/DataSubjectRequest"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataSubjectInput"}}}}}}
   "/v1/tenant/compliance/requests": {"get": {"operationId": "listDataSubjectRequests", "summary": "Data subject request log, newest first; requires tenant.settings.write", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/DataSubjectRequestItem"}}, "total": {"type": "integer"}, "limit": {"type": "integer"}, "offset": {"type": "integer"}}, "required": ["items", "total", "limit", "offset"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "schema": {"type": "integer"}}]}}
@@ -67055,4 +67058,19 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/HistorySettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkOverview:
+      type: object
+      required: [organization_uuid, organization_slug, module, enabled]
+      properties:
+        organization_uuid: { type: string, format: uuid }
+        organization_slug: { type: string }
+        module: { type: string }
+        enabled: { type: boolean }
+    EnvelopeWorkOverview:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkOverview" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }

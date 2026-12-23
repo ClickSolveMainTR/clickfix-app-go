@@ -212,3 +212,9 @@ const (
 	PermTenantAIInsightsRead   = "tenant.ai_insights.read"
 	PermTenantAIInsightsManage = "tenant.ai_insights.manage"
 )
+
+// Work management (TMS-1).
+const (
+	PermTenantWorkAccess = "tenant.work.access"
+	PermTenantWorkAdmin  = "tenant.work.admin"
+)

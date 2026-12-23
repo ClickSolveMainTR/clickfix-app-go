@@ -84,6 +84,7 @@ import enMcp from "@/locales/en/mcp.json";
 import enWorkflows from "@/locales/en/workflows.json";
 import enRules from "@/locales/en/rules.json";
 import enApps from "@/locales/en/apps.json";
+import enWork from "@/locales/en/work.json";
 import trAccess from "@/locales/tr/access.json";
 import trBrands from "@/locales/tr/brands.json";
 import trForum from "@/locales/tr/forum.json";
@@ -168,6 +169,7 @@ import trWidget from "@/locales/tr/widget.json";
 import trCalendar from "@/locales/tr/calendar.json";
 import trAppointments from "@/locales/tr/appointments.json";
 import trBooking from "@/locales/tr/booking.json";
+import trWork from "@/locales/tr/work.json";
 
 export type MessageDictionary = Record<string, string>;
 
@@ -238,6 +240,7 @@ const catalogs: Record<AppLocale, Record<string, MessageDictionary>> = {
     workflows: trWorkflows,
     rules: trRules,
     apps: trApps,
+    work: trWork,
     notifications: trNotifications,
     dashboard: trDashboard,
     activity: trActivity,
@@ -324,6 +327,7 @@ const catalogs: Record<AppLocale, Record<string, MessageDictionary>> = {
     workflows: enWorkflows,
     rules: enRules,
     apps: enApps,
+    work: enWork,
     notifications: enNotifications,
     dashboard: enDashboard,
     activity: enActivity,

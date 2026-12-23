@@ -9,7 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	billingmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/model"
+	billingrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/repository"
 	billingusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/entitlements"
 )
 
 // devPlanCode is the plan ensureDevCatalog publishes on an empty catalog.
@@ -81,4 +83,15 @@ func (s *seeder) ensureSubscription(ctx context.Context, billing *billingusecase
 		return nil
 	}
 	return err
+}
+
+// ensureWorkOverride enables the boolean "work" feature override for the demo
+// organization idempotently.
+func (s *seeder) ensureWorkOverride(ctx context.Context) error {
+	on := true
+	ent := entitlements.New(billingrepo.New(s.pool, s.q), nil, "")
+	return ent.SetOverride(ctx, s.org.ID, "work", &billingmodel.Override{
+		Grant:  billingmodel.Grant{Enabled: &on},
+		Reason: "Demo organization work feature enabled",
+	}, s.users[demoUsers[0].key].ID)
 }
