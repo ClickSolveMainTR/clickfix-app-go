@@ -16,7 +16,7 @@ import (
 // seeder updates them in place by slug.
 var keptTables = map[string]bool{
 	"organization_members": true, "organization_member_roles": true, "organization_onboarding": true,
-	"organization_sso": true, "roles": true, "sso_identities": true, "sso_login_states": true, "scim_groups": true,
+	"organization_sso": true, "organization_sso_domains": true, "roles": true, "sso_identities": true, "sso_login_states": true, "scim_groups": true,
 	"mcp_oauth_grants": true, "public_api_keys": true, "support_access_grants": true,
 	"outbox_events": true, "domain_event_log": true, "event_dead_letters": true,
 	"ai_credit_reservation_lots": true,

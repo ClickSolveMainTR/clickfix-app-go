@@ -231,6 +231,7 @@ retention_policies
 data_subject_requests
 contact_consents
 organization_sso
+organization_sso_domains
 sso_identities
 sso_login_states
 scim_groups

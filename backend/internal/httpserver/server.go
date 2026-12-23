@@ -684,7 +684,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		},
 	}
 	onboardingmodule.RegisterSetupRoutes(mux, onboardingmodule.NewSetupHandler(setupSvc, activityRec), tokens, loader, tenantResolver)
-	operationsRouter := supportops.Router{Mux: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Activity: activityRec}
+	operationsRouter := supportops.Router{Mux: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Activity: activityRec, StepUp: middleware.RequireStepUp(stepUpSvc)}
 	transcriptSvc := &transcription.Service{Repo: &transcriptrepo.Store{Queries: deps.Queries, Pool: deps.DB}, Speech: aiCore.Speech, AI: aiCore.AI, Files: attachmentsSvc, Video: videoSvc, Jobs: deps.Queue, Summarize: os.Getenv("AI_TRANSCRIBE_SUMMARY") == "true"}
 	inboxCore.RecordingCompleted = transcriptSvc.Sweep
 	videoSvc.RecordingCompleted = transcriptSvc.Sweep

@@ -74,6 +74,11 @@ var trCatalog = map[string]string{
 	"activity.actions.security.scim_token_rotated": "SCIM erişim anahtarı yenilendi",
 	"activity.resources.sso":                       "Kurumsal kimlik doğrulama",
 
+	"activity.actions.security.sso_domain_added":    "SSO alan adı eklendi",
+	"activity.actions.security.sso_domain_verified": "SSO alan adı doğrulandı",
+	"activity.actions.security.sso_domain_removed":  "SSO alan adı kaldırıldı",
+	"activity.actions.security.sso_identity_linked": "SSO kimliği üyeyle eşlendi",
+
 	"compliance.notice":                             "KVKK Aydınlatma Metni",
 	"compliance.explicit_consent":                   "Açık Rıza Beyanı",
 	"compliance.withdraw_consent":                   "Açık rızamı geri alıyorum",
@@ -196,6 +201,11 @@ var enCatalog = map[string]string{
 	"activity.actions.security.sso_configured":     "Organization SSO configured",
 	"activity.actions.security.scim_token_rotated": "SCIM token rotated",
 	"activity.resources.sso":                       "Organization identity",
+
+	"activity.actions.security.sso_domain_added":    "SSO domain added",
+	"activity.actions.security.sso_domain_verified": "SSO domain verified",
+	"activity.actions.security.sso_domain_removed":  "SSO domain removed",
+	"activity.actions.security.sso_identity_linked": "SSO identity linked to member",
 
 	"compliance.notice":                             "Privacy notice",
 	"compliance.explicit_consent":                   "Explicit consent statement",

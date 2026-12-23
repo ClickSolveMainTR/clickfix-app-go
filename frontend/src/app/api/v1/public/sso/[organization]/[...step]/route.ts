@@ -3,7 +3,12 @@ import { decode, encode } from "next-auth/jwt";
 import { upstreamConfig } from "@/config/api";
 import { routes } from "@/config/routes";
 import { safeNextPath } from "@/lib/auth/next-path";
-import { getApiTokens, persistOrgSSOGrant } from "@/lib/server/auth-tokens";
+import { adapterIssueSession } from "@/lib/auth/go-adapter-client";
+import {
+  getApiTokens,
+  persistApiTokens,
+  persistOrgSSOGrant,
+} from "@/lib/server/auth-tokens";
 import { clientIpFromHeaders } from "@/lib/server/upstream";
 
 /**
@@ -16,7 +21,9 @@ import { clientIpFromHeaders } from "@/lib/server/upstream";
  * The callback's token is tenant-only with no refresh: it cannot replace the
  * panel session, so the BFF keeps it as an organization grant on the signed-in
  * user's session (same user only) and the proxy sends it on that
- * organization's tenant requests. The browser never sees it.
+ * organization's tenant requests. The browser never sees it. A signed-out
+ * visitor first gets a panel session of their own, only when the API marks the
+ * account `direct_sign_in` (TMS-3); otherwise they sign in themselves.
  *
  * The SAML POST is cross-site, so the Lax session cookie is not on it: every
  * callback seals the token into a short-lived cookie and 303s to `finish`, a
@@ -90,7 +97,7 @@ function cookie(
 const nextCookie = (value: string, maxAge: number) =>
   cookie(NEXT_COOKIE, value, maxAge, "None");
 
-type Pending = { token: string; expiresIn: number };
+type Pending = { token: string; expiresIn: number; direct: boolean };
 
 async function seal(organization: string, value: Pending) {
   return encode({
@@ -111,7 +118,11 @@ async function unseal(organization: string, raw: string | null) {
     });
     if (v?.org !== organization) return null;
     return typeof v.token === "string" && typeof v.expiresIn === "number"
-      ? { token: v.token, expiresIn: v.expiresIn }
+      ? {
+          token: v.token,
+          expiresIn: v.expiresIn,
+          direct: v.direct === true,
+        }
       : null;
   } catch {
     return null;
@@ -150,20 +161,42 @@ async function organizationSlug(organization: string, token: string) {
   return payload?.data?.organization?.slug ?? null;
 }
 
+/** Opens the panel session of the account the IdP verified. */
+async function signIn(userId: string) {
+  const tokens = await adapterIssueSession(userId, "oauth");
+  await persistApiTokens({
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token,
+    userId,
+    expiresIn: tokens.expires_in,
+  });
+}
+
 /** Turns the sealed callback token into an organization grant. */
 async function grant(
   organization: string,
   pending: Pending | null,
+  userId: string | null,
 ): Promise<Outcome> {
   if (!pending || pending.expiresIn <= 0) return "failed";
-  const { userId } = await getApiTokens();
-  if (!userId) return "session";
+  const subject = tokenSubject(pending.token);
+  if (!subject) return "failed";
+  if (!userId && !pending.direct) return "session";
   // The IdP account must be the panel user, never a different one.
-  if (tokenSubject(pending.token)?.toLowerCase() !== userId.toLowerCase()) {
+  if (userId && subject.toLowerCase() !== userId.toLowerCase()) {
     return "mismatch";
   }
   const slug = await organizationSlug(organization, pending.token);
   if (!slug) return "failed";
+  if (!userId) {
+    try {
+      await signIn(subject);
+    } catch {
+      // Disabled account or API error; no token in the log line.
+      console.error("[auth][org-sso] panel session could not be opened");
+      return "failed";
+    }
+  }
   const saved = await persistOrgSSOGrant({
     uuid: organization.toLowerCase(),
     slug,
@@ -202,7 +235,11 @@ async function callback(request: Request, organization: string, step: string) {
   });
   const payload = res.ok
     ? ((await res.json().catch(() => null)) as {
-        data?: { access_token?: string; expires_in?: number };
+        data?: {
+          access_token?: string;
+          expires_in?: number;
+          direct_sign_in?: boolean;
+        };
       } | null)
     : null;
   const token = payload?.data?.access_token;
@@ -211,6 +248,7 @@ async function callback(request: Request, organization: string, step: string) {
     const sealed = await seal(organization, {
       token,
       expiresIn: payload?.data?.expires_in ?? 0,
+      direct: payload?.data?.direct_sign_in === true,
     });
     out.headers.append("Set-Cookie", cookie(PENDING_COOKIE, sealed, 60, "Lax"));
   }
@@ -223,15 +261,16 @@ async function finish(request: Request, organization: string) {
     organization,
     readCookie(request, PENDING_COOKIE),
   );
-  const outcome = await grant(organization, pending);
+  const { userId } = await getApiTokens();
+  const outcome = await grant(organization, pending, userId);
   const saved = readCookie(request, NEXT_COOKIE);
   const next = safeNextPath(
     saved ? decodeURIComponent(saved) : null,
-    routes.cms.settings.security,
+    userId ? routes.cms.settings.security : routes.cms.home,
   );
   // Without a panel session (or with another account) the SSO entry page
   // explains it and starts over after sign-in.
-  const entry = outcome === "session" || outcome === "mismatch";
+  const entry = outcome === "mismatch" || (!userId && outcome !== "ok");
   const target = new URL(entry ? routes.guest.loginSSO : next, url.origin);
   if (entry) {
     target.searchParams.set("organization", organization);
