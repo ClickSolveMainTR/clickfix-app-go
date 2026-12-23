@@ -1,0 +1,241 @@
+package authz
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+)
+
+// memStore is a store over a list of tuples that counts snapshots.
+type memStore struct {
+	tuples    []Tuple
+	ver       int64
+	snapshots int
+	err       error
+}
+
+func (s *memStore) version(context.Context, int64) (int64, error) { return s.ver, s.err }
+
+func (s *memStore) snapshot(_ context.Context, _ int64, fn func(int64, readTuples) error) error {
+	if s.err != nil {
+		return s.err
+	}
+	s.snapshots++
+	return fn(s.ver, s.read)
+}
+
+func (s *memStore) read(_ context.Context, typ string, ids []int64) ([]Tuple, error) {
+	out := []Tuple{}
+	for _, t := range s.tuples {
+		if t.Subject.Type == typ && slices.Contains(ids, t.Subject.ID) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// tuple reads "project:1 viewer team:2#member"; ids are digits.
+func tuple(t *testing.T, s string) Tuple {
+	t.Helper()
+	f := strings.Fields(s)
+	id := func(v string) int64 {
+		n := int64(0)
+		for _, c := range v {
+			n = n*10 + int64(c-'0')
+		}
+		return n
+	}
+	ot, oid, _ := strings.Cut(f[0], ":")
+	st, rest, _ := strings.Cut(f[2], ":")
+	sid, srel, _ := strings.Cut(rest, "#")
+	return Tuple{Object: Object{ot, id(oid)}, Relation: f[1], Subject: Subject{st, id(sid), srel}}
+}
+
+func tuples(t *testing.T, lines ...string) []Tuple {
+	t.Helper()
+	out := []Tuple{}
+	for _, l := range lines {
+		out = append(out, tuple(t, l))
+	}
+	return out
+}
+
+func TestReachThroughTeamsAndDepartments(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := &memStore{tuples: tuples(t,
+		"team:1 lead user:1",
+		"team:2 member user:2",
+		"team:2 parent team:1",
+		"department:1 member team:2#member",
+		"department:1 member user:3",
+		"department:1 manager user:4",
+		"project:10 manager user:1",
+		"project:11 editor team:2#member",
+		"project:12 viewer department:1#member",
+		"project:13 viewer team:1#member",
+		// Not in the model: gives nothing.
+		"project:14 owner user:1",
+		"project:14 viewer project:10#viewer",
+		"project:14 can_manage user:1",
+	)}
+	s, err := newService(st, nil, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		user     int64
+		relation string
+		typ      string
+		want     []int64
+	}{
+		// The lead of a team is a member; its sub-team's access is not theirs.
+		{1, CanView, TypeProject, []int64{10, 13}},
+		{1, CanEdit, TypeProject, []int64{10}},
+		{1, CanManage, TypeProject, []int64{10}},
+		// Through the team and through the team's department.
+		{2, CanView, TypeProject, []int64{11, 12}},
+		{2, CanEdit, TypeProject, []int64{11}},
+		{2, CanManage, TypeProject, []int64{}},
+		{3, CanView, TypeProject, []int64{12}},
+		// A department manager has no projects until roles exist (TMS-8).
+		{4, CanManage, TypeDepartment, []int64{1}},
+		{4, CanView, TypeProject, []int64{}},
+		{5, CanView, TypeProject, []int64{}},
+	} {
+		got, err := s.ListObjects(ctx, 1, User(c.user), c.relation, c.typ)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("ListObjects(user %d, %s, %s) = %v, %v; want %v", c.user, c.relation, c.typ, got, err, c.want)
+		}
+		for id := int64(1); id <= 15; id++ {
+			ok, err := s.Check(ctx, 1, User(c.user), c.relation, Object{c.typ, id})
+			if err != nil || ok != slices.Contains(c.want, id) {
+				t.Errorf("Check(user %d, %s, %s:%d) = %v, %v", c.user, c.relation, c.typ, id, ok, err)
+			}
+		}
+	}
+}
+
+func TestInvalidQuestions(t *testing.T) {
+	t.Parallel()
+	s, err := newService(&memStore{}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := Object{TypeProject, 1}
+	for name, ask := range map[string]func() (bool, error){
+		"stored relation": func() (bool, error) { return s.Check(context.Background(), 1, User(1), Manager, project) },
+		"unknown type":    func() (bool, error) { return s.Check(context.Background(), 1, User(1), CanView, Object{"task", 1}) },
+		"not on this type": func() (bool, error) {
+			return s.Check(context.Background(), 1, User(1), CanView, Object{TypeDepartment, 1})
+		},
+		"team subject": func() (bool, error) {
+			return s.Check(context.Background(), 1, Subject{TypeTeam, 1, Member}, CanView, project)
+		},
+		"unknown subject": func() (bool, error) {
+			return s.Check(context.Background(), 1, Subject{Type: "contact", ID: 1}, CanView, project)
+		},
+	} {
+		if ok, err := ask(); ok || !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s = %v, %v; want ErrInvalid", name, ok, err)
+		}
+	}
+}
+
+// Inheritance ("from") is not in the model until TMS-8; the engine has it.
+func TestReachInheritsAndEndsOnCycles(t *testing.T) {
+	t.Parallel()
+	m, err := parseModel(`model
+  schema 1.1
+type user
+type folder
+  relations
+    define parent: [folder]
+    define manager: [user, folder#can_manage]
+    define can_manage: manager or can_manage from parent
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &memStore{tuples: tuples(t,
+		"folder:1 manager user:1",
+		"folder:2 parent folder:1",
+		"folder:3 parent folder:2",
+		"folder:1 parent folder:3", // a cycle
+		"folder:4 manager folder:3#can_manage",
+		"folder:5 parent folder:6", // nobody reaches 6
+	)}
+	got, err := m.reach(context.Background(), User(1), st.read)
+	if err != nil || !slices.Equal(got["folder#can_manage"], []int64{1, 2, 3, 4}) {
+		t.Errorf("reach = %v, %v", got, err)
+	}
+	if got, err := m.reach(context.Background(), User(2), st.read); err != nil || len(got) != 0 {
+		t.Errorf("stranger reaches %v, %v", got, err)
+	}
+}
+
+func TestParseModelRefusesWhatItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	head := "model\n  schema 1.1\ntype user\ntype doc\n  relations\n    define a: [user]\n"
+	if _, err := parseModel(head); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{
+		"define b: [user] but not a", "define b: a and a", "define b: [user:*]", "define b: [user with cond]",
+		"define b: missing", "define b: [group]", "define b: [user#member]", "define b: a from missing",
+		"define b: a from a", "define a: [user]", "define b: (a or a)", "define b: a or [user]", "condition x", "type user",
+	} {
+		if _, err := parseModel(head + "    " + line + "\n"); err == nil {
+			t.Errorf("%q was accepted", line)
+		}
+	}
+	if _, err := parseModel(strings.Replace(head, "1.1", "1.2", 1)); err == nil {
+		t.Error("schema 1.2 was accepted")
+	}
+}
+
+func TestCache(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1})
+	t.Cleanup(func() { _ = rdb.Close() })
+	st := &memStore{ver: 1, tuples: tuples(t, "project:1 viewer user:1")}
+	s, err := newService(st, rdb, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, org, user int64, want bool, snapshots int) {
+		t.Helper()
+		ok, err := s.Check(ctx, org, User(user), CanView, Object{TypeProject, 1})
+		if err != nil || ok != want || st.snapshots != snapshots {
+			t.Errorf("%s: %v, %v with %d snapshots; want %v with %d", what, ok, err, st.snapshots, want, snapshots)
+		}
+	}
+	check("first", 1, 1, true, 1)
+	check("cached", 1, 1, true, 1)
+	check("another user", 1, 2, false, 2)
+	check("an empty answer is cached too", 1, 2, false, 2)
+	check("another organization has its own entry", 2, 1, true, 3)
+	for _, key := range mr.Keys() {
+		if mr.TTL(key) != cacheTTL || !strings.HasPrefix(key, "app:test:workauthz:") {
+			t.Errorf("key %s ttl %v", key, mr.TTL(key))
+		}
+	}
+
+	st.tuples, st.ver = nil, 2
+	check("revoked with a new version", 1, 1, false, 4)
+
+	st.err = errors.New("db down")
+	if ok, err := s.Check(ctx, 1, User(1), CanView, Object{TypeProject, 1}); ok || err == nil {
+		t.Errorf("database down = %v, %v; want no and an error", ok, err)
+	}
+	st.err = nil
+	mr.Close()
+	check("redis down", 1, 1, false, 5)
+}

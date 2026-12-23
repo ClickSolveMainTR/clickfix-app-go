@@ -2703,6 +2703,21 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
+	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) error
+	// Work management access (TMS-7). Every query is scoped by organization_id.
+	// 0 until the organization's access data changes for the first time.
+	WorkAuthzVersion(ctx context.Context, organizationID int64) (int64, error)
+	// Every tuple that names the record, as object or as subject.
+	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	WorkLockDepartments(ctx context.Context, arg WorkLockDepartmentsParams) ([]int64, error)
+	// FOR KEY SHARE on these three: a member, team or department that is being
+	// deleted waits for the tuple, and its trigger then removes it.
+	WorkLockMembers(ctx context.Context, arg WorkLockMembersParams) ([]int64, error)
+	WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([]int64, error)
+	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) error
+	// Tuples whose subject is one of the given records: stored ones, and the team
+	// and department structure in the same form.
+	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)
 	WorkflowCount(ctx context.Context, organizationID int64) (int64, error)
 	WorkflowCreate(ctx context.Context, arg WorkflowCreateParams) (Workflow, error)
 	WorkflowDailyRuns(ctx context.Context, organizationID int64) (int64, error)

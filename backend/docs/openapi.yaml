@@ -7191,7 +7191,7 @@ paths:
       tags: [Tenant]
       operationId: postTenantTeam
       summary: Create a team
-      description: "`tenant.teams.write`. `members` (optional) sets the initial members. Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently."
+      description: "`tenant.teams.write`. `members` (optional) sets the initial members. Creating the team in a department, with `department_uuid` or through `parent_uuid`, needs `tenant.departments.write` or membership of that department (`403` otherwise). Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently."
       security:
         - bearerAuth: []
       parameters:
@@ -7244,7 +7244,7 @@ paths:
       tags: [Tenant]
       operationId: patchTenantTeam
       summary: Update a team
-      description: "`tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Taking over another department from the parent needs `tenant.departments.write` or membership of that department (`403` otherwise). `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`."
+      description: "`tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Moving into another department, with `department_uuid` or by taking it over from the parent, needs `tenant.departments.write` or membership of that department (`403` otherwise). `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`."
       security:
         - bearerAuth: []
       parameters:
