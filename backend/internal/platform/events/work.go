@@ -23,6 +23,17 @@ const (
 	WorkDepartmentMemberRemoved = "work.department.member_removed"
 )
 
+// Project events (TMS-20). changed_fields of work.project.updated also names
+// "departments" and "environments".
+const (
+	WorkProjectCreated       = "work.project.created"
+	WorkProjectUpdated       = "work.project.updated"
+	WorkProjectArchived      = "work.project.archived"
+	WorkProjectUnarchived    = "work.project.unarchived"
+	WorkProjectMemberSet     = "work.project.member_set"
+	WorkProjectMemberRemoved = "work.project.member_removed"
+)
+
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only
 // field names, never values.
 type WorkPayload struct {

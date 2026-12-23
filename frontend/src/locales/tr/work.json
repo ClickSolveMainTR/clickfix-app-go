@@ -4,5 +4,10 @@
   "empty_title": "İş Yönetimi",
   "empty_description": "Bu modül henüz geliştirme aşamasında.",
   "forbidden": "İş Yönetimi modülünü görüntüleme yetkiniz yok.",
-  "unavailable": "İş Yönetimi bilgileri yüklenemedi."
+  "unavailable": "İş Yönetimi bilgileri yüklenemedi.",
+  "projects.columns.key": "Kod",
+  "projects.columns.name": "Proje",
+  "projects.columns.owner_department": "Sahip departman",
+  "projects.columns.privacy": "Gizlilik",
+  "projects.columns.updated_at": "Güncellenme"
 }

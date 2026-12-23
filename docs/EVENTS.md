@@ -76,3 +76,7 @@ Team and department structure changes use the same payload: `work.team.*`
 with `department` or `parent` in `changed_fields` covers the team's whole
 branch; its sub-teams get no event of their own. `work.department.deleted`
 also ends the direct memberships; its top-level teams get `work.team.updated`.
+
+Projects write `work.project.*` (`created`, `updated`, `archived`, `unarchived`,
+`member_set`, `member_removed`). `changed_fields` of `work.project.updated` also
+names `departments` and `environments`.

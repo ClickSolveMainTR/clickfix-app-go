@@ -347,3 +347,9 @@ history_decisions
 # CF-233 remote support
 remote_support_settings
 remote_support_sessions
+
+# TMS-20 work projects
+work_projects
+work_project_departments
+work_project_members
+work_project_environments

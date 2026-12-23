@@ -294,5 +294,16 @@
   "actions.departments.member_added": "Department member added",
   "actions.departments.member_removed": "Department member removed",
   "actions.departments.conversation_transferred": "Conversation transferred to another department",
-  "resources.tenant.departments": "Departments"
+  "resources.tenant.departments": "Departments",
+  "actions.work.projects.created": "Project created",
+  "actions.work.projects.updated": "Project updated",
+  "actions.work.projects.archived": "Project archived",
+  "actions.work.projects.unarchived": "Project unarchived",
+  "actions.work.projects.member_set": "Project member added or role changed",
+  "actions.work.projects.member_removed": "Member removed from project",
+  "actions.work.projects.departments_set": "Contributing departments changed",
+  "actions.work.projects.environment_created": "Project environment added",
+  "actions.work.projects.environment_updated": "Project environment updated",
+  "actions.work.projects.environment_deleted": "Project environment deleted",
+  "resources.work.projects": "Projects"
 }

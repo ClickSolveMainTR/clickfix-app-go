@@ -294,5 +294,16 @@
   "actions.departments.member_added": "Departmana üye eklendi",
   "actions.departments.member_removed": "Üye departmandan çıkarıldı",
   "actions.departments.conversation_transferred": "Konuşma başka departmana devredildi",
-  "resources.tenant.departments": "Departmanlar"
+  "resources.tenant.departments": "Departmanlar",
+  "actions.work.projects.created": "Proje oluşturuldu",
+  "actions.work.projects.updated": "Proje güncellendi",
+  "actions.work.projects.archived": "Proje arşivlendi",
+  "actions.work.projects.unarchived": "Proje arşivden çıkarıldı",
+  "actions.work.projects.member_set": "Proje üyesi eklendi veya rolü değişti",
+  "actions.work.projects.member_removed": "Üye projeden çıkarıldı",
+  "actions.work.projects.departments_set": "Projeye katkı veren departmanlar değişti",
+  "actions.work.projects.environment_created": "Proje ortamı eklendi",
+  "actions.work.projects.environment_updated": "Proje ortamı güncellendi",
+  "actions.work.projects.environment_deleted": "Proje ortamı silindi",
+  "resources.work.projects": "Projeler"
 }

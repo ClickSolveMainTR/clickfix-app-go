@@ -4806,6 +4806,50 @@ type WidgetVersion struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkProject struct {
+	ID                int64              `json:"id"`
+	Uuid              uuid.UUID          `json:"uuid"`
+	OrganizationID    int64              `json:"organization_id"`
+	OwnerDepartmentID int64              `json:"owner_department_id"`
+	Key               string             `json:"key"`
+	Name              string             `json:"name"`
+	Description       string             `json:"description"`
+	Privacy           string             `json:"privacy"`
+	Version           int64              `json:"version"`
+	CreatedBy         pgtype.Int8        `json:"created_by"`
+	ArchivedAt        pgtype.Timestamptz `json:"archived_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkProjectDepartment struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	DepartmentID   int64              `json:"department_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkProjectEnvironment struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Kind           string             `json:"kind"`
+	Name           string             `json:"name"`
+	Url            string             `json:"url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkProjectMember struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	UserID         int64              `json:"user_id"`
+	Role           string             `json:"role"`
+	AddedBy        pgtype.Int8        `json:"added_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type Workflow struct {
 	ID               int64              `json:"id"`
 	Uuid             uuid.UUID          `json:"uuid"`

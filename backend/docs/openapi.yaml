@@ -86,6 +86,394 @@ tags:
 
 paths:
   "/v1/work": {"get": {"operationId": "getWorkOverview", "summary": "Get work management overview for the current organization", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkOverview"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  /v1/work/projects:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: getWorkProjects
+      summary: List projects
+      description: "`tenant.work.access` (TMS-20). Only projects the caller may see, sorted by name. `q` searches name and key. Archived projects are listed only with `archived=true`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Q"
+        - name: archived
+          in: query
+          schema: { type: boolean }
+        - name: department
+          in: query
+          description: Owner department
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Work]
+      operationId: postWorkProject
+      summary: Create a project
+      description: "The caller must manage the owner department and becomes the first manager of the project. `name`, `key` and `owner_department_uuid` are required; the key is unique in the organization, archived projects included."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectInput"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectDetail"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/work/projects/meta:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: getWorkProjectsMeta
+      summary: Project list metadata
+      description: "Table contract of the project list."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeResourceMeta"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/work/projects/{uuid}:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Work]
+      operationId: getWorkProject
+      summary: Get a project
+      description: "`404` when the caller may not see the project."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectDetail"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Work]
+      operationId: patchWorkProject
+      summary: Update a project
+      description: "Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `409 PROJECT_ARCHIVED` on an archived project."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectDetail"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/work/projects/{uuid}/archive:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Work]
+      operationId: postWorkProjectArchive
+      summary: Archive a project
+      description: "Project managers only. An archived project is read-only and keeps its key. Archiving twice changes nothing."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectDetail"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/work/projects/{uuid}/unarchive:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Work]
+      operationId: postWorkProjectUnarchive
+      summary: Unarchive a project
+      description: "Project managers only. Opens an archived project again."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectDetail"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/work/projects/{uuid}/members:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Work]
+      operationId: getWorkProjectMembers
+      summary: List project members
+      description: "Direct members only."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectMemberPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/work/projects/{uuid}/members/{userUuid}:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: userUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Work]
+      operationId: putWorkProjectMember
+      summary: Add a member or change their role
+      description: "Project managers only. The user must be a member of the organization. Answers `status: member`; `409 PROJECT_LAST_MANAGER` when the last manager would lose the role."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectMemberInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Work]
+      operationId: deleteWorkProjectMember
+      summary: Remove a project member
+      description: "Project managers only. `409 PROJECT_LAST_MANAGER` for the last manager."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/work/projects/{uuid}/departments:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Work]
+      operationId: putWorkProjectDepartments
+      summary: Replace the contributing departments
+      description: "Project managers only."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectDepartmentsInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectDetail"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/work/projects/{uuid}/environments:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Work]
+      operationId: postWorkProjectEnvironment
+      summary: Add an environment
+      description: "Project managers only. `kind` and `name` are required; the name is unique in the project."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectEnvironmentInput"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectEnvironment"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/work/projects/{uuid}/environments/{envUuid}:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: envUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Work]
+      operationId: patchWorkProjectEnvironment
+      summary: Update an environment
+      description: "Project managers only. Any subset of the fields."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectEnvironmentInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkProjectEnvironment"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Work]
+      operationId: deleteWorkProjectEnvironment
+      summary: Delete an environment
+      description: "Project managers only."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   "/v1/tenant/compliance/retention": {"get": {"operationId": "getRetentionPolicy", "summary": "getRetentionPolicy", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/RetentionPolicy"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}, "put": {"operationId": "putRetentionPolicy", "summary": "Set opt-in retention; 0 disables a category. Delete purges content and hides FK tombstones.", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/RetentionPolicy"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RetentionPolicy"}}}}}}
   "/v1/tenant/compliance/contacts/{uuid}/requests": {"post": {"operationId": "createDataSubjectRequest", "summary": "Queue an organization data subject export or erasure; requires tenant.settings.write", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/DataSubjectRequest"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataSubjectInput"}}}}}}
   "/v1/tenant/compliance/requests": {"get": {"operationId": "listDataSubjectRequests", "summary": "Data subject request log, newest first; requires tenant.settings.write", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/DataSubjectRequestItem"}}, "total": {"type": "integer"}, "limit": {"type": "integer"}, "offset": {"type": "integer"}}, "required": ["items", "total", "limit", "offset"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "schema": {"type": "integer"}}]}}
@@ -67309,6 +67697,132 @@ components:
         organization_slug: { type: string }
         module: { type: string }
         enabled: { type: boolean }
+    WorkDepartmentRef:
+      type: object
+      required: [uuid, name, color]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+    WorkProject:
+      type: object
+      required: [uuid, key, name, description, privacy, owner_department, version, archived_at, created_at, updated_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        privacy: { type: string, enum: [internal, restricted, private] }
+        owner_department: { $ref: "#/components/schemas/WorkDepartmentRef" }
+        version: { type: integer, format: int64 }
+        archived_at: { type: ["string", "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WorkProjectDetail:
+      type: object
+      required: [uuid, key, name, description, privacy, owner_department, version, archived_at, created_at, updated_at, departments, environments, can_edit, can_manage]
+      properties:
+        uuid: { type: string, format: uuid }
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        privacy: { type: string, enum: [internal, restricted, private] }
+        owner_department: { $ref: "#/components/schemas/WorkDepartmentRef" }
+        version: { type: integer, format: int64 }
+        archived_at: { type: ["string", "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        departments: { type: array, items: { $ref: "#/components/schemas/WorkDepartmentRef" } }
+        environments: { type: array, items: { $ref: "#/components/schemas/WorkProjectEnvironment" } }
+        can_edit: { type: boolean }
+        can_manage: { type: boolean }
+    WorkProjectMember:
+      type: object
+      required: [uuid, email, name, surname, status, role, joined_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        email: { type: string }
+        name: { type: string }
+        surname: { type: string }
+        status: { type: string }
+        role: { type: string, enum: [viewer, editor, manager] }
+        joined_at: { type: string, format: date-time }
+    WorkProjectEnvironment:
+      type: object
+      required: [uuid, kind, name, url]
+      properties:
+        uuid: { type: string, format: uuid }
+        kind: { type: string, enum: [prod, stage, dev] }
+        name: { type: string }
+        url: { type: string }
+    WorkProjectPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkProject" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkProjectMemberPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkProjectMember" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkProjectInput:
+      type: object
+      properties:
+        key: { type: string, pattern: "^[A-Z][A-Z0-9]{1,9}$" }
+        name: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 10000 }
+        privacy: { type: string, enum: [internal, restricted, private] }
+        owner_department_uuid: { type: string, format: uuid }
+    WorkProjectMemberInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [viewer, editor, manager] }
+    WorkProjectDepartmentsInput:
+      type: object
+      required: [department_uuids]
+      properties:
+        department_uuids: { type: array, items: { type: string, format: uuid } }
+    WorkProjectEnvironmentInput:
+      type: object
+      properties:
+        kind: { type: string, enum: [prod, stage, dev] }
+        name: { type: string, maxLength: 80 }
+        url: { type: string, maxLength: 2000 }
+    EnvelopeWorkProjectPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkProjectPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkProjectDetail:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkProjectDetail" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkProjectMemberPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkProjectMemberPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkProjectEnvironment:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkProjectEnvironment" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkOverview:
       type: object
       required: [success, data, meta]
