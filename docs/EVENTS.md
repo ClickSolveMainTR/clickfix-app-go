@@ -60,3 +60,12 @@ Outgoing webhooks plug in through `eventdispatch.WebhookSink`
 (`WebhookConsumer` subscribes it to `events.WebhookEvents()`, the catalog
 entries marked `Webhook`). Billing lifecycle events (`subscription.*`) are
 named in `catalog.go` by the billing module and are not webhook-exposed.
+
+## Work management (TMS)
+
+Work management events follow the `work.<entity>.<verb>` naming convention
+(for example `work.task.created`, `work.task.updated`, `work.request.created`)
+and are defined in `backend/internal/platform/events/work.go`. Write them with
+outbox `Enqueue` in the same database transaction as the change. Their payload
+(`WorkPayload`) carries `entity_uuid` and `changed_fields` with field names
+only, never field values.
