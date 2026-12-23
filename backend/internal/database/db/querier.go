@@ -2305,7 +2305,22 @@ type Querier interface {
 	SSOConfig(ctx context.Context, organizationID int64) (OrganizationSso, error)
 	SSOConfigSave(ctx context.Context, arg SSOConfigSaveParams) (OrganizationSso, error)
 	SSOConsumeState(ctx context.Context, arg SSOConsumeStateParams) (SsoLoginState, error)
+	// Whether the organization's IdP may open a full panel session: the account's
+	// own e-mail is in a domain the organization verified and the account has no
+	// platform access.
+	SSODirectSignIn(ctx context.Context, arg SSODirectSignInParams) (bool, error)
+	// The organization that signs in accounts of a verified e-mail domain.
+	SSODiscover(ctx context.Context, domain string) (SSODiscoverRow, error)
+	SSODomain(ctx context.Context, arg SSODomainParams) (OrganizationSsoDomain, error)
+	SSODomainCreate(ctx context.Context, arg SSODomainCreateParams) (OrganizationSsoDomain, error)
+	SSODomainDelete(ctx context.Context, arg SSODomainDeleteParams) (OrganizationSsoDomain, error)
+	SSODomainVerify(ctx context.Context, arg SSODomainVerifyParams) (OrganizationSsoDomain, error)
+	SSODomains(ctx context.Context, organizationID int64) ([]OrganizationSsoDomain, error)
 	SSOExpireStates(ctx context.Context) error
+	// First IdP sign-in of an existing member, matched by e-mail in a verified
+	// domain. Any earlier identity of the user (also a deactivated one) or of the
+	// subject wins: nothing is inserted.
+	SSOLinkMember(ctx context.Context, arg SSOLinkMemberParams) (SSOLinkMemberRow, error)
 	SSOMembership(ctx context.Context, arg SSOMembershipParams) (bool, error)
 	SSOOrganization(ctx context.Context, argUuid uuid.UUID) (SSOOrganizationRow, error)
 	// SCIM provisioning works without SSO sign-in: the first rotation creates the

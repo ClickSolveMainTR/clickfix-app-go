@@ -70,13 +70,51 @@ bodies and query strings in that proxy. A frontend SSO entry flow must implement
 this exchange before enabling enforced SSO. The API requires an SSO-authenticated
 organization session to enable enforcement, proving an administrator can sign in first.
 
-Successful sign-in requires an already provisioned active identity. SCIM
-externalId must equal the OIDC `sub` or SAML NameID (stable immutable subject).
+Successful sign-in requires an active member. The IdP subject is looked up in the
+linked identities first; an unknown subject can be linked once through a verified
+e-mail domain (see below). SCIM externalId must equal the OIDC `sub`, the Entra
+`oid` or the SAML NameID (stable immutable subject).
 Tokens are deliberately organization-only and short-lived, with no global refresh
 or platform/personal API privileges. They cannot authorize another organization
 on the same global account. Reauthenticate through the IdP when they expire.
-There is no email-only auto-link at callback. Provisioning credentials are a
+An e-mail address alone never links an account at callback; its domain must be
+verified by the organization. Provisioning credentials are a
 trusted organization administration capability; audit issuance and rotation.
+
+### Providers, e-mail domains and direct sign-in (TMS-3)
+
+`provider` selects how OIDC is configured. `entra` takes only the tenant ID (GUID;
+`common` and similar aliases are rejected), derives the endpoints and identifies
+people by `oid`. `generic` reads missing endpoints from the issuer's discovery
+document and trusts the address only when `email_verified` is true. In Entra,
+register a web app with the redirect URI shown in the security settings.
+
+Domains are managed under `/v1/tenant/security/sso/domains` (at most 20). Add the
+TXT record `_clickfix-sso.<domain>` with the value returned by the API, then call
+`verify`. A verified domain belongs to one organization. DNS is read only at
+verification: remove a domain here when the organization gives it up.
+
+An unknown subject is linked when its address is in a verified domain and belongs
+to an existing member. Nobody becomes a member through SSO; other addresses are
+rejected. The login page finds the organization by e-mail domain through POST
+`/v1/public/sso/discover`, which never tells whether an account exists. The BFF
+opens a panel session without a password only when the account's own e-mail domain
+is verified by the organization and the account has no platform access. Everyone
+else signs in to ClickFix first and then verifies with the IdP. ClickFix's own
+two-factor code is not asked on a direct sign-in; require MFA in the IdP.
+
+Known limits:
+
+- Disabling an account at the IdP blocks new SSO sign-ins but does not end a panel
+  session that is already open. Remove the member in ClickFix, or deprovision
+  through SCIM, to cut access to the organization.
+- A linked subject cannot be reset yet. A recreated Entra account has a new `oid`
+  and is rejected until the old link is removed.
+- Entra provisioning maps SCIM `externalId` to `mailNickname` by default. Map it to
+  `objectId`, otherwise SCIM records do not match the sign-in identity.
+
+SSO changes are recorded in the activity log and published through the outbox as
+`security.sso_*` events; payloads carry no secret or e-mail address.
 
 POST `/v1/tenant/security/scim-token` returns a high-entropy token once; only its
 SHA-256 hash is stored. Rotation invalidates the old token immediately. The SCIM

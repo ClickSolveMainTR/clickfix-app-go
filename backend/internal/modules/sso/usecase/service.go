@@ -24,9 +24,11 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/crypto"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/oidc"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5"
@@ -46,6 +48,8 @@ type Service struct {
 	Entitlements   entitlement.Engine
 	BaseURL        string
 	HTTP           *http.Client
+	// LookupTXT defaults to the system resolver (tests replace it).
+	LookupTXT func(context.Context, string) ([]string, error)
 }
 
 func (s *Service) client() *http.Client {
@@ -123,7 +127,11 @@ func AllowedIP(remote string, allow []string) bool {
 }
 
 type Config struct {
-	Protocol         string   `json:"protocol"`
+	Protocol string `json:"protocol"`
+	// Provider picks the OIDC driver; empty means generic.
+	Provider string `json:"provider"`
+	// TenantID is the Entra tenant; the endpoints are derived from it.
+	TenantID         string   `json:"tenant_id"`
 	Enabled          bool     `json:"enabled"`
 	Enforced         bool     `json:"enforced"`
 	Issuer           string   `json:"issuer"`
@@ -137,7 +145,11 @@ type Config struct {
 }
 
 func View(c db.OrganizationSso) Config {
-	return Config{Protocol: c.Protocol, Enabled: c.Enabled, Enforced: c.Enforced, Issuer: c.Issuer, ClientID: c.ClientID, AuthorizationURL: c.AuthorizationUrl, TokenURL: c.TokenUrl, JWKSURL: c.JwksUrl, SAMLMetadata: c.SamlMetadata, IPAllowlist: c.IpAllowlist}
+	v := Config{Protocol: c.Protocol, Provider: c.Provider, Enabled: c.Enabled, Enforced: c.Enforced, Issuer: c.Issuer, ClientID: c.ClientID, AuthorizationURL: c.AuthorizationUrl, TokenURL: c.TokenUrl, JWKSURL: c.JwksUrl, SAMLMetadata: c.SamlMetadata, IPAllowlist: c.IpAllowlist}
+	if c.Provider == ProviderEntra {
+		v.TenantID = entraTenant(c.Issuer)
+	}
+	return v
 }
 func validURL(raw string) bool {
 	u, e := url.Parse(raw)
@@ -162,6 +174,18 @@ func (s *Service) Save(ctx context.Context, org int64, in Config) (Config, error
 			return Config{}, ErrInvalid
 		}
 	}
+	if in.Provider == "" || in.Protocol == "saml" {
+		in.Provider = ProviderGeneric
+	}
+	if in.Protocol == "oidc" {
+		d, ok := oidcDrivers[in.Provider]
+		if !ok {
+			return Config{}, ErrInvalid
+		}
+		if err := d.configure(ctx, s.client(), &in); err != nil {
+			return Config{}, err
+		}
+	}
 	if in.Enabled {
 		if in.Protocol == "oidc" {
 			if !validURL(in.Issuer) || !validURL(in.AuthorizationURL) || !validURL(in.TokenURL) || !validURL(in.JWKSURL) || in.ClientID == "" {
@@ -181,11 +205,20 @@ func (s *Service) Save(ctx context.Context, org int64, in Config) (Config, error
 	if ips == nil {
 		ips = []string{}
 	}
-	c, err := s.Repo.Q.SSOConfigSave(ctx, db.SSOConfigSaveParams{OrganizationID: org, Protocol: in.Protocol, Enabled: in.Enabled, Enforced: in.Enforced, Issuer: in.Issuer, ClientID: in.ClientID, ClientSecretEnc: secret, AuthorizationUrl: in.AuthorizationURL, TokenUrl: in.TokenURL, JwksUrl: in.JWKSURL, SamlMetadata: in.SAMLMetadata, IpAllowlist: ips})
-	if err == nil {
-		s.Activity.Record(orgctx.WithOrganizationID(ctx, org), nil, "security.sso_configured", "sso", nil, map[string]any{"enabled": in.Enabled, "enforced": in.Enforced, "protocol": in.Protocol}, nil)
+	change := map[string]any{"enabled": in.Enabled, "enforced": in.Enforced, "protocol": in.Protocol, "provider": in.Provider}
+	var c db.OrganizationSso
+	err = s.Repo.Transaction(ctx, func(q *db.Queries) error {
+		var e error
+		if c, e = q.SSOConfigSave(ctx, db.SSOConfigSaveParams{OrganizationID: org, Protocol: in.Protocol, Enabled: in.Enabled, Enforced: in.Enforced, Issuer: in.Issuer, ClientID: in.ClientID, ClientSecretEnc: secret, AuthorizationUrl: in.AuthorizationURL, TokenUrl: in.TokenURL, JwksUrl: in.JWKSURL, SamlMetadata: in.SAMLMetadata, IpAllowlist: ips, Provider: in.Provider}); e != nil {
+			return e
+		}
+		return outbox.EnqueueQueries(ctx, q, events.New(events.SecuritySSOConfigured).WithOrganization(org).WithEntity("sso", &c.ID, &c.Uuid).WithPayload(change))
+	})
+	if err != nil {
+		return Config{}, err
 	}
-	return View(c), err
+	s.Activity.Record(orgctx.WithOrganizationID(ctx, org), nil, events.SecuritySSOConfigured, "sso", nil, change, nil)
+	return View(c), nil
 }
 func (s *Service) callback(id uuid.UUID, protocol string) string {
 	return strings.TrimRight(s.BaseURL, "/") + "/v1/public/sso/" + id.String() + "/" + protocol + "/callback"
@@ -285,6 +318,8 @@ type Token struct {
 	TokenType        string    `json:"token_type"`
 	ExpiresIn        int64     `json:"expires_in"`
 	OrganizationUUID uuid.UUID `json:"organization_uuid"`
+	// DirectSignIn lets the BFF open a panel session for a signed-out user.
+	DirectSignIn bool `json:"direct_sign_in"`
 }
 
 func (s *Service) Complete(ctx context.Context, id uuid.UUID, state, code, protocol, remote string, r *http.Request) (Token, error) {
@@ -303,8 +338,12 @@ func (s *Service) Complete(ctx context.Context, id uuid.UUID, state, code, proto
 	if e != nil {
 		return Token{}, ErrDenied
 	}
-	subject := ""
+	var who identity
 	if protocol == "oidc" {
+		driver, ok := oidcDrivers[c.Provider]
+		if !ok {
+			return Token{}, ErrDenied
+		}
 		verifier, e := s.Box.Decrypt(stored.VerifierEnc)
 		if e != nil {
 			return Token{}, e
@@ -322,7 +361,10 @@ func (s *Service) Complete(ctx context.Context, id uuid.UUID, state, code, proto
 		if e != nil {
 			return Token{}, ErrDenied
 		}
-		subject = claims.Subject
+		who = driver.identity(claims)
+		if who.Subject == "" {
+			return Token{}, ErrDenied
+		}
 	} else {
 		sp, e := s.provider(c.SamlMetadata, id)
 		if e != nil {
@@ -335,15 +377,19 @@ func (s *Service) Complete(ctx context.Context, id uuid.UUID, state, code, proto
 		if e != nil || assertion.Subject == nil || assertion.Subject.NameID == nil {
 			return Token{}, ErrDenied
 		}
-		subject = assertion.Subject.NameID.Value
+		who.Subject = assertion.Subject.NameID.Value
 	}
-	user, e := s.Repo.Q.SSOUser(ctx, db.SSOUserParams{OrganizationID: o.ID, ExternalID: subject})
+	user, e := s.member(ctx, o.ID, who)
 	if e != nil {
 		return Token{}, ErrDenied
 	}
-	s.Activity.Record(orgctx.WithOrganizationID(ctx, o.ID), &user.ID, "security.sso_login", "sso", nil, map[string]any{"protocol": protocol}, nil)
+	direct, e := s.directSignIn(ctx, o.ID, user)
+	if e != nil {
+		return Token{}, e
+	}
+	s.Activity.Record(orgctx.WithOrganizationID(ctx, o.ID), &user.ID, "security.sso_login", "sso", nil, map[string]any{"protocol": protocol, "direct": direct}, nil)
 	access, expires, e := s.Tokens.IssueAccess(jwt.AccessInput{UserID: user.Uuid, SSOOrganizationID: o.ID})
-	return Token{AccessToken: access, TokenType: "Bearer", ExpiresIn: int64(time.Until(expires).Seconds()), OrganizationUUID: id}, e
+	return Token{AccessToken: access, TokenType: "Bearer", ExpiresIn: int64(time.Until(expires).Seconds()), OrganizationUUID: id, DirectSignIn: direct}, e
 }
 func (s *Service) Metadata(id uuid.UUID) ([]byte, error) {
 	o, e := s.Repo.Q.SSOOrganization(context.Background(), id)

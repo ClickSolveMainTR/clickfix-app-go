@@ -12,6 +12,7 @@ import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 export type SSOConfig = components["schemas"]["OrganizationSSOConfig"];
+export type SSODomain = components["schemas"]["OrganizationSSODomain"];
 export type SSOProtocol = SSOConfig["protocol"];
 
 const BASE = "/v1/tenant/security";
@@ -25,6 +26,35 @@ export const securityService = {
       body,
       silent: true,
     });
+  },
+  domains(slug: string) {
+    return tenantRequest<{ items: SSODomain[] }>(
+      slug,
+      "GET",
+      `${BASE}/sso/domains`,
+    );
+  },
+  addDomain(slug: string, domain: string) {
+    return tenantRequest<SSODomain>(slug, "POST", `${BASE}/sso/domains`, {
+      body: { domain },
+      silent: true,
+    });
+  },
+  verifyDomain(slug: string, uuid: string) {
+    return tenantRequest<SSODomain>(
+      slug,
+      "POST",
+      `${BASE}/sso/domains/${uuid}/verify`,
+      { silent: true },
+    );
+  },
+  removeDomain(slug: string, uuid: string) {
+    return tenantRequest<{ deleted: boolean }>(
+      slug,
+      "DELETE",
+      `${BASE}/sso/domains/${uuid}`,
+      { silent: true },
+    );
   },
   clientIP(slug: string) {
     return tenantRequest<{ ip: string }>(slug, "GET", `${BASE}/client-ip`);
@@ -42,6 +72,7 @@ export const securityService = {
 export const securityKeys = {
   all: (slug: string) => ["tenant", slug, "security"] as const,
   sso: (slug: string) => [...securityKeys.all(slug), "sso"] as const,
+  domains: (slug: string) => [...securityKeys.all(slug), "domains"] as const,
   ip: (slug: string) => [...securityKeys.all(slug), "client-ip"] as const,
 };
 
@@ -52,6 +83,59 @@ export function useSSOConfig() {
     queryFn: () => securityService.sso(slug),
     enabled: Boolean(slug),
   });
+}
+
+export function useSSODomains() {
+  const { slug } = useTenant();
+  return useQuery({
+    queryKey: securityKeys.domains(slug),
+    queryFn: () => securityService.domains(slug),
+    enabled: Boolean(slug),
+  });
+}
+
+/** Add / verify / remove; the list is read again after every attempt. */
+export function useSSODomainActions() {
+  const { slug } = useTenant();
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  const onSettled = () =>
+    queryClient.invalidateQueries({ queryKey: securityKeys.domains(slug) });
+  const fail = (conflictKey: string) => (error: unknown) =>
+    appToast.error(
+      t(
+        !(error instanceof ApiError)
+          ? "security.errors.save_failed"
+          : isPlanError(error)
+            ? "security.errors.entitlement"
+            : error.status === 409
+              ? conflictKey
+              : error.status === 400 || error.status === 422
+                ? "security.domains.invalid"
+                : "security.errors.save_failed",
+      ),
+    );
+  return {
+    add: useMutation({
+      mutationFn: (domain: string) => securityService.addDomain(slug, domain),
+      onError: fail("security.domains.exists"),
+      onSettled,
+    }),
+    verify: useMutation({
+      mutationFn: (uuid: string) => securityService.verifyDomain(slug, uuid),
+      onSuccess: (domain) =>
+        domain.verified_at
+          ? appToast.success(t("security.domains.verified_toast"))
+          : appToast.error(t("security.domains.not_found")),
+      onError: fail("security.domains.taken"),
+      onSettled,
+    }),
+    remove: useMutation({
+      mutationFn: (uuid: string) => securityService.removeDomain(slug, uuid),
+      onError: fail("security.errors.save_failed"),
+      onSettled,
+    }),
+  };
 }
 
 export function useClientIP() {

@@ -143,6 +143,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/security/sso/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** E-mail domains claimed for SSO account matching */
+        get: operations["listOrganizationSSODomains"];
+        put?: never;
+        /** Claim an e-mail domain; security.sso entitlement required. 409 when already claimed by this organization */
+        post: operations["addOrganizationSSODomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/security/sso/domains/{uuid}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the domain's TXT record. verified_at stays null when the record is not found; 409 when another organization verified the domain */
+        post: operations["verifyOrganizationSSODomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/security/sso/domains/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a claimed e-mail domain */
+        delete: operations["removeOrganizationSSODomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/security/client-ip": {
         parameters: {
             query?: never;
@@ -171,6 +223,23 @@ export interface paths {
         put?: never;
         /** rotateSCIMToken */
         post: operations["rotateSCIMToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/sso/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find the organization that signs in an e-mail domain; the answer never depends on whether the account exists */
+        post: operations["discoverOrganizationSSO"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18946,9 +19015,26 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        OrganizationSSODomain: {
+            /** Format: uuid */
+            uuid: string;
+            domain: string;
+            txt_name: string;
+            txt_value: string;
+            /** Format: date-time */
+            verified_at: string | null;
+        };
         OrganizationSSOConfig: {
             /** @enum {string} */
             protocol: "oidc" | "saml";
+            /**
+             * @description OIDC driver. generic: missing endpoints are read from the issuer discovery document. entra: endpoints are derived from tenant_id
+             * @default generic
+             * @enum {string}
+             */
+            provider: "generic" | "entra";
+            /** @description Microsoft Entra tenant id (GUID); entra only */
+            tenant_id?: string;
             enabled: boolean;
             enforced: boolean;
             issuer?: string;
@@ -18966,6 +19052,8 @@ export interface components {
             expires_in: number;
             /** Format: uuid */
             organization_uuid: string;
+            /** @description The account may be signed in to the panel without another factor: its e-mail domain is verified by the organization and it has no platform access */
+            direct_sign_in: boolean;
         };
         SCIMUser: {
             schemas?: string[];
@@ -32879,6 +32967,184 @@ export interface operations {
             };
         };
     };
+    listOrganizationSSODomains: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["OrganizationSSODomain"][];
+                        };
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    addOrganizationSSODomain: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OrganizationSSODomain"];
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    verifyOrganizationSSODomain: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OrganizationSSODomain"];
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    removeOrganizationSSODomain: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            deleted: boolean;
+                        };
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     getSecurityClientIP: {
         parameters: {
             query?: never;
@@ -32954,6 +33220,55 @@ export interface operations {
                 };
             };
             /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    discoverOrganizationSSO: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            /** Format: uuid */
+                            organization_uuid: string;
+                        };
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid address, 404 when no organization signs in this domain, or rate limited */
             "4XX": {
                 headers: {
                     [name: string]: unknown;

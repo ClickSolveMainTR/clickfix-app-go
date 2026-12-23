@@ -37,7 +37,7 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 	rt.Tenant("GET /v1/tenant/security/sso", "tenant.settings.write", func(r *http.Request) (any, error) {
 		v, e := s.Repo.Q.SSOConfig(r.Context(), orgctx.Must(r.Context()).ID)
 		if errors.Is(e, pgx.ErrNoRows) {
-			return usecase.Config{Protocol: "oidc", IPAllowlist: []string{}}, nil
+			return usecase.Config{Protocol: "oidc", Provider: usecase.ProviderGeneric, IPAllowlist: []string{}}, nil
 		}
 		return usecase.View(v), e
 	})
@@ -71,6 +71,48 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 			return nil, mapError(e)
 		}
 		return map[string]string{"token": token, "base_url": strings.TrimRight(s.BaseURL, "/") + "/v1/scim/" + orgctx.Must(r.Context()).UUID.String() + "/v2"}, nil
+	})
+	rt.Tenant("GET /v1/tenant/security/sso/domains", "tenant.settings.write", func(r *http.Request) (any, error) {
+		items, e := s.Domains(r.Context(), orgctx.Must(r.Context()).ID)
+		return map[string]any{"items": items}, e
+	})
+	rt.Tenant("POST /v1/tenant/security/sso/domains", "tenant.settings.write", func(r *http.Request) (any, error) {
+		in, e := supportops.Read[struct {
+			Domain string `json:"domain"`
+		}](r)
+		if e != nil {
+			return nil, e
+		}
+		v, e := s.AddDomain(r.Context(), orgctx.Must(r.Context()).ID, in.Domain)
+		return v, mapError(e)
+	})
+	rt.Tenant("POST /v1/tenant/security/sso/domains/{uuid}/verify", "tenant.settings.write", func(r *http.Request) (any, error) {
+		v, e := s.VerifyDomain(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r))
+		return v, mapError(e)
+	})
+	rt.Tenant("DELETE /v1/tenant/security/sso/domains/{uuid}", "tenant.settings.write", func(r *http.Request) (any, error) {
+		return map[string]bool{"deleted": true}, s.RemoveDomain(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r))
+	})
+	rt.Mux.HandleFunc("POST /v1/public/sso/discover", func(w http.ResponseWriter, r *http.Request) {
+		if s.Limit != nil {
+			if ok, _ := s.Limit(r.Context(), "sso_discover", limitIP(r)); !ok {
+				response.Error(w, r, 429, "RATE_LIMITED", "Too many SSO requests")
+				return
+			}
+		}
+		var in struct {
+			Email string `json:"email"`
+		}
+		if !supportops.Decode(w, r, &in) {
+			return
+		}
+		id, e := s.Discover(r.Context(), in.Email)
+		if e != nil {
+			supportops.Fail(w, r, mapError(e))
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		response.JSON(w, r, 200, map[string]uuid.UUID{"organization_uuid": id})
 	})
 	rt.Mux.HandleFunc("GET /v1/public/sso/{organization}/start", func(w http.ResponseWriter, r *http.Request) {
 		if s.Limit != nil {
@@ -134,6 +176,18 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 		_, _ = w.Write(b)
 	})
 	registerSCIM(rt.Mux, s)
+}
+
+// limitIP keys the anonymous rate limit like sign-in does (the BFF sends the
+// browser's address). Access decisions use Service.ClientIP instead.
+func limitIP(r *http.Request) string {
+	if ip := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); ip != "" {
+		return ip
+	}
+	if host, _, e := net.SplitHostPort(r.RemoteAddr); e == nil {
+		return host
+	}
+	return r.RemoteAddr
 }
 
 const listSchema = "urn:ietf:params:scim:api:messages:2.0:ListResponse"

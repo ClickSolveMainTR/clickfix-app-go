@@ -272,6 +272,7 @@ func knownEventSet() map[string]struct{} {
 
 func catalogConstants() []string {
 	out := append(legacyCatalogConstants(), supportCatalogEvents()...)
+	out = append(out, securityCatalogEvents()...)
 	out = append(out, "engineering.created", "engineering.updated", "engineering.linked", "engineering.commented", "engineering.released", "engineering.sync_requested", "engineering.synced", "engineering.escalated", "engineering.error_attached")
 	for name := range domainDefinitions {
 		out = append(out, name)
