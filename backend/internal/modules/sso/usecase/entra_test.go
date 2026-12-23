@@ -90,7 +90,7 @@ func TestEntraSaveAndSignInByObjectID(t *testing.T) {
 	if _, e = s.Provision(ctx, org, in); e != nil {
 		t.Fatal(e)
 	}
-	login := func(issuer, sub, oid string) error {
+	login := func(issuer, sub, oid string, extra ...any) error {
 		start, e := s.Start(ctx, orgUUID, "192.0.2.1:1")
 		if e != nil {
 			t.Fatal(e)
@@ -103,6 +103,9 @@ func TestEntraSaveAndSignInByObjectID(t *testing.T) {
 		if oid != "" {
 			claims["oid"] = oid
 		}
+		for i := 0; i+1 < len(extra); i += 2 {
+			claims[extra[i].(string)] = extra[i+1]
+		}
 		_, e = s.Complete(ctx, orgUUID, start.State, "code", "oidc", "192.0.2.1:1", nil)
 		return e
 	}
@@ -114,5 +117,41 @@ func TestEntraSaveAndSignInByObjectID(t *testing.T) {
 	}
 	if login("https://login.microsoftonline.com/99999999-2222-3333-4444-555555555555/v2.0", "pairwise", "object-1") == nil {
 		t.Fatal("another tenant accepted")
+	}
+
+	// A member is linked by address only when Entra confirms the domain owner.
+	domain := strings.ToLower(uuid.NewString()[:8]) + ".example.test"
+	if _, e = pool.Exec(ctx, "INSERT INTO organization_sso_domains(organization_id,domain,verification_token,verified_at) VALUES($1,$2,'t',now())", org, domain); e != nil {
+		t.Fatal(e)
+	}
+	member := func(name string) string {
+		t.Helper()
+		var id int64
+		if e := pool.QueryRow(ctx, "INSERT INTO users(email,password_hash,name,surname,status) VALUES($1,'x','T','T','active') RETURNING id", name+"@"+domain).Scan(&id); e != nil {
+			t.Fatal(e)
+		}
+		t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id=$1", id) })
+		if _, e := pool.Exec(ctx, "INSERT INTO organization_members(organization_id,user_id,role_id) SELECT $1,$2,id FROM roles WHERE scope='tenant' AND organization_id IS NULL AND slug='agent'", org, id); e != nil {
+			t.Fatal(e)
+		}
+		return name + "@" + domain
+	}
+	unconfirmed := member("unconfirmed")
+	for _, extra := range [][]any{
+		{"email", unconfirmed},
+		{"email", unconfirmed, "email_verified", true},
+		{"email", unconfirmed, "xms_edov", false},
+		{"email", unconfirmed, "xms_edov", "0"},
+		{"preferred_username", unconfirmed, "xms_edov", true},
+	} {
+		if login(saved.Issuer, "pairwise", "object-3", extra...) == nil {
+			t.Fatalf("linked without a confirmed address: %v", extra)
+		}
+	}
+	for i, edov := range []any{true, "true", "1", 1} {
+		id := string(rune('a' + i))
+		if e := login(saved.Issuer, "pairwise", "confirmed-"+id, "email", member(id), "xms_edov", edov); e != nil {
+			t.Errorf("xms_edov=%v: %v", edov, e)
+		}
 	}
 }

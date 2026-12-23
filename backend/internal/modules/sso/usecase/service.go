@@ -208,9 +208,19 @@ func (s *Service) Save(ctx context.Context, org int64, in Config) (Config, error
 	change := map[string]any{"enabled": in.Enabled, "enforced": in.Enforced, "protocol": in.Protocol, "provider": in.Provider}
 	var c db.OrganizationSso
 	err = s.Repo.Transaction(ctx, func(q *db.Queries) error {
-		var e error
+		old, e := q.SSOConfig(ctx, org)
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			return e
+		}
 		if c, e = q.SSOConfigSave(ctx, db.SSOConfigSaveParams{OrganizationID: org, Protocol: in.Protocol, Enabled: in.Enabled, Enforced: in.Enforced, Issuer: in.Issuer, ClientID: in.ClientID, ClientSecretEnc: secret, AuthorizationUrl: in.AuthorizationURL, TokenUrl: in.TokenURL, JwksUrl: in.JWKSURL, SamlMetadata: in.SAMLMetadata, IpAllowlist: ips, Provider: in.Provider}); e != nil {
 			return e
+		}
+		if configured(old) && !sameTrust(old, c) {
+			n, e := q.SSODomainsSuspend(ctx, org)
+			if e != nil {
+				return e
+			}
+			change["domains_suspended"] = n
 		}
 		return outbox.EnqueueQueries(ctx, q, events.New(events.SecuritySSOConfigured).WithOrganization(org).WithEntity("sso", &c.ID, &c.Uuid).WithPayload(change))
 	})
@@ -220,6 +230,21 @@ func (s *Service) Save(ctx context.Context, org int64, in Config) (Config, error
 	s.Activity.Record(orgctx.WithOrganizationID(ctx, org), nil, events.SecuritySSOConfigured, "sso", nil, change, nil)
 	return View(c), nil
 }
+
+// configured reports whether the row ever named a provider; an SCIM token or
+// an allow-list alone creates one without.
+func configured(c db.OrganizationSso) bool {
+	return c.Issuer != "" || c.SamlMetadata != ""
+}
+
+// sameTrust reports whether both rows let the same party vouch for people.
+// Endpoints and keys count: whoever holds them can sign any identity.
+func sameTrust(a, b db.OrganizationSso) bool {
+	return a.Protocol == b.Protocol && a.Provider == b.Provider && a.Issuer == b.Issuer &&
+		a.AuthorizationUrl == b.AuthorizationUrl && a.TokenUrl == b.TokenUrl && a.JwksUrl == b.JwksUrl &&
+		a.SamlMetadata == b.SamlMetadata
+}
+
 func (s *Service) callback(id uuid.UUID, protocol string) string {
 	return strings.TrimRight(s.BaseURL, "/") + "/v1/public/sso/" + id.String() + "/" + protocol + "/callback"
 }
@@ -383,7 +408,7 @@ func (s *Service) Complete(ctx context.Context, id uuid.UUID, state, code, proto
 	if e != nil {
 		return Token{}, ErrDenied
 	}
-	direct, e := s.directSignIn(ctx, o.ID, user)
+	direct, e := s.directSignIn(ctx, o.ID, user, who.Email)
 	if e != nil {
 		return Token{}, e
 	}

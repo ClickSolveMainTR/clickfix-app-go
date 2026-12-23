@@ -81,7 +81,7 @@ func TestMemberMatchingAndDirectSignIn(t *testing.T) {
 	}
 	direct := func(u db.SSOUserRow) bool {
 		t.Helper()
-		ok, e := s.directSignIn(ctx, org, u)
+		ok, e := s.directSignIn(ctx, org, u, u.Email)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -96,6 +96,11 @@ func TestMemberMatchingAndDirectSignIn(t *testing.T) {
 	// Later sign-ins use the subject, whatever the address says.
 	if u, e = s.member(ctx, org, identity{"ali-1", ""}); e != nil || u.ID != ali {
 		t.Fatalf("linked subject: %+v %v", u, e)
+	}
+	for _, vouched := range []string{"", "someone@" + mine} {
+		if ok, e := s.directSignIn(ctx, org, u, vouched); e != nil || ok {
+			t.Errorf("direct sign-in with vouched address %q: %v", vouched, e)
+		}
 	}
 	denied("reassigned address", identity{"ali-2", "ali@" + mine})
 

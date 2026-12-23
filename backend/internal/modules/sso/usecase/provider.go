@@ -88,15 +88,14 @@ func (entraDriver) configure(_ context.Context, _ *http.Client, c *Config) error
 }
 
 // identity uses oid: it never changes and is the same in every app of the
-// tenant, while sub differs per app registration. Entra sends no
-// email_verified; the organization's own tenant is trusted for the address and
-// the verified-domain check limits which addresses count.
+// tenant, while sub differs per app registration. Addresses are editable by
+// tenant admins, so one counts only when Entra confirms the domain owner.
 func (entraDriver) identity(claims oidc.Claims) identity {
-	email := claims.Email
-	if email == "" {
-		email = claims.PreferredUsername
+	id := identity{Subject: claims.ObjectID}
+	if claims.DomainOwnerVerified {
+		id.Email = claims.Email
 	}
-	return identity{Subject: claims.ObjectID, Email: email}
+	return id
 }
 
 // entraTenant reads the tenant id back from the stored issuer.

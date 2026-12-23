@@ -2335,6 +2335,8 @@ type Querier interface {
 	SSODomainDelete(ctx context.Context, arg SSODomainDeleteParams) (OrganizationSsoDomain, error)
 	SSODomainVerify(ctx context.Context, arg SSODomainVerifyParams) (OrganizationSsoDomain, error)
 	SSODomains(ctx context.Context, organizationID int64) ([]OrganizationSsoDomain, error)
+	// A verified domain is approved for the provider configured at that time.
+	SSODomainsSuspend(ctx context.Context, organizationID int64) (int64, error)
 	SSOExpireStates(ctx context.Context) error
 	// First IdP sign-in of an existing member, matched by e-mail in a verified
 	// domain. Any earlier identity of the user (also a deactivated one) or of the

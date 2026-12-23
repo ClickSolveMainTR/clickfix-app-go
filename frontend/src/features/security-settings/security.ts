@@ -108,11 +108,13 @@ export function useSSODomainActions() {
           ? "security.errors.save_failed"
           : isPlanError(error)
             ? "security.errors.entitlement"
-            : error.status === 409
-              ? conflictKey
-              : error.status === 400 || error.status === 422
-                ? "security.domains.invalid"
-                : "security.errors.save_failed",
+            : isStepUpError(error)
+              ? "security.errors.step_up"
+              : error.status === 409
+                ? conflictKey
+                : error.status === 400 || error.status === 422
+                  ? "security.domains.invalid"
+                  : "security.errors.save_failed",
       ),
     );
   return {
@@ -148,10 +150,16 @@ export function useClientIP() {
   });
 }
 
+/** The owner closed the re-authentication dialog. */
+function isStepUpError(error: unknown) {
+  return error instanceof ApiError && error.code === "STEP_UP_REQUIRED";
+}
+
 /** Maps the API's SSO save errors to a message (the request is silent). */
 function saveErrorKey(error: unknown, forbiddenKey: string): string {
   if (error instanceof ApiError) {
     if (isPlanError(error)) return "security.errors.entitlement";
+    if (isStepUpError(error)) return "security.errors.step_up";
     if (error.status === 409) return "security.errors.ip_lockout";
     if (error.status === 403) return forbiddenKey;
     if (error.status === 400 || error.status === 422) {
@@ -189,6 +197,10 @@ export function useSaveSSOConfig(
     onSuccess: (data) => {
       appToast.success(t(successKey));
       queryClient.setQueryData(securityKeys.sso(slug), data);
+      // A provider change resets domain verification.
+      void queryClient.invalidateQueries({
+        queryKey: securityKeys.domains(slug),
+      });
     },
     onError: (error) => appToast.error(t(saveErrorKey(error, forbiddenKey))),
   });
@@ -206,9 +218,11 @@ export function useRotateSCIM() {
             ? "security.errors.save_failed"
             : isPlanError(error)
               ? "security.errors.entitlement"
-              : error.status === 400 || error.status === 422
-                ? "security.errors.scim_needs_sso"
-                : "security.errors.save_failed",
+              : isStepUpError(error)
+                ? "security.errors.step_up"
+                : error.status === 400 || error.status === 422
+                  ? "security.errors.scim_needs_sso"
+                  : "security.errors.save_failed",
         ),
       ),
   });
