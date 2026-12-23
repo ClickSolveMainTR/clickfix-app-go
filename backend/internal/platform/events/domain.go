@@ -273,6 +273,9 @@ var domainDefinitions = func() map[string]Definition {
 		def[SLAPayload](SLAMet, false),
 		def[CSATPayload](CSATSubmitted, true),
 		def[PresencePayload](AgentPresenceChanged, false),
+		def[WorkPayload](WorkTaskCreated, false),
+		def[WorkPayload](WorkTaskUpdated, false),
+		def[WorkPayload](WorkRequestCreated, false),
 	}
 	out := make(map[string]Definition, len(list))
 	for _, d := range list {
