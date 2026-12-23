@@ -276,6 +276,13 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkPayload](WorkTaskCreated, false),
 		def[WorkPayload](WorkTaskUpdated, false),
 		def[WorkPayload](WorkRequestCreated, false),
+		def[WorkPayload](WorkTeamCreated, false),
+		def[WorkPayload](WorkTeamUpdated, false),
+		def[WorkPayload](WorkTeamDeleted, false),
+		def[WorkPayload](WorkTeamMemberSet, false),
+		def[WorkPayload](WorkTeamMemberRemoved, false),
+		def[WorkPayload](WorkDepartmentMemberAdded, false),
+		def[WorkPayload](WorkDepartmentMemberRemoved, false),
 	}
 	out := make(map[string]Definition, len(list))
 	for _, d := range list {

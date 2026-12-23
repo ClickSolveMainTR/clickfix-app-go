@@ -377,7 +377,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, model.ErrNotFound), errors.Is(err, model.ErrConversationNotFound), errors.Is(err, model.ErrResourceNotFound):
+	case errors.Is(err, model.ErrNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrConversationNotFound), errors.Is(err, model.ErrResourceNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrForbidden):
 		response.Forbidden(w, r, "Only a lead of the department (or a manager) can do this")

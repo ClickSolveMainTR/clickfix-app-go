@@ -1,5 +1,5 @@
 // Package departments mounts organization departments (CF-215):
-// /v1/tenant/departments, knowledge sharing between departments and the
+// /v1/tenant/departments with their tree and members, knowledge sharing between departments and the
 // department of a conversation.
 package departments
 
@@ -23,17 +23,24 @@ func RegisterRoutes(mux *http.ServeMux, h *handler.Handler, tokens *jwt.Manager,
 	org := middleware.RequireOrganization(resolver)
 	read := middleware.RequireTenantPermission(rbac.PermTenantDepartmentsRead)
 	write := middleware.RequireTenantPermission(rbac.PermTenantDepartmentsWrite)
+	teamsRead := middleware.RequireTenantPermission(rbac.PermTenantTeamsRead)
 	convRead := middleware.RequireTenantPermission(rbac.PermTenantConversationsRead)
 	route := func(pattern string, fn http.HandlerFunc, guards ...func(http.Handler) http.Handler) {
 		mux.Handle(pattern, middleware.Chain(fn, append([]func(http.Handler) http.Handler{authn, org}, guards...)...))
 	}
 
 	route("GET /v1/tenant/departments/meta", h.MetaH, read)
+	route("GET /v1/tenant/departments/tree", h.Tree, read, teamsRead)
 	route("GET /v1/tenant/departments", h.List, read)
 	route("POST /v1/tenant/departments", h.Create, read, write)
 	route("GET /v1/tenant/departments/{uuid}", h.Get, read)
 	route("PATCH /v1/tenant/departments/{uuid}", h.Patch, read, write)
 	route("DELETE /v1/tenant/departments/{uuid}", h.Delete, read, write)
+	// Direct members (TMS-4); people in the department's teams are not listed.
+	route("GET /v1/tenant/departments/{uuid}/members", h.Members, read)
+	route("PUT /v1/tenant/departments/{uuid}/members/{userUuid}", h.PutMember, read, write)
+	route("DELETE /v1/tenant/departments/{uuid}/members/{userUuid}", h.DeleteMember, read, write)
+	route("GET /v1/tenant/members/{userUuid}/memberships", h.Memberships, read, teamsRead)
 	// Leads share their department's knowledge; the use case checks the lead.
 	route("GET /v1/tenant/departments/{uuid}/shares", h.Shares, read)
 	route("POST /v1/tenant/departments/{uuid}/shares", h.Share, read)

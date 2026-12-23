@@ -3,6 +3,7 @@
 package usecase
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,7 +17,12 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -29,6 +35,9 @@ var (
 	// ErrMemberNotFound is a user that is not a member of the organization
 	// or the team.
 	ErrMemberNotFound = errors.New("member not found")
+	// ErrDepartmentForbidden: the parent team is in a department the caller may
+	// not put teams into.
+	ErrDepartmentForbidden = errors.New("moving a team into this department needs tenant.departments.write")
 	// ErrNameTaken is a duplicate team name in the organization.
 	ErrNameTaken = errors.New("team name is already used")
 )
@@ -124,13 +133,16 @@ func (s *Service) List(ctx context.Context, orgID int64, f model.ListFilter) ([]
 	teams := make([]model.Team, 0, len(rows))
 	for _, r := range rows {
 		t := mapTeam(r.ID, r.Uuid, r.Name, r.Description, r.Color, r.Timezone, r.WorkingHours, r.Skills, r.MemberCount, r.CreatedAt, r.UpdatedAt)
-		t.DepartmentID = r.DepartmentID
+		t.DepartmentID, t.ParentID = r.DepartmentID, r.ParentID
 		teams = append(teams, t)
 	}
 	if err := s.attachMembers(ctx, orgID, teams, false); err != nil {
 		return nil, 0, err
 	}
 	if err := s.attachDepartments(ctx, orgID, teams); err != nil {
+		return nil, 0, err
+	}
+	if err := s.attachParents(ctx, orgID, teams); err != nil {
 		return nil, 0, err
 	}
 	return teams, total, nil
@@ -146,11 +158,14 @@ func (s *Service) Get(ctx context.Context, orgID int64, id uuid.UUID) (model.Tea
 		return model.Team{}, err
 	}
 	teams := []model.Team{mapTeam(r.ID, r.Uuid, r.Name, r.Description, r.Color, r.Timezone, r.WorkingHours, r.Skills, r.MemberCount, r.CreatedAt, r.UpdatedAt)}
-	teams[0].DepartmentID = r.DepartmentID
+	teams[0].DepartmentID, teams[0].ParentID = r.DepartmentID, r.ParentID
 	if err := s.attachMembers(ctx, orgID, teams, true); err != nil {
 		return model.Team{}, err
 	}
 	if err := s.attachDepartments(ctx, orgID, teams); err != nil {
+		return model.Team{}, err
+	}
+	if err := s.attachParents(ctx, orgID, teams); err != nil {
 		return model.Team{}, err
 	}
 	return teams[0], nil
@@ -184,6 +199,11 @@ func (s *Service) Create(ctx context.Context, orgID int64, in model.TeamInput) (
 	}
 	var created db.Team
 	err = s.withTx(ctx, func(q *db.Queries) error {
+		// Before the insert: a rename that holds the lock may wait for this
+		// team's name.
+		if err := q.LockTeamTree(ctx, orgID); err != nil {
+			return err
+		}
 		row, err := q.CreateTeam(ctx, db.CreateTeamParams{
 			OrganizationID: orgID, Name: params.name, Description: params.description, Color: params.color,
 			Timezone: params.timezone, WorkingHours: params.hours, Skills: params.skills,
@@ -192,10 +212,8 @@ func (s *Service) Create(ctx context.Context, orgID int64, in model.TeamInput) (
 			return err
 		}
 		created = row
-		if dept.Valid {
-			if _, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: orgID, Uuid: row.Uuid, DepartmentID: dept}); err != nil {
-				return err
-			}
+		if err := s.place(ctx, q, orgID, row.ID, row.Uuid, in, dept); err != nil {
+			return err
 		}
 		for _, m := range members {
 			if err := q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{
@@ -204,7 +222,7 @@ func (s *Service) Create(ctx context.Context, orgID int64, in model.TeamInput) (
 				return err
 			}
 		}
-		return nil
+		return enqueue(ctx, q, events.WorkTeamCreated, orgID, "team", row.ID, row.Uuid)
 	})
 	if err != nil {
 		return model.Team{}, mapUnique(err)
@@ -257,33 +275,67 @@ func (s *Service) Update(ctx context.Context, orgID int64, id uuid.UUID, in mode
 	if err := ve.orNil(); err != nil {
 		return model.Team{}, err
 	}
-	if in.Department.Set {
-		if _, err := s.q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: orgID, Uuid: id, DepartmentID: dept}); err != nil {
-			return model.Team{}, err
+	err = s.withTx(ctx, func(q *db.Queries) error {
+		if err := q.LockTeamTree(ctx, orgID); err != nil {
+			return err
 		}
+		before, err := q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: id})
+		if err != nil {
+			return err
+		}
+		if err := s.place(ctx, q, orgID, before.ID, id, in, dept); err != nil {
+			return err
+		}
+		after, err := q.UpdateTeam(ctx, db.UpdateTeamParams{
+			OrganizationID: orgID, Uuid: id, Name: params.name, Description: params.description, Color: params.color,
+			Timezone: params.timezone, WorkingHours: params.hours, Skills: params.skills,
+		})
+		if err != nil {
+			return err
+		}
+		changed := changedFields(before, after)
+		if len(changed) == 0 {
+			return nil
+		}
+		return enqueue(ctx, q, events.WorkTeamUpdated, orgID, "team", after.ID, id, changed...)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Team{}, ErrNotFound
 	}
-	if _, err := s.q.UpdateTeam(ctx, db.UpdateTeamParams{
-		OrganizationID: orgID, Uuid: id, Name: params.name, Description: params.description, Color: params.color,
-		Timezone: params.timezone, WorkingHours: params.hours, Skills: params.skills,
-	}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return model.Team{}, ErrNotFound
-		}
+	if err != nil {
 		return model.Team{}, mapUnique(err)
 	}
 	return s.Get(ctx, orgID, id)
 }
 
-// Delete removes a team (its memberships go with it).
+// Delete removes a team (its memberships go with it). Its sub-teams stay and
+// move to the top level of their department.
 func (s *Service) Delete(ctx context.Context, orgID int64, id uuid.UUID) error {
-	n, err := s.q.DeleteTeam(ctx, db.DeleteTeamParams{OrganizationID: orgID, Uuid: id})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.withTx(ctx, func(q *db.Queries) error {
+		if err := q.LockTeamTree(ctx, orgID); err != nil {
+			return err
+		}
+		team, err := q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: id})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		children, err := q.ListTeamChildren(ctx, db.ListTeamChildrenParams{OrganizationID: orgID, ParentID: team.ID})
+		if err != nil {
+			return err
+		}
+		if _, err := q.DeleteTeam(ctx, db.DeleteTeamParams{OrganizationID: orgID, Uuid: id}); err != nil {
+			return err
+		}
+		for _, c := range children {
+			if err := enqueue(ctx, q, events.WorkTeamUpdated, orgID, "team", c.ID, c.Uuid, "parent"); err != nil {
+				return err
+			}
+		}
+		return enqueue(ctx, q, events.WorkTeamDeleted, orgID, "team", team.ID, id)
+	})
 }
 
 // SetMember adds a member to a team or changes its team role.
@@ -303,8 +355,13 @@ func (s *Service) SetMember(ctx context.Context, orgID int64, teamID uuid.UUID, 
 	if err := ve.orNil(); err != nil {
 		return model.Team{}, err
 	}
-	if err := s.q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{
-		OrganizationID: orgID, TeamID: team.ID, UserID: members[0].userID, Role: members[0].role,
+	if err := s.withTx(ctx, func(q *db.Queries) error {
+		if err := q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{
+			OrganizationID: orgID, TeamID: team.ID, UserID: members[0].userID, Role: members[0].role,
+		}); err != nil {
+			return err
+		}
+		return enqueue(ctx, q, events.WorkTeamMemberSet, orgID, "team", team.ID, teamID, "members")
 	}); err != nil {
 		return model.Team{}, err
 	}
@@ -327,12 +384,18 @@ func (s *Service) RemoveMember(ctx context.Context, orgID int64, teamID, userUUI
 	if err != nil {
 		return model.Team{}, err
 	}
-	n, err := s.q.DeleteTeamMember(ctx, db.DeleteTeamMemberParams{OrganizationID: orgID, TeamID: team.ID, UserID: userID})
+	err = s.withTx(ctx, func(q *db.Queries) error {
+		n, err := q.DeleteTeamMember(ctx, db.DeleteTeamMemberParams{OrganizationID: orgID, TeamID: team.ID, UserID: userID})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrMemberNotFound
+		}
+		return enqueue(ctx, q, events.WorkTeamMemberRemoved, orgID, "team", team.ID, teamID, "members")
+	})
 	if err != nil {
 		return model.Team{}, err
-	}
-	if n == 0 {
-		return model.Team{}, ErrMemberNotFound
 	}
 	return s.Get(ctx, orgID, teamID)
 }
@@ -560,6 +623,148 @@ func (s *Service) department(ctx context.Context, orgID int64, opt deptscope.Opt
 		return pgtype.Int8{}, err
 	}
 	return pgtype.Int8{Int64: d.ID, Valid: true}, nil
+}
+
+// place puts a team under a parent and into a department (TMS-4). A sub-team
+// is always in its parent's department; moving a team moves its whole branch.
+// It runs in the transaction of the team write, which holds LockTeamTree.
+func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64, id uuid.UUID, in model.TeamInput, dept pgtype.Int8) error {
+	if !in.Parent.Set && !in.Department.Set {
+		return nil
+	}
+	if in.Parent.Set {
+		parentID := pgtype.Int8{}
+		if in.Parent.Value != nil {
+			invalid := func(code, msg string) error {
+				return &ValidationError{Details: []FieldError{{Field: "parent_uuid", Code: code, Message: msg}}}
+			}
+			parent, err := q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: *in.Parent.Value})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return invalid("not_found", "parent team not found")
+			}
+			if err != nil {
+				return err
+			}
+			above, err := q.TeamAncestorIDs(ctx, db.TeamAncestorIDsParams{OrganizationID: orgID, ID: parent.ID})
+			if err != nil {
+				return err
+			}
+			if slices.Contains(above, teamID) {
+				return invalid("cycle", "a team cannot move under itself or its own sub-teams")
+			}
+			if in.Department.Set && dept != parent.DepartmentID {
+				return invalid("department_mismatch", "a sub-team is in the department of its parent team")
+			}
+			if err := mayJoinDepartment(ctx, q, orgID, id, parent.DepartmentID); err != nil {
+				return err
+			}
+			parentID, dept = pgtype.Int8{Int64: parent.ID, Valid: true}, parent.DepartmentID
+		}
+		if err := q.SetTeamParent(ctx, db.SetTeamParentParams{OrganizationID: orgID, ID: teamID, ParentID: parentID}); err != nil {
+			return err
+		}
+		if !parentID.Valid && !in.Department.Set {
+			return nil
+		}
+	}
+	_, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: orgID, Uuid: id, DepartmentID: dept})
+	return err
+}
+
+// mayJoinDepartment guards the department a team takes over from its parent:
+// its members get that department's knowledge and its leads may share it. So
+// the caller needs departments.write or must be in that department already. A
+// context without a member scope is refused.
+func mayJoinDepartment(ctx context.Context, q *db.Queries, orgID int64, team uuid.UUID, dept pgtype.Int8) error {
+	if !dept.Valid {
+		return nil
+	}
+	current, err := q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: team})
+	if err != nil {
+		return err
+	}
+	if current.DepartmentID == dept {
+		return nil
+	}
+	if scope, ok := orgctx.From(ctx); ok && scope.ID == orgID && scope.Has(rbac.PermTenantDepartmentsWrite) {
+		return nil
+	}
+	p, ok := authctx.PrincipalFrom(ctx)
+	if !ok {
+		return ErrDepartmentForbidden
+	}
+	own, err := q.ListUserDepartments(ctx, db.ListUserDepartmentsParams{OrganizationID: orgID, UserID: p.UserInternal})
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(own, func(d db.ListUserDepartmentsRow) bool { return d.DepartmentID == dept.Int64 }) {
+		return ErrDepartmentForbidden
+	}
+	return nil
+}
+
+// changedFields names the team fields an update changed (outbox event).
+func changedFields(a db.GetTeamByUUIDRow, b db.Team) []string {
+	out := []string{}
+	for _, f := range []struct {
+		name string
+		same bool
+	}{
+		{"name", a.Name == b.Name},
+		{"description", a.Description == b.Description},
+		{"color", a.Color == b.Color},
+		{"timezone", a.Timezone == b.Timezone},
+		{"working_hours", bytes.Equal(a.WorkingHours, b.WorkingHours)},
+		{"skills", slices.Equal(a.Skills, b.Skills)},
+		{"department", a.DepartmentID == b.DepartmentID},
+		{"parent", a.ParentID == b.ParentID},
+	} {
+		if !f.same {
+			out = append(out, f.name)
+		}
+	}
+	return out
+}
+
+// enqueue writes a change event of a team or department to the outbox in the
+// transaction of q.
+func enqueue(ctx context.Context, q *db.Queries, name string, org int64, entity string, id int64, uid uuid.UUID, changed ...string) error {
+	ev, err := events.NewDomain(name, org, events.WorkPayload{EntityUUID: uid, ChangedFields: changed})
+	if err != nil {
+		return err
+	}
+	ev = ev.WithEntity(entity, &id, &uid)
+	if p, ok := authctx.PrincipalFrom(ctx); ok {
+		ev = ev.WithActor(p.UserInternal)
+	}
+	return outbox.EnqueueQueries(ctx, q, ev)
+}
+
+// attachParents fills the parent reference of each sub-team.
+func (s *Service) attachParents(ctx context.Context, orgID int64, teams []model.Team) error {
+	ids := []int64{}
+	for _, t := range teams {
+		if t.ParentID.Valid {
+			ids = append(ids, t.ParentID.Int64)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := s.q.ListTeamRefs(ctx, db.ListTeamRefsParams{OrganizationID: orgID, Ids: ids})
+	if err != nil {
+		return err
+	}
+	refs := map[int64]model.TeamRef{}
+	for _, r := range rows {
+		refs[r.ID] = model.TeamRef{UUID: r.Uuid, Name: r.Name, Color: r.Color}
+	}
+	for i, t := range teams {
+		if ref, ok := refs[t.ParentID.Int64]; ok && t.ParentID.Valid {
+			teams[i].Parent = &ref
+		}
+	}
+	return nil
 }
 
 // attachDepartments fills the department reference of each team.

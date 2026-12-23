@@ -68,8 +68,19 @@ type Team struct {
 	// Department is the business unit the team belongs to (CF-215).
 	Department   *DepartmentRef `json:"department"`
 	DepartmentID pgtype.Int8    `json:"-"`
-	CreatedAt    time.Time      `json:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at"`
+	// Parent is the team this one is a sub-team of; nil at the top level
+	// (TMS-4).
+	Parent    *TeamRef    `json:"parent"`
+	ParentID  pgtype.Int8 `json:"-"`
+	CreatedAt time.Time   `json:"created_at"`
+	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+// TeamRef is the public reference of a team.
+type TeamRef struct {
+	UUID  uuid.UUID `json:"uuid"`
+	Name  string    `json:"name"`
+	Color string    `json:"color"`
 }
 
 // DepartmentRef is the department of a team (CF-215).
@@ -96,6 +107,10 @@ type TeamInput struct {
 	// Department moves the team into a department (CF-215); null takes it
 	// out, omitted keeps it.
 	Department deptscope.Optional `json:"department_uuid"`
+	// Parent makes the team a sub-team, with its whole branch, in the
+	// parent's department (TMS-4); null moves it to the top level, omitted
+	// keeps it.
+	Parent deptscope.Optional `json:"parent_uuid"`
 }
 
 // MemberInput adds a member or changes its team role.

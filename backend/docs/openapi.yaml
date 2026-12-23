@@ -6736,7 +6736,7 @@ paths:
       tags: [Tenant]
       operationId: getTenantDepartments
       summary: List departments
-      description: "`tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams)."
+      description: "`tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams, or as a direct member)."
       security:
         - bearerAuth: []
       parameters:
@@ -6788,6 +6788,26 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /v1/tenant/departments/tree:
+    get:
+      tags: [Tenant]
+      operationId: getTenantDepartmentTree
+      summary: Department and team tree
+      description: "`tenant.departments.read` + `tenant.teams.read` (TMS-4). Every department and every team as two flat lists. Teams nest without a depth limit: `parent_uuid` names the parent, parents come before their sub-teams, `depth` is 0 at the top level. Teams without a department have `department_uuid: null`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: Tree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeDepartmentTree"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+
   /v1/tenant/departments/{uuid}:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -6816,7 +6836,7 @@ paths:
       tags: [Tenant]
       operationId: patchTenantDepartment
       summary: Update a department
-      description: "`tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list."
+      description: "`tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list. Teams move with their sub-teams; a sub-team listed without its parent becomes a top-level team (TMS-4)."
       security:
         - bearerAuth: []
       requestBody:
@@ -6861,6 +6881,119 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/tenant/departments/{uuid}/members:
+    get:
+      tags: [Tenant]
+      operationId: getTenantDepartmentMembers
+      summary: List the direct members of a department
+      description: "`tenant.departments.read` (TMS-4). People added to the department itself; members of its teams are not listed."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Member page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeDepartmentMemberPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/tenant/departments/{uuid}/members/{userUuid}:
+    put:
+      tags: [Tenant]
+      operationId: putTenantDepartmentMember
+      summary: Add a direct member to a department
+      description: "`tenant.departments.write` (TMS-4). The user must be a member of the organization (`404` otherwise). A person can be in several departments; adding twice changes nothing. A direct member sees the department's knowledge like the members of its teams, but is not a lead and gets no conversations through it. Answers `status: member`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userUuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Member of the department
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Tenant]
+      operationId: deleteTenantDepartmentMember
+      summary: Remove a direct member from a department
+      description: "`tenant.departments.write` (TMS-4). Team memberships stay. `404` when the user is not a direct member."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userUuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/tenant/members/{userUuid}/memberships:
+    get:
+      tags: [Tenant]
+      operationId: getTenantMemberMemberships
+      summary: Departments and teams of a member
+      description: "`tenant.departments.read` + `tenant.teams.read` (TMS-4). `departments` are direct memberships only; `teams` are the teams the person is directly in, with the team role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: userUuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Memberships
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMemberMemberships"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/tenant/departments/{uuid}/shares:
     parameters:
@@ -7111,7 +7244,7 @@ paths:
       tags: [Tenant]
       operationId: patchTenantTeam
       summary: Update a team
-      description: "`tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply."
+      description: "`tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Taking over another department from the parent needs `tenant.departments.write` or membership of that department (`403` otherwise). `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`."
       security:
         - bearerAuth: []
       parameters:
@@ -7143,7 +7276,7 @@ paths:
       tags: [Tenant]
       operationId: deleteTenantTeam
       summary: Delete a team
-      description: "`tenant.teams.write`. Answers `status: deleted`."
+      description: "`tenant.teams.write`. Sub-teams stay and move to the top level of their department (TMS-4). Answers `status: deleted`."
       security:
         - bearerAuth: []
       parameters:
@@ -59078,6 +59211,101 @@ components:
           description: Complete team list of the department
           items: { type: string, format: uuid }
 
+    DepartmentTree:
+      type: object
+      required: [departments, teams]
+      properties:
+        departments:
+          type: array
+          items:
+            type: object
+            required: [uuid, name, color, sort_order, member_count]
+            properties:
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              sort_order: { type: integer, format: int32 }
+              member_count: { type: integer, format: int64, description: Direct members only }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [uuid, name, color, department_uuid, parent_uuid, depth, member_count]
+            properties:
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              department_uuid: { type: [string, "null"], format: uuid }
+              parent_uuid: { type: [string, "null"], format: uuid }
+              depth: { type: integer, format: int32, description: 0 at the top level }
+              member_count: { type: integer, format: int64, description: "The team's own members, without its sub-teams" }
+
+    DepartmentMember:
+      type: object
+      required: [uuid, email, name, surname, status, joined_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        email: { type: string }
+        name: { type: string }
+        surname: { type: string }
+        status: { type: string }
+        joined_at: { type: string, format: date-time }
+
+    DepartmentMemberPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DepartmentMember" }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    MemberMemberships:
+      type: object
+      required: [departments, teams]
+      properties:
+        departments:
+          type: array
+          items: { $ref: "#/components/schemas/DepartmentRef" }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [uuid, name, color, role, department_uuid, parent_uuid]
+            properties:
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              role: { type: string, enum: [lead, member] }
+              department_uuid: { type: [string, "null"], format: uuid }
+              parent_uuid: { type: [string, "null"], format: uuid }
+
+    EnvelopeDepartmentTree:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/DepartmentTree" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeDepartmentMemberPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/DepartmentMemberPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeMemberMemberships:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/MemberMemberships" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
     DepartmentPage:
       type: object
       required: [items, total, limit, offset]
@@ -59243,6 +59471,11 @@ components:
           items: { $ref: "#/components/schemas/TeamMember" }
         department:
           description: Department of the team (CF-215); null = none
+          anyOf:
+            - $ref: "#/components/schemas/DepartmentRef"
+            - type: "null"
+        parent:
+          description: Parent team (TMS-4); null = top level
           anyOf:
             - $ref: "#/components/schemas/DepartmentRef"
             - type: "null"
@@ -59455,6 +59688,10 @@ components:
           type: [string, "null"]
           format: uuid
           description: Department of the team (CF-215); null takes it out, omitted keeps it
+        parent_uuid:
+          type: [string, "null"]
+          format: uuid
+          description: Parent team (TMS-4); the team joins the parent's department. null = top level, omitted keeps it
 
     SkillsInput:
       type: object

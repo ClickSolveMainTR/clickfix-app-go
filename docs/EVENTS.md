@@ -69,3 +69,9 @@ and are defined in `backend/internal/platform/events/work.go`. Write them with
 outbox `Enqueue` in the same database transaction as the change. Their payload
 (`WorkPayload`) carries `entity_uuid` and `changed_fields` with field names
 only, never field values.
+
+Team and department structure changes use the same payload: `work.team.*`
+(`created`, `updated`, `deleted`, `member_set`, `member_removed`) and
+`work.department.*` (`member_added`, `member_removed`). A `work.team.updated`
+with `department` or `parent` in `changed_fields` covers the team's whole
+branch; its sub-teams get no event of their own.
