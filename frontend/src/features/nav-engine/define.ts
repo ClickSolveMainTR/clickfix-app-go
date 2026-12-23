@@ -6,6 +6,7 @@ import type {
   NavCatalog,
   NavGroupDef,
   NavItemDef,
+  NavVisibilityComponent,
 } from "@/features/nav-engine/types";
 
 export const EMPTY_NAV_ADORNMENT: NavAdornment = {};
@@ -37,5 +38,19 @@ export function createNavAdornment(
     return children(useAdornment());
   }
   Bound.displayName = useAdornment.name || "NavAdornment";
+  return Bound;
+}
+
+/**
+ * Wrap a hook so feature modules can gate nav item visibility on runtime
+ * state (e.g. organization module enablement) without violating rules of hooks.
+ */
+export function createNavVisibility(
+  useVisible: () => boolean,
+): NavVisibilityComponent {
+  function Bound({ children }: { children: (visible: boolean) => ReactNode }) {
+    return children(useVisible());
+  }
+  Bound.displayName = useVisible.name || "NavVisibility";
   return Bound;
 }
