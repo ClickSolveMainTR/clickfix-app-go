@@ -1,13 +1,24 @@
 {
   "page_title": "Work management",
   "page_description": "Workspace for tasks, projects, and workflows.",
-  "empty_title": "Work management",
-  "empty_description": "This module is under active development.",
   "forbidden": "You do not have permission to view Work management.",
-  "unavailable": "Could not load Work management.",
   "projects.columns.key": "Key",
   "projects.columns.name": "Project",
   "projects.columns.owner_department": "Owner department",
   "projects.columns.privacy": "Privacy",
-  "projects.columns.updated_at": "Updated"
+  "projects.columns.updated_at": "Updated",
+  "projects.load_failed": "Could not load projects. Refresh the page and try again.",
+  "projects.empty_title": "No projects yet",
+  "projects.empty_description": "Projects you are a member of are listed here.",
+  "projects.empty_archived_title": "No archived projects",
+  "projects.empty_archived_description": "Your archived projects are listed here.",
+  "projects.empty_filtered_title": "No matching projects",
+  "projects.empty_filtered_description": "Change the search or the department filter.",
+  "projects.filter.status": "Status",
+  "projects.filter.active": "Active projects",
+  "projects.filter.archived": "Archived",
+  "projects.filter.all_departments": "All departments",
+  "projects.privacy.internal": "Internal",
+  "projects.privacy.restricted": "Restricted",
+  "projects.privacy.private": "Private"
 }

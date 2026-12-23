@@ -1,13 +1,24 @@
 {
   "page_title": "İş Yönetimi",
   "page_description": "Görevler, projeler ve iş akışları için çalışma alanı.",
-  "empty_title": "İş Yönetimi",
-  "empty_description": "Bu modül henüz geliştirme aşamasında.",
   "forbidden": "İş Yönetimi modülünü görüntüleme yetkiniz yok.",
-  "unavailable": "İş Yönetimi bilgileri yüklenemedi.",
   "projects.columns.key": "Kod",
   "projects.columns.name": "Proje",
   "projects.columns.owner_department": "Sahip departman",
   "projects.columns.privacy": "Gizlilik",
-  "projects.columns.updated_at": "Güncellenme"
+  "projects.columns.updated_at": "Güncellenme",
+  "projects.load_failed": "Projeler yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+  "projects.empty_title": "Henüz proje yok",
+  "projects.empty_description": "Üyesi olduğunuz projeler burada listelenir.",
+  "projects.empty_archived_title": "Arşivde proje yok",
+  "projects.empty_archived_description": "Arşivlenen projeleriniz burada listelenir.",
+  "projects.empty_filtered_title": "Eşleşen proje yok",
+  "projects.empty_filtered_description": "Aramayı veya departman filtresini değiştirin.",
+  "projects.filter.status": "Durum",
+  "projects.filter.active": "Aktif projeler",
+  "projects.filter.archived": "Arşivdekiler",
+  "projects.filter.all_departments": "Tüm departmanlar",
+  "projects.privacy.internal": "Şirket içi",
+  "projects.privacy.restricted": "Kısıtlı",
+  "projects.privacy.private": "Gizli"
 }
