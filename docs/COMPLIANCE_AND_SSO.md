@@ -105,6 +105,8 @@ two-factor code is not asked on a direct sign-in; require MFA in the IdP.
 
 Known limits:
 
+- Entra sign-in is covered by tests with a fake provider only. It has not been tried
+  with a real Entra tenant yet; do that before an organization relies on it.
 - Disabling an account at the IdP blocks new SSO sign-ins but does not end a panel
   session that is already open. Remove the member in ClickFix, or deprovision
   through SCIM, to cut access to the organization.
