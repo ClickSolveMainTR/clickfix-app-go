@@ -59,9 +59,12 @@ const bffMiddleware: Middleware = {
       headers.set("Accept", "application/json");
     }
     // Tenant routes are scoped by the workspace's active organization.
+    const { pathname } = new URL(request.url);
     if (
       !headers.has(ORGANIZATION_HEADER) &&
-      new URL(request.url).pathname.includes("/v1/tenant/")
+      (pathname.includes("/v1/tenant/") ||
+        pathname.endsWith("/v1/work") ||
+        pathname.includes("/v1/work/"))
     ) {
       const slug = getActiveOrganizationSlug();
       if (slug) headers.set(ORGANIZATION_HEADER, slug);

@@ -203,5 +203,8 @@
   "labels.tenant.departments.read": "View departments",
   "labels.tenant.departments.write": "Manage departments",
   "labels.tenant.departments.read_all": "See every department's knowledge",
-  "groups.tenant_departments": "Departments"
+  "groups.tenant_departments": "Departments",
+  "labels.tenant.work.access": "Access work management",
+  "labels.tenant.work.admin": "Manage work management settings",
+  "groups.tenant_work": "Work management"
 }

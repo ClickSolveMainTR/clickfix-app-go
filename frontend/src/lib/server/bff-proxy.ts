@@ -442,7 +442,7 @@ function isQRSessionCreatePath(path: string, method: string) {
 const ORGANIZATION_HEADER = "X-Organization";
 
 function isTenantPath(segments: string[]) {
-  return segments[0] === "tenant";
+  return segments[0] === "tenant" || segments[0] === "work";
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

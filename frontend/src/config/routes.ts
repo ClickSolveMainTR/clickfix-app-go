@@ -143,6 +143,8 @@ export const routes = {
       root: "/engineering",
       detail: (uuid: string) => `/engineering/${encodeURIComponent(uuid)}`,
     },
+    /** Work management (TMS-1). */
+    work: "/work",
     teams: {
       root: "/teams",
       create: "/teams/create",
