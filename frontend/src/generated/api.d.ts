@@ -151,7 +151,7 @@ export interface paths {
         };
         /** getOrganizationSSO */
         get: operations["getOrganizationSSO"];
-        /** Configure SSO and IP allow-list; security.sso entitlement required. 409 when the allow-list excludes the caller; 403 when enforcing without an SSO session */
+        /** Configure SSO and IP allow-list; organization owner with step-up (403 STEP_UP_REQUIRED) and security.sso entitlement required. A provider, endpoint or metadata change resets domain verification. 409 when the allow-list excludes the caller; 403 when enforcing without an SSO session */
         put: operations["putOrganizationSSO"];
         post?: never;
         delete?: never;
@@ -170,7 +170,7 @@ export interface paths {
         /** E-mail domains claimed for SSO account matching */
         get: operations["listOrganizationSSODomains"];
         put?: never;
-        /** Claim an e-mail domain; security.sso entitlement required. 409 when already claimed by this organization */
+        /** Claim an e-mail domain; organization owner with step-up (403 STEP_UP_REQUIRED) and security.sso entitlement required. 409 when already claimed by this organization */
         post: operations["addOrganizationSSODomain"];
         delete?: never;
         options?: never;
@@ -187,7 +187,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check the domain's TXT record. verified_at stays null when the record is not found; 409 when another organization verified the domain */
+        /** Check the domain's TXT record; organization owner with step-up (403 STEP_UP_REQUIRED). verified_at stays null when the record is not found; 409 when another organization verified the domain */
         post: operations["verifyOrganizationSSODomain"];
         delete?: never;
         options?: never;
@@ -205,7 +205,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a claimed e-mail domain */
+        /** Remove a claimed e-mail domain; organization owner with step-up (403 STEP_UP_REQUIRED) */
         delete: operations["removeOrganizationSSODomain"];
         options?: never;
         head?: never;
@@ -238,7 +238,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** rotateSCIMToken */
+        /** Rotate the SCIM token; organization owner with step-up (403 STEP_UP_REQUIRED) */
         post: operations["rotateSCIMToken"];
         delete?: never;
         options?: never;

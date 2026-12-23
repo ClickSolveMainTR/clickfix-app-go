@@ -917,7 +917,8 @@ function TestResult() {
  */
 export function SecurityPage() {
   const { t } = useLocale();
-  const { organization } = useTenant();
+  const { organization, roles } = useTenant();
+  const isOwner = roles.includes("owner");
   const query = useSSOConfig();
   const org = organization?.uuid ?? "";
   return (
@@ -975,14 +976,22 @@ export function SecurityPage() {
                 </Badge>
               ) : null}
             </div>
-            <SSOCard config={query.data} org={org} />
-            <DomainsCard />
-            <EnforceCard config={query.data} />
-            <AllowlistCard
-              key={(query.data.ip_allowlist ?? []).join(",")}
-              config={query.data}
-            />
-            <SCIMCard org={org} />
+            {isOwner ? null : (
+              <Alert>
+                <Lock className="size-4" />
+                <AlertDescription>{t("security.owner_only")}</AlertDescription>
+              </Alert>
+            )}
+            <fieldset disabled={!isOwner} className="min-w-0 space-y-6">
+              <SSOCard config={query.data} org={org} />
+              <DomainsCard />
+              <EnforceCard config={query.data} />
+              <AllowlistCard
+                key={(query.data.ip_allowlist ?? []).join(",")}
+                config={query.data}
+              />
+              <SCIMCard org={org} />
+            </fieldset>
             <p className="text-muted-foreground flex items-center gap-2 text-xs">
               <Users className="size-3.5" />
               {t("security.plan_note")}

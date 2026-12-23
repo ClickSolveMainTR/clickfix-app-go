@@ -75,8 +75,8 @@ func TestDriverIdentity(t *testing.T) {
 	}{
 		{"generic verified", ProviderGeneric, oidc.Claims{Subject: "s", Email: "a@example.com", EmailVerified: true}, identity{"s", "a@example.com"}},
 		{"generic unverified", ProviderGeneric, oidc.Claims{Subject: "s", Email: "a@example.com"}, identity{"s", ""}},
-		{"entra email", ProviderEntra, oidc.Claims{Subject: "s", ObjectID: "o", Email: "a@example.com", PreferredUsername: "b@example.com"}, identity{"o", "a@example.com"}},
-		{"entra username", ProviderEntra, oidc.Claims{Subject: "s", ObjectID: "o", PreferredUsername: "b@example.com"}, identity{"o", "b@example.com"}},
+		{"entra email", ProviderEntra, oidc.Claims{Subject: "s", ObjectID: "o", Email: "a@example.com", DomainOwnerVerified: true}, identity{"o", "a@example.com"}},
+		{"entra domain owner not confirmed", ProviderEntra, oidc.Claims{Subject: "s", ObjectID: "o", Email: "a@example.com", EmailVerified: true}, identity{"o", ""}},
 		{"entra without oid", ProviderEntra, oidc.Claims{Subject: "s"}, identity{}},
 	} {
 		if got := oidcDrivers[c.provider].identity(c.claims); got != c.want {

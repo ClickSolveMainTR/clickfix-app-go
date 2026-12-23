@@ -882,6 +882,19 @@ func (q *Queries) SSODomains(ctx context.Context, organizationID int64) ([]Organ
 	return items, nil
 }
 
+const sSODomainsSuspend = `-- name: SSODomainsSuspend :execrows
+UPDATE organization_sso_domains SET verified_at=NULL WHERE organization_id=$1 AND verified_at IS NOT NULL
+`
+
+// A verified domain is approved for the provider configured at that time.
+func (q *Queries) SSODomainsSuspend(ctx context.Context, organizationID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, sSODomainsSuspend, organizationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sSOExpireStates = `-- name: SSOExpireStates :exec
 DELETE FROM sso_login_states WHERE expires_at<now()
 `

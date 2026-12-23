@@ -74,11 +74,12 @@ func (s *Service) member(ctx context.Context, org int64, id identity) (db.SSOUse
 }
 
 // directSignIn decides whether the BFF may open a panel session. Owning the
-// account's e-mail domain is what justifies it; an organization can provision
-// any address through SCIM, so the identity link alone is not enough.
-func (s *Service) directSignIn(ctx context.Context, org int64, user db.SSOUserRow) (bool, error) {
+// account's e-mail domain is what justifies it, and the provider must vouch
+// for that very address (vouched): links can also come from SCIM, so the
+// identity link alone is not enough. SAML vouches for no address.
+func (s *Service) directSignIn(ctx context.Context, org int64, user db.SSOUserRow, vouched string) (bool, error) {
 	domain := emailDomain(user.Email)
-	if domain == "" {
+	if domain == "" || !strings.EqualFold(vouched, user.Email) {
 		return false, nil
 	}
 	return s.Repo.Q.SSODirectSignIn(ctx, db.SSODirectSignInParams{OrganizationID: org, Domain: domain, UserID: user.ID})

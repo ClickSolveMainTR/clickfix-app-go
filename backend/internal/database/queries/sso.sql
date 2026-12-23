@@ -96,6 +96,9 @@ SELECT * FROM organization_sso_domains WHERE organization_id=$1 AND uuid=$2;
 INSERT INTO organization_sso_domains(organization_id,domain,verification_token) VALUES($1,$2,$3) RETURNING *;
 -- name: SSODomainVerify :one
 UPDATE organization_sso_domains SET verified_at=now() WHERE organization_id=$1 AND uuid=$2 AND verified_at IS NULL RETURNING *;
+-- name: SSODomainsSuspend :execrows
+-- A verified domain is approved for the provider configured at that time.
+UPDATE organization_sso_domains SET verified_at=NULL WHERE organization_id=$1 AND verified_at IS NOT NULL;
 -- name: SSODomainDelete :one
 DELETE FROM organization_sso_domains WHERE organization_id=$1 AND uuid=$2 RETURNING *;
 -- name: SSODiscover :one

@@ -50,7 +50,9 @@ Widget notice, cookie choices and legal page UI are owned by the frontend stream
 
 ## Organization SSO/SCIM (CF-128)
 
-Configure `/v1/tenant/security/sso` with tenant.settings.write. Grant the boolean
+Reading `/v1/tenant/security/sso` needs tenant.settings.write. Changing it, its
+domains or the SCIM token also needs the organization owner role and a recent
+step-up (password or passkey); an owner without either sets one up first. Grant the boolean
 `security.sso` feature through an enterprise plan or entitlement override; it is
 not enabled on every plan by migration. Client secrets are AES-GCM encrypted and
 never returned. OIDC uses authorization code, S256 PKCE, a stored nonce and
@@ -85,23 +87,29 @@ trusted organization administration capability; audit issuance and rotation.
 
 `provider` selects how OIDC is configured. `entra` takes only the tenant ID (GUID;
 `common` and similar aliases are rejected), derives the endpoints and identifies
-people by `oid`. `generic` reads missing endpoints from the issuer's discovery
-document and trusts the address only when `email_verified` is true. In Entra,
-register a web app with the redirect URI shown in the security settings.
+people by `oid`; the address counts only when Entra confirms the domain owner.
+Enable the optional ID token claims `email` and `xms_edov` in the app registration,
+otherwise members are not matched and direct sign-in stays off. `generic` reads
+missing endpoints from the issuer's discovery document and trusts the address only
+when `email_verified` is true. In Entra, register a web app with the redirect URI
+shown in the security settings.
 
 Domains are managed under `/v1/tenant/security/sso/domains` (at most 20). Add the
 TXT record `_clickfix-sso.<domain>` with the value returned by the API, then call
 `verify`. A verified domain belongs to one organization. DNS is read only at
-verification: remove a domain here when the organization gives it up.
+verification: remove a domain here when the organization gives it up. Changing the
+protocol, provider, issuer, endpoints or SAML metadata resets verification until the
+owner verifies the domains again.
 
-An unknown subject is linked when its address is in a verified domain and belongs
-to an existing member. Nobody becomes a member through SSO; other addresses are
+An unknown subject is linked when its address is in a verified domain and belongs to
+an existing member. Nobody becomes a member through SSO; other addresses are
 rejected. The login page finds the organization by e-mail domain through POST
 `/v1/public/sso/discover`, which never tells whether an account exists. The BFF
 opens a panel session without a password only when the account's own e-mail domain
-is verified by the organization and the account has no platform access. Everyone
-else signs in to ClickFix first and then verifies with the IdP. ClickFix's own
-two-factor code is not asked on a direct sign-in; require MFA in the IdP.
+is verified by the organization, the provider vouches for that same address and the
+account has no platform access. SAML vouches for no address. Everyone else signs in
+to ClickFix first and then verifies with the IdP. ClickFix's own two-factor code is
+not asked on a direct sign-in; require MFA in the IdP.
 
 Known limits:
 
