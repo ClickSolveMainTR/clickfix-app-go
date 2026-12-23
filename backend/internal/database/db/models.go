@@ -4806,6 +4806,11 @@ type WidgetVersion struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkAuthzVersion struct {
+	OrganizationID int64 `json:"organization_id"`
+	Version        int64 `json:"version"`
+}
+
 type WorkProject struct {
 	ID                int64              `json:"id"`
 	Uuid              uuid.UUID          `json:"uuid"`
@@ -4848,6 +4853,18 @@ type WorkProjectMember struct {
 	Role           string             `json:"role"`
 	AddedBy        pgtype.Int8        `json:"added_by"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkRelationTuple struct {
+	ID              int64              `json:"id"`
+	OrganizationID  int64              `json:"organization_id"`
+	ObjectType      string             `json:"object_type"`
+	ObjectID        int64              `json:"object_id"`
+	Relation        string             `json:"relation"`
+	SubjectType     string             `json:"subject_type"`
+	SubjectID       int64              `json:"subject_id"`
+	SubjectRelation string             `json:"subject_relation"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 }
 
 type Workflow struct {

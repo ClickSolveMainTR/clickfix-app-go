@@ -35,8 +35,7 @@ var (
 	// ErrMemberNotFound is a user that is not a member of the organization
 	// or the team.
 	ErrMemberNotFound = errors.New("member not found")
-	// ErrDepartmentForbidden: the parent team is in a department the caller may
-	// not put teams into.
+	// ErrDepartmentForbidden: the caller may not put teams into the department.
 	ErrDepartmentForbidden = errors.New("moving a team into this department needs tenant.departments.write")
 	// ErrNameTaken is a duplicate team name in the organization.
 	ErrNameTaken = errors.New("team name is already used")
@@ -655,9 +654,6 @@ func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64,
 			if in.Department.Set && dept != parent.DepartmentID {
 				return invalid("department_mismatch", "a sub-team is in the department of its parent team")
 			}
-			if err := mayJoinDepartment(ctx, q, orgID, id, parent.DepartmentID); err != nil {
-				return err
-			}
 			parentID, dept = pgtype.Int8{Int64: parent.ID, Valid: true}, parent.DepartmentID
 		}
 		if err := q.SetTeamParent(ctx, db.SetTeamParentParams{OrganizationID: orgID, ID: teamID, ParentID: parentID}); err != nil {
@@ -667,11 +663,15 @@ func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64,
 			return nil
 		}
 	}
+	if err := mayJoinDepartment(ctx, q, orgID, id, dept); err != nil {
+		return err
+	}
 	_, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: orgID, Uuid: id, DepartmentID: dept})
 	return err
 }
 
-// mayJoinDepartment guards the department a team takes over from its parent:
+// mayJoinDepartment guards the department a team moves into, named directly or
+// taken over from its parent:
 // its members get that department's knowledge and its leads may share it. So
 // the caller needs departments.write or must be in that department already. A
 // context without a member scope is refused.

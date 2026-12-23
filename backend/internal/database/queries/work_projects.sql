@@ -30,13 +30,6 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 SELECT role FROM work_project_members
 WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);
 
--- name: ListWorkProjectIDsByRole :many
--- Projects in which the user has one of the given roles.
-SELECT project_id FROM work_project_members
-WHERE organization_id = sqlc.arg(organization_id) AND user_id = sqlc.arg(user_id)
-  AND role = ANY(sqlc.arg(roles)::text[])
-ORDER BY project_id;
-
 -- name: ListWorkProjects :many
 -- ids are the projects the caller may see (authz ListObjects).
 SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.version, p.archived_at, p.created_at, p.updated_at,

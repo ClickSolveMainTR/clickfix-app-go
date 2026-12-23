@@ -27,7 +27,7 @@ import (
 
 // TestParentMoveDoesNotOpenDepartment: teams.write alone (a supervisor) must
 // not reach another department's knowledge and lead rights by putting a team
-// under one of its teams (TMS-4).
+// under one of its teams (TMS-4) or straight into the department (TMS-7).
 func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -100,15 +100,16 @@ func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 		}
 		return tm
 	}
-	dept := func(name string) pgtype.Int8 {
+	dept := func(name string) (pgtype.Int8, uuid.UUID) {
 		t.Helper()
 		d, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: org.ID, Name: name, AiEnabled: true})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return pgtype.Int8{Int64: d.ID, Valid: true}
+		return pgtype.Int8{Int64: d.ID, Valid: true}, d.Uuid
 	}
-	secret, own := dept("Hukuk"), dept("Destek")
+	secret, secretUUID := dept("Hukuk")
+	own, ownUUID := dept("Destek")
 	legal, support, mine := team("Hukuk ekibi", secret), team("Destek ekibi", own), team("Benim ekibim", own)
 	if err := q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{OrganizationID: org.ID, TeamID: mine.ID, UserID: users["supervisor"].ID, Role: "lead"}); err != nil {
 		t.Fatal(err)
@@ -129,6 +130,13 @@ func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 		"members": []map[string]any{{"user_uuid": users["supervisor"].Uuid, "role": "lead"}}}); code != http.StatusForbidden {
 		t.Errorf("create under another department's team = %d, want 403; reaches %+v", code, reach())
 	}
+	if code, _ := call("supervisor", http.MethodPatch, "/v1/tenant/teams/"+mine.Uuid.String(), map[string]any{"department_uuid": secretUUID}); code != http.StatusForbidden {
+		t.Errorf("move into another department = %d, want 403; reaches %+v", code, reach())
+	}
+	if code, _ := call("supervisor", http.MethodPost, "/v1/tenant/teams", map[string]any{"name": "Sızma", "department_uuid": secretUUID,
+		"members": []map[string]any{{"user_uuid": users["supervisor"].Uuid, "role": "lead"}}}); code != http.StatusForbidden {
+		t.Errorf("create in another department = %d, want 403; reaches %+v", code, reach())
+	}
 	if rows := reach(); len(rows) != 1 || rows[0].DepartmentID != own.Int64 {
 		t.Errorf("supervisor reaches %+v", rows)
 	}
@@ -146,12 +154,22 @@ func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 	if code, _ := call("owner", http.MethodPatch, "/v1/tenant/teams/"+mine.Uuid.String(), map[string]any{"parent_uuid": legal.Uuid}); code != http.StatusOK {
 		t.Errorf("owner moves across departments = %d", code)
 	}
-	// The audit log has the three accepted changes and none of the refused.
+	if code, _ := call("owner", http.MethodPatch, "/v1/tenant/teams/"+mine.Uuid.String(), map[string]any{"department_uuid": ownUUID}); code != http.StatusOK {
+		t.Errorf("owner moves by department = %d", code)
+	}
+	// In the own department, and out of every department, a supervisor may.
+	if code, _ := call("supervisor", http.MethodPost, "/v1/tenant/teams", map[string]any{"name": "Yeni ekip", "department_uuid": ownUUID}); code != http.StatusCreated {
+		t.Errorf("create in the own department = %d", code)
+	}
+	if code, _ := call("supervisor", http.MethodPatch, "/v1/tenant/teams/"+mine.Uuid.String(), map[string]any{"department_uuid": nil}); code != http.StatusOK {
+		t.Errorf("leave the department = %d", code)
+	}
+	// The audit log has the accepted changes and none of the refused.
 	var audit string
 	if err := pool.QueryRow(ctx, "SELECT string_agg(action, ',' ORDER BY id) FROM activity_events WHERE organization_id = $1 AND action LIKE 'teams.%'", org.ID).Scan(&audit); err != nil {
 		t.Fatal(err)
 	}
-	if audit != "teams.created,teams.updated,teams.updated" {
+	if audit != "teams.created,teams.updated,teams.updated,teams.updated,teams.created,teams.updated" {
 		t.Errorf("audit = %s", audit)
 	}
 }

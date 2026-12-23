@@ -210,6 +210,7 @@ import (
 	widgethandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/handler"
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
 	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
@@ -588,9 +589,11 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	// Work management module (TMS-1).
 	workSvc := workusecase.New(entitlementService)
 	workmodule.RegisterRoutes(mux, workSvc, tokens, loader, tenantResolver)
-	// TODO(TMS-7): use the real authz implementation.
-	workAuthz := authztemp.New(deps.Queries)
-	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workusecase.NewProjects(deps.DB, deps.Queries, workAuthz, workAuthz), activityRec), tokens, loader, tenantResolver)
+	workAuthz, err := authz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
+	if err != nil {
+		return nil, err
+	}
+	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workusecase.NewProjects(deps.DB, deps.Queries, authztemp.New(workAuthz), workAuthz), activityRec), tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{

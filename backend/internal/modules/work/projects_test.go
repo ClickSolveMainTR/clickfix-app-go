@@ -16,6 +16,7 @@ import (
 	orgrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
@@ -79,6 +80,7 @@ func TestProjects(t *testing.T) {
 	}
 	orgSvc := orgusecase.New(orgrepository.NewPostgres(pool, q), nil)
 	orgs := map[string]int64{}
+	var orgA uuid.UUID
 	for _, name := range []string{"a", "b"} {
 		o, err := orgSvc.CreateOrganization(ctx, orgmodel.CreateOrganizationInput{Name: "Proj " + name + suffix, OwnerUserID: users["admin"].ID})
 		if err != nil {
@@ -86,6 +88,7 @@ func TestProjects(t *testing.T) {
 		}
 		orgs[name] = o.ID
 		if name == "a" {
+			orgA = o.UUID
 			for _, m := range []string{"ali", "outsider"} {
 				if _, err := orgSvc.AddMember(ctx, o.UUID, users[m].Uuid, "agent"); err != nil {
 					t.Fatal(err)
@@ -117,10 +120,13 @@ func TestProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	az := authztemp.New(q)
+	az, err := authz.New(pool, q, nil, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
 	enabled := map[int64]bool{orgs["a"]: true, orgs["b"]: true}
 	work.RegisterProjectRoutes(mux, usecase.New(stubEntitlements{enabled: enabled}),
-		handler.NewProjects(usecase.NewProjects(pool, q, az, az), activity.NewRecorder(q, nil)), tokens, ids, projectResolver{orgs: orgs, admin: users["admin"].ID})
+		handler.NewProjects(usecase.NewProjects(pool, q, authztemp.New(az), az), activity.NewRecorder(q, nil)), tokens, ids, projectResolver{orgs: orgs, admin: users["admin"].ID})
 
 	type obj = map[string]any
 	call := func(as, org, method, path string, body any, want int) obj {
@@ -243,6 +249,18 @@ func TestProjects(t *testing.T) {
 	call("admin", "a", del, ali, nil, 200)
 	call("ali", "a", get, id, nil, 404)
 
+	// Leaving the organization ends the access; coming back does not restore it.
+	call("admin", "a", put, ali, obj{"role": "editor"}, 200)
+	call("ali", "a", get, id, nil, 200)
+	if _, err := pool.Exec(ctx, "DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2", orgs["a"], users["ali"].ID); err != nil {
+		t.Fatal(err)
+	}
+	call("ali", "a", get, id, nil, 404)
+	if _, err := orgSvc.AddMember(ctx, orgA, users["ali"].Uuid, "agent"); err != nil {
+		t.Fatal(err)
+	}
+	call("ali", "a", get, id, nil, 404)
+
 	column := func(sql string) (out []string) {
 		t.Helper()
 		rows, err := pool.Query(ctx, sql, orgs["a"])
@@ -259,7 +277,7 @@ func TestProjects(t *testing.T) {
 		}
 		return out
 	}
-	want := []string{"created", "member_set", "member_set", "updated", "updated", "updated", "updated", "updated", "updated", "updated", "archived", "unarchived", "member_removed"}
+	want := []string{"created", "member_set", "member_set", "updated", "updated", "updated", "updated", "updated", "updated", "updated", "archived", "unarchived", "member_removed", "member_set"}
 	for i := range want {
 		want[i] = "work.project." + want[i]
 	}

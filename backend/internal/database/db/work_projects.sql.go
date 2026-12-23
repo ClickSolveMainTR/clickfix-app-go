@@ -398,40 +398,6 @@ func (q *Queries) ListWorkProjectEnvironments(ctx context.Context, arg ListWorkP
 	return items, nil
 }
 
-const listWorkProjectIDsByRole = `-- name: ListWorkProjectIDsByRole :many
-SELECT project_id FROM work_project_members
-WHERE organization_id = $1 AND user_id = $2
-  AND role = ANY($3::text[])
-ORDER BY project_id
-`
-
-type ListWorkProjectIDsByRoleParams struct {
-	OrganizationID int64    `json:"organization_id"`
-	UserID         int64    `json:"user_id"`
-	Roles          []string `json:"roles"`
-}
-
-// Projects in which the user has one of the given roles.
-func (q *Queries) ListWorkProjectIDsByRole(ctx context.Context, arg ListWorkProjectIDsByRoleParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listWorkProjectIDsByRole, arg.OrganizationID, arg.UserID, arg.Roles)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var project_id int64
-		if err := rows.Scan(&project_id); err != nil {
-			return nil, err
-		}
-		items = append(items, project_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listWorkProjectMembers = `-- name: ListWorkProjectMembers :many
 SELECT u.uuid, u.email, u.name, u.surname, u.status, m.role, m.created_at
 FROM work_project_members m
