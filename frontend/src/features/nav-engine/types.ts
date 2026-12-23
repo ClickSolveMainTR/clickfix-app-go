@@ -55,6 +55,10 @@ export type NavAdornmentComponent = ComponentType<{
   children: (adornment: NavAdornment) => ReactNode;
 }>;
 
+export type NavVisibilityComponent = ComponentType<{
+  children: (visible: boolean) => ReactNode;
+}>;
+
 export type NavItemDef = {
   id: string;
   titleKey: string;
@@ -71,6 +75,8 @@ export type NavItemDef = {
   badges?: NavBadge[];
   info?: NavInfo;
   Adornment?: NavAdornmentComponent;
+  /** Optional runtime visibility gate (e.g. module enabled on org). */
+  Visible?: NavVisibilityComponent;
 };
 
 export type NavGroupDef = {

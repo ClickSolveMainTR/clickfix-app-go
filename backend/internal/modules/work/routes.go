@@ -1,0 +1,63 @@
+// Package work wires the work management module (/v1/work).
+package work
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/middleware"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
+	"github.com/furkanmeclis/clickfix-app-go/backend/pkg/response"
+)
+
+// RegisterRoutes mounts the work module routes.
+// A nil resolver (tenancy off) mounts nothing.
+func RegisterRoutes(
+	mux *http.ServeMux,
+	svc *usecase.Service,
+	tokens *jwt.Manager,
+	loader middleware.IdentityLoader,
+	resolver orgctx.Resolver,
+) {
+	if resolver == nil {
+		return
+	}
+	gate := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if err := svc.Gate(r.Context(), orgctx.Must(r.Context()).ID); err != nil {
+				if errors.Is(err, entitlement.ErrDenied) {
+					response.NotFound(w, r, "")
+					return
+				}
+				response.InternalErr(w, r, err, "")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+
+	overview := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		out, err := svc.Overview(r.Context(), orgctx.Must(r.Context()))
+		if err != nil {
+			if errors.Is(err, entitlement.ErrDenied) {
+				response.NotFound(w, r, "")
+				return
+			}
+			response.InternalErr(w, r, err, "")
+			return
+		}
+		response.JSON(w, r, http.StatusOK, out)
+	})
+
+	mux.Handle("GET /v1/work", middleware.Chain(
+		overview,
+		middleware.Authenticate(tokens, loader),
+		middleware.RequireOrganization(resolver),
+		gate,
+		middleware.RequireTenantPermission(rbac.PermTenantWorkAccess),
+	))
+}

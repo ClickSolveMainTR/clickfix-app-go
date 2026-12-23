@@ -25,7 +25,10 @@ import { useActiveOrganization } from "@/features/organizations/lib/use-active-o
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 
-export function useCommandPaletteData(variant: AppLayoutVariant) {
+export function useCommandPaletteData(
+  variant: AppLayoutVariant,
+  visibleIds?: Set<string>,
+) {
   const { t } = useLocale();
   const { can, canAny } = usePermission();
   const [query, setQuery] = useState("");
@@ -106,8 +109,8 @@ export function useCommandPaletteData(variant: AppLayoutVariant) {
   const searchText = parsed.text;
 
   const pageItems = useMemo(
-    () => buildNavPageItems(paletteCatalogs, access, t),
-    [access, paletteCatalogs, t],
+    () => buildNavPageItems(paletteCatalogs, access, t, visibleIds),
+    [access, paletteCatalogs, t, visibleIds],
   );
 
   const filteredPages = useMemo(() => {

@@ -164,6 +164,9 @@ export const Permission = {
   TenantCategoriesManage: "tenant.categories.manage",
   TenantCategoriesLabel: "tenant.categories.label",
   TenantCategoriesExport: "tenant.categories.export",
+  /** Work management (TMS-1). */
+  TenantWorkAccess: "tenant.work.access",
+  TenantWorkAdmin: "tenant.work.admin",
 } as const;
 
 export type PermissionSlug = (typeof Permission)[keyof typeof Permission];
@@ -441,6 +444,10 @@ export const permissions = {
       manage: Permission.TenantCategoriesManage,
       label: Permission.TenantCategoriesLabel,
       export: Permission.TenantCategoriesExport,
+    },
+    work: {
+      access: Permission.TenantWorkAccess,
+      admin: Permission.TenantWorkAdmin,
     },
   },
 } as const;
