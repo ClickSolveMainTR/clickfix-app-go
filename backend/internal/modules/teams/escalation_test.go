@@ -17,6 +17,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/google/uuid"
@@ -56,6 +57,7 @@ func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 	t.Cleanup(func() {
 		bg := context.Background()
 		_, _ = pool.Exec(bg, "DELETE FROM outbox_events WHERE organization_id = $1", org.ID)
+		_, _ = pool.Exec(bg, "DELETE FROM activity_events WHERE organization_id = $1", org.ID)
 		_, _ = pool.Exec(bg, "DELETE FROM organizations WHERE id = $1", org.ID)
 		for _, u := range users {
 			_, _ = pool.Exec(bg, "DELETE FROM users WHERE id = $1", u.ID)
@@ -69,7 +71,7 @@ func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	teams.RegisterRoutes(mux, handler.New(usecase.New(pool, q), nil), tokens, ids, orgSvc)
+	teams.RegisterRoutes(mux, handler.New(usecase.New(pool, q), activity.NewRecorder(q, nil)), tokens, ids, orgSvc)
 	call := func(as, method, path string, body map[string]any) (int, string) {
 		t.Helper()
 		raw, _ := json.Marshal(body)
@@ -143,5 +145,13 @@ func TestParentMoveDoesNotOpenDepartment(t *testing.T) {
 	}
 	if code, _ := call("owner", http.MethodPatch, "/v1/tenant/teams/"+mine.Uuid.String(), map[string]any{"parent_uuid": legal.Uuid}); code != http.StatusOK {
 		t.Errorf("owner moves across departments = %d", code)
+	}
+	// The audit log has the three accepted changes and none of the refused.
+	var audit string
+	if err := pool.QueryRow(ctx, "SELECT string_agg(action, ',' ORDER BY id) FROM activity_events WHERE organization_id = $1 AND action LIKE 'teams.%'", org.ID).Scan(&audit); err != nil {
+		t.Fatal(err)
+	}
+	if audit != "teams.created,teams.updated,teams.updated" {
+		t.Errorf("audit = %s", audit)
 	}
 }

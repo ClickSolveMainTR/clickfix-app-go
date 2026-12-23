@@ -2,6 +2,7 @@ package departments_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -13,10 +14,13 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/model"
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -39,7 +43,7 @@ func TestDepartmentMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	departments.RegisterRoutes(mux, handler.New(f.svc, f.q, nil), tokens, ids, f.orgSvc)
+	departments.RegisterRoutes(mux, handler.New(f.svc, f.q, activity.NewRecorder(f.q, nil)), tokens, ids, f.orgSvc)
 	call := func(as, org, method, path string, out any) int {
 		t.Helper()
 		req := httptest.NewRequest(method, path, nil)
@@ -64,6 +68,7 @@ func TestDepartmentMembers(t *testing.T) {
 			t.Fatalf("%s = %d, want %d", what, got, code)
 		}
 	}
+	t.Cleanup(func() { _, _ = f.pool.Exec(f.ctx, "DELETE FROM activity_events WHERE organization_id = $1", f.org.ID) })
 	base := "/v1/tenant/departments/"
 	agent := f.users["agent"].Uuid.String()
 	inSales, inSupport := base+f.sales.UUID.String()+"/members/"+agent, base+f.support.UUID.String()+"/members/"+agent
@@ -126,6 +131,25 @@ func TestDepartmentMembers(t *testing.T) {
 	want("remove again", call("owner", f.org.Slug, http.MethodDelete, inSupport, nil), http.StatusNotFound)
 	if n := events(); n != 3 {
 		t.Fatalf("events after remove = %d, want 3", n)
+	}
+	// Audit log: one row per change (not for the repeated or refused calls),
+	// with who did it and whom it was about, but no personal data.
+	rows, err := f.pool.Query(f.ctx, `SELECT action || ' ' || resource_uuid || ' ' || payload::text FROM activity_events
+		WHERE organization_id = $1 AND actor_user_id = $2 AND action LIKE 'departments.member_%' ORDER BY id`, f.org.ID, f.users["owner"].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	audit, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	about := ` {"user_uuid": "` + agent + `"}`
+	if wantAudit := []string{
+		"departments.member_added " + f.sales.UUID.String() + about,
+		"departments.member_added " + f.support.UUID.String() + about,
+		"departments.member_removed " + f.support.UUID.String() + about,
+	}; !slices.Equal(audit, wantAudit) {
+		t.Fatalf("audit = %q, want %q", audit, wantAudit)
 	}
 	// Leaving the organization ends the direct memberships.
 	if err := f.orgSvc.RemoveMember(f.ctx, f.org.UUID, f.users["agent"].Uuid); err != nil {
@@ -191,4 +215,36 @@ func TestDepartmentTeamTree(t *testing.T) {
 	// Leaving out a sub-team detaches it.
 	teams(f.support.UUID, branch[1].Uuid)
 	check("sub-team left", []*uuid.UUID{nil, sup, nil}, []int32{0, 0, 0})
+
+	// Deleting the department keeps the branch together without a department
+	// and writes one event for the branch and one for the department.
+	if err := f.q.SetTeamParent(f.ctx, db.SetTeamParentParams{OrganizationID: f.org.ID, ID: branch[2].ID, ParentID: pgtype.Int8{Int64: branch[1].ID, Valid: true}}); err != nil {
+		t.Fatal(err)
+	}
+	teams(f.support.UUID, branch[1].Uuid, branch[2].Uuid)
+	if _, err := f.pool.Exec(f.ctx, "DELETE FROM outbox_events WHERE organization_id = $1", f.org.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Delete(f.ctx, f.org.ID, f.support.UUID, deptscope.Optional{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Delete(f.ctx, f.org.ID, f.support.UUID, deptscope.Optional{}); !errors.Is(err, model.ErrNotFound) {
+		t.Fatalf("second delete = %v", err)
+	}
+	check("department deleted", []*uuid.UUID{nil, nil, nil}, []int32{0, 0, 1})
+	rows, err := f.pool.Query(f.ctx, `SELECT event_name || ' ' || (payload->'data'->>'entity_uuid') || ' ' || COALESCE(payload->'data'->>'changed_fields', '')
+		FROM outbox_events WHERE organization_id = $1 ORDER BY id`, f.org.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{
+		"work.team.updated " + branch[1].Uuid.String() + ` ["department"]`,
+		"work.department.deleted " + f.support.UUID.String() + " ",
+	}; !slices.Equal(events, want) {
+		t.Fatalf("delete events = %q, want %q", events, want)
+	}
 }

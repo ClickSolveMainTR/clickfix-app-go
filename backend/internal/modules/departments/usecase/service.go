@@ -553,6 +553,13 @@ func (s *Service) Delete(ctx context.Context, org int64, id uuid.UUID, moveTo de
 		target = pgtype.Int8{Int64: t.ID, Valid: true}
 	}
 	return s.withTx(ctx, func(q *db.Queries) error {
+		if err := q.LockTeamTree(ctx, org); err != nil {
+			return err
+		}
+		tree, err := q.ListTeamTree(ctx, org)
+		if err != nil {
+			return err
+		}
 		usage, err := q.DepartmentUsage(ctx, db.DepartmentUsageParams{OrganizationID: org, DepartmentID: pgtype.Int8{Int64: cur.ID, Valid: true}})
 		if err != nil {
 			return err
@@ -583,7 +590,16 @@ func (s *Service) Delete(ctx context.Context, org int64, id uuid.UUID, moveTo de
 		if n == 0 {
 			return model.ErrNotFound
 		}
-		return nil
+		// Top-level teams only: the event covers their sub-teams.
+		for _, t := range tree {
+			if t.ParentID.Valid || !t.DepartmentID.Valid || t.DepartmentID.Int64 != cur.ID {
+				continue
+			}
+			if err := enqueue(ctx, q, events.WorkTeamUpdated, org, "team", t.ID, t.Uuid, "department"); err != nil {
+				return err
+			}
+		}
+		return enqueue(ctx, q, events.WorkDepartmentDeleted, org, "department", cur.ID, id)
 	})
 }
 

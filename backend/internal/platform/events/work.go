@@ -18,6 +18,7 @@ const (
 	WorkTeamDeleted             = "work.team.deleted"
 	WorkTeamMemberSet           = "work.team.member_set"
 	WorkTeamMemberRemoved       = "work.team.member_removed"
+	WorkDepartmentDeleted       = "work.department.deleted"
 	WorkDepartmentMemberAdded   = "work.department.member_added"
 	WorkDepartmentMemberRemoved = "work.department.member_removed"
 )
