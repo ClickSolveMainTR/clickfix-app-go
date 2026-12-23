@@ -137,6 +137,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool, opts Options) (Result, error) 
 	if err := s.ensureSubscription(ctx, billing); err != nil {
 		return res, fmt.Errorf("subscription: %w", err)
 	}
+	if err := s.ensureWorkOverride(ctx); err != nil {
+		return res, fmt.Errorf("work override: %w", err)
+	}
 	res.Created = created
 	res.OrganizationUUID = s.org.Uuid
 
