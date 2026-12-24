@@ -791,9 +791,33 @@ export interface paths {
         head?: never;
         /**
          * Change a task
-         * @description Any subset of the fields; `null` clears the assignee, the parent and the dates, and `label_uuids` replaces the labels. `version` is the one that was read: `409 WORK_TASK_CHANGED` when the task was changed meanwhile. A task cannot go below itself or its own subtasks. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         * @description Any subset of the fields; `null` clears the assignee, the parent and the dates, and `label_uuids` replaces the labels. `version` is the one that was read: `409 WORK_TASK_CHANGED` when the task was changed meanwhile. A task cannot go below itself or its own subtasks. `409 WORK_TASK_BLOCKED` when the new status is a step forward (`todo`, `in_progress`, `in_review`, `done`) while tasks it waits for are not done or cancelled: `error.details` names each (`field` is its uuid, `message` its code and title), and `ignore_blockers` goes on anyway. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
          */
         patch: operations["patchWorkTask"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/dependencies/{task_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a dependency between two tasks
+         * @description `blocked_by`: the task waits for the other one; `blocks`: the other one waits for it. Both are in the same project. Nothing changes when it is there already. `400` with code `cycle` when the tasks would end up waiting for each other, directly or through others. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        put: operations["putWorkTaskDependency"];
+        post?: never;
+        /**
+         * Remove the dependency between two tasks
+         * @description Whichever way it goes; nothing changes when there is none. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        delete: operations["deleteWorkTaskDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/work/scopes/{scope}/{uuid}/config": {
@@ -33493,6 +33517,11 @@ export interface components {
              * @description Tasks directly below this one.
              */
             subtasks: number;
+            /**
+             * Format: int64
+             * @description Tasks it waits for that are not done or cancelled.
+             */
+            open_blockers: number;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -33510,6 +33539,21 @@ export interface components {
                 name: string;
             };
             can_edit: boolean;
+            /** @description Tasks this one waits for. */
+            blocked_by: components["schemas"]["WorkTaskLink"][];
+            /** @description Tasks that wait for this one. */
+            blocks: components["schemas"]["WorkTaskLink"][];
+        };
+        WorkTaskLink: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            status: components["schemas"]["WorkConfigItem"];
+        };
+        WorkTaskDependencyInput: {
+            /** @enum {string} */
+            type: "blocks" | "blocked_by";
         };
         WorkTaskCreate: {
             title: string;
@@ -33554,6 +33598,8 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
+            /** @description Answers `409 WORK_TASK_BLOCKED`. */
+            ignore_blockers?: boolean;
         };
         EnvelopeWorkTaskDetail: {
             /** @enum {boolean} */
@@ -35848,6 +35894,80 @@ export interface operations {
                 "application/json": components["schemas"]["WorkTaskPatch"];
             };
         };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkTaskDependency: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                /** @description The other task, of the same project. */
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskDependencyInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskDependency: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                /** @description The other task, of the same project. */
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {

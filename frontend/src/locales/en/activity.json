@@ -313,6 +313,8 @@
   "actions.work.tasks.created": "Task created",
   "actions.work.tasks.updated": "Task updated",
   "actions.work.tasks.deleted": "Task deleted",
+  "actions.work.tasks.dependency_added": "Task dependency added",
+  "actions.work.tasks.dependency_removed": "Task dependency removed",
   "resources.work.tasks": "Tasks",
   "actions.work.config.updated": "Task settings updated",
   "actions.work.config.reset": "Task settings inherited again",

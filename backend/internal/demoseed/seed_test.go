@@ -73,7 +73,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		projects, archivedProjects, projectMembers, projectTuples       int
 		environments, portalAccounts, projectCustomers                  int
 		labels, projectStatuses, workDefaults, auditEvents              int
-		tasks, subtasks, taskLabels                                     int
+		tasks, subtasks, taskLabels, dependencies                       int
 	}
 	read := func() counts {
 		var c counts
@@ -114,8 +114,9 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_audit_events WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_tasks WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_tasks WHERE organization_id = o.id AND parent_id IS NOT NULL),
-			       (SELECT count(*) FROM work_task_labels WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels)
+			       (SELECT count(*) FROM work_task_labels WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_task_dependencies WHERE organization_id = o.id)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +159,7 @@ func TestRunIsIdempotent(t *testing.T) {
 	if a.labels != len(demoLabels) || a.projectStatuses != len(demoStatuses) || a.workDefaults != 9 {
 		t.Fatalf("unexpected work configuration: %+v", a)
 	}
-	if a.tasks != len(demoTasks) || a.subtasks != 4 || a.taskLabels == 0 {
+	if a.tasks != len(demoTasks) || a.subtasks != 4 || a.taskLabels == 0 || a.dependencies != len(demoDependencies) {
 		t.Fatalf("unexpected work tasks: %+v", a)
 	}
 	version := accessVersion()

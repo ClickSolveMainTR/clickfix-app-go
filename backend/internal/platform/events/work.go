@@ -4,7 +4,8 @@ import "github.com/google/uuid"
 
 // Work management (TMS) domain events. changed_fields of work.task.updated
 // (TMS-22) names title, description, status, priority, labels, assignee, parent,
-// start_date and due_date. A deleted task's subtasks get an event each. Tasks
+// start_date and due_date. A dependency (TMS-23) is an event for each of its
+// tasks: blocked_by on the one that waits, blocks on the other. A deleted task's subtasks get an event each. Tasks
 // that move to other items with work.config.updated or a new owner department
 // (work.project.updated) get none of their own.
 const (

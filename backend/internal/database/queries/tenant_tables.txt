@@ -379,3 +379,6 @@ work_audit_heads
 # TMS-22 tasks
 work_tasks
 work_task_labels
+
+# TMS-23 task dependencies
+work_task_dependencies

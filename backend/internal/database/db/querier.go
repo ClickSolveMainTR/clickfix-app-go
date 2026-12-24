@@ -164,6 +164,7 @@ type Querier interface {
 	// Version 0 is a set that has not been saved yet.
 	AddWorkConfigSet(ctx context.Context, arg AddWorkConfigSetParams) error
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
+	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
 	AnalyticsDashboard(ctx context.Context, arg AnalyticsDashboardParams) ([]byte, error)
 	AnalyticsTimezone(ctx context.Context, id int64) (string, error)
@@ -971,6 +972,8 @@ type Querier interface {
 	// one replaces the previous token.
 	DisableSupersededPushToStartTokens(ctx context.Context, arg DisableSupersededPushToStartTokensParams) error
 	DismissUnknownCustomFieldKey(ctx context.Context, arg DismissUnknownCustomFieldKeyParams) (int64, error)
+	// Deleted tasks neither block nor wait.
+	DropWorkTaskDependencies(ctx context.Context, arg DropWorkTaskDependenciesParams) error
 	// CF-248: editing a sent message.
 	// Rewrites an agent's own public reply. Messages being handed to the
 	// channel (pending) are never rewritten, so a send never carries a text the
@@ -1961,6 +1964,10 @@ type Querier interface {
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	// Dependencies between tasks (TMS-23).
+	// The tasks on the other end of each dependency of the task. blocks tells
+	// that the task blocks the other one; otherwise it waits for it.
+	ListWorkTaskDependencies(ctx context.Context, arg ListWorkTaskDependenciesParams) ([]ListWorkTaskDependenciesRow, error)
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
 	// Newest first. With id only that task; root leaves subtasks out.
 	ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error)
@@ -2328,6 +2335,8 @@ type Querier interface {
 	RemoveDepartmentMember(ctx context.Context, arg RemoveDepartmentMemberParams) (int64, error)
 	RemoveUserRoleBySlug(ctx context.Context, arg RemoveUserRoleBySlugParams) error
 	RemoveWorkProjectMember(ctx context.Context, arg RemoveWorkProjectMemberParams) (int64, error)
+	// Whichever way it goes between the two; there is at most one.
+	RemoveWorkTaskDependency(ctx context.Context, arg RemoveWorkTaskDependencyParams) (int64, error)
 	RemoveWorkTaskLabel(ctx context.Context, arg RemoveWorkTaskLabelParams) error
 	// A new link; the old one stops working. No row when it was accepted.
 	RenewWorkProjectInvitation(ctx context.Context, arg RenewWorkProjectInvitationParams) (WorkProjectCustomer, error)
@@ -2897,11 +2906,14 @@ type Querier interface {
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
 	// Where the role is given, now or once it starts.
 	WorkRoleObjects(ctx context.Context, arg WorkRoleObjectsParams) ([]WorkRoleObjectsRow, error)
+	WorkStatusCategory(ctx context.Context, arg WorkStatusCategoryParams) (pgtype.Text, error)
 	// Whether the task is ancestor or somewhere below it.
 	WorkTaskIsBelow(ctx context.Context, arg WorkTaskIsBelowParams) (bool, error)
 	// The items tasks of the projects still use although they are not in the set
 	// that counts now. Deleted tasks use them too, but are not in tasks.
 	WorkTaskItemsLeft(ctx context.Context, arg WorkTaskItemsLeftParams) ([]WorkTaskItemsLeftRow, error)
+	// Whether the task is other or waits for it, directly or through others.
+	WorkTaskWaitsFor(ctx context.Context, arg WorkTaskWaitsForParams) (bool, error)
 	WorkTeamInDepartment(ctx context.Context, arg WorkTeamInDepartmentParams) (bool, error)
 	// The tuples that count on one object, now or once they start: stored ones, and for a project what the
 	// organization's owners and members get (see WorkTuplesBySubjects).

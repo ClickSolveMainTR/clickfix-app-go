@@ -5013,6 +5013,13 @@ type WorkTask struct {
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type WorkTaskDependency struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+	BlockedID      int64 `json:"blocked_id"`
+	BlockerID      int64 `json:"blocker_id"`
+}
+
 type WorkTaskLabel struct {
 	OrganizationID int64  `json:"organization_id"`
 	TaskID         int64  `json:"task_id"`

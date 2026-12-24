@@ -122,7 +122,7 @@ func toTask(r db.ListWorkTasksRow) model.Task {
 		Status:    model.ConfigItem{UUID: r.StatusUuid, Name: r.StatusName, Color: r.StatusColor, Category: &r.StatusCategory.String},
 		Priority:  model.ConfigItem{UUID: r.PriorityUuid, Name: r.PriorityName, Color: r.PriorityColor, IsDefault: r.PriorityIsDefault},
 		Labels:    []model.ConfigItem{},
-		StartDate: day(r.StartDate), DueDate: day(r.DueDate), Subtasks: r.Subtasks, Version: r.Version,
+		StartDate: day(r.StartDate), DueDate: day(r.DueDate), Subtasks: r.Subtasks, OpenBlockers: r.OpenBlockers, Version: r.Version,
 		CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 	}
 	if r.AssigneeUuid.Valid {
@@ -156,6 +156,9 @@ func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask) (mod
 		return model.TaskDetail{}, err
 	}
 	out := model.TaskDetail{Task: rows[0], Description: t.Description, Project: model.ProjectRef{UUID: p.Uuid, Key: p.Key, Name: p.Name}}
+	if out.BlockedBy, out.Blocks, err = dependencies(ctx, s.projects.q, p.Key, t); err != nil {
+		return model.TaskDetail{}, err
+	}
 	if !p.ArchivedAt.Valid {
 		out.CanEdit, err = s.projects.check.Check(ctx, org, authz.User(user), authz.CanEdit, object(p.ID))
 	}
@@ -258,6 +261,11 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 		if len(changed) == 0 {
 			return nil
 		}
+		if t.StatusID != cur.StatusID && !in.IgnoreBlockers {
+			if err := checkBlockers(ctx, q, p.Key, t, cur.StatusID); err != nil {
+				return err
+			}
+		}
 		if slices.Contains(changed, "labels") {
 			if p.LabelRequired && len(labels) == 0 {
 				return errLabelRequired()
@@ -299,6 +307,13 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		}
 		if n = len(rows); n == 0 {
 			return model.ErrTaskNotFound
+		}
+		ids := make([]int64, 0, n)
+		for _, r := range rows {
+			ids = append(ids, r.ID)
+		}
+		if err := q.DropWorkTaskDependencies(ctx, db.DropWorkTaskDependenciesParams{OrganizationID: org, ProjectID: t.ProjectID, TaskIds: ids}); err != nil {
+			return err
 		}
 		for _, r := range rows {
 			if err := enqueueTask(ctx, q, events.WorkTaskDeleted, org, user, r.ID, r.Uuid); err != nil {

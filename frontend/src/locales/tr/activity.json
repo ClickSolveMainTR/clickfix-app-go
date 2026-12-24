@@ -313,6 +313,8 @@
   "actions.work.tasks.created": "Görev oluşturuldu",
   "actions.work.tasks.updated": "Görev güncellendi",
   "actions.work.tasks.deleted": "Görev silindi",
+  "actions.work.tasks.dependency_added": "Görev bağımlılığı eklendi",
+  "actions.work.tasks.dependency_removed": "Görev bağımlılığı kaldırıldı",
   "resources.work.tasks": "Görevler",
   "actions.work.config.updated": "Görev ayarları güncellendi",
   "actions.work.config.reset": "Görev ayarları mirasa döndü",

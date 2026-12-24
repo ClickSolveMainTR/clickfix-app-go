@@ -84,7 +84,9 @@ no actor when the customer accepted the invitation).
 
 Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
 `work_task`. Deleting a task writes one event for each task below it as well
-(TMS-22).
+(TMS-22). Adding or removing a dependency writes `work.task.updated` for both
+tasks, with `blocked_by` for the one that waits and `blocks` for the other
+(TMS-23).
 
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
