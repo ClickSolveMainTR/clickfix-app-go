@@ -584,6 +584,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/departments/{uuid}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the custom roles of a department
+         * @description By name. Needs `can_manage_roles` on the department or `tenant.work.admin`.
+         */
+        get: operations["listWorkCustomRoles"];
+        put?: never;
+        /**
+         * Create a custom role
+         * @description Needs `can_manage_roles` on the department for good and every permission of the role there for good, or `tenant.work.admin`. A permission the caller does not have is `400` with code `forbidden` on `permissions.<index>`. `view` is always added. The name is unique in the department (`409`).
+         */
+        post: operations["createWorkCustomRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/roles/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions for custom roles
+         * @description All permissions, and whether the caller may put them into a role of this department.
+         */
+        get: operations["getWorkCustomRoleMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/roles/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a custom role
+         * @description Needs `can_manage_roles` on its department or `tenant.work.admin`.
+         */
+        get: operations["getWorkCustomRole"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a custom role
+         * @description A role that is still given is `409 WORK_ROLE_IN_USE`. Needs the same access as changing it. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkCustomRole"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a custom role
+         * @description Counts at once for everybody who has the role. The caller needs the old permissions (`403`) and the new ones (`400`, code `forbidden`) for good, on the department and wherever the role is given.
+         */
+        patch: operations["updateWorkCustomRole"];
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the work roles given on a scope
+         * @description Roles given directly on an organization, department or team; roles inherited from above are not repeated, expired ones are left out, and temporary ones that have not started are listed. Needs `tenant.work.access` and either `can_manage_roles` on the scope or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.
+         */
+        get: operations["listWorkRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/roles/{role}/{subject}/{subjectUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a work role on a scope
+         * @description The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a permanent role twice changes nothing. With `temporary` in the body the role has an end: it starts now and lasts seven days by default, at most 30 days. Giving it again sets the new window, and without `temporary` makes it permanent; a permanent role is not made temporary (`409 WORK_ACCESS_PERMANENT`). Needs `tenant.work.access` and either `can_manage_roles` on the scope with everything the role gives, for at least as long as the role lasts, or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.
+         */
+        put: operations["grantWorkRole"];
+        post?: never;
+        /**
+         * Take a work role on a scope away
+         * @description Removes the role given directly on this scope; roles inherited from above stay. Taking away a role that was not given changes nothing. Needs `tenant.work.access` and either `can_manage_roles` on the scope with everything the role gives, or `tenant.work.admin`; `403` otherwise. Answers `status: revoked`.
+         */
+        delete: operations["revokeWorkRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/config": {
         parameters: {
             query?: never;
@@ -667,50 +783,6 @@ export interface paths {
          * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`.
          */
         delete: operations["deleteWorkScopeConfig"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/work/scopes/{scope}/{uuid}/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the work roles given on a scope
-         * @description Roles given directly on an organization, department or team; roles inherited from above are not repeated, expired ones are left out, and temporary ones that have not started are listed. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.
-         */
-        get: operations["listWorkRoles"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/work/scopes/{scope}/{uuid}/roles/{role}/{subject}/{subjectUuid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Give a work role on a scope
-         * @description The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a permanent role twice changes nothing. With `temporary` in the body the role has an end: it starts now and lasts seven days by default, at most 30 days. Giving it again sets the new window, and without `temporary` makes it permanent; a permanent role is not made temporary (`409 WORK_ACCESS_PERMANENT`). Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) for at least as long as the role lasts, or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.
-         */
-        put: operations["grantWorkRole"];
-        post?: never;
-        /**
-         * Take a work role on a scope away
-         * @description Removes the role given directly on this scope; roles inherited from above stay. Taking away a role that was not given changes nothing. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Answers `status: revoked`.
-         */
-        delete: operations["revokeWorkRole"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3048,7 +3120,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update platform user */
+        /**
+         * Update platform user
+         * @description Setting `status` to `disabled` permanently ends the user's sessions (also
+         *     the ones opened as another user), MCP connections, API keys and temporary
+         *     work management access. Enabling the user again does not restore them.
+         */
         patch: operations["patchPlatformUser"];
         trace?: never;
     };
@@ -23739,6 +23816,11 @@ export interface components {
             refresh_expires_at: string;
         };
         PublicUser: {
+            /**
+             * Format: date-time
+             * @description Set when the person closed the account and left. Absent for a user an admin disabled.
+             */
+            deactivated_at?: string;
             /** Format: uuid */
             uuid: string;
             /** Format: email */
@@ -24198,6 +24280,11 @@ export interface components {
             name: string;
             surname: string;
             status: string;
+            /**
+             * Format: date-time
+             * @description Set when the person closed the account and left. Absent for a user an admin disabled.
+             */
+            deactivated_at?: string;
         };
         TenantMember: {
             user: components["schemas"]["TenantMemberUser"];
@@ -33215,7 +33302,13 @@ export interface components {
         };
         WorkRoleAssignment: {
             /** @enum {string} */
-            role: "viewer" | "editor" | "manager";
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
             subject: {
                 /** @enum {string} */
                 type: "user" | "team" | "department";
@@ -33310,6 +33403,69 @@ export interface components {
         };
         WorkRoleInput: {
             temporary?: components["schemas"]["WorkTemporaryAccess"];
+        };
+        /** @enum {string} */
+        WorkRolePermission: "view" | "edit" | "create_projects" | "edit_project_settings" | "manage_members" | "manage_roles";
+        WorkCustomRole: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            department_uuid: string;
+            name: string;
+            description: string;
+            permissions: components["schemas"]["WorkRolePermission"][];
+            /**
+             * Format: int64
+             * @description How many times the role is given now.
+             */
+            assignment_count: number;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkCustomRoleCreateInput: {
+            name: string;
+            description?: string;
+            permissions: components["schemas"]["WorkRolePermission"][];
+        };
+        WorkCustomRoleInput: {
+            name?: string;
+            description?: string;
+            permissions?: components["schemas"]["WorkRolePermission"][];
+        };
+        WorkCustomRoleMeta: {
+            permissions: {
+                key: components["schemas"]["WorkRolePermission"];
+                /** @description Whether the caller may put it into a role of this department. */
+                allowed: boolean;
+            }[];
+        };
+        WorkCustomRolePage: {
+            items: components["schemas"]["WorkCustomRole"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkCustomRole: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WorkCustomRole"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCustomRoleMeta: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WorkCustomRoleMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCustomRolePage: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WorkCustomRolePage"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkRolePage: {
             /** @constant */
@@ -33617,6 +33773,10 @@ export interface components {
             environments: components["schemas"]["WorkProjectEnvironment"][];
             can_edit: boolean;
             can_manage: boolean;
+            /** @description Name, description, environments and contributing departments. */
+            can_edit_settings: boolean;
+            /** @description Members, up to the caller's own role. */
+            can_manage_members: boolean;
         };
         WorkProjectMember: {
             /** Format: uuid */
@@ -34901,6 +35061,328 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listWorkCustomRoles: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRolePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCustomRoleCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRole"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkCustomRoleMeta: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRoleMeta"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRole"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCustomRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRole"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkRoles: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRolePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    grantWorkRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+                /** @description `viewer`, `editor`, `manager`, or the uuid of a custom role. A custom role is given only on its department and the teams in it (`404` elsewhere). */
+                role: string;
+                subject: "user" | "team" | "department";
+                subjectUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeWorkRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+                /** @description `viewer`, `editor`, `manager`, or the uuid of a custom role. A custom role is given only on its department and the teams in it (`404` elsewhere). */
+                role: string;
+                subject: "user" | "team" | "department";
+                subjectUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getWorkProjectConfig: {
         parameters: {
             query?: never;
@@ -35110,120 +35592,6 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-        };
-    };
-    listWorkRoles: {
-        parameters: {
-            query?: {
-                limit?: components["parameters"]["Limit"];
-                offset?: components["parameters"]["Offset"];
-            };
-            header: {
-                /**
-                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
-                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
-                 */
-                "X-Organization": components["parameters"]["XOrganization"];
-            };
-            path: {
-                scope: "organization" | "department" | "team";
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeWorkRolePage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["ValidationError"];
-        };
-    };
-    grantWorkRole: {
-        parameters: {
-            query?: never;
-            header: {
-                /**
-                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
-                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
-                 */
-                "X-Organization": components["parameters"]["XOrganization"];
-            };
-            path: {
-                scope: "organization" | "department" | "team";
-                uuid: string;
-                role: "viewer" | "editor" | "manager";
-                subject: "user" | "team" | "department";
-                subjectUuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["WorkRoleInput"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeStatus"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    revokeWorkRole: {
-        parameters: {
-            query?: never;
-            header: {
-                /**
-                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
-                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
-                 */
-                "X-Organization": components["parameters"]["XOrganization"];
-            };
-            path: {
-                scope: "organization" | "department" | "team";
-                uuid: string;
-                role: "viewer" | "editor" | "manager";
-                subject: "user" | "team" | "department";
-                subjectUuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeStatus"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
     getRetentionPolicy: {

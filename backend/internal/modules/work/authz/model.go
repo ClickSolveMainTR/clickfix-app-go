@@ -151,6 +151,20 @@ func (m model) validate() error {
 	return nil
 }
 
+// askable are the relations for Check and ListObjects.
+var askable = []string{CanView, CanEdit, CanManage, CanCreateProjects, CanEditSettings, CanManageMembers, CanManageRoles}
+
+// storable reports whether Write may store the tuple: a system role or the
+// owner department, or a custom role on a department or team.
+func (m model) storable(t Tuple) bool {
+	if t.Relation == Custom || t.Role != 0 {
+		view := Tuple{Object: t.Object, Relation: Viewer, Subject: t.Subject}
+		return t.Relation == Custom && t.Role > 0 && (t.Object.Type == TypeDepartment || t.Object.Type == TypeTeam) && m.allows(view)
+	}
+	return m.allows(t) && !slices.Contains(askable, t.Relation) &&
+		!structural[ref{t.Object.Type, t.Relation}] && t.Subject.Type != TypeOrganization
+}
+
 // allows reports whether the model lets the tuple exist.
 func (m model) allows(t Tuple) bool {
 	return slices.Contains(m[t.Object.Type][t.Relation].direct, ref{t.Subject.Type, t.Subject.Relation})
@@ -159,5 +173,5 @@ func (m model) allows(t Tuple) bool {
 // asks reports whether Check and ListObjects may ask for the relation.
 func (m model) asks(typ, relation string) bool {
 	_, ok := m[typ][relation]
-	return ok && slices.Contains([]string{CanView, CanEdit, CanManage}, relation)
+	return ok && slices.Contains(askable, relation)
 }

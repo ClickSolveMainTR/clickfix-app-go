@@ -13,6 +13,7 @@ import {
 import type { TenantMember } from "@/features/tenant-members/types";
 import type { TenantRole } from "@/features/tenant-roles/types";
 import { tenantRoleLabel } from "@/features/tenant/lib/role-label";
+import { userStatusKey } from "@/features/users/lib/user-display";
 import { datetime } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -20,11 +21,7 @@ import { useLocale } from "@/providers/locale-provider";
  * Account status of the member. Credentials are never shown or managed here:
  * an organization owner cannot touch another account's password or 2FA.
  */
-const USER_STATUS_KEYS: Record<string, string> = {
-  active: "users.status.active",
-  disabled: "users.status.disabled",
-  pending: "users.status.pending",
-};
+const USER_STATUSES = ["active", "disabled", "pending"];
 
 type MembersColumnsOptions = {
   handlers: MemberRowActionHandlers;
@@ -85,8 +82,10 @@ export function useMembersColumns({
                 : status === "disabled"
                   ? "danger"
                   : "warning";
-            const key = USER_STATUS_KEYS[status];
-            return <StatusChip label={key ? t(key) : status} tone={tone} />;
+            const label = USER_STATUSES.includes(status)
+              ? t(userStatusKey(row.original.user))
+              : status;
+            return <StatusChip label={label} tone={tone} />;
           },
         }),
         createColumn<TenantMember>({

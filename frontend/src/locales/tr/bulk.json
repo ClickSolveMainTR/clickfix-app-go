@@ -14,7 +14,7 @@
   "actions.users.disable": "Kullanıcıları devre dışı bırak",
   "actions.users.enable": "Kullanıcıları etkinleştir",
   "actions.roles.delete": "Rolleri sil",
-  "confirm.users.disable": "Seçili {{count}} kullanıcı devre dışı bırakılsın mı?",
+  "confirm.users.disable": "Seçili {{count}} kullanıcı devre dışı bırakılsın mı? Oturumları, MCP bağlantıları, API anahtarları ve süreli erişimleri kalıcı olarak iptal edilir; işlemi geri almak bunları geri getirmez.",
   "confirm.roles.delete": "Seçili {{count}} rol silinsin mi?",
   "actions.organizations.activate": "Organizasyonları etkinleştir",
   "actions.organizations.suspend": "Organizasyonları askıya al",

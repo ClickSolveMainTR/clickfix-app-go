@@ -26,6 +26,9 @@ export const realtimeConfig = {
     /** Inbox events one member may see without read_all (CF-44). */
     inboxUser: (orgUuid: string, userUuid: string) =>
       `inbox:${orgUuid}:${userUuid}`,
+    /** Work management project events (TMS-17). */
+    workProject: (orgUuid: string, projectUuid: string) =>
+      `work:${orgUuid}:project:${projectUuid}`,
   },
   presenceEnabled: true,
   /** When false, RealtimeProvider stays idle (no connect attempts). */

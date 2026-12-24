@@ -141,16 +141,6 @@ func (q *Queries) AccountDeletionPurgeOrganization(ctx context.Context, arg Acco
 	return err
 }
 
-const accountDeletionRevokeDelegatedSessions = `-- name: AccountDeletionRevokeDelegatedSessions :exec
-WITH grants AS (DELETE FROM mcp_oauth_grants WHERE mcp_oauth_grants.user_id=$1::bigint)
-UPDATE public_api_keys SET revoked_at=now() WHERE public_api_keys.user_id=$1::bigint AND revoked_at IS NULL
-`
-
-func (q *Queries) AccountDeletionRevokeDelegatedSessions(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, accountDeletionRevokeDelegatedSessions, userID)
-	return err
-}
-
 const accountDeletionScrubAudit = `-- name: AccountDeletionScrubAudit :exec
 UPDATE activity_events SET payload='{}',ip_address=NULL,user_agent=NULL WHERE actor_user_id=$1
 `

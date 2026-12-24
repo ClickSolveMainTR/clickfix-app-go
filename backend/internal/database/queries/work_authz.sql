@@ -21,9 +21,12 @@ SELECT now()::timestamptz;
 -- and department structure in the same form. Tuples a private project pauses
 -- are left out (TMS-10), and so is temporary access outside its window. With
 -- until, only access that lasts at least until then counts; 'infinity' leaves
--- the permanent ones (TMS-12).
-SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.subject_relation
+-- the permanent ones (TMS-12). A custom role is one row per permission, with the
+-- name of the permission as relation (TMS-9).
+SELECT w.object_type, w.object_id, COALESCE(p.permission, w.relation)::text AS relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
+LEFT JOIN work_roles r ON r.organization_id = w.organization_id AND r.id = w.role_id
+LEFT JOIN LATERAL unnest(r.permissions) AS p(permission) ON true
 WHERE w.organization_id = sqlc.arg(organization_id)
   AND w.subject_type = sqlc.arg(subject_type)::text AND w.subject_id = ANY(sqlc.arg(subject_ids)::bigint[])
   AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()
@@ -149,7 +152,7 @@ SELECT EXISTS (
 -- name: WorkListRoles :many
 -- Roles given directly on one organization, department or team. member_count
 -- is how many people a team or department subject stands for.
-SELECT w.relation, w.subject_type, w.created_at, w.starts_at, w.expires_at,
+SELECT w.relation, r.uuid AS role_uuid, r.name AS role_name, w.subject_type, w.created_at, w.starts_at, w.expires_at,
        COALESCE(u.uuid, t.uuid, d.uuid)::uuid AS subject_uuid,
        COALESCE(TRIM(u.name || ' ' || u.surname), t.name, d.name, '')::text AS subject_name,
        (CASE w.subject_type
@@ -167,6 +170,7 @@ FROM work_relation_tuples w
 LEFT JOIN users u ON w.subject_type = 'user' AND u.id = w.subject_id
 LEFT JOIN teams t ON w.subject_type = 'team' AND t.organization_id = w.organization_id AND t.id = w.subject_id
 LEFT JOIN departments d ON w.subject_type = 'department' AND d.organization_id = w.organization_id AND d.id = w.subject_id
+LEFT JOIN work_roles r ON r.organization_id = w.organization_id AND r.id = w.role_id
 WHERE w.organization_id = sqlc.arg(organization_id)
   AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id)
   AND (w.expires_at IS NULL OR w.expires_at > now())
@@ -199,9 +203,9 @@ ORDER BY id FOR KEY SHARE;
 -- name: WorkAddTuple :execrows
 -- A temporary tuple gets the new window, or becomes permanent without one. A
 -- permanent tuple stays as it is (0 rows).
-INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, starts_at, expires_at)
+INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, role_id, starts_at, expires_at)
 VALUES (sqlc.arg(organization_id), sqlc.arg(object_type), sqlc.arg(object_id), sqlc.arg(relation),
-        sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(subject_relation),
+        sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(subject_relation), sqlc.narg(role_id),
         sqlc.narg(starts_at), sqlc.narg(expires_at))
 ON CONFLICT ON CONSTRAINT uq_work_relation_tuples DO UPDATE
     SET starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at, created_at = now()
@@ -211,23 +215,26 @@ ON CONFLICT ON CONSTRAINT uq_work_relation_tuples DO UPDATE
 DELETE FROM work_relation_tuples
 WHERE organization_id = sqlc.arg(organization_id)
   AND object_type = sqlc.arg(object_type) AND object_id = sqlc.arg(object_id) AND relation = sqlc.arg(relation)
-  AND subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id) AND subject_relation = sqlc.arg(subject_relation);
+  AND subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id) AND subject_relation = sqlc.arg(subject_relation)
+  AND role_id IS NOT DISTINCT FROM sqlc.narg(role_id)::bigint;
 
 -- name: WorkExpireRoles :many
 -- Platform-wide worker: removes expired roles on organizations, departments and
--- teams. Project memberships end with WorkExpireProjectMembers.
+-- teams. Project memberships end with WorkExpireProjectMembers. role is the name
+-- of a system role or the uuid of a custom one.
 WITH due AS (
     SELECT id FROM work_relation_tuples
     WHERE expires_at <= now() AND object_type <> 'project'
     ORDER BY id LIMIT sqlc.arg(limit_count) FOR UPDATE SKIP LOCKED
 ), gone AS (
     DELETE FROM work_relation_tuples w USING due WHERE w.id = due.id
-    RETURNING w.id, w.organization_id, w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.expires_at
+    RETURNING w.id, w.organization_id, w.object_type, w.object_id, w.relation, w.role_id, w.subject_type, w.subject_id, w.expires_at
 )
-SELECT g.organization_id, g.object_type, g.object_id, g.relation, g.subject_type, g.expires_at,
+SELECT g.organization_id, g.object_type, g.object_id, COALESCE(r.uuid::text, g.relation)::text AS role, g.subject_type, g.expires_at,
        COALESCE(o.uuid, od.uuid, ot.uuid)::uuid AS object_uuid,
        COALESCE(su.uuid, sd.uuid, st.uuid)::uuid AS subject_uuid
 FROM gone g
+LEFT JOIN work_roles r ON r.organization_id = g.organization_id AND r.id = g.role_id
 LEFT JOIN organizations o ON g.object_type = 'organization' AND o.id = g.object_id
 LEFT JOIN departments od ON g.object_type = 'department' AND od.organization_id = g.organization_id AND od.id = g.object_id
 LEFT JOIN teams ot ON g.object_type = 'team' AND ot.organization_id = g.organization_id AND ot.id = g.object_id

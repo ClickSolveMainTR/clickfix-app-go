@@ -39,7 +39,7 @@ WHERE organization_id = sqlc.arg(organization_id)
 
 -- name: ListTenantMembers :many
 SELECT om.id, om.user_id, om.created_at, om.updated_at, om.skills,
-       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.last_login_at
+       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.deactivated_at, u.last_login_at
 FROM organization_members om
 INNER JOIN users u ON u.id = om.user_id AND u.deleted_at IS NULL
 WHERE om.organization_id = sqlc.arg(organization_id)
@@ -93,7 +93,7 @@ WHERE om.organization_id = sqlc.arg(organization_id)
 
 -- name: GetTenantMemberByUserUUID :one
 SELECT om.id, om.user_id, om.created_at, om.updated_at, om.skills,
-       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.last_login_at
+       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.deactivated_at, u.last_login_at
 FROM organization_members om
 INNER JOIN users u ON u.id = om.user_id AND u.deleted_at IS NULL
 WHERE om.organization_id = sqlc.arg(organization_id)

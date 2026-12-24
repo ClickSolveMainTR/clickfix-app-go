@@ -18,6 +18,9 @@ var grants = map[string][]string{
 	authz.CanView:   {authz.Viewer, authz.Editor, authz.Manager},
 	authz.CanEdit:   {authz.Editor, authz.Manager},
 	authz.CanManage: {authz.Manager},
+	// Custom roles are not known here.
+	authz.CanEditSettings:  {authz.Manager},
+	authz.CanManageMembers: {authz.Manager},
 }
 
 // Fake is an authz.Checker and authz.Writer that knows only direct user

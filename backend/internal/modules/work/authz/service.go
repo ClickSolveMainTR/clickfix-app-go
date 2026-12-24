@@ -189,8 +189,7 @@ func (s *Service) Grant(ctx context.Context, q *db.Queries, orgID int64, t Tuple
 func (s *Service) change(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple, w Window) (int64, error) {
 	changed := int64(0)
 	for _, t := range slices.Concat(add, remove) {
-		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) ||
-			structural[ref{t.Object.Type, t.Relation}] || t.Subject.Type == TypeOrganization {
+		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.storable(t) {
 			return 0, fmt.Errorf("%w: cannot store %+v", ErrInvalid, t)
 		}
 	}
@@ -201,6 +200,7 @@ func (s *Service) change(ctx context.Context, q *db.Queries, orgID int64, add, r
 		n, err := q.WorkRemoveTuple(ctx, db.WorkRemoveTupleParams{
 			OrganizationID: orgID, ObjectType: t.Object.Type, ObjectID: t.Object.ID, Relation: t.Relation,
 			SubjectType: t.Subject.Type, SubjectID: t.Subject.ID, SubjectRelation: t.Subject.Relation,
+			RoleID: roleID(t),
 		})
 		if err != nil {
 			return 0, fmt.Errorf("authz: remove tuple: %w", err)
@@ -211,6 +211,7 @@ func (s *Service) change(ctx context.Context, q *db.Queries, orgID int64, add, r
 		n, err := q.WorkAddTuple(ctx, db.WorkAddTupleParams{
 			OrganizationID: orgID, ObjectType: t.Object.Type, ObjectID: t.Object.ID, Relation: t.Relation,
 			SubjectType: t.Subject.Type, SubjectID: t.Subject.ID, SubjectRelation: t.Subject.Relation,
+			RoleID:    roleID(t),
 			StartsAt:  pgtype.Timestamptz{Time: w.StartsAt, Valid: !w.Permanent()},
 			ExpiresAt: pgtype.Timestamptz{Time: w.ExpiresAt, Valid: !w.Permanent()},
 		})
@@ -221,6 +222,9 @@ func (s *Service) change(ctx context.Context, q *db.Queries, orgID int64, add, r
 	}
 	return changed, nil
 }
+
+// roleID is NULL for a system role.
+func roleID(t Tuple) pgtype.Int8 { return pgtype.Int8{Int64: t.Role, Valid: t.Role != 0} }
 
 // DeleteObject implements Writer.
 func (s *Service) DeleteObject(ctx context.Context, q *db.Queries, orgID int64, object Object) error {
@@ -301,11 +305,15 @@ func (p pgStore) snapshot(ctx context.Context, orgID int64, fn func(v version, r
 }
 
 func (p pgStore) lasting(ctx context.Context, orgID int64, until time.Time, fn func(read readTuples) error) error {
-	limit := forGood
-	if !until.IsZero() {
-		limit = pgtype.Timestamptz{Time: until, Valid: true}
+	return p.readTx(ctx, func(q *db.Queries) error { return fn(tupleReader(q, orgID, lastsUntil(until))) })
+}
+
+// lastsUntil is the limit for tupleReader; the zero time is for good.
+func lastsUntil(until time.Time) pgtype.Timestamptz {
+	if until.IsZero() {
+		return forGood
 	}
-	return p.readTx(ctx, func(q *db.Queries) error { return fn(tupleReader(q, orgID, limit)) })
+	return pgtype.Timestamptz{Time: until, Valid: true}
 }
 
 // readTx runs fn on one consistent view of the data and of now().
@@ -340,7 +348,7 @@ func tupleReader(q *db.Queries, orgID int64, until pgtype.Timestamptz) readTuple
 		out := make([]Tuple, 0, len(rows))
 		for _, r := range rows {
 			out = append(out, Tuple{
-				Object: Object{Type: r.ObjectType, ID: r.ObjectID}, Relation: r.Relation,
+				Object: Object{Type: r.ObjectType, ID: r.ObjectID}, Relation: storedRelation(r.Relation),
 				Subject: Subject{Type: r.SubjectType, ID: r.SubjectID, Relation: r.SubjectRelation},
 			})
 		}

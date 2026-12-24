@@ -313,5 +313,9 @@
   "actions.work.roles.granted": "Work management role granted",
   "actions.work.roles.revoked": "Work management role revoked",
   "actions.work.roles.expired": "Temporary work management role ended",
+  "actions.work.custom_roles.created": "Custom role created",
+  "actions.work.custom_roles.updated": "Custom role changed",
+  "actions.work.custom_roles.deleted": "Custom role deleted",
+  "resources.work.custom_roles": "Custom roles",
   "resources.work.roles": "Work management roles"
 }

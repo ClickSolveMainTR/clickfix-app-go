@@ -152,7 +152,7 @@ func (s *Expiry) members(ctx context.Context, org, id int64) (int, error) {
 
 func expiredRole(r db.WorkExpireRolesRow) audit.Entry {
 	return audit.Entry{Actor: audit.System(), Action: "work.roles.expired", Resource: "work.roles", ResourceUUID: r.ObjectUuid, Payload: map[string]any{
-		"scope": r.ObjectType, "role": r.Relation, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
+		"scope": r.ObjectType, "role": r.Role, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
 	}}
 }
 

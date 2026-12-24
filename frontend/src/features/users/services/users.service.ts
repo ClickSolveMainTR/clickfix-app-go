@@ -17,6 +17,8 @@ export type PublicUser = {
   status: string;
   is_super_admin: boolean;
   email_verified: boolean;
+  /** Set when the person closed the account and left. */
+  deactivated_at?: string;
   roles?: RoleSummary[];
   auth_methods?: UserAuthMethod[];
 };

@@ -42,11 +42,13 @@ const ROLES: WorkProjectRole[] = ["viewer", "editor", "manager"];
 
 function RoleSelect({
   value,
+  roles,
   onChange,
   disabled,
   label,
 }: {
   value: WorkProjectRole;
+  roles: WorkProjectRole[];
   onChange: (role: WorkProjectRole) => void;
   disabled?: boolean;
   label: string;
@@ -62,7 +64,7 @@ function RoleSelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ROLES.map((role) => (
+        {roles.map((role) => (
           <SelectItem key={role} value={role}>
             {t(`work.projects.roles.${role}`)}
           </SelectItem>
@@ -93,6 +95,16 @@ export function ProjectMembersTab({
   const [removing, setRemoving] = useState<WorkProjectMember | null>(null);
   const members = useMemo(() => query.data ?? [], [query.data]);
   const memberIds = useMemo(() => members.map((m) => m.uuid), [members]);
+  // Nobody gives, changes or takes away a role above their own (TMS-9).
+  const roles = useMemo(
+    () =>
+      ROLES.filter(
+        (value) =>
+          value === "viewer" ||
+          (value === "editor" ? project.can_edit : project.can_manage),
+      ),
+    [project.can_edit, project.can_manage],
+  );
   const busy = setMember.isPending || removeMember.isPending;
   const removingSelf = removing?.uuid === user?.uuid;
 
@@ -163,8 +175,9 @@ export function ProjectMembersTab({
           labelKey: "work.projects.members.role",
           searchable: false,
           cell: ({ row }) =>
-            canManage ? (
+            canManage && roles.includes(row.original.role) ? (
               <RoleSelect
+                roles={roles}
                 value={row.original.role}
                 disabled={busy}
                 label={t("work.projects.members.role_of", {
@@ -195,26 +208,27 @@ export function ProjectMembersTab({
                 labelKey: "common.actions",
                 enableSorting: false,
                 meta: { headerClassName: "text-right" },
-                cell: ({ row }) => (
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      disabled={busy}
-                      onClick={() => setRemoving(row.original)}
-                    >
-                      <UserMinus className="size-4" />
-                      {t("work.projects.members.remove")}
-                    </Button>
-                  </div>
-                ),
+                cell: ({ row }) =>
+                  roles.includes(row.original.role) ? (
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        disabled={busy}
+                        onClick={() => setRemoving(row.original)}
+                      >
+                        <UserMinus className="size-4" />
+                        {t("work.projects.members.remove")}
+                      </Button>
+                    </div>
+                  ) : null,
               }),
             ]
           : []),
       ] as ColumnDef<WorkProjectMember, unknown>[],
-    [busy, canManage, locale, setMember, t],
+    [busy, canManage, locale, roles, setMember, t],
   );
 
   return (
@@ -238,6 +252,7 @@ export function ProjectMembersTab({
               className="sm:max-w-sm"
             />
             <RoleSelect
+              roles={roles}
               value={role}
               onChange={setRole}
               label={t("work.projects.members.role")}

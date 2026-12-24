@@ -4972,6 +4972,21 @@ type WorkRelationTuple struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	StartsAt        pgtype.Timestamptz `json:"starts_at"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	RoleID          pgtype.Int8        `json:"role_id"`
+}
+
+type WorkRole struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   int64              `json:"department_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	Permissions    []string           `json:"permissions"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Workflow struct {

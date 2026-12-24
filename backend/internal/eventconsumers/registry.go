@@ -25,7 +25,9 @@ import (
 	statususecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/statuspage/usecase"
 	surveysmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys"
 	surveysusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys/usecase"
+	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/realtime"
 )
 
 // Deps are the services consumers need. Fields may be nil in processes that
@@ -64,6 +66,9 @@ type Deps struct {
 	ChannelStatus *channelsmodule.StatusNotifier
 	// Categories classifies new conversations (CF-218).
 	Categories *categoriesusecase.Service
+	// WorkLive publishes work management updates to Centrifugo (TMS-17).
+	WorkLive     realtime.Publisher
+	WorkLiveOrgs worklive.OrgLookup
 }
 
 // New builds the consumer registry.
@@ -116,6 +121,9 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 	}
 	if deps.Webhooks != nil {
 		consumers = append(consumers, eventdispatch.WebhookConsumer(deps.Webhooks))
+	}
+	if deps.WorkLive != nil && deps.WorkLiveOrgs != nil {
+		consumers = append(consumers, worklive.EventConsumer(deps.WorkLive, deps.WorkLiveOrgs))
 	}
 	return eventdispatch.NewRegistry(consumers...)
 }

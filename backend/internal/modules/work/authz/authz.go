@@ -28,6 +28,15 @@ const (
 	CanManage = "can_manage"
 )
 
+// Parts of CanManage that a custom role can give alone (TMS-9). Projects know
+// only CanEditSettings and CanManageMembers.
+const (
+	CanCreateProjects = "can_create_projects"
+	CanEditSettings   = "can_edit_settings"
+	CanManageMembers  = "can_manage_members"
+	CanManageRoles    = "can_manage_roles"
+)
+
 // Relations to store with Write. A manager can also edit and view, an editor
 // can also view.
 const (
@@ -35,6 +44,9 @@ const (
 	Editor  = "editor"
 	Manager = "manager"
 )
+
+// Custom is the relation of a tuple that gives the custom role Tuple.Role.
+const Custom = "custom"
 
 // Member is the subject relation that names the members of a team or
 // department: Subject{Type: TypeTeam, ID: id, Relation: Member}.
@@ -71,11 +83,13 @@ type Subject struct {
 // User is the subject for one user.
 func User(id int64) Subject { return Subject{Type: TypeUser, ID: id} }
 
-// Tuple says that Subject has Relation on Object.
+// Tuple says that Subject has Relation on Object. Role is the internal id of a
+// custom role and goes with the relation Custom.
 type Tuple struct {
 	Object   Object
 	Relation string
 	Subject  Subject
+	Role     int64
 }
 
 // Window is when a stored role counts: from StartsAt until ExpiresAt. The zero
