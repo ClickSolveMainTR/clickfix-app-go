@@ -140,7 +140,8 @@ func (s *Service) Write(ctx context.Context, q *db.Queries, orgID int64, add, re
 func (s *Service) Change(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple) (int64, error) {
 	changed := int64(0)
 	for _, t := range slices.Concat(add, remove) {
-		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) || structural[ref{t.Object.Type, t.Relation}] {
+		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) ||
+			structural[ref{t.Object.Type, t.Relation}] || t.Subject.Type == TypeOrganization {
 			return 0, fmt.Errorf("%w: cannot store %+v", ErrInvalid, t)
 		}
 	}

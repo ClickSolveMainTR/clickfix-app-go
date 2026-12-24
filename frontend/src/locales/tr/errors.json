@@ -53,5 +53,6 @@
   "codes.CUSTOM_FIELD_KEY_TAKEN": "Bu anahtar zaten kullanılıyor.",
   "codes.CUSTOM_FIELD_LIMIT_REACHED": "Bu kayıt türü için alan ya da nesne sınırına ulaşıldı.",
   "codes.PROJECT_ARCHIVED": "Proje arşivde. Değiştirmek için önce arşivden çıkarın.",
-  "codes.PROJECT_LAST_MANAGER": "Projede en az bir yönetici kalmalı. Önce başka birini yönetici yapın."
+  "codes.PROJECT_LAST_MANAGER": "Projede en az bir yönetici kalmalı. Önce başka birini yönetici yapın.",
+  "codes.PROJECT_MANAGER_REQUIRED": "Bu kişi, başka üyeleri olan bir projenin tek yöneticisi. Önce o projeye yeni bir yönetici seçilmeli; bunu kişinin kendisi veya şirket sahibi yapabilir."
 }

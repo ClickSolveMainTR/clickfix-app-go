@@ -103,10 +103,30 @@ type AccessRepository interface {
 	SetRolePermissions(ctx context.Context, q *db.Queries, roleID int64, slugs []string) error
 }
 
+// DepartureGuard refuses to let a member go while something still depends on
+// them. It runs in the transaction that ends the membership.
+type DepartureGuard interface {
+	MayLeave(ctx context.Context, q *db.Queries, orgID, userID int64) error
+}
+
+// SetDepartureGuard sets the check for leaving and removing members.
+func (s *Service) SetDepartureGuard(g DepartureGuard) { s.departure = g }
+
+// endMembership deletes a membership unless the departure guard refuses.
+func (s *Service) endMembership(ctx context.Context, q *db.Queries, orgID, userID int64) error {
+	if s.departure != nil {
+		if err := s.departure.MayLeave(ctx, q, orgID, userID); err != nil {
+			return err
+		}
+	}
+	return s.repo.DeleteOrganizationMember(ctx, q, orgID, userID)
+}
+
 type Service struct {
 	repo        Repository
 	hooks       OrganizationHooks
 	invalidator orgctx.Invalidator
+	departure   DepartureGuard
 	now         func() time.Time
 }
 
@@ -427,7 +447,7 @@ func (s *Service) RemoveMember(ctx context.Context, orgUUID, userUUID uuid.UUID)
 				return err
 			}
 		}
-		return s.repo.DeleteOrganizationMember(ctx, q, org.ID, user.ID)
+		return s.endMembership(ctx, q, org.ID, user.ID)
 	})
 	if err != nil {
 		return err

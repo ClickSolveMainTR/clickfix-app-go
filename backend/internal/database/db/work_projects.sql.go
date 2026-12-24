@@ -734,3 +734,29 @@ func (q *Queries) UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWo
 	)
 	return i, err
 }
+
+const workLeavesProjectsUnmanaged = `-- name: WorkLeavesProjectsUnmanaged :one
+SELECT EXISTS (
+    SELECT 1 FROM work_project_members m
+    JOIN work_projects p ON p.organization_id = m.organization_id AND p.id = m.project_id AND p.archived_at IS NULL
+    WHERE m.organization_id = $1 AND m.user_id = $2 AND m.role = 'manager'
+      AND (SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE o.role = 'manager') = 0
+           FROM work_project_members o
+           JOIN users u ON u.id = o.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND u.deactivated_at IS NULL
+           WHERE o.organization_id = m.organization_id AND o.project_id = m.project_id AND o.user_id <> m.user_id)
+)::boolean
+`
+
+type WorkLeavesProjectsUnmanagedParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+// Whether the user is the only active manager of an open project that has
+// other active members.
+func (q *Queries) WorkLeavesProjectsUnmanaged(ctx context.Context, arg WorkLeavesProjectsUnmanagedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, workLeavesProjectsUnmanaged, arg.OrganizationID, arg.UserID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}

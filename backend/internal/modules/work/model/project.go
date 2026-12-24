@@ -21,6 +21,9 @@ var (
 	ErrEnvironmentTaken    = errors.New("environment name is already used")
 	ErrArchived            = errors.New("project is archived")
 	ErrLastManager         = errors.New("a project needs at least one manager")
+	// ErrManagerRequired stops a departure. It names no project: whoever
+	// removes the person may not see them.
+	ErrManagerRequired = errors.New("the person is the only manager of a project that has other members; choose another manager first")
 )
 
 // DepartmentRef is a department shown on a project.

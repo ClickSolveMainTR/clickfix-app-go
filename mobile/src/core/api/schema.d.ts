@@ -104,7 +104,7 @@ export interface paths {
         head?: never;
         /**
          * Update a project
-         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `private` hides the project from everyone who is not a member of it, department managers included. `409 PROJECT_ARCHIVED` on an archived project. `409 PROJECT_LAST_MANAGER` when a project without a manager among its members would become private.
+         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `internal` lets every member of the organization read the project. `private` hides it from everyone who is not a member of it, department managers included; only the organization owner still manages it. `409 PROJECT_ARCHIVED` on an archived project. `409 PROJECT_LAST_MANAGER` when a project without a manager among its members would become private.
          */
         patch: operations["patchWorkProject"];
         trace?: never;
@@ -2488,7 +2488,7 @@ export interface paths {
         post?: never;
         /**
          * Remove organization member
-         * @description The last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`).
+         * @description The last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`), nor the only manager of a work project that has other members (`409 PROJECT_MANAGER_REQUIRED`).
          */
         delete: operations["deletePlatformOrganizationMember"];
         options?: never;
@@ -3141,6 +3141,8 @@ export interface paths {
          *     cancel deletion before erasure by setting status `active` through support.
          *     Signing in never cancels deletion. Sole organization owners receive
          *     `409 SOLE_ORGANIZATION_OWNER`: transfer ownership or close the organization first.
+         *     The only manager of a work project that has other members receives
+         *     `409 PROJECT_MANAGER_REQUIRED`.
          */
         post: operations["postAuthAccountDeactivate"];
         delete?: never;
@@ -4739,7 +4741,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from the organization
-         * @description `tenant.members.write`. Only owners remove an owner; the last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`).
+         * @description `tenant.members.write`. Only owners remove an owner; the last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`). `409 PROJECT_MANAGER_REQUIRED` when the person is the only manager of a work project that has other members.
          */
         delete: operations["deleteTenantMember"];
         options?: never;
@@ -5010,7 +5012,8 @@ export interface paths {
          * Leave the organization
          * @description Any member. Removes the caller's membership in the `X-Organization`
          *     organization. The last owner cannot leave
-         *     (`409 LAST_ORGANIZATION_OWNER`).
+         *     (`409 LAST_ORGANIZATION_OWNER`), nor can the only manager of a work
+         *     project that has other members (`409 PROJECT_MANAGER_REQUIRED`).
          */
         post: operations["postTenantLeave"];
         delete?: never;

@@ -48,6 +48,8 @@ export function DeleteAccountDialog() {
       if (err.code === "INVALID_EMAIL_CODE")
         return t("auth.email_code.invalid");
       if (err.code === "RATE_LIMITED") return t("auth.login.rate_limited");
+      if (err.code === "PROJECT_MANAGER_REQUIRED")
+        return t("errors.codes.PROJECT_MANAGER_REQUIRED");
       return err.message || t("auth.delete_account.error");
     }
     return t("auth.delete_account.error");

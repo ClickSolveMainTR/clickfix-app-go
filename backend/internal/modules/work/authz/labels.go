@@ -14,6 +14,8 @@ import (
 //	user:5                this person
 //	team:3#member         the members of team 3
 //	department:2#can_view whoever can view department 2
+//	organization:1#member every member, on internal projects
+//	organization:1#owner  the owners, on every project
 //
 // Labels are internal ids: never send them to the browser.
 
@@ -27,7 +29,8 @@ func label(s Subject) string {
 
 // ObjectLabels returns the sorted labels of everyone who can view a project.
 // They change with its roles, owner department and privacy, not when people
-// join or leave a team or department. A private project has only user labels.
+// join or leave a team or department. A private project has only user labels and
+// the label of the owners.
 func (s *Service) ObjectLabels(ctx context.Context, orgID int64, object Object) ([]string, error) {
 	if object.Type != TypeProject {
 		return nil, fmt.Errorf("%w: %s has no labels", ErrInvalid, object.Type)
@@ -61,7 +64,7 @@ func (s *Service) SubjectLabels(ctx context.Context, orgID int64, subject Subjec
 		return nil, err
 	}
 	out := []string{label(subject)}
-	for _, r := range []ref{{TypeTeam, Member}, {TypeDepartment, Member}, {TypeDepartment, CanView}} {
+	for _, r := range []ref{{TypeTeam, Member}, {TypeDepartment, Member}, {TypeDepartment, CanView}, {TypeOrganization, Member}, {TypeOrganization, owner}} {
 		for _, id := range all[reachKey(r.typ, r.relation)] {
 			out = append(out, label(Subject{Type: r.typ, ID: id, Relation: r.relation}))
 		}
