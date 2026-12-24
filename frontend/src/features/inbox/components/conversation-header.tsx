@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { CallButton } from "@/features/softphone/softphone";
 import {
   forwardRef,
@@ -126,7 +127,30 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
 
     const toggleResolve = () => {
       if (!canManage) return;
-      update.mutate({ status: resolved ? "open" : "resolved" });
+      const wasResolved = resolved;
+      const previous = c.status;
+      update.mutate(
+        { status: wasResolved ? "open" : "resolved" },
+        {
+          // One keypress (E) changes the status: confirm it and offer undo.
+          onSuccess: () => {
+            toast.success(
+              t(
+                wasResolved
+                  ? "inbox.header.reopened_toast"
+                  : "inbox.header.resolved_toast",
+                { number: c.number },
+              ),
+              {
+                action: {
+                  label: t("inbox.bulk.undo"),
+                  onClick: () => update.mutate({ status: previous }),
+                },
+              },
+            );
+          },
+        },
+      );
     };
     const takeIt = () => {
       if (!canAssign || !user?.uuid || c.assignee?.uuid === user.uuid) return;

@@ -465,8 +465,11 @@ export function ContactForm({
           {t("contacts.external_id.hint")}
         </p>
         <div className="grid gap-1.5">
-          <Label>{t("contacts.fields.company")}</Label>
+          <Label id="contact-company-label">
+            {t("contacts.fields.company")}
+          </Label>
           <CompanyPicker
+            labelledBy="contact-company-label"
             value={company}
             onChange={setCompany}
             disabled={!scope.canWrite}
@@ -574,7 +577,9 @@ function CompanyPicker({
   value,
   onChange,
   disabled,
+  labelledBy,
 }: {
+  labelledBy?: string;
   value: { uuid: string; name: string } | null;
   onChange: (v: { uuid: string; name: string } | null) => void;
   disabled?: boolean;
@@ -589,9 +594,14 @@ function CompanyPicker({
         variant="outline"
         className="justify-start font-normal"
         disabled={disabled}
+        id="company-picker-value"
+        // Read as "Şirket, <name>": the label first, then the current value.
+        aria-labelledby={
+          labelledBy ? `${labelledBy} company-picker-value` : undefined
+        }
         onClick={() => setOpen(true)}
       >
-        <Building2 className="size-4" />
+        <Building2 className="size-4" aria-hidden />
         {value?.name ?? (
           <span className="text-muted-foreground">
             {t("contacts.no_company")}
@@ -600,12 +610,29 @@ function CompanyPicker({
       </Button>
     );
   }
+  // Escape, or focus leaving the picker, closes it without a change.
   return (
-    <Command shouldFilter={false} className="rounded-md border">
+    <Command
+      shouldFilter={false}
+      className="rounded-md border"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setOpen(false);
+        }
+      }}
+    >
       <CommandInput
         value={q}
         onValueChange={setQ}
         placeholder={t("contacts.search_company")}
+        aria-label={t("contacts.search_company")}
         autoFocus
       />
       <CommandList>
@@ -690,6 +717,7 @@ export function MergeDialog({
                 {t("contacts.back")}
               </Button>
               <Button
+                variant="destructive"
                 disabled={m.merge.isPending}
                 onClick={() =>
                   m.merge.mutate(
@@ -756,7 +784,14 @@ function CreateContactDialog({
   const m = useContactMutations();
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        // Cancel starts the next contact from an empty form.
+        if (!o) setForm({ name: "", email: "", phone: "" });
+        onOpenChange(o);
+      }}
+    >
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("contacts.new")}</DialogTitle>

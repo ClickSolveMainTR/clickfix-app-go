@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -91,6 +92,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   ref,
 ) {
   const { t, locale } = useLocale();
+  const isApple = useIsApplePlatform();
   const uuid = conversation.uuid;
   const draft = useDrafts((s) => s.drafts[uuid]);
   const saveDraft = useDrafts((s) => s.set);
@@ -578,20 +580,24 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             <span className="flex-1">
               {t("inbox.composer.new_message_warning")}
             </span>
-            <button
+            <Button
               type="button"
-              className="font-semibold underline-offset-2 hover:underline"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs font-semibold text-inherit"
               onClick={submit}
             >
               {t("inbox.composer.send_anyway")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="opacity-70 hover:opacity-100"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs text-inherit opacity-70 hover:opacity-100"
               onClick={() => setConfirmNew(false)}
             >
               {t("inbox.composer.review")}
-            </button>
+            </Button>
           </div>
         )}
         {(windowClosed || noChannel) && (
@@ -674,6 +680,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         {mentionQuery != null && mentionCandidates.length > 0 && (
           <div
             role="listbox"
+            aria-label={t("inbox.composer.mention_list")}
             className="bg-popover absolute bottom-full left-3 z-20 mb-1 w-64 overflow-hidden rounded-lg border p-1 shadow-lg"
           >
             {mentionCandidates.map((a, i) => (
@@ -721,11 +728,12 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 <button
                   type="button"
                   aria-label={t("inbox.composer.remove_file")}
+                  className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
                   onClick={() =>
                     setUploads((x) => x.filter((y) => y.id !== u.id))
                   }
                 >
-                  <X className="size-3" />
+                  <X className="size-3" aria-hidden />
                 </button>
               </span>
             ))}
@@ -781,7 +789,11 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             />
           ) : null}
           <span className="text-muted-foreground ml-auto hidden text-[11px] sm:inline">
-            {t("inbox.composer.send_hint")}
+            {t(
+              isApple
+                ? "inbox.composer.send_hint"
+                : "inbox.composer.send_hint_ctrl",
+            )}
           </span>
           <Button
             type="button"
@@ -862,4 +874,15 @@ function useAgentDraft(conversation: ConversationDetail, enabled: boolean) {
     draft: pickAgentDraft(jobs.data, conversation, messages.items),
     note: pickAgentNote(jobs.data, conversation, messages.items),
   };
+}
+
+const noSubscribe = () => () => {};
+
+/** Mac and iOS show ⌘, everything else Ctrl (server render assumes ⌘). */
+function useIsApplePlatform() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => /Mac|iPod|iPhone|iPad/.test(navigator.platform),
+    () => true,
+  );
 }

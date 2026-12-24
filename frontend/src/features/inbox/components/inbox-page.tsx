@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isApiError } from "@/lib/api";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { routes } from "@/config/routes";
@@ -791,7 +793,7 @@ export function InboxPage() {
               hasOlder={Boolean(messages.hasNextPage)}
               loadingOlder={messages.isFetchingNextPage}
               onLoadOlder={() => void messages.fetchNextPage()}
-              onRetry={(m) => retry.mutate(m)}
+              onRetry={(m) => retry.mutateAsync(m)}
               onSplit={scope.canManage ? setSplitting : undefined}
               onEdit={scope.canReply ? setEditing : undefined}
             />
@@ -826,9 +828,42 @@ export function InboxPage() {
             </div>
           </>
         ) : activeUuid && detail.isError ? (
-          <EmptyPane title={t("inbox.conversation.not_found")} hint="" />
+          isApiError(detail.error) && detail.error.isNotFound ? (
+            <EmptyPane
+              title={t("inbox.conversation.not_found")}
+              hint={t("inbox.conversation.not_found_hint")}
+            />
+          ) : (
+            <div
+              role="alert"
+              className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"
+            >
+              <p className="text-sm font-medium">
+                {t("inbox.conversation.load_failed")}
+              </p>
+              <p className="text-muted-foreground max-w-xs text-xs">
+                {t("inbox.conversation.load_failed_hint")}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void detail.refetch()}
+              >
+                {t("common.retry")}
+              </Button>
+            </div>
+          )
         ) : activeUuid ? (
-          <div className="flex-1" aria-busy />
+          <div
+            className="flex flex-1 flex-col gap-4 p-4"
+            aria-busy
+            aria-label={t("inbox.conversation.loading")}
+          >
+            <Skeleton className="h-10 w-1/2" />
+            <Skeleton className="h-16 w-3/4" />
+            <Skeleton className="ml-auto h-16 w-2/3" />
+            <Skeleton className="h-16 w-3/5" />
+          </div>
         ) : (
           <EmptyPane
             title={t("inbox.conversation.pick_title")}

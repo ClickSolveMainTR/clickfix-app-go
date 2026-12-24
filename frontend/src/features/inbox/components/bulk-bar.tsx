@@ -233,6 +233,7 @@ export function BulkBar({
                   value={tag}
                   onChange={(e) => setTag(e.target.value)}
                   placeholder={t("inbox.bulk.tag_placeholder")}
+                  aria-label={t("inbox.bulk.tag_placeholder")}
                   className="h-8"
                 />
                 <Button type="submit" size="sm" disabled={!tag.trim()}>

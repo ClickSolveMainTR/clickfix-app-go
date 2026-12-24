@@ -161,6 +161,7 @@ export const ContactTimeline = forwardRef<
               value={from}
               onChange={setFrom}
               placeholder={t("contacts.profile.timeline.from")}
+              aria-label={t("contacts.profile.timeline.from")}
               className="sm:w-40"
               align="end"
             />
@@ -169,6 +170,7 @@ export const ContactTimeline = forwardRef<
               value={to}
               onChange={setTo}
               placeholder={t("contacts.profile.timeline.to")}
+              aria-label={t("contacts.profile.timeline.to")}
               className="sm:w-40"
               align="end"
             />
@@ -214,6 +216,20 @@ export const ContactTimeline = forwardRef<
 
       {timeline.isLoading ? (
         <TimelineSkeleton />
+      ) : timeline.isError && items.length === 0 ? (
+        <EmptyState
+          title={t("contacts.profile.timeline.load_failed")}
+          description={t("contacts.profile.timeline.load_failed_hint")}
+          action={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void timeline.refetch()}
+            >
+              {t("common.retry")}
+            </Button>
+          }
+        />
       ) : items.length === 0 ? (
         <EmptyState
           title={

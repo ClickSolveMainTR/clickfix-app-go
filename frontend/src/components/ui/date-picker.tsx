@@ -27,6 +27,8 @@ export type DatePickerProps = {
   captionLayout?: React.ComponentProps<typeof Calendar>["captionLayout"];
   align?: React.ComponentProps<typeof PopoverContent>["align"];
   "aria-invalid"?: boolean;
+  /** Accessible name when no `<label htmlFor>` points at the trigger. */
+  "aria-label"?: string;
 };
 
 function parseDateValue(value: string | undefined): Date | undefined {
@@ -51,6 +53,7 @@ export function DatePicker({
   captionLayout,
   align = "start",
   "aria-invalid": ariaInvalid,
+  "aria-label": ariaLabel,
 }: DatePickerProps) {
   const { locale, t } = useLocale();
   const selected = parseDateValue(value);
@@ -65,6 +68,7 @@ export function DatePicker({
           variant="outline"
           disabled={disabled}
           aria-invalid={ariaInvalid}
+          aria-label={ariaLabel}
           data-empty={!selected}
           className={cn(
             "data-[empty=true]:text-muted-foreground h-9 w-full justify-start gap-2 px-3 font-normal",

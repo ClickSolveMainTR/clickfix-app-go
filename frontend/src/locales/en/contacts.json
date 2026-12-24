@@ -388,5 +388,18 @@
   "filter_company": "Company: {{name}}",
   "filter_company_unknown": "Contacts of one company",
   "clear_company_filter": "Remove company filter",
-  "sheet_load_failed": "The contact could not be loaded. It may have been deleted, or the connection failed."
+  "sheet_load_failed": "The contact could not be loaded. It may have been deleted, or the connection failed.",
+  "account.load_failed": "The company could not be loaded. Check your connection and try again.",
+  "account.timeline_failed": "The timeline could not be loaded.",
+  "profile.timeline.load_failed": "The timeline could not be loaded",
+  "profile.timeline.load_failed_hint": "Check your connection and try again.",
+  "toast.contact_created": "Contact created",
+  "toast.contact_saved": "Contact saved",
+  "toast.contact_deleted": "Contact deleted",
+  "toast.contacts_merged": "Contacts merged",
+  "toast.company_created": "Company created",
+  "toast.company_saved": "Company saved",
+  "toast.company_deleted": "Company deleted",
+  "companies.domain_invalid": "Enter the domain without http:// or a path (e.g. yourcompany.com).",
+  "companies.required": "required"
 }

@@ -311,6 +311,11 @@ export function CompanyDialog({
     company?.account_owner?.uuid ?? null,
   );
   const pending = m.create.isPending || m.update.isPending;
+  // A bare host name: no scheme, path or spaces, at least one dot.
+  const domain = form.domain.trim();
+  const domainInvalid =
+    domain !== "" &&
+    !/^(?!-)[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}{2,}$/u.test(domain);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
@@ -324,8 +329,10 @@ export function CompanyDialog({
         </DialogHeader>
         <form
           className="grid gap-3"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
+            if (!form.name.trim() || domainInvalid) return;
             const done = { onSuccess: onClose };
             const body = { ...form, account_owner: owner };
             if (company) m.update.mutate({ uuid: company.uuid, body }, done);
@@ -336,14 +343,31 @@ export function CompanyDialog({
             <div key={k} className="grid gap-1.5">
               <Label htmlFor={`co-${k}`}>
                 {t(`contacts.companies.fields.${k}`)}
+                {k === "name" ? (
+                  <span className="text-destructive" aria-hidden>
+                    *
+                  </span>
+                ) : null}
               </Label>
               <Input
                 id={`co-${k}`}
                 value={form[k]}
+                required={k === "name"}
+                aria-invalid={(k === "domain" && domainInvalid) || undefined}
+                aria-describedby={
+                  k === "domain" && domainInvalid
+                    ? "co-domain-error"
+                    : undefined
+                }
                 onChange={(e) =>
                   setForm((f) => ({ ...f, [k]: e.target.value }))
                 }
               />
+              {k === "domain" && domainInvalid ? (
+                <p id="co-domain-error" className="text-destructive text-xs">
+                  {t("contacts.companies.domain_invalid")}
+                </p>
+              ) : null}
             </div>
           ))}
           <p className="text-muted-foreground -mt-1 text-xs">
@@ -351,8 +375,14 @@ export function CompanyDialog({
             {t("contacts.companies.external_id_hint")}
           </p>
           <div className="grid gap-1.5">
-            <Label>{t("contacts.companies.fields.account_owner")}</Label>
-            <OwnerPicker value={owner} onChange={setOwner} />
+            <Label htmlFor="co-account-owner">
+              {t("contacts.companies.fields.account_owner")}
+            </Label>
+            <OwnerPicker
+              id="co-account-owner"
+              value={owner}
+              onChange={setOwner}
+            />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="co-notes">{t("contacts.fields.notes")}</Label>
@@ -381,7 +411,7 @@ export function CompanyDialog({
             <Button
               type="submit"
               className="ml-auto"
-              disabled={pending || !form.name.trim()}
+              disabled={pending || !form.name.trim() || domainInvalid}
             >
               {company ? t("contacts.save") : t("contacts.create")}
             </Button>

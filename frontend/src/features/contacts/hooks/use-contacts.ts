@@ -10,6 +10,8 @@ import {
 import { Permission } from "@/config/permissions";
 import { useActiveOrganization } from "@/features/organizations";
 import { useAppMutation } from "@/lib/query/mutation";
+import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import {
   contactsService,
@@ -95,45 +97,55 @@ function useInvalidate() {
   };
 }
 
-export function useContactMutations() {
+/** Invalidate, then confirm the change with a short success toast. */
+function useDone() {
   const invalidate = useInvalidate();
+  const { t } = useLocale();
+  return (key: string) => () => {
+    invalidate();
+    appToast.success(t(key));
+  };
+}
+
+export function useContactMutations() {
+  const done = useDone();
   return {
     create: useAppMutation({
       mutationFn: (b: ContactInput) => contactsService.create(b),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.contact_created"),
     }),
     update: useAppMutation({
       mutationFn: (v: { uuid: string; body: ContactInput }) =>
         contactsService.update(v.uuid, v.body),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.contact_saved"),
     }),
     remove: useAppMutation({
       mutationFn: (uuid: string) => contactsService.remove(uuid),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.contact_deleted"),
     }),
     merge: useAppMutation({
       mutationFn: (v: { into: string; from: string }) =>
         contactsService.merge(v.into, v.from),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.contacts_merged"),
     }),
   };
 }
 
 export function useCompanyMutations() {
-  const invalidate = useInvalidate();
+  const done = useDone();
   return {
     create: useAppMutation({
       mutationFn: (b: CompanyInput) => contactsService.createCompany(b),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.company_created"),
     }),
     update: useAppMutation({
       mutationFn: (v: { uuid: string; body: CompanyInput }) =>
         contactsService.updateCompany(v.uuid, v.body),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.company_saved"),
     }),
     remove: useAppMutation({
       mutationFn: (uuid: string) => contactsService.removeCompany(uuid),
-      onSuccess: invalidate,
+      onSuccess: done("contacts.toast.company_deleted"),
     }),
   };
 }
