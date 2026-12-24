@@ -72,6 +72,8 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription"
 	transcriptrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/videorooms"
+	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/observability"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -327,6 +329,13 @@ func main() {
 	// History pipeline (CF-217): runs, raw-file retention and the nightly run.
 	historySvc := historyusecase.New(pool, queries, store, aiCore.RAG.Embedder, historyusecase.EngineDrafter{Engine: aiCore.AI})
 	historySvc.Log = log
+	// Temporary work management access that has ended (TMS-12).
+	workAccess, err := workauthz.New(pool, queries, inboxRedis, cfg.App.Env)
+	if err != nil {
+		log.Error("work_authz_init_failed", "error", err)
+		exit(1)
+	}
+	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -399,6 +408,7 @@ func main() {
 			}
 			return nil
 		}).
+		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
 			if n, err := presenceSvc.SweepIdle(ctx); err != nil {
 				return err

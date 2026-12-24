@@ -474,7 +474,16 @@ func (s *seeder) seedDepartments(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	// A temporary role (TMS-12): the finance manager looks into support for a while.
+	starts, expires, err := s.temporaryWindow(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+		OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids["Destek"].Int64, Relation: authz.Viewer,
+		SubjectType: authz.TypeUser, SubjectID: s.users["emre.koc"].ID, StartsAt: starts, ExpiresAt: expires,
+	})
+	return err
 }
 
 func (s *seeder) seedSLA(ctx context.Context) error {

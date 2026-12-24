@@ -51,7 +51,7 @@ const countOtherWorkProjectManagers = `-- name: CountOtherWorkProjectManagers :o
 SELECT COUNT(*)::bigint FROM work_project_members m
 JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
 WHERE m.organization_id = $1 AND m.project_id = $2
-  AND m.role = 'manager' AND m.user_id <> $3
+  AND m.role = 'manager' AND m.expires_at IS NULL AND m.user_id <> $3
 `
 
 type CountOtherWorkProjectManagersParams struct {
@@ -60,6 +60,7 @@ type CountOtherWorkProjectManagersParams struct {
 	UserID         int64 `json:"user_id"`
 }
 
+// Permanent managers only: a temporary one leaves the project without any.
 func (q *Queries) CountOtherWorkProjectManagers(ctx context.Context, arg CountOtherWorkProjectManagersParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countOtherWorkProjectManagers, arg.OrganizationID, arg.ProjectID, arg.UserID)
 	var column_1 int64
@@ -71,6 +72,7 @@ const countWorkProjectMembers = `-- name: CountWorkProjectMembers :one
 SELECT COUNT(*)::bigint FROM work_project_members m
 JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
 WHERE m.organization_id = $1 AND m.project_id = $2
+  AND (m.expires_at IS NULL OR m.expires_at > now())
 `
 
 type CountWorkProjectMembersParams struct {
@@ -251,22 +253,28 @@ func (q *Queries) GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectBy
 	return i, err
 }
 
-const getWorkProjectMemberRole = `-- name: GetWorkProjectMemberRole :one
-SELECT role FROM work_project_members
+const getWorkProjectMember = `-- name: GetWorkProjectMember :one
+SELECT role, starts_at, expires_at FROM work_project_members
 WHERE organization_id = $1 AND project_id = $2 AND user_id = $3
 `
 
-type GetWorkProjectMemberRoleParams struct {
+type GetWorkProjectMemberParams struct {
 	OrganizationID int64 `json:"organization_id"`
 	ProjectID      int64 `json:"project_id"`
 	UserID         int64 `json:"user_id"`
 }
 
-func (q *Queries) GetWorkProjectMemberRole(ctx context.Context, arg GetWorkProjectMemberRoleParams) (string, error) {
-	row := q.db.QueryRow(ctx, getWorkProjectMemberRole, arg.OrganizationID, arg.ProjectID, arg.UserID)
-	var role string
-	err := row.Scan(&role)
-	return role, err
+type GetWorkProjectMemberRow struct {
+	Role      string             `json:"role"`
+	StartsAt  pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+func (q *Queries) GetWorkProjectMember(ctx context.Context, arg GetWorkProjectMemberParams) (GetWorkProjectMemberRow, error) {
+	row := q.db.QueryRow(ctx, getWorkProjectMember, arg.OrganizationID, arg.ProjectID, arg.UserID)
+	var i GetWorkProjectMemberRow
+	err := row.Scan(&i.Role, &i.StartsAt, &i.ExpiresAt)
+	return i, err
 }
 
 const getWorkProjectView = `-- name: GetWorkProjectView :one
@@ -399,10 +407,11 @@ func (q *Queries) ListWorkProjectEnvironments(ctx context.Context, arg ListWorkP
 }
 
 const listWorkProjectMembers = `-- name: ListWorkProjectMembers :many
-SELECT u.uuid, u.email, u.name, u.surname, u.status, m.role, m.created_at
+SELECT u.uuid, u.email, u.name, u.surname, u.status, m.role, m.created_at, m.starts_at, m.expires_at
 FROM work_project_members m
 JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
 WHERE m.organization_id = $1 AND m.project_id = $2
+  AND (m.expires_at IS NULL OR m.expires_at > now())
 ORDER BY lower(u.name), lower(u.surname), u.id
 LIMIT $4 OFFSET $3
 `
@@ -422,8 +431,11 @@ type ListWorkProjectMembersRow struct {
 	Status    string             `json:"status"`
 	Role      string             `json:"role"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	StartsAt  pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
+// Temporary members are listed until they expire, also before they start.
 func (q *Queries) ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error) {
 	rows, err := q.db.Query(ctx, listWorkProjectMembers,
 		arg.OrganizationID,
@@ -446,6 +458,8 @@ func (q *Queries) ListWorkProjectMembers(ctx context.Context, arg ListWorkProjec
 			&i.Status,
 			&i.Role,
 			&i.CreatedAt,
+			&i.StartsAt,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -625,19 +639,24 @@ func (q *Queries) SetWorkProjectArchived(ctx context.Context, arg SetWorkProject
 }
 
 const setWorkProjectMember = `-- name: SetWorkProjectMember :exec
-INSERT INTO work_project_members (organization_id, project_id, user_id, role, added_by)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (organization_id, project_id, user_id) DO UPDATE SET role = EXCLUDED.role
+INSERT INTO work_project_members (organization_id, project_id, user_id, role, added_by, starts_at, expires_at)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7)
+ON CONFLICT (organization_id, project_id, user_id) DO UPDATE
+    SET role = EXCLUDED.role, starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at
 `
 
 type SetWorkProjectMemberParams struct {
-	OrganizationID int64       `json:"organization_id"`
-	ProjectID      int64       `json:"project_id"`
-	UserID         int64       `json:"user_id"`
-	Role           string      `json:"role"`
-	AddedBy        pgtype.Int8 `json:"added_by"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	UserID         int64              `json:"user_id"`
+	Role           string             `json:"role"`
+	AddedBy        pgtype.Int8        `json:"added_by"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 }
 
+// Without starts_at and expires_at the membership is permanent.
 func (q *Queries) SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error {
 	_, err := q.db.Exec(ctx, setWorkProjectMember,
 		arg.OrganizationID,
@@ -645,6 +664,8 @@ func (q *Queries) SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMe
 		arg.UserID,
 		arg.Role,
 		arg.AddedBy,
+		arg.StartsAt,
+		arg.ExpiresAt,
 	)
 	return err
 }
@@ -735,15 +756,66 @@ func (q *Queries) UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWo
 	return i, err
 }
 
+const workExpireProjectMembers = `-- name: WorkExpireProjectMembers :many
+WITH gone AS (
+    DELETE FROM work_project_members m
+    WHERE m.organization_id = $1 AND m.project_id = $2 AND m.expires_at <= now()
+    RETURNING m.user_id, m.role, m.expires_at
+)
+SELECT g.user_id, g.role, g.expires_at, u.uuid AS user_uuid
+FROM gone g JOIN users u ON u.id = g.user_id
+ORDER BY g.user_id
+`
+
+type WorkExpireProjectMembersParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+}
+
+type WorkExpireProjectMembersRow struct {
+	UserID    int64              `json:"user_id"`
+	Role      string             `json:"role"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	UserUuid  uuid.UUID          `json:"user_uuid"`
+}
+
+// Lock the project first, as every other change of its members does.
+func (q *Queries) WorkExpireProjectMembers(ctx context.Context, arg WorkExpireProjectMembersParams) ([]WorkExpireProjectMembersRow, error) {
+	rows, err := q.db.Query(ctx, workExpireProjectMembers, arg.OrganizationID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkExpireProjectMembersRow{}
+	for rows.Next() {
+		var i WorkExpireProjectMembersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Role,
+			&i.ExpiresAt,
+			&i.UserUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const workLeavesProjectsUnmanaged = `-- name: WorkLeavesProjectsUnmanaged :one
 SELECT EXISTS (
     SELECT 1 FROM work_project_members m
     JOIN work_projects p ON p.organization_id = m.organization_id AND p.id = m.project_id AND p.archived_at IS NULL
     WHERE m.organization_id = $1 AND m.user_id = $2 AND m.role = 'manager'
-      AND (SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE o.role = 'manager') = 0
+      AND m.expires_at IS NULL
+      AND (SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE o.role = 'manager' AND o.expires_at IS NULL) = 0
            FROM work_project_members o
            JOIN users u ON u.id = o.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND u.deactivated_at IS NULL
-           WHERE o.organization_id = m.organization_id AND o.project_id = m.project_id AND o.user_id <> m.user_id)
+           WHERE o.organization_id = m.organization_id AND o.project_id = m.project_id AND o.user_id <> m.user_id
+             AND (o.expires_at IS NULL OR o.expires_at > now()))
 )::boolean
 `
 
@@ -752,11 +824,43 @@ type WorkLeavesProjectsUnmanagedParams struct {
 	UserID         int64 `json:"user_id"`
 }
 
-// Whether the user is the only active manager of an open project that has
-// other active members.
+// Whether the user is the only active permanent manager of an open project that
+// has other active members. Temporary managers do not count: their access ends.
 func (q *Queries) WorkLeavesProjectsUnmanaged(ctx context.Context, arg WorkLeavesProjectsUnmanagedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, workLeavesProjectsUnmanaged, arg.OrganizationID, arg.UserID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const workProjectsWithExpiredMembers = `-- name: WorkProjectsWithExpiredMembers :many
+SELECT DISTINCT organization_id, project_id FROM work_project_members
+WHERE expires_at <= now()
+ORDER BY organization_id, project_id
+`
+
+type WorkProjectsWithExpiredMembersRow struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+}
+
+// Platform-wide worker (TMS-12).
+func (q *Queries) WorkProjectsWithExpiredMembers(ctx context.Context) ([]WorkProjectsWithExpiredMembersRow, error) {
+	rows, err := q.db.Query(ctx, workProjectsWithExpiredMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkProjectsWithExpiredMembersRow{}
+	for rows.Next() {
+		var i WorkProjectsWithExpiredMembersRow
+		if err := rows.Scan(&i.OrganizationID, &i.ProjectID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

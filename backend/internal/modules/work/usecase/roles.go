@@ -33,7 +33,7 @@ func NewRoles(pool *pgxpool.Pool, q *db.Queries, access *authz.Service) *Roles {
 // List returns the roles given directly on a scope; roles inherited from a
 // scope above are not repeated.
 func (s *Roles) List(ctx context.Context, scope orgctx.Scope, user int64, typ string, id uuid.UUID, limit, offset int32) ([]model.RoleAssignment, int64, error) {
-	object, err := s.manage(ctx, scope, user, typ, id)
+	object, err := s.manage(ctx, scope, user, typ, id, s.access.Check)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -48,34 +48,52 @@ func (s *Roles) List(ctx context.Context, scope orgctx.Scope, user int64, typ st
 	out := make([]model.RoleAssignment, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, model.RoleAssignment{
-			Role: r.Relation, CreatedAt: r.CreatedAt.Time.UTC(),
+			Role: r.Relation, CreatedAt: r.CreatedAt.Time.UTC(), StartsAt: timePtr(r.StartsAt), ExpiresAt: timePtr(r.ExpiresAt),
 			Subject: model.RoleSubject{Type: r.SubjectType, UUID: r.SubjectUuid, Name: r.SubjectName, MemberCount: r.MemberCount},
 		})
 	}
 	return out, total, nil
 }
 
-// Grant gives a role. It reports false when it was already given.
-func (s *Roles) Grant(ctx context.Context, scope orgctx.Scope, user int64, ref model.RoleRef) (bool, error) {
-	return s.change(ctx, scope, user, ref, events.WorkRoleGranted, func(q *db.Queries, t authz.Tuple) (int64, error) {
-		return s.access.Change(ctx, q, scope.ID, []authz.Tuple{t}, nil)
+// Grant gives a role, with an end when temporary is set. It reports false when
+// the role was already permanent. The caller must manage the scope for at least
+// as long as the role lasts, so a temporary manager gives no permanent access.
+func (s *Roles) Grant(ctx context.Context, scope orgctx.Scope, user int64, ref model.RoleRef, temporary *model.Temporary) (authz.Window, bool, error) {
+	w, err := accessWindow(ctx, s.q, temporary)
+	if err != nil {
+		return w, false, err
+	}
+	lasts := func(ctx context.Context, org int64, subject authz.Subject, relation string, object authz.Object) (bool, error) {
+		return s.access.CheckUntil(ctx, org, subject, relation, object, w.ExpiresAt)
+	}
+	changed, err := s.change(ctx, scope, user, ref, events.WorkRoleGranted, lasts, func(q *db.Queries, t authz.Tuple) (bool, error) {
+		given, err := s.access.Grant(ctx, q, scope.ID, t, w)
+		if err == nil && !given && !w.Permanent() {
+			err = model.ErrPermanentAccess
+		}
+		return given, err
 	})
+	return w, changed, err
 }
 
 // Revoke takes a role away. It reports false when it was not given.
 func (s *Roles) Revoke(ctx context.Context, scope orgctx.Scope, user int64, ref model.RoleRef) (bool, error) {
-	return s.change(ctx, scope, user, ref, events.WorkRoleRevoked, func(q *db.Queries, t authz.Tuple) (int64, error) {
-		return s.access.Change(ctx, q, scope.ID, nil, []authz.Tuple{t})
+	return s.change(ctx, scope, user, ref, events.WorkRoleRevoked, s.access.Check, func(q *db.Queries, t authz.Tuple) (bool, error) {
+		n, err := s.access.Change(ctx, q, scope.ID, nil, []authz.Tuple{t})
+		return n > 0, err
 	})
 }
 
+// checkFunc is authz Check, or a stricter one.
+type checkFunc func(ctx context.Context, org int64, subject authz.Subject, relation string, object authz.Object) (bool, error)
+
 // change writes a role and, when something changed, its event in one
 // transaction.
-func (s *Roles) change(ctx context.Context, scope orgctx.Scope, user int64, ref model.RoleRef, event string, write func(q *db.Queries, t authz.Tuple) (int64, error)) (bool, error) {
+func (s *Roles) change(ctx context.Context, scope orgctx.Scope, user int64, ref model.RoleRef, event string, check checkFunc, write func(q *db.Queries, t authz.Tuple) (bool, error)) (bool, error) {
 	if !slices.Contains([]string{authz.Viewer, authz.Editor, authz.Manager}, ref.Role) {
 		return false, model.ErrRoleNotFound
 	}
-	object, err := s.manage(ctx, scope, user, ref.Scope, ref.ScopeUUID)
+	object, err := s.manage(ctx, scope, user, ref.Scope, ref.ScopeUUID, check)
 	if err != nil {
 		return false, err
 	}
@@ -86,8 +104,8 @@ func (s *Roles) change(ctx context.Context, scope orgctx.Scope, user int64, ref 
 	changed := false
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		n, err := write(q, authz.Tuple{Object: object, Relation: ref.Role, Subject: subject})
-		if err != nil || n == 0 {
+		ok, err := write(q, authz.Tuple{Object: object, Relation: ref.Role, Subject: subject})
+		if err != nil || !ok {
 			return err
 		}
 		changed = true
@@ -103,7 +121,7 @@ func (s *Roles) change(ctx context.Context, scope orgctx.Scope, user int64, ref 
 // manage resolves a scope and checks that the caller may give roles on it: a
 // work manager there or above, or tenant.work.admin. The permission lets its
 // holder give roles, but opens no project by itself.
-func (s *Roles) manage(ctx context.Context, scope orgctx.Scope, user int64, typ string, id uuid.UUID) (authz.Object, error) {
+func (s *Roles) manage(ctx context.Context, scope orgctx.Scope, user int64, typ string, id uuid.UUID, check checkFunc) (authz.Object, error) {
 	object := authz.Object{Type: typ}
 	var err error
 	switch typ {
@@ -123,7 +141,7 @@ func (s *Roles) manage(ctx context.Context, scope orgctx.Scope, user int64, typ 
 	if err != nil || scope.Has(rbac.PermTenantWorkAdmin) {
 		return object, err
 	}
-	ok, err := s.access.Check(ctx, scope.ID, authz.User(user), authz.CanManage, object)
+	ok, err := check(ctx, scope.ID, authz.User(user), authz.CanManage, object)
 	if err == nil && !ok {
 		err = model.ErrRolesForbidden
 	}

@@ -1,18 +1,33 @@
 -- Work management access (TMS-7). Every query is scoped by organization_id.
 
 -- name: WorkAuthzVersion :one
--- 0 until the organization's access data changes for the first time.
-SELECT COALESCE(MAX(version), 0)::bigint FROM work_authz_versions
-WHERE organization_id = sqlc.arg(organization_id);
+-- version is 0 until the organization's access data changes for the first time.
+-- boundary is the last start or end of temporary access that has passed (in
+-- microseconds, 0 = none): time changes the access data too (TMS-12).
+SELECT COALESCE((SELECT v.version FROM work_authz_versions v
+                 WHERE v.organization_id = sqlc.arg(organization_id)), 0)::bigint AS version,
+       COALESCE((SELECT EXTRACT(EPOCH FROM GREATEST(
+                     MAX(w.starts_at) FILTER (WHERE w.starts_at <= now()),
+                     MAX(w.expires_at) FILTER (WHERE w.expires_at <= now()))) * 1000000
+                 FROM work_relation_tuples w
+                 WHERE w.organization_id = sqlc.arg(organization_id) AND w.expires_at IS NOT NULL), 0)::bigint AS boundary;
+
+-- name: WorkNow :one
+-- Access windows are set and checked with the database clock.
+SELECT now()::timestamptz;
 
 -- name: WorkTuplesBySubjects :many
 -- Tuples whose subject is one of the given records: stored ones, and the team
 -- and department structure in the same form. Tuples a private project pauses
--- are left out (TMS-10).
+-- are left out (TMS-10), and so is temporary access outside its window. With
+-- until, only access that lasts at least until then counts; 'infinity' leaves
+-- the permanent ones (TMS-12).
 SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id)
   AND w.subject_type = sqlc.arg(subject_type)::text AND w.subject_id = ANY(sqlc.arg(subject_ids)::bigint[])
+  AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()
+       AND w.expires_at >= COALESCE(sqlc.narg(until)::timestamptz, now())))
   AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 UNION ALL
 SELECT 'team', tm.team_id, tm.role, 'user', tm.user_id, ''
@@ -77,12 +92,13 @@ WHERE p.organization_id = sqlc.arg(organization_id) AND p.privacy = 'internal'
   AND sqlc.arg(subject_type)::text = 'organization' AND p.organization_id = ANY(sqlc.arg(subject_ids)::bigint[]);
 
 -- name: WorkTuplesByObject :many
--- The tuples that count on one object: stored ones, and for a project what the
+-- The tuples that count on one object, now or once they start: stored ones, and for a project what the
 -- organization's owners and members get (see WorkTuplesBySubjects).
 SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id)
   AND w.object_type = sqlc.arg(object_type)::text AND w.object_id = sqlc.arg(object_id)::bigint
+  AND (w.expires_at IS NULL OR w.expires_at > now())
   AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 UNION ALL
 SELECT 'manager', 'organization', p.organization_id, 'owner'
@@ -98,7 +114,8 @@ WHERE p.organization_id = sqlc.arg(organization_id) AND p.privacy = 'internal'
 -- name: WorkMemberRoleObjects :many
 -- The objects on which a role is given to the members of the team, a team
 -- above it or its department, or to the members of the department (0 = not
--- asked). Roles a private project pauses count too: they come back.
+-- asked). Roles a private project pauses count too: they come back. So do
+-- temporary roles that have not started yet.
 WITH RECURSIVE up AS (
     SELECT t.id, t.parent_id, t.department_id FROM teams t
     WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(team_id)::bigint
@@ -108,6 +125,7 @@ WITH RECURSIVE up AS (
 )
 SELECT DISTINCT w.object_type, w.object_id FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id) AND w.subject_relation = 'member'
+  AND (w.expires_at IS NULL OR w.expires_at > now())
   AND ((w.subject_type = 'team' AND w.subject_id IN (SELECT up.id FROM up))
     OR (w.subject_type = 'department' AND (w.subject_id = sqlc.arg(department_id)::bigint
         OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))));
@@ -125,12 +143,13 @@ SELECT EXISTS (
     SELECT 1 FROM work_relation_tuples w
     WHERE w.organization_id = sqlc.arg(organization_id) AND w.subject_type = 'team'
       AND w.subject_relation = 'member' AND w.subject_id IN (SELECT down.id FROM down)
+      AND (w.expires_at IS NULL OR w.expires_at > now())
 )::boolean;
 
 -- name: WorkListRoles :many
 -- Roles given directly on one organization, department or team. member_count
 -- is how many people a team or department subject stands for.
-SELECT w.relation, w.subject_type, w.created_at,
+SELECT w.relation, w.subject_type, w.created_at, w.starts_at, w.expires_at,
        COALESCE(u.uuid, t.uuid, d.uuid)::uuid AS subject_uuid,
        COALESCE(TRIM(u.name || ' ' || u.surname), t.name, d.name, '')::text AS subject_name,
        (CASE w.subject_type
@@ -150,13 +169,15 @@ LEFT JOIN teams t ON w.subject_type = 'team' AND t.organization_id = w.organizat
 LEFT JOIN departments d ON w.subject_type = 'department' AND d.organization_id = w.organization_id AND d.id = w.subject_id
 WHERE w.organization_id = sqlc.arg(organization_id)
   AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id)
+  AND (w.expires_at IS NULL OR w.expires_at > now())
 ORDER BY w.id
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 
 -- name: WorkCountRoles :one
 SELECT COUNT(*)::bigint FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id)
-  AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id);
+  AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id)
+  AND (w.expires_at IS NULL OR w.expires_at > now());
 
 -- name: WorkLockMembers :many
 -- FOR KEY SHARE on these three: a member, team or department that is being
@@ -176,16 +197,44 @@ WHERE organization_id = sqlc.arg(organization_id) AND id = ANY(sqlc.arg(ids)::bi
 ORDER BY id FOR KEY SHARE;
 
 -- name: WorkAddTuple :execrows
-INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation)
+-- A temporary tuple gets the new window, or becomes permanent without one. A
+-- permanent tuple stays as it is (0 rows).
+INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, starts_at, expires_at)
 VALUES (sqlc.arg(organization_id), sqlc.arg(object_type), sqlc.arg(object_id), sqlc.arg(relation),
-        sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(subject_relation))
-ON CONFLICT DO NOTHING;
+        sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(subject_relation),
+        sqlc.narg(starts_at), sqlc.narg(expires_at))
+ON CONFLICT ON CONSTRAINT uq_work_relation_tuples DO UPDATE
+    SET starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at, created_at = now()
+    WHERE work_relation_tuples.expires_at IS NOT NULL;
 
 -- name: WorkRemoveTuple :execrows
 DELETE FROM work_relation_tuples
 WHERE organization_id = sqlc.arg(organization_id)
   AND object_type = sqlc.arg(object_type) AND object_id = sqlc.arg(object_id) AND relation = sqlc.arg(relation)
   AND subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id) AND subject_relation = sqlc.arg(subject_relation);
+
+-- name: WorkExpireRoles :many
+-- Platform-wide worker: removes expired roles on organizations, departments and
+-- teams. Project memberships end with WorkExpireProjectMembers.
+WITH due AS (
+    SELECT id FROM work_relation_tuples
+    WHERE expires_at <= now() AND object_type <> 'project'
+    ORDER BY id LIMIT sqlc.arg(limit_count) FOR UPDATE SKIP LOCKED
+), gone AS (
+    DELETE FROM work_relation_tuples w USING due WHERE w.id = due.id
+    RETURNING w.id, w.organization_id, w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.expires_at
+)
+SELECT g.organization_id, g.object_type, g.object_id, g.relation, g.subject_type, g.expires_at,
+       COALESCE(o.uuid, od.uuid, ot.uuid)::uuid AS object_uuid,
+       COALESCE(su.uuid, sd.uuid, st.uuid)::uuid AS subject_uuid
+FROM gone g
+LEFT JOIN organizations o ON g.object_type = 'organization' AND o.id = g.object_id
+LEFT JOIN departments od ON g.object_type = 'department' AND od.organization_id = g.organization_id AND od.id = g.object_id
+LEFT JOIN teams ot ON g.object_type = 'team' AND ot.organization_id = g.organization_id AND ot.id = g.object_id
+LEFT JOIN users su ON g.subject_type = 'user' AND su.id = g.subject_id
+LEFT JOIN departments sd ON g.subject_type = 'department' AND sd.organization_id = g.organization_id AND sd.id = g.subject_id
+LEFT JOIN teams st ON g.subject_type = 'team' AND st.organization_id = g.organization_id AND st.id = g.subject_id
+ORDER BY g.id;
 
 -- name: WorkDeleteObjectTuples :exec
 -- Every tuple that names the record, as object or as subject.

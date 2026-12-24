@@ -71,6 +71,8 @@
   "projects.members.member": "Üye",
   "projects.members.role": "Rol",
   "projects.members.role_of": "{{name}} için rol",
+  "projects.members.until": "{{date}} tarihine kadar",
+  "projects.members.from_until": "{{from}} – {{date}} arasında",
   "projects.members.add": "Ekle",
   "projects.members.add_placeholder": "Kişi seçin",
   "projects.members.add_search": "Ad veya e-posta ara",

@@ -2,8 +2,10 @@ package demoseed
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
@@ -18,7 +20,9 @@ type demoProject struct {
 	department                      string
 	contributors                    []string
 	// members start with a manager, who is also the creator.
-	members      []demoProjectMember
+	members []demoProjectMember
+	// temporary members (TMS-12) by user, with their role.
+	temporary    []demoProjectMember
 	environments []demoEnvironment
 	archived     bool
 }
@@ -35,6 +39,7 @@ var demoProjects = []demoProject{
 			{"burak.sahin", authz.Editor},
 			{"zeynep.aydin", authz.Viewer},
 		},
+		temporary: []demoProjectMember{{"deniz.yildiz", authz.Editor}},
 		environments: []demoEnvironment{
 			{"prod", "Canlı", "https://portal.anadolu-yazilim.example.com"},
 			{"stage", "Test", "https://portal-test.anadolu-yazilim.example.com"},
@@ -75,10 +80,24 @@ var demoProjects = []demoProject{
 	},
 }
 
+// demoTemporaryDays is how long the temporary access of the demo lasts.
+const demoTemporaryDays = 14
+
+// temporaryWindow starts now on the database clock.
+func (s *seeder) temporaryWindow(ctx context.Context) (starts, expires pgtype.Timestamptz, err error) {
+	starts, err = s.q.WorkNow(ctx)
+	expires = pgtype.Timestamptz{Time: starts.Time.AddDate(0, 0, demoTemporaryDays), Valid: true}
+	return starts, expires, err
+}
+
 // seedProjects adds the projects of the work management module (TMS-20) with
 // the permission tuple of every member and the link to its owner department,
 // whose manager (seedDepartments) reaches the projects that are not private.
 func (s *seeder) seedProjects(ctx context.Context) error {
+	starts, expires, err := s.temporaryWindow(ctx)
+	if err != nil {
+		return err
+	}
 	for _, p := range demoProjects {
 		creator := i8(s.users[p.members[0].user].ID)
 		row, err := s.q.CreateWorkProject(ctx, db.CreateWorkProjectParams{
@@ -94,16 +113,20 @@ func (s *seeder) seedProjects(ctx context.Context) error {
 		}); err != nil {
 			return err
 		}
-		for _, m := range p.members {
+		for i, m := range slices.Concat(p.members, p.temporary) {
 			user := s.users[m.user].ID
+			from, to := pgtype.Timestamptz{}, pgtype.Timestamptz{}
+			if i >= len(p.members) {
+				from, to = starts, expires
+			}
 			if err := s.q.SetWorkProjectMember(ctx, db.SetWorkProjectMemberParams{
-				OrganizationID: s.org.ID, ProjectID: row.ID, UserID: user, Role: m.role, AddedBy: creator,
+				OrganizationID: s.org.ID, ProjectID: row.ID, UserID: user, Role: m.role, AddedBy: creator, StartsAt: from, ExpiresAt: to,
 			}); err != nil {
 				return err
 			}
 			if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
 				OrganizationID: s.org.ID, ObjectType: authz.TypeProject, ObjectID: row.ID, Relation: m.role,
-				SubjectType: authz.TypeUser, SubjectID: user,
+				SubjectType: authz.TypeUser, SubjectID: user, StartsAt: from, ExpiresAt: to,
 			}); err != nil {
 				return err
 			}

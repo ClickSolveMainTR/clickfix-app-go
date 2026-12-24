@@ -7,6 +7,7 @@ package authztemp
 
 import (
 	"context"
+	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
@@ -30,11 +31,22 @@ func New(check authz.Checker) Checker {
 // Check implements authz.Checker.
 func (c Checker) Check(ctx context.Context, orgID int64, subject authz.Subject, relation string, object authz.Object) (bool, error) {
 	ok, err := c.Checker.Check(ctx, orgID, subject, relation, object)
-	if err != nil || ok || relation != authz.CanManage || object.Type != authz.TypeDepartment {
-		return ok, err
+	return ok || (err == nil && workAdmin(ctx, orgID, subject, relation, object)), err
+}
+
+// CheckUntil implements authz.Checker. The permission has no end.
+func (c Checker) CheckUntil(ctx context.Context, orgID int64, subject authz.Subject, relation string, object authz.Object, until time.Time) (bool, error) {
+	ok, err := c.Checker.CheckUntil(ctx, orgID, subject, relation, object, until)
+	return ok || (err == nil && workAdmin(ctx, orgID, subject, relation, object)), err
+}
+
+// workAdmin is the extra rule.
+func workAdmin(ctx context.Context, orgID int64, subject authz.Subject, relation string, object authz.Object) bool {
+	if relation != authz.CanManage || object.Type != authz.TypeDepartment {
+		return false
 	}
 	scope, inOrg := orgctx.From(ctx)
 	principal, signedIn := authctx.PrincipalFrom(ctx)
 	return inOrg && signedIn && subject == authz.User(principal.UserInternal) &&
-		scope.ID == orgID && scope.Has(rbac.PermTenantWorkAdmin), nil
+		scope.ID == orgID && scope.Has(rbac.PermTenantWorkAdmin)
 }

@@ -293,7 +293,7 @@ func TestVersionBumpsOncePerTransaction(t *testing.T) {
 		t.Helper()
 		v, err := f.q.WorkAuthzVersion(f.ctx, f.orgA)
 		f.must(err)
-		return v
+		return v.Version
 	}
 	before := version()
 	add := []authz.Tuple{}

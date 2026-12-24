@@ -8,6 +8,7 @@ import type {
   WorkProjectMemberPage,
   WorkProjectPage,
   WorkProjectRole,
+  WorkTemporaryAccess,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
 
@@ -101,17 +102,19 @@ export const projectsService = {
     }
   },
 
+  /** Without `temporary` the membership is permanent. */
   setMember: async (
     slug: string,
     uuid: string,
     userUuid: string,
     role: WorkProjectRole,
+    temporary?: WorkTemporaryAccess,
   ) => {
     const result = await apiClient.PUT(
       "/v1/work/projects/{uuid}/members/{userUuid}",
       {
         params: { header: header(slug), path: { uuid, userUuid } },
-        body: { role },
+        body: { role, temporary },
       },
     );
     return unwrap(result);

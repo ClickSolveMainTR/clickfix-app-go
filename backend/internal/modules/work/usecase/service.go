@@ -32,7 +32,7 @@ func (s *Service) Gate(ctx context.Context, orgID int64) error {
 }
 
 // MayLeave guards leaving the organization, being removed from it and closing
-// the account: the only manager of a project with other members is replaced
+// the account: the only permanent manager of a project with other members is replaced
 // first (model.ErrManagerRequired). q is the transaction of the change. SCIM
 // does not ask, since the directory has already decided; the organization
 // owner then names the new manager. The same holds in the rare case that the

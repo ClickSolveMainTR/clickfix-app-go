@@ -45,4 +45,7 @@ type RoleAssignment struct {
 	Role      string      `json:"role"`
 	Subject   RoleSubject `json:"subject"`
 	CreatedAt time.Time   `json:"created_at"`
+	// StartsAt and ExpiresAt are null for a permanent role.
+	StartsAt  *time.Time `json:"starts_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }

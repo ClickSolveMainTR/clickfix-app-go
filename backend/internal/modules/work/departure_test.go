@@ -115,6 +115,22 @@ func TestDeparture(t *testing.T) {
 	// Another manager is enough, unless their account is closed.
 	role("second", "manager")
 	left("another manager")
+
+	// Temporary managers do not count (TMS-12), and expired members are gone.
+	window := func(name, from, to string) {
+		t.Helper()
+		exec("UPDATE work_project_members SET starts_at = now() + interval '"+from+"', expires_at = now() + interval '"+to+"' WHERE user_id = $1", users[name].ID)
+	}
+	window("second", "0", "1 day")
+	if err := leave(); !errors.Is(err, model.ErrManagerRequired) {
+		t.Errorf("the other manager is temporary = %v", err)
+	}
+	window("second", "-2 days", "-1 day")
+	left("the only other member has expired")
+	role("second", "editor")
+	window("lead", "0", "1 day")
+	left("the manager is temporary")
+	role("second", "manager")
 	role("owner", "viewer")
 	exec("UPDATE users SET status = 'disabled' WHERE id = $1", users["second"].ID)
 	if err := leave(); !errors.Is(err, model.ErrManagerRequired) {

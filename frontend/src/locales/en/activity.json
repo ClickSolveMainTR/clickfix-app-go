@@ -301,6 +301,7 @@
   "actions.work.projects.unarchived": "Project unarchived",
   "actions.work.projects.member_set": "Project member added or role changed",
   "actions.work.projects.member_removed": "Member removed from project",
+  "actions.work.projects.member_expired": "Temporary project membership ended",
   "actions.work.projects.departments_set": "Contributing departments changed",
   "actions.work.projects.environment_created": "Project environment added",
   "actions.work.projects.environment_updated": "Project environment updated",
@@ -308,5 +309,6 @@
   "resources.work.projects": "Projects",
   "actions.work.roles.granted": "Work management role granted",
   "actions.work.roles.revoked": "Work management role revoked",
+  "actions.work.roles.expired": "Temporary work management role ended",
   "resources.work.roles": "Work management roles"
 }

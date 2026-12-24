@@ -23,7 +23,7 @@ var (
 	ErrLastManager         = errors.New("a project needs at least one manager")
 	// ErrManagerRequired stops a departure. It names no project: whoever
 	// removes the person may not see them.
-	ErrManagerRequired = errors.New("the person is the only manager of a project that has other members; choose another manager first")
+	ErrManagerRequired = errors.New("the person is the only permanent manager of a project that has other members; choose another permanent manager first")
 )
 
 // DepartmentRef is a department shown on a project.
@@ -82,11 +82,16 @@ type ProjectMember struct {
 	Status   string    `json:"status"`
 	Role     string    `json:"role"`
 	JoinedAt time.Time `json:"joined_at"`
+	// StartsAt and ExpiresAt are null for a permanent member.
+	StartsAt  *time.Time `json:"starts_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
-// MemberInput sets the role of a project member.
+// MemberInput sets the role of a project member; without Temporary it is
+// permanent.
 type MemberInput struct {
-	Role string `json:"role"`
+	Role      string     `json:"role"`
+	Temporary *Temporary `json:"temporary"`
 }
 
 // DepartmentsInput replaces the contributing departments.

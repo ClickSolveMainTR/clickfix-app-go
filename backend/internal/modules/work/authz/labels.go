@@ -27,7 +27,8 @@ func label(s Subject) string {
 	return fmt.Sprintf("%s:%d#%s", s.Type, s.ID, s.Relation)
 }
 
-// ObjectLabels returns the sorted labels of everyone who can view a project.
+// ObjectLabels returns the sorted labels of everyone who can view a project,
+// or will once their temporary role starts; Check has the last word.
 // They change with its roles, owner department and privacy, not when people
 // join or leave a team or department. A private project has only user labels and
 // the label of the owners.
