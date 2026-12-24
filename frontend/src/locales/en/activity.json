@@ -177,6 +177,10 @@
   "actions.security.scim_updated": "SCIM provisioning updated",
   "actions.security.sso_configured": "Organization SSO configured",
   "actions.security.scim_token_rotated": "SCIM access key rotated",
+  "actions.security.sso_domain_added": "SSO domain added",
+  "actions.security.sso_domain_verified": "SSO domain verified",
+  "actions.security.sso_domain_removed": "SSO domain removed",
+  "actions.security.sso_identity_linked": "SSO identity linked to member",
   "resources.sso": "Organization identity",
   "actions.appointments.booked": "Appointment booked",
   "actions.appointments.rescheduled": "Appointment rescheduled",
@@ -287,6 +291,11 @@
   "actions.departments.deleted": "Department deleted",
   "actions.departments.shared": "Department knowledge shared",
   "actions.departments.unshared": "Department knowledge share removed",
+  "actions.departments.member_added": "Department member added",
+  "actions.departments.member_removed": "Department member removed",
   "actions.departments.conversation_transferred": "Conversation transferred to another department",
-  "resources.tenant.departments": "Departments"
+  "resources.tenant.departments": "Departments",
+  "actions.work.roles.granted": "Work management role granted",
+  "actions.work.roles.revoked": "Work management role revoked",
+  "resources.work.roles": "Work management roles"
 }

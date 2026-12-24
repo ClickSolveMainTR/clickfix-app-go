@@ -2208,6 +2208,13 @@ type DepartmentKnowledgeShare struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type DepartmentMember struct {
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   int64              `json:"department_id"`
+	UserID         int64              `json:"user_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type DesktopRelease struct {
 	ID                int64              `json:"id"`
 	Uuid              uuid.UUID          `json:"uuid"`
@@ -3642,6 +3649,18 @@ type OrganizationSso struct {
 	ScimTokenHash    string             `json:"scim_token_hash"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	Provider         string             `json:"provider"`
+}
+
+type OrganizationSsoDomain struct {
+	ID                int64              `json:"id"`
+	Uuid              uuid.UUID          `json:"uuid"`
+	OrganizationID    int64              `json:"organization_id"`
+	Domain            string             `json:"domain"`
+	VerificationToken string             `json:"verification_token"`
+	VerifiedAt        pgtype.Timestamptz `json:"verified_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
 type OtpCode struct {
@@ -4453,6 +4472,7 @@ type Team struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 type TeamMember struct {
@@ -4784,6 +4804,28 @@ type WidgetVersion struct {
 	RollbackOf        pgtype.Int4        `json:"rollback_of"`
 	CreatedBy         pgtype.Int8        `json:"created_by"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkAuthzVersion struct {
+	OrganizationID int64 `json:"organization_id"`
+	Version        int64 `json:"version"`
+}
+
+type WorkPrivateProject struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+}
+
+type WorkRelationTuple struct {
+	ID              int64              `json:"id"`
+	OrganizationID  int64              `json:"organization_id"`
+	ObjectType      string             `json:"object_type"`
+	ObjectID        int64              `json:"object_id"`
+	Relation        string             `json:"relation"`
+	SubjectType     string             `json:"subject_type"`
+	SubjectID       int64              `json:"subject_id"`
+	SubjectRelation string             `json:"subject_relation"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 }
 
 type Workflow struct {

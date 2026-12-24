@@ -32,6 +32,23 @@ var demoTeams = []demoTeam{
 	{"Faturalandırma", "Fatura, ödeme ve iade talepleri", "#d97706"},
 }
 
+// demoDepartments own top-level teams and have direct members (TMS-4). They
+// stay out of the widget's department picker.
+var demoDepartments = []struct {
+	name, description, color string
+	teams, members           []string
+	manager                  string
+}{
+	{"Destek", "Teknik sorular, kurulum ve eğitim", "#2563eb", []string{"Teknik Destek", "Müşteri Başarısı"}, []string{"zeynep.aydin"}, "elif.kara"},
+	{"Finans", "Fatura, ödeme ve iade", "#d97706", []string{"Faturalandırma"}, []string{"zeynep.aydin"}, "emre.koc"},
+}
+
+// demoSubTeams are listed parents first.
+var demoSubTeams = []struct{ name, description, parent, member string }{
+	{"Entegrasyon", "Kanal ve üçüncü taraf bağlantıları", "Teknik Destek", "burak.sahin"},
+	{"API ve Webhook", "API anahtarları, webhook teslimatları", "Entegrasyon", "burak.sahin"},
+}
+
 type demoCompany struct {
 	name, domain, tier, notes string
 	contacts                  []demoContact

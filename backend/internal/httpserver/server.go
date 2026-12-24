@@ -210,6 +210,8 @@ import (
 	widgethandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/handler"
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
 	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
+	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -586,6 +588,11 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	// Work management module (TMS-1).
 	workSvc := workusecase.New(entitlementService)
 	workmodule.RegisterRoutes(mux, workSvc, tokens, loader, tenantResolver)
+	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
+	if err != nil {
+		return nil, err
+	}
+	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{
@@ -684,7 +691,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		},
 	}
 	onboardingmodule.RegisterSetupRoutes(mux, onboardingmodule.NewSetupHandler(setupSvc, activityRec), tokens, loader, tenantResolver)
-	operationsRouter := supportops.Router{Mux: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Activity: activityRec}
+	operationsRouter := supportops.Router{Mux: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Activity: activityRec, StepUp: middleware.RequireStepUp(stepUpSvc)}
 	transcriptSvc := &transcription.Service{Repo: &transcriptrepo.Store{Queries: deps.Queries, Pool: deps.DB}, Speech: aiCore.Speech, AI: aiCore.AI, Files: attachmentsSvc, Video: videoSvc, Jobs: deps.Queue, Summarize: os.Getenv("AI_TRANSCRIBE_SUMMARY") == "true"}
 	inboxCore.RecordingCompleted = transcriptSvc.Sweep
 	videoSvc.RecordingCompleted = transcriptSvc.Sweep

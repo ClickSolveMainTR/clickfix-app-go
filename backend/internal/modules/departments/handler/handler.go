@@ -12,6 +12,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/access"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/bulkengine"
@@ -377,8 +378,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, model.ErrNotFound), errors.Is(err, model.ErrConversationNotFound), errors.Is(err, model.ErrResourceNotFound):
+	case errors.Is(err, model.ErrNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrConversationNotFound), errors.Is(err, model.ErrResourceNotFound):
 		response.NotFound(w, r, err.Error())
+	case errors.Is(err, authz.ErrMembersForbidden):
+		response.Forbidden(w, r, err.Error())
 	case errors.Is(err, model.ErrForbidden):
 		response.Forbidden(w, r, "Only a lead of the department (or a manager) can do this")
 	case errors.Is(err, model.ErrNameTaken):

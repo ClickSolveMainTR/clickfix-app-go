@@ -18,6 +18,7 @@ teams
 team_members
 # Departments (CF-215)
 departments
+department_members
 department_knowledge_shares
 conversation_department_transfers
 support_access_grants
@@ -231,6 +232,7 @@ retention_policies
 data_subject_requests
 contact_consents
 organization_sso
+organization_sso_domains
 sso_identities
 sso_login_states
 scim_groups
@@ -345,3 +347,8 @@ history_decisions
 # CF-233 remote support
 remote_support_settings
 remote_support_sessions
+
+# TMS-7 work management access
+work_relation_tuples
+work_authz_versions
+work_private_projects

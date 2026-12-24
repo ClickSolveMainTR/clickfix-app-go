@@ -134,3 +134,63 @@ FROM (
     SELECT unnest(t.skills) AS skill FROM teams t WHERE t.organization_id = sqlc.arg(organization_id)
 ) s
 ORDER BY 1;
+
+-- Team tree (TMS-4).
+
+-- name: LockTeamTree :exec
+-- Serializes changes of the organization's team tree until the transaction
+-- ends, so two concurrent moves cannot build a cycle.
+SELECT pg_advisory_xact_lock(hashtextextended('team-tree:' || sqlc.arg(organization_id)::bigint::text, 0));
+
+-- name: SetTeamParent :exec
+UPDATE teams SET parent_id = sqlc.narg(parent_id)
+WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);
+
+-- name: TeamAncestorIDs :many
+-- The team itself and every team above it (cycle check on moving a team).
+WITH RECURSIVE up AS (
+    SELECT t.id, t.parent_id FROM teams t
+    WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(id)
+    UNION
+    SELECT p.id, p.parent_id FROM teams p JOIN up ON p.id = up.parent_id
+    WHERE p.organization_id = sqlc.arg(organization_id)
+)
+SELECT up.id::bigint FROM up;
+
+-- name: ListTeamChildren :many
+SELECT id, uuid FROM teams
+WHERE organization_id = sqlc.arg(organization_id) AND parent_id = sqlc.arg(parent_id)::bigint
+ORDER BY id;
+
+-- name: ListTeamRefs :many
+SELECT id, uuid, name, color FROM teams
+WHERE organization_id = sqlc.arg(organization_id) AND id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: ListTeamTree :many
+-- Every team of the organization, parents before their sub-teams.
+WITH RECURSIVE tree AS (
+    SELECT t.id, 0 AS depth FROM teams t
+    WHERE t.organization_id = sqlc.arg(organization_id) AND t.parent_id IS NULL
+    UNION ALL
+    SELECT c.id, tree.depth + 1 FROM teams c JOIN tree ON c.parent_id = tree.id
+    WHERE c.organization_id = sqlc.arg(organization_id)
+)
+SELECT t.id, t.uuid, t.name, t.color, t.parent_id, p.uuid AS parent_uuid,
+       t.department_id, d.uuid AS department_uuid, tree.depth::int AS depth,
+       (SELECT COUNT(*) FROM team_members tm
+        WHERE tm.organization_id = t.organization_id AND tm.team_id = t.id)::bigint AS member_count
+FROM tree
+JOIN teams t ON t.organization_id = sqlc.arg(organization_id) AND t.id = tree.id
+LEFT JOIN teams p ON p.organization_id = t.organization_id AND p.id = t.parent_id
+LEFT JOIN departments d ON d.organization_id = t.organization_id AND d.id = t.department_id
+ORDER BY tree.depth, lower(t.name), t.id;
+
+-- name: ListUserTeams :many
+-- Teams a member is directly in, with the team role.
+SELECT t.uuid, t.name, t.color, tm.role, p.uuid AS parent_uuid, d.uuid AS department_uuid
+FROM team_members tm
+JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
+LEFT JOIN teams p ON p.organization_id = t.organization_id AND p.id = t.parent_id
+LEFT JOIN departments d ON d.organization_id = t.organization_id AND d.id = t.department_id
+WHERE tm.organization_id = sqlc.arg(organization_id) AND tm.user_id = sqlc.arg(user_id)
+ORDER BY lower(t.name), t.id;

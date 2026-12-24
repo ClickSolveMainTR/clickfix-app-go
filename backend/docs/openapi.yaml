@@ -86,6 +86,8 @@ tags:
 
 paths:
   "/v1/work": {"get": {"operationId": "getWorkOverview", "summary": "Get work management overview for the current organization", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkOverview"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  "/v1/work/scopes/{scope}/{uuid}/roles": {"get": {"operationId": "listWorkRoles", "summary": "List the work roles given on a scope", "description": "Roles given directly on an organization, department or team; roles inherited from above are not repeated. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "scope", "in": "path", "required": true, "schema": {"type": "string", "enum": ["organization", "department", "team"]}}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Offset"}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkRolePage"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "422": {"$ref": "#/components/responses/ValidationError"}}}}
+  "/v1/work/scopes/{scope}/{uuid}/roles/{role}/{subject}/{subjectUuid}": {"put": {"operationId": "grantWorkRole", "summary": "Give a work role on a scope", "description": "The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a role twice changes nothing. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "scope", "in": "path", "required": true, "schema": {"type": "string", "enum": ["organization", "department", "team"]}}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "role", "in": "path", "required": true, "schema": {"type": "string", "enum": ["viewer", "editor", "manager"]}}, {"name": "subject", "in": "path", "required": true, "schema": {"type": "string", "enum": ["user", "team", "department"]}}, {"name": "subjectUuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeStatus"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "delete": {"operationId": "revokeWorkRole", "summary": "Take a work role on a scope away", "description": "Removes the role given directly on this scope; roles inherited from above stay. Taking away a role that was not given changes nothing. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Answers `status: revoked`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "scope", "in": "path", "required": true, "schema": {"type": "string", "enum": ["organization", "department", "team"]}}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "role", "in": "path", "required": true, "schema": {"type": "string", "enum": ["viewer", "editor", "manager"]}}, {"name": "subject", "in": "path", "required": true, "schema": {"type": "string", "enum": ["user", "team", "department"]}}, {"name": "subjectUuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeStatus"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/tenant/compliance/retention": {"get": {"operationId": "getRetentionPolicy", "summary": "getRetentionPolicy", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/RetentionPolicy"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}, "put": {"operationId": "putRetentionPolicy", "summary": "Set opt-in retention; 0 disables a category. Delete purges content and hides FK tombstones.", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/RetentionPolicy"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RetentionPolicy"}}}}}}
   "/v1/tenant/compliance/contacts/{uuid}/requests": {"post": {"operationId": "createDataSubjectRequest", "summary": "Queue an organization data subject export or erasure; requires tenant.settings.write", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/DataSubjectRequest"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataSubjectInput"}}}}}}
   "/v1/tenant/compliance/requests": {"get": {"operationId": "listDataSubjectRequests", "summary": "Data subject request log, newest first; requires tenant.settings.write", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/DataSubjectRequestItem"}}, "total": {"type": "integer"}, "limit": {"type": "integer"}, "offset": {"type": "integer"}}, "required": ["items", "total", "limit", "offset"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "schema": {"type": "integer"}}]}}
@@ -93,9 +95,13 @@ paths:
   "/v1/tenant/compliance/requests/{uuid}/download": {"get": {"operationId": "downloadDataSubjectExport", "summary": "downloadDataSubjectExport", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}}
   "/v1/tenant/compliance/contacts/{uuid}/consents": {"get": {"operationId": "listContactConsents", "summary": "listContactConsents", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ContactConsent"}}, "total": {"type": "integer"}, "limit": {"type": "integer"}, "offset": {"type": "integer"}}}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "schema": {"type": "integer"}}]}, "post": {"operationId": "createContactConsent", "summary": "createContactConsent", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/ContactConsent"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ContactConsentInput"}}}}}}
   "/v1/tenant/compliance/processing-inventory": {"get": {"operationId": "getProcessingInventory", "summary": "VERB\u0130S-friendly draft inventory; controller review required", "tags": ["Tenant"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": true}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}}
-  "/v1/tenant/security/sso": {"get": {"operationId": "getOrganizationSSO", "summary": "getOrganizationSSO", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSOConfig"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}, "put": {"operationId": "putOrganizationSSO", "summary": "Configure SSO and IP allow-list; security.sso entitlement required. 409 when the allow-list excludes the caller; 403 when enforcing without an SSO session", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSOConfig"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrganizationSSOConfig"}}}}}}
+  "/v1/tenant/security/sso": {"get": {"operationId": "getOrganizationSSO", "summary": "getOrganizationSSO", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSOConfig"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}, "put": {"operationId": "putOrganizationSSO", "summary": "Configure SSO and IP allow-list; organization owner with step-up (403 STEP_UP_REQUIRED) and security.sso entitlement required. A provider, endpoint or metadata change resets domain verification. 409 when the allow-list excludes the caller; 403 when enforcing without an SSO session", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSOConfig"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrganizationSSOConfig"}}}}}}
+  "/v1/tenant/security/sso/domains": {"get": {"operationId": "listOrganizationSSODomains", "summary": "E-mail domains claimed for SSO account matching", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/OrganizationSSODomain"}}}, "required": ["items"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}, "post": {"operationId": "addOrganizationSSODomain", "summary": "Claim an e-mail domain; organization owner with step-up (403 STEP_UP_REQUIRED) and security.sso entitlement required. 409 when already claimed by this organization", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSODomain"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"domain": {"type": "string", "maxLength": 253}}, "required": ["domain"]}}}}}}
+  "/v1/tenant/security/sso/domains/{uuid}/verify": {"post": {"operationId": "verifyOrganizationSSODomain", "summary": "Check the domain's TXT record; organization owner with step-up (403 STEP_UP_REQUIRED). verified_at stays null when the record is not found; 409 when another organization verified the domain", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSODomain"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]}}
+  "/v1/tenant/security/sso/domains/{uuid}": {"delete": {"operationId": "removeOrganizationSSODomain", "summary": "Remove a claimed e-mail domain; organization owner with step-up (403 STEP_UP_REQUIRED)", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"deleted": {"type": "boolean"}}, "required": ["deleted"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]}}
   "/v1/tenant/security/client-ip": {"get": {"operationId": "getSecurityClientIP", "summary": "Caller IP as the organization IP allow-list sees it (after trusted proxies)", "tags": ["Auth"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"ip": {"type": "string"}}, "required": ["ip"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}}
-  "/v1/tenant/security/scim-token": {"post": {"operationId": "rotateSCIMToken", "summary": "rotateSCIMToken", "tags": ["Health"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"token": {"type": "string"}, "base_url": {"type": "string"}}, "required": ["token", "base_url"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}}
+  "/v1/tenant/security/scim-token": {"post": {"operationId": "rotateSCIMToken", "summary": "Rotate the SCIM token; organization owner with step-up (403 STEP_UP_REQUIRED)", "tags": ["Health"], "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"token": {"type": "string"}, "base_url": {"type": "string"}}, "required": ["token", "base_url"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}]}}
+  "/v1/public/sso/discover": {"post": {"operationId": "discoverOrganizationSSO", "summary": "Find the organization that signs in an e-mail domain; the answer never depends on whether the account exists", "tags": ["Auth"], "security": [], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"email": {"type": "string", "format": "email"}}, "required": ["email"]}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"organization_uuid": {"type": "string", "format": "uuid"}}, "required": ["organization_uuid"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Invalid address, 404 when no organization signs in this domain, or rate limited", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}}}
   "/v1/public/sso/{organization}/start": {"get": {"operationId": "startOrganizationSSO", "summary": "Start SP-initiated login; sets secure HttpOnly state cookie (HTTPS required)", "tags": ["Auth"], "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"type": "object", "additionalProperties": false, "properties": {"authorization_url": {"type": "string"}}, "required": ["authorization_url"]}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "organization", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]}}
   "/v1/public/sso/{organization}/oidc/callback": {"get": {"operationId": "organizationOIDCCallback", "summary": "Authorization code + PKCE callback; returns short-lived tenant-only token, no global refresh", "tags": ["Auth"], "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSOToken"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "organization", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "state", "in": "query", "required": true, "schema": {"type": "string"}}, {"name": "code", "in": "query", "required": true, "schema": {"type": "string"}}]}}
   "/v1/public/sso/{organization}/saml/callback": {"post": {"operationId": "organizationSAMLCallback", "summary": "organizationSAMLCallback", "tags": ["Auth"], "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"success": {"type": "boolean"}, "data": {"$ref": "#/components/schemas/OrganizationSSOToken"}, "meta": {"type": "object", "additionalProperties": true, "properties": {"request_id": {"type": "string"}}}}, "required": ["success", "data", "meta"]}}}}, "4XX": {"description": "Validation, authentication, authorization or resource error", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}}, "parameters": [{"name": "organization", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "additionalProperties": false, "properties": {"SAMLResponse": {"type": "string"}, "RelayState": {"type": "string"}}, "required": ["SAMLResponse", "RelayState"]}}}}}}
@@ -6732,7 +6738,7 @@ paths:
       tags: [Tenant]
       operationId: getTenantDepartments
       summary: List departments
-      description: "`tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams)."
+      description: "`tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams, or as a direct member)."
       security:
         - bearerAuth: []
       parameters:
@@ -6760,7 +6766,7 @@ paths:
       tags: [Tenant]
       operationId: postTenantDepartment
       summary: Create a department
-      description: "`tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams."
+      description: "`tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams. Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`."
       security:
         - bearerAuth: []
       parameters:
@@ -6783,6 +6789,26 @@ paths:
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/tenant/departments/tree:
+    get:
+      tags: [Tenant]
+      operationId: getTenantDepartmentTree
+      summary: Department and team tree
+      description: "`tenant.departments.read` + `tenant.teams.read` (TMS-4). Every department and every team as two flat lists. Teams nest without a depth limit: `parent_uuid` names the parent, parents come before their sub-teams, `depth` is 0 at the top level. Teams without a department have `department_uuid: null`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: Tree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeDepartmentTree"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
 
   /v1/tenant/departments/{uuid}:
     parameters:
@@ -6812,7 +6838,7 @@ paths:
       tags: [Tenant]
       operationId: patchTenantDepartment
       summary: Update a department
-      description: "`tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list."
+      description: "`tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list. Teams move with their sub-teams; a sub-team listed without its parent becomes a top-level team (TMS-4). Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`."
       security:
         - bearerAuth: []
       requestBody:
@@ -6857,6 +6883,119 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/tenant/departments/{uuid}/members:
+    get:
+      tags: [Tenant]
+      operationId: getTenantDepartmentMembers
+      summary: List the direct members of a department
+      description: "`tenant.departments.read` (TMS-4). People added to the department itself; members of its teams are not listed."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Member page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeDepartmentMemberPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/tenant/departments/{uuid}/members/{userUuid}:
+    put:
+      tags: [Tenant]
+      operationId: putTenantDepartmentMember
+      summary: Add a direct member to a department
+      description: "`tenant.departments.write` (TMS-4). The user must be a member of the organization (`404` otherwise). A person can be in several departments; adding twice changes nothing. A direct member sees the department's knowledge like the members of its teams, but is not a lead and gets no conversations through it. When a work management role is given to the members of the department, the caller also needs `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin` (`403` otherwise). Answers `status: member`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userUuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Member of the department
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Tenant]
+      operationId: deleteTenantDepartmentMember
+      summary: Remove a direct member from a department
+      description: "`tenant.departments.write` (TMS-4). Team memberships stay. `404` when the user is not a direct member."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userUuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/tenant/members/{userUuid}/memberships:
+    get:
+      tags: [Tenant]
+      operationId: getTenantMemberMemberships
+      summary: Departments and teams of a member
+      description: "`tenant.departments.read` + `tenant.teams.read` (TMS-4). `departments` are direct memberships only; `teams` are the teams the person is directly in, with the team role."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: userUuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Memberships
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMemberMemberships"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/tenant/departments/{uuid}/shares:
     parameters:
@@ -7054,7 +7193,7 @@ paths:
       tags: [Tenant]
       operationId: postTenantTeam
       summary: Create a team
-      description: "`tenant.teams.write`. `members` (optional) sets the initial members. Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently."
+      description: "`tenant.teams.write`. `members` (optional) sets the initial members. Creating the team in a department, with `department_uuid` or through `parent_uuid`, needs `tenant.departments.write` or membership of that department (`403` otherwise). When a work management role is given to the members of that place, the caller also needs `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`. Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently."
       security:
         - bearerAuth: []
       parameters:
@@ -7107,7 +7246,7 @@ paths:
       tags: [Tenant]
       operationId: patchTenantTeam
       summary: Update a team
-      description: "`tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply."
+      description: "`tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Moving into another department, with `department_uuid` or by taking it over from the parent, needs `tenant.departments.write` or membership of that department (`403` otherwise). Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`. `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`."
       security:
         - bearerAuth: []
       parameters:
@@ -7139,7 +7278,7 @@ paths:
       tags: [Tenant]
       operationId: deleteTenantTeam
       summary: Delete a team
-      description: "`tenant.teams.write`. Answers `status: deleted`."
+      description: "`tenant.teams.write`. Sub-teams stay and move to the top level of their department (TMS-4). Answers `status: deleted`."
       security:
         - bearerAuth: []
       parameters:
@@ -7165,7 +7304,7 @@ paths:
       tags: [Tenant]
       operationId: putTenantTeamMember
       summary: Add a member or change its team role
-      description: "`tenant.teams.write`. The user must be a member of the organization (`404` otherwise)."
+      description: "`tenant.teams.write`. The user must be a member of the organization (`404` otherwise). When a work management role is given to the members of the team, a team above it or its department, the caller also needs `can_manage` on the team and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin` (`403` otherwise)."
       security:
         - bearerAuth: []
       parameters:
@@ -45204,8 +45343,9 @@ components:
     "DataSubjectInput": {"type": "object", "additionalProperties": false, "properties": {"kind": {"type": "string", "enum": ["export", "erase"]}}, "required": ["kind"]}
     "ContactConsentInput": {"type": "object", "additionalProperties": false, "properties": {"purpose": {"type": "string", "minLength": 1, "maxLength": 100}, "granted": {"type": "boolean"}, "notice_version": {"type": "string", "minLength": 1, "maxLength": 100}, "source": {"type": "string", "minLength": 1, "maxLength": 100}}, "required": ["purpose", "granted", "notice_version", "source"]}
     "ContactConsent": {"type": "object", "additionalProperties": true, "properties": {"uuid": {"type": "string", "format": "uuid"}, "purpose": {"type": "string"}, "granted": {"type": "boolean"}, "notice_version": {"type": "string"}, "source": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}}}
-    "OrganizationSSOConfig": {"type": "object", "additionalProperties": false, "properties": {"protocol": {"type": "string", "enum": ["oidc", "saml"]}, "enabled": {"type": "boolean"}, "enforced": {"type": "boolean"}, "issuer": {"type": "string"}, "client_id": {"type": "string"}, "authorization_url": {"type": "string"}, "token_url": {"type": "string"}, "jwks_url": {"type": "string"}, "saml_metadata": {"type": "string"}, "client_secret": {"type": "string", "writeOnly": true}, "ip_allowlist": {"type": "array", "items": {"type": "string"}}}, "required": ["protocol", "enabled", "enforced"]}
-    "OrganizationSSOToken": {"type": "object", "additionalProperties": false, "properties": {"access_token": {"type": "string"}, "token_type": {"type": "string"}, "expires_in": {"type": "integer"}, "organization_uuid": {"type": "string", "format": "uuid"}}, "required": ["access_token", "token_type", "expires_in", "organization_uuid"]}
+    "OrganizationSSODomain": {"type": "object", "additionalProperties": false, "properties": {"uuid": {"type": "string", "format": "uuid"}, "domain": {"type": "string"}, "txt_name": {"type": "string"}, "txt_value": {"type": "string"}, "verified_at": {"type": ["string", "null"], "format": "date-time"}}, "required": ["uuid", "domain", "txt_name", "txt_value", "verified_at"]}
+    "OrganizationSSOConfig": {"type": "object", "additionalProperties": false, "properties": {"protocol": {"type": "string", "enum": ["oidc", "saml"]}, "provider": {"type": "string", "enum": ["generic", "entra"], "default": "generic", "description": "OIDC driver. generic: missing endpoints are read from the issuer discovery document. entra: endpoints are derived from tenant_id"}, "tenant_id": {"type": "string", "description": "Microsoft Entra tenant id (GUID); entra only"}, "enabled": {"type": "boolean"}, "enforced": {"type": "boolean"}, "issuer": {"type": "string"}, "client_id": {"type": "string"}, "authorization_url": {"type": "string"}, "token_url": {"type": "string"}, "jwks_url": {"type": "string"}, "saml_metadata": {"type": "string"}, "client_secret": {"type": "string", "writeOnly": true}, "ip_allowlist": {"type": "array", "items": {"type": "string"}}}, "required": ["protocol", "enabled", "enforced"]}
+    "OrganizationSSOToken": {"type": "object", "additionalProperties": false, "properties": {"access_token": {"type": "string"}, "token_type": {"type": "string"}, "expires_in": {"type": "integer"}, "organization_uuid": {"type": "string", "format": "uuid"}, "direct_sign_in": {"type": "boolean", "description": "The account may be signed in to the panel without another factor: its e-mail domain is verified by the organization and it has no platform access"}}, "required": ["access_token", "token_type", "expires_in", "organization_uuid", "direct_sign_in"]}
     "SCIMUser": {"type": "object", "additionalProperties": true, "properties": {"schemas": {"type": "array", "items": {"type": "string"}}, "id": {"type": "string", "format": "uuid"}, "externalId": {"type": "string"}, "userName": {"type": "string"}, "active": {"type": "boolean"}, "name": {"type": "object", "additionalProperties": false, "properties": {"givenName": {"type": "string"}, "familyName": {"type": "string"}}}}}
     "SCIMGroup": {"type": "object", "additionalProperties": true, "properties": {"schemas": {"type": "array", "items": {"type": "string"}}, "id": {"type": "string", "format": "uuid"}, "externalId": {"type": "string"}, "displayName": {"type": "string"}, "members": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"value": {"type": "string", "format": "uuid"}, "display": {"type": "string"}}, "required": ["value"]}}}}
     "SCIMPatch": {"type": "object", "additionalProperties": false, "properties": {"schemas": {"type": "array", "items": {"type": "string"}}, "Operations": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"op": {"type": "string", "enum": ["add", "replace", "remove"]}, "path": {"type": "string"}, "value": {}}, "required": ["op"]}}}, "required": ["Operations"]}
@@ -59073,6 +59213,101 @@ components:
           description: Complete team list of the department
           items: { type: string, format: uuid }
 
+    DepartmentTree:
+      type: object
+      required: [departments, teams]
+      properties:
+        departments:
+          type: array
+          items:
+            type: object
+            required: [uuid, name, color, sort_order, member_count]
+            properties:
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              sort_order: { type: integer, format: int32 }
+              member_count: { type: integer, format: int64, description: Direct members only }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [uuid, name, color, department_uuid, parent_uuid, depth, member_count]
+            properties:
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              department_uuid: { type: [string, "null"], format: uuid }
+              parent_uuid: { type: [string, "null"], format: uuid }
+              depth: { type: integer, format: int32, description: 0 at the top level }
+              member_count: { type: integer, format: int64, description: "The team's own members, without its sub-teams" }
+
+    DepartmentMember:
+      type: object
+      required: [uuid, email, name, surname, status, joined_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        email: { type: string }
+        name: { type: string }
+        surname: { type: string }
+        status: { type: string }
+        joined_at: { type: string, format: date-time }
+
+    DepartmentMemberPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DepartmentMember" }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    MemberMemberships:
+      type: object
+      required: [departments, teams]
+      properties:
+        departments:
+          type: array
+          items: { $ref: "#/components/schemas/DepartmentRef" }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [uuid, name, color, role, department_uuid, parent_uuid]
+            properties:
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              role: { type: string, enum: [lead, member] }
+              department_uuid: { type: [string, "null"], format: uuid }
+              parent_uuid: { type: [string, "null"], format: uuid }
+
+    EnvelopeDepartmentTree:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/DepartmentTree" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeDepartmentMemberPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/DepartmentMemberPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeMemberMemberships:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/MemberMemberships" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
     DepartmentPage:
       type: object
       required: [items, total, limit, offset]
@@ -59238,6 +59473,11 @@ components:
           items: { $ref: "#/components/schemas/TeamMember" }
         department:
           description: Department of the team (CF-215); null = none
+          anyOf:
+            - $ref: "#/components/schemas/DepartmentRef"
+            - type: "null"
+        parent:
+          description: Parent team (TMS-4); null = top level
           anyOf:
             - $ref: "#/components/schemas/DepartmentRef"
             - type: "null"
@@ -59450,6 +59690,10 @@ components:
           type: [string, "null"]
           format: uuid
           description: Department of the team (CF-215); null takes it out, omitted keeps it
+        parent_uuid:
+          type: [string, "null"]
+          format: uuid
+          description: Parent team (TMS-4); the team joins the parent's department. null = top level, omitted keeps it
 
     SkillsInput:
       type: object
@@ -67058,6 +67302,34 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/HistorySettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkRoleAssignment:
+      type: object
+      required: [role, subject, created_at]
+      properties:
+        role: { type: string, enum: [viewer, editor, manager] }
+        subject:
+          type: object
+          required: [type, uuid, name, member_count]
+          properties:
+            type: { type: string, enum: [user, team, department] }
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+            member_count: { type: integer, description: "People the subject stands for; 1 for a user." }
+        created_at: { type: string, format: date-time }
+    EnvelopeWorkRolePage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [items, total, limit, offset]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/WorkRoleAssignment" } }
+            total: { type: integer }
+            limit: { type: integer }
+            offset: { type: integer }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkOverview:
       type: object

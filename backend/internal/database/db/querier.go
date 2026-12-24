@@ -155,6 +155,7 @@ type Querier interface {
 	// Participants, reads, mentions -------------------------------------------------
 	AddConversationParticipant(ctx context.Context, arg AddConversationParticipantParams) (int64, error)
 	AddConversationTag(ctx context.Context, arg AddConversationTagParams) (int64, error)
+	AddDepartmentMember(ctx context.Context, arg AddDepartmentMemberParams) (int64, error)
 	AddInvitationRole(ctx context.Context, arg AddInvitationRoleParams) error
 	AddMemberRole(ctx context.Context, arg AddMemberRoleParams) error
 	AddOrganizationMember(ctx context.Context, arg AddOrganizationMemberParams) (OrganizationMember, error)
@@ -751,6 +752,7 @@ type Querier interface {
 	CountConversations(ctx context.Context, arg CountConversationsParams) (int64, error)
 	CountCustomFieldDefinitions(ctx context.Context, arg CountCustomFieldDefinitionsParams) (int64, error)
 	CountCustomObjectTypes(ctx context.Context, organizationID int64) (int64, error)
+	CountDepartmentMembers(ctx context.Context, arg CountDepartmentMembersParams) (int64, error)
 	CountDepartments(ctx context.Context, arg CountDepartmentsParams) (int64, error)
 	CountDesktopReleases(ctx context.Context, arg CountDesktopReleasesParams) (int64, error)
 	CountExportJobsForActor(ctx context.Context, actorID int64) (int64, error)
@@ -1676,6 +1678,10 @@ type Querier interface {
 	ListCustomObjectTypes(ctx context.Context, arg ListCustomObjectTypesParams) ([]CustomObjectType, error)
 	// Leads of a department are the leads of its teams.
 	ListDepartmentLeads(ctx context.Context, arg ListDepartmentLeadsParams) ([]ListDepartmentLeadsRow, error)
+	ListDepartmentMembers(ctx context.Context, arg ListDepartmentMembersParams) ([]ListDepartmentMembersRow, error)
+	// Direct department members (TMS-4).
+	// Every department with its number of direct members (department tree).
+	ListDepartmentNodes(ctx context.Context, organizationID int64) ([]ListDepartmentNodesRow, error)
 	// Uuid and name of departments by id (DTOs of teams, knowledge, conversations).
 	ListDepartmentRefs(ctx context.Context, arg ListDepartmentRefsParams) ([]ListDepartmentRefsRow, error)
 	// Items shared with a department (received) and items of the department
@@ -1821,9 +1827,13 @@ type Querier interface {
 	ListStuckProcessingNotificationIDs(ctx context.Context, staleMinutes int32) ([]int64, error)
 	ListSupportGrants(ctx context.Context, arg ListSupportGrantsParams) ([]ListSupportGrantsRow, error)
 	ListTags(ctx context.Context, organizationID int64) ([]ListTagsRow, error)
+	ListTeamChildren(ctx context.Context, arg ListTeamChildrenParams) ([]ListTeamChildrenRow, error)
 	// Teams of a member: conversation / ticket visibility without read_all.
 	ListTeamIDsForUser(ctx context.Context, arg ListTeamIDsForUserParams) ([]int64, error)
 	ListTeamMembers(ctx context.Context, arg ListTeamMembersParams) ([]ListTeamMembersRow, error)
+	ListTeamRefs(ctx context.Context, arg ListTeamRefsParams) ([]ListTeamRefsRow, error)
+	// Every team of the organization, parents before their sub-teams.
+	ListTeamTree(ctx context.Context, organizationID int64) ([]ListTeamTreeRow, error)
 	ListTeamUUIDsForUser(ctx context.Context, arg ListTeamUUIDsForUserParams) ([]uuid.UUID, error)
 	ListTeams(ctx context.Context, arg ListTeamsParams) ([]ListTeamsRow, error)
 	ListTenantImportJobs(ctx context.Context, arg ListTenantImportJobsParams) ([]ImportJob, error)
@@ -1841,11 +1851,15 @@ type Querier interface {
 	// Every running activity about ref, whoever holds it (an ended conversation
 	// ends the activity on each device that shows it).
 	ListUpdateLiveActivityTokensByRef(ctx context.Context, arg ListUpdateLiveActivityTokensByRefParams) ([]LiveActivityToken, error)
-	// Departments of a member (through their teams) and whether they lead one.
+	// Departments of a member (through their teams, or directly) and whether they
+	// lead one; a direct member is never a lead.
 	ListUserDepartments(ctx context.Context, arg ListUserDepartmentsParams) ([]ListUserDepartmentsRow, error)
+	ListUserDirectDepartments(ctx context.Context, arg ListUserDirectDepartmentsParams) ([]ListUserDirectDepartmentsRow, error)
 	ListUserRoleSlugs(ctx context.Context, userID int64) ([]string, error)
 	ListUserRolesByUserID(ctx context.Context, userID int64) ([]Role, error)
 	ListUserRolesByUserUUID(ctx context.Context, argUuid uuid.UUID) ([]Role, error)
+	// Teams a member is directly in, with the team role.
+	ListUserTeams(ctx context.Context, arg ListUserTeamsParams) ([]ListUserTeamsRow, error)
 	ListUserUUIDsByIDs(ctx context.Context, ids []int64) ([]ListUserUUIDsByIDsRow, error)
 	ListUserUUIDsForBulk(ctx context.Context, arg ListUserUUIDsForBulkParams) ([]uuid.UUID, error)
 	ListUsersFiltered(ctx context.Context, arg ListUsersFilteredParams) ([]User, error)
@@ -1881,6 +1895,10 @@ type Querier interface {
 	LockNetgsmInstance(ctx context.Context, arg LockNetgsmInstanceParams) error
 	LockOrganizationRow(ctx context.Context, id int64) (Organization, error)
 	LockSideConversation(ctx context.Context, arg LockSideConversationParams) (SideConversation, error)
+	// Team tree (TMS-4).
+	// Serializes changes of the organization's team tree until the transaction
+	// ends, so two concurrent moves cannot build a cycle.
+	LockTeamTree(ctx context.Context, organizationID int64) error
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
 	MarkAllNotificationsReadForUser(ctx context.Context, userID pgtype.Int8) (int64, error)
@@ -2208,6 +2226,7 @@ type Querier interface {
 	RemoteSupportStartRecording(ctx context.Context, arg RemoteSupportStartRecordingParams) (RemoteSupportSession, error)
 	RemoveConversationParticipant(ctx context.Context, arg RemoveConversationParticipantParams) (int64, error)
 	RemoveConversationTag(ctx context.Context, arg RemoveConversationTagParams) (int64, error)
+	RemoveDepartmentMember(ctx context.Context, arg RemoveDepartmentMemberParams) (int64, error)
 	RemoveUserRoleBySlug(ctx context.Context, arg RemoveUserRoleBySlugParams) error
 	// Re-classification replaces a machine decision, never a human one.
 	ReplaceAutoCategoryAssignment(ctx context.Context, arg ReplaceAutoCategoryAssignmentParams) (int64, error)
@@ -2305,7 +2324,24 @@ type Querier interface {
 	SSOConfig(ctx context.Context, organizationID int64) (OrganizationSso, error)
 	SSOConfigSave(ctx context.Context, arg SSOConfigSaveParams) (OrganizationSso, error)
 	SSOConsumeState(ctx context.Context, arg SSOConsumeStateParams) (SsoLoginState, error)
+	// Whether the organization's IdP may open a full panel session: the account's
+	// own e-mail is in a domain the organization verified and the account has no
+	// platform access.
+	SSODirectSignIn(ctx context.Context, arg SSODirectSignInParams) (bool, error)
+	// The organization that signs in accounts of a verified e-mail domain.
+	SSODiscover(ctx context.Context, domain string) (SSODiscoverRow, error)
+	SSODomain(ctx context.Context, arg SSODomainParams) (OrganizationSsoDomain, error)
+	SSODomainCreate(ctx context.Context, arg SSODomainCreateParams) (OrganizationSsoDomain, error)
+	SSODomainDelete(ctx context.Context, arg SSODomainDeleteParams) (OrganizationSsoDomain, error)
+	SSODomainVerify(ctx context.Context, arg SSODomainVerifyParams) (OrganizationSsoDomain, error)
+	SSODomains(ctx context.Context, organizationID int64) ([]OrganizationSsoDomain, error)
+	// A verified domain is approved for the provider configured at that time.
+	SSODomainsSuspend(ctx context.Context, organizationID int64) (int64, error)
 	SSOExpireStates(ctx context.Context) error
+	// First IdP sign-in of an existing member, matched by e-mail in a verified
+	// domain. Any earlier identity of the user (also a deactivated one) or of the
+	// subject wins: nothing is inserted.
+	SSOLinkMember(ctx context.Context, arg SSOLinkMemberParams) (SSOLinkMemberRow, error)
 	SSOMembership(ctx context.Context, arg SSOMembershipParams) (bool, error)
 	SSOOrganization(ctx context.Context, argUuid uuid.UUID) (SSOOrganizationRow, error)
 	// SCIM provisioning works without SSO sign-in: the first rotation creates the
@@ -2395,7 +2431,10 @@ type Querier interface {
 	SetOrganizationLogo(ctx context.Context, arg SetOrganizationLogoParams) (Organization, error)
 	SetOrganizationStatus(ctx context.Context, arg SetOrganizationStatusParams) (Organization, error)
 	SetRolePermissions(ctx context.Context, roleID int64) error
+	// Moves a team with its whole branch of sub-teams. A sub-team that leaves its
+	// parent's department becomes a top-level team (TMS-4).
 	SetTeamDepartment(ctx context.Context, arg SetTeamDepartmentParams) (int64, error)
+	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
 	ShiftCategoryDescendantDepth(ctx context.Context, arg ShiftCategoryDescendantDepthParams) error
@@ -2449,6 +2488,8 @@ type Querier interface {
 	SurveyResults(ctx context.Context, arg SurveyResultsParams) ([]byte, error)
 	SurveyTemplates(ctx context.Context, organizationID int64) ([]SurveyTemplatesRow, error)
 	SurveyUpdateTemplate(ctx context.Context, arg SurveyUpdateTemplateParams) (SurveyTemplate, error)
+	// The team itself and every team above it (cycle check on moving a team).
+	TeamAncestorIDs(ctx context.Context, arg TeamAncestorIDsParams) ([]int64, error)
 	TeamDepartmentByID(ctx context.Context, arg TeamDepartmentByIDParams) (TeamDepartmentByIDRow, error)
 	TeamNameTaken(ctx context.Context, arg TeamNameTakenParams) (bool, error)
 	TenantRoleSlugTaken(ctx context.Context, arg TenantRoleSlugTakenParams) (bool, error)
@@ -2662,6 +2703,36 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
+	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
+	// Work management access (TMS-7). Every query is scoped by organization_id.
+	// 0 until the organization's access data changes for the first time.
+	WorkAuthzVersion(ctx context.Context, organizationID int64) (int64, error)
+	// Whether a role is given to the members of the team or of a team below it.
+	WorkBranchCarriesAccess(ctx context.Context, arg WorkBranchCarriesAccessParams) (bool, error)
+	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
+	// Every tuple that names the record, as object or as subject.
+	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	// Roles given directly on one organization, department or team. member_count
+	// is how many people a team or department subject stands for.
+	WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error)
+	WorkLockDepartments(ctx context.Context, arg WorkLockDepartmentsParams) ([]int64, error)
+	// FOR KEY SHARE on these three: a member, team or department that is being
+	// deleted waits for the tuple, and its trigger then removes it.
+	WorkLockMembers(ctx context.Context, arg WorkLockMembersParams) ([]int64, error)
+	WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([]int64, error)
+	// The objects on which a role is given to the members of the team, a team
+	// above it or its department, or to the members of the department (0 = not
+	// asked). Roles a private project pauses count too: they come back.
+	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
+	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
+	// The stored tuples that count on one object.
+	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)
+	// Tuples whose subject is one of the given records: stored ones, and the team
+	// and department structure in the same form. Tuples a private project pauses
+	// are left out (TMS-10).
+	// Sub-teams are in their parent's department, so these are whole branches
+	// without a department.
+	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)
 	WorkflowCount(ctx context.Context, organizationID int64) (int64, error)
 	WorkflowCreate(ctx context.Context, arg WorkflowCreateParams) (Workflow, error)
 	WorkflowDailyRuns(ctx context.Context, organizationID int64) (int64, error)

@@ -11,6 +11,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/pkg/response"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -21,6 +22,8 @@ type Router struct {
 	Loader   middleware.IdentityLoader
 	Resolver orgctx.Resolver
 	Activity *activity.Recorder
+	// StepUp guards TenantOwner routes; without it they are not mounted.
+	StepUp func(http.Handler) http.Handler
 }
 type Endpoint func(*http.Request) (any, error)
 
@@ -30,6 +33,26 @@ func (r Router) Tenant(pattern, perm string, fn Endpoint) {
 	}
 	r.Mux.Handle(pattern, middleware.Chain(r.Handler(fn, true), middleware.Authenticate(r.Tokens, r.Loader), middleware.RequireOrganization(r.Resolver), middleware.RequireTenantPermission(perm)))
 }
+
+// TenantOwner is Tenant for settings that decide who can sign in: only an
+// organization owner with a recent step-up may call them.
+func (r Router) TenantOwner(pattern, perm string, fn Endpoint) {
+	if r.Resolver == nil || r.StepUp == nil {
+		return
+	}
+	r.Mux.Handle(pattern, middleware.Chain(r.Handler(fn, true), middleware.Authenticate(r.Tokens, r.Loader), middleware.RequireOrganization(r.Resolver), middleware.RequireTenantPermission(perm), requireOwner, r.StepUp))
+}
+
+func requireOwner(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !slices.Contains(orgctx.Must(r.Context()).MemberRoles, orgctx.RoleOwner) {
+			response.Forbidden(w, r, "Only an organization owner can change this setting")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (r Router) Platform(pattern, perm string, fn Endpoint) {
 	r.Mux.Handle(pattern, middleware.Chain(r.Handler(fn, true), middleware.Authenticate(r.Tokens, r.Loader), middleware.RequirePermission(perm)))
 }

@@ -9,6 +9,27 @@ const (
 	WorkRequestCreated = "work.request.created"
 )
 
+// Team and department structure events (TMS-4). work.team.updated with
+// "department" or "parent" in changed_fields covers the team's whole branch:
+// its sub-teams move with it and get no event of their own.
+const (
+	WorkTeamCreated             = "work.team.created"
+	WorkTeamUpdated             = "work.team.updated"
+	WorkTeamDeleted             = "work.team.deleted"
+	WorkTeamMemberSet           = "work.team.member_set"
+	WorkTeamMemberRemoved       = "work.team.member_removed"
+	WorkDepartmentDeleted       = "work.department.deleted"
+	WorkDepartmentMemberAdded   = "work.department.member_added"
+	WorkDepartmentMemberRemoved = "work.department.member_removed"
+)
+
+// Role events (TMS-8): the entity is the organization, department or team the
+// role is on. Everything below it is affected too.
+const (
+	WorkRoleGranted = "work.role.granted"
+	WorkRoleRevoked = "work.role.revoked"
+)
+
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only
 // field names, never values.
 type WorkPayload struct {

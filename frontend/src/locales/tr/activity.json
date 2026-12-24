@@ -177,6 +177,10 @@
   "actions.security.scim_updated": "SCIM üyeliği güncellendi",
   "actions.security.sso_configured": "Kurumsal SSO ayarları güncellendi",
   "actions.security.scim_token_rotated": "SCIM erişim anahtarı yenilendi",
+  "actions.security.sso_domain_added": "SSO alan adı eklendi",
+  "actions.security.sso_domain_verified": "SSO alan adı doğrulandı",
+  "actions.security.sso_domain_removed": "SSO alan adı kaldırıldı",
+  "actions.security.sso_identity_linked": "SSO kimliği üyeyle eşlendi",
   "resources.sso": "Kurumsal kimlik doğrulama",
   "actions.appointments.booked": "Randevu oluşturuldu",
   "actions.appointments.rescheduled": "Randevu yeniden planlandı",
@@ -287,6 +291,11 @@
   "actions.departments.deleted": "Departman silindi",
   "actions.departments.shared": "Departman bilgisi paylaşıldı",
   "actions.departments.unshared": "Departman bilgi paylaşımı kaldırıldı",
+  "actions.departments.member_added": "Departmana üye eklendi",
+  "actions.departments.member_removed": "Üye departmandan çıkarıldı",
   "actions.departments.conversation_transferred": "Konuşma başka departmana devredildi",
-  "resources.tenant.departments": "Departmanlar"
+  "resources.tenant.departments": "Departmanlar",
+  "actions.work.roles.granted": "İş Yönetimi rolü verildi",
+  "actions.work.roles.revoked": "İş Yönetimi rolü alındı",
+  "resources.work.roles": "İş Yönetimi rolleri"
 }

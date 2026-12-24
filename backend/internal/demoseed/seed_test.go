@@ -59,6 +59,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		conversations, messages, contacts, members, published, versions int
 		ratings, views, notes, analytics, invalidNotes                  int
 		appointments, appointmentTypes, appointmentMonths               int
+		departments, directMembers, teamDepth                           int
 	}
 	read := func() counts {
 		var c counts
@@ -77,8 +78,14 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM messages WHERE organization_id = o.id AND (content LIKE '#%' OR (kind = 'note' AND (NOT private OR direction <> 'internal' OR sender_type <> 'agent')))),
 			       (SELECT count(*) FROM appointments WHERE organization_id = o.id),
 			       (SELECT count(*) FROM appointment_types WHERE organization_id = o.id),
-			       (SELECT count(DISTINCT date_trunc('month', starts_at AT TIME ZONE 'Europe/Istanbul')) FROM appointments WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths)
+			       (SELECT count(DISTINCT date_trunc('month', starts_at AT TIME ZONE 'Europe/Istanbul')) FROM appointments WHERE organization_id = o.id),
+			       (SELECT count(*) FROM departments WHERE organization_id = o.id),
+			       (SELECT count(*) FROM department_members WHERE organization_id = o.id),
+			       (WITH RECURSIVE tree AS (
+			           SELECT t.id, 1 AS lvl FROM teams t WHERE t.organization_id = (SELECT id FROM organizations WHERE slug = $1) AND t.parent_id IS NULL
+			           UNION ALL SELECT c.id, tree.lvl + 1 FROM teams c JOIN tree ON c.parent_id = tree.id WHERE c.organization_id IS NOT NULL
+			       ) SELECT max(lvl) FROM tree)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,6 +102,10 @@ func TestRunIsIdempotent(t *testing.T) {
 	hasReports := a.analytics == a.conversations
 	if !hasFixtureCounts || !hasEngagement || !hasReports || a.invalidNotes != 0 || a.appointments < 100 || a.appointmentTypes != 3 || a.appointmentMonths != 2 {
 		t.Fatalf("unexpected demo content: %+v", a)
+	}
+
+	if a.departments != 2 || a.directMembers != 2 || a.teamDepth != 3 {
+		t.Fatalf("unexpected department tree: %+v", a)
 	}
 
 	second, err := Run(ctx, pool, Options{Conversations: 30})

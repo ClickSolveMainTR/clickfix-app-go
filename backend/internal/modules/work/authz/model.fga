@@ -1,0 +1,58 @@
+model
+  schema 1.1
+
+type user
+
+# System roles are viewer, editor and manager. A role on a scope reaches
+# everything below it: organization > department > team > sub-team, and
+# department > project. It never reaches up or sideways, and roles add up.
+#
+# The work management manager of a scope is whoever has can_manage on it: the
+# manager relation there or on a scope above. The lead of a team is not one:
+# lead comes from team_members, which tenant.teams.write can change, and only
+# counts as a member here.
+type organization
+  relations
+    define viewer: [user, team#member, department#member]
+    define editor: [user, team#member, department#member]
+    define manager: [user, team#member, department#member]
+    define can_manage: manager
+    define can_edit: editor or can_manage
+    define can_view: viewer or can_edit
+
+# parent, lead and member of teams and departments come from teams,
+# team_members, departments and department_members; they are never written as
+# tuples.
+type team
+  relations
+    define parent: [team, department, organization]
+    define lead: [user]
+    define member: [user] or lead
+    define viewer: [user, team#member, department#member]
+    define editor: [user, team#member, department#member]
+    define manager: [user, team#member, department#member]
+    define can_manage: manager or can_manage from parent
+    define can_edit: editor or can_manage or can_edit from parent
+    define can_view: viewer or can_edit or can_view from parent
+
+type department
+  relations
+    define parent: [organization]
+    define member: [user, team#member]
+    define viewer: [user, team#member, department#member]
+    define editor: [user, team#member, department#member]
+    define manager: [user, team#member, department#member]
+    define can_manage: manager or can_manage from parent
+    define can_edit: editor or can_manage or can_edit from parent
+    define can_view: viewer or can_edit or can_view from parent
+
+# parent is the owner department; the projects module writes it.
+type project
+  relations
+    define parent: [department]
+    define viewer: [user, team#member, department#member]
+    define editor: [user, team#member, department#member]
+    define manager: [user, team#member, department#member]
+    define can_manage: manager or can_manage from parent
+    define can_edit: editor or can_manage or can_edit from parent
+    define can_view: viewer or can_edit or can_view from parent

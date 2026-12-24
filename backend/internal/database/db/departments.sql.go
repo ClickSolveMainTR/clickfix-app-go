@@ -12,6 +12,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addDepartmentMember = `-- name: AddDepartmentMember :execrows
+INSERT INTO department_members (organization_id, department_id, user_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (organization_id, department_id, user_id) DO NOTHING
+`
+
+type AddDepartmentMemberParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	DepartmentID   int64 `json:"department_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+func (q *Queries) AddDepartmentMember(ctx context.Context, arg AddDepartmentMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addDepartmentMember, arg.OrganizationID, arg.DepartmentID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const businessContextDepartment = `-- name: BusinessContextDepartment :one
 SELECT id, department_id, title FROM business_context_sections
 WHERE organization_id = $1 AND uuid = $2
@@ -33,6 +53,24 @@ func (q *Queries) BusinessContextDepartment(ctx context.Context, arg BusinessCon
 	var i BusinessContextDepartmentRow
 	err := row.Scan(&i.ID, &i.DepartmentID, &i.Title)
 	return i, err
+}
+
+const countDepartmentMembers = `-- name: CountDepartmentMembers :one
+SELECT COUNT(*)::bigint FROM department_members dm
+JOIN users u ON u.id = dm.user_id AND u.deleted_at IS NULL
+WHERE dm.organization_id = $1 AND dm.department_id = $2
+`
+
+type CountDepartmentMembersParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	DepartmentID   int64 `json:"department_id"`
+}
+
+func (q *Queries) CountDepartmentMembers(ctx context.Context, arg CountDepartmentMembersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDepartmentMembers, arg.OrganizationID, arg.DepartmentID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countDepartments = `-- name: CountDepartments :one
@@ -688,6 +726,110 @@ func (q *Queries) ListDepartmentLeads(ctx context.Context, arg ListDepartmentLea
 	return items, nil
 }
 
+const listDepartmentMembers = `-- name: ListDepartmentMembers :many
+SELECT u.uuid, u.email, u.name, u.surname, u.status, dm.created_at
+FROM department_members dm
+JOIN users u ON u.id = dm.user_id AND u.deleted_at IS NULL
+WHERE dm.organization_id = $1 AND dm.department_id = $2
+ORDER BY u.name, u.surname, u.id
+LIMIT $4 OFFSET $3
+`
+
+type ListDepartmentMembersParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	DepartmentID   int64 `json:"department_id"`
+	OffsetCount    int32 `json:"offset_count"`
+	LimitCount     int32 `json:"limit_count"`
+}
+
+type ListDepartmentMembersRow struct {
+	Uuid      uuid.UUID          `json:"uuid"`
+	Email     string             `json:"email"`
+	Name      string             `json:"name"`
+	Surname   string             `json:"surname"`
+	Status    string             `json:"status"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListDepartmentMembers(ctx context.Context, arg ListDepartmentMembersParams) ([]ListDepartmentMembersRow, error) {
+	rows, err := q.db.Query(ctx, listDepartmentMembers,
+		arg.OrganizationID,
+		arg.DepartmentID,
+		arg.OffsetCount,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDepartmentMembersRow{}
+	for rows.Next() {
+		var i ListDepartmentMembersRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Email,
+			&i.Name,
+			&i.Surname,
+			&i.Status,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDepartmentNodes = `-- name: ListDepartmentNodes :many
+
+SELECT d.uuid, d.name, d.color, d.sort_order,
+       (SELECT COUNT(*) FROM department_members dm
+        JOIN users u ON u.id = dm.user_id AND u.deleted_at IS NULL
+        WHERE dm.organization_id = d.organization_id AND dm.department_id = d.id)::bigint AS member_count
+FROM departments d
+WHERE d.organization_id = $1
+ORDER BY d.sort_order, lower(d.name), d.id
+`
+
+type ListDepartmentNodesRow struct {
+	Uuid        uuid.UUID `json:"uuid"`
+	Name        string    `json:"name"`
+	Color       string    `json:"color"`
+	SortOrder   int32     `json:"sort_order"`
+	MemberCount int64     `json:"member_count"`
+}
+
+// Direct department members (TMS-4).
+// Every department with its number of direct members (department tree).
+func (q *Queries) ListDepartmentNodes(ctx context.Context, organizationID int64) ([]ListDepartmentNodesRow, error) {
+	rows, err := q.db.Query(ctx, listDepartmentNodes, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDepartmentNodesRow{}
+	for rows.Next() {
+		var i ListDepartmentNodesRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Name,
+			&i.Color,
+			&i.SortOrder,
+			&i.MemberCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDepartmentRefs = `-- name: ListDepartmentRefs :many
 SELECT id, uuid, name, color FROM departments
 WHERE organization_id = $1 AND id = ANY($2::bigint[])
@@ -1053,12 +1195,19 @@ func (q *Queries) ListRoutingDepartments(ctx context.Context, organizationID int
 }
 
 const listUserDepartments = `-- name: ListUserDepartments :many
-SELECT t.department_id::bigint AS department_id, bool_or(tm.role = 'lead')::boolean AS lead
-FROM team_members tm
-INNER JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
-WHERE tm.organization_id = $1 AND tm.user_id = $2 AND t.department_id IS NOT NULL
-GROUP BY t.department_id
-ORDER BY t.department_id
+SELECT m.department_id::bigint AS department_id, bool_or(m.lead)::boolean AS lead
+FROM (
+    SELECT t.department_id, tm.role = 'lead' AS lead
+    FROM team_members tm
+    INNER JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
+    WHERE tm.organization_id = $1 AND tm.user_id = $2 AND t.department_id IS NOT NULL
+    UNION ALL
+    SELECT dm.department_id, false AS lead
+    FROM department_members dm
+    WHERE dm.organization_id = $1 AND dm.user_id = $2
+) m
+GROUP BY m.department_id
+ORDER BY m.department_id
 `
 
 type ListUserDepartmentsParams struct {
@@ -1071,7 +1220,8 @@ type ListUserDepartmentsRow struct {
 	Lead         bool  `json:"lead"`
 }
 
-// Departments of a member (through their teams) and whether they lead one.
+// Departments of a member (through their teams, or directly) and whether they
+// lead one; a direct member is never a lead.
 func (q *Queries) ListUserDepartments(ctx context.Context, arg ListUserDepartmentsParams) ([]ListUserDepartmentsRow, error) {
 	rows, err := q.db.Query(ctx, listUserDepartments, arg.OrganizationID, arg.UserID)
 	if err != nil {
@@ -1082,6 +1232,45 @@ func (q *Queries) ListUserDepartments(ctx context.Context, arg ListUserDepartmen
 	for rows.Next() {
 		var i ListUserDepartmentsRow
 		if err := rows.Scan(&i.DepartmentID, &i.Lead); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserDirectDepartments = `-- name: ListUserDirectDepartments :many
+SELECT d.uuid, d.name, d.color
+FROM department_members dm
+JOIN departments d ON d.organization_id = dm.organization_id AND d.id = dm.department_id
+WHERE dm.organization_id = $1 AND dm.user_id = $2
+ORDER BY d.sort_order, lower(d.name), d.id
+`
+
+type ListUserDirectDepartmentsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type ListUserDirectDepartmentsRow struct {
+	Uuid  uuid.UUID `json:"uuid"`
+	Name  string    `json:"name"`
+	Color string    `json:"color"`
+}
+
+func (q *Queries) ListUserDirectDepartments(ctx context.Context, arg ListUserDirectDepartmentsParams) ([]ListUserDirectDepartmentsRow, error) {
+	rows, err := q.db.Query(ctx, listUserDirectDepartments, arg.OrganizationID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserDirectDepartmentsRow{}
+	for rows.Next() {
+		var i ListUserDirectDepartmentsRow
+		if err := rows.Scan(&i.Uuid, &i.Name, &i.Color); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1221,6 +1410,25 @@ func (q *Queries) MoveDepartmentSuggestions(ctx context.Context, arg MoveDepartm
 	return err
 }
 
+const removeDepartmentMember = `-- name: RemoveDepartmentMember :execrows
+DELETE FROM department_members
+WHERE organization_id = $1 AND department_id = $2 AND user_id = $3
+`
+
+type RemoveDepartmentMemberParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	DepartmentID   int64 `json:"department_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+func (q *Queries) RemoveDepartmentMember(ctx context.Context, arg RemoveDepartmentMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeDepartmentMember, arg.OrganizationID, arg.DepartmentID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setBusinessContextDepartment = `-- name: SetBusinessContextDepartment :execrows
 UPDATE business_context_sections SET department_id = $1
 WHERE organization_id = $2 AND uuid = $3
@@ -1329,18 +1537,35 @@ func (q *Queries) SetKnowledgeSuggestionDepartment(ctx context.Context, arg SetK
 }
 
 const setTeamDepartment = `-- name: SetTeamDepartment :execrows
-UPDATE teams SET department_id = $1
-WHERE organization_id = $2 AND uuid = $3
+WITH RECURSIVE branch AS (
+    SELECT r.id FROM teams r
+    WHERE r.organization_id = $3 AND r.uuid = $2
+    UNION
+    SELECT c.id FROM teams c JOIN branch ON c.parent_id = branch.id
+    WHERE c.organization_id = $3
+)
+UPDATE teams u
+SET department_id = $1,
+    parent_id = CASE
+        WHEN u.uuid = $2 AND (
+            SELECT p.department_id FROM teams p
+            WHERE p.organization_id = $3 AND p.id = u.parent_id
+        ) IS DISTINCT FROM $1 THEN NULL
+        ELSE u.parent_id
+    END
+WHERE u.organization_id = $3 AND u.id IN (SELECT branch.id FROM branch)
 `
 
 type SetTeamDepartmentParams struct {
 	DepartmentID   pgtype.Int8 `json:"department_id"`
-	OrganizationID int64       `json:"organization_id"`
 	Uuid           uuid.UUID   `json:"uuid"`
+	OrganizationID int64       `json:"organization_id"`
 }
 
+// Moves a team with its whole branch of sub-teams. A sub-team that leaves its
+// parent's department becomes a top-level team (TMS-4).
 func (q *Queries) SetTeamDepartment(ctx context.Context, arg SetTeamDepartmentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTeamDepartment, arg.DepartmentID, arg.OrganizationID, arg.Uuid)
+	result, err := q.db.Exec(ctx, setTeamDepartment, arg.DepartmentID, arg.Uuid, arg.OrganizationID)
 	if err != nil {
 		return 0, err
 	}

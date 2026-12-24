@@ -32,6 +32,7 @@ import (
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	orgrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/password"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
@@ -201,6 +202,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 		}{
 			{"memberships", s.memberships},
 			{"teams", s.seedTeams},
+			{"departments", s.seedDepartments},
 			{"sla", s.seedSLA},
 			{"tags", s.seedTags},
 			{"channels", s.seedChannels},
@@ -415,6 +417,56 @@ func (s *seeder) seedTeams(ctx context.Context) error {
 				return err
 			}
 			s.teamMembers[name] = append(s.teamMembers[name], s.users[u.key].ID)
+		}
+	}
+	return nil
+}
+
+// seedDepartments builds the department tree (TMS-4): two departments, a
+// three-level team branch and a direct member of both departments.
+func (s *seeder) seedDepartments(ctx context.Context) error {
+	ids := map[string]pgtype.Int8{}
+	for i, d := range demoDepartments {
+		row, err := s.q.CreateDepartment(ctx, db.CreateDepartmentParams{
+			OrganizationID: s.org.ID, Name: d.name, Description: d.description, Color: d.color,
+			SortOrder: int32(i), AiEnabled: true, //nolint:gosec // short fixture list
+		})
+		if err != nil {
+			return err
+		}
+		ids[d.name] = pgtype.Int8{Int64: row.ID, Valid: true}
+		for _, key := range d.members {
+			if _, err := s.q.AddDepartmentMember(ctx, db.AddDepartmentMemberParams{OrganizationID: s.org.ID, DepartmentID: row.ID, UserID: s.users[key].ID}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, t := range demoSubTeams {
+		row, err := s.q.CreateTeam(ctx, db.CreateTeamParams{OrganizationID: s.org.ID, Name: t.name, Description: t.description, Color: s.teams[t.parent].Color, Skills: []string{}})
+		if err != nil {
+			return err
+		}
+		s.teams[t.name] = row
+		if err := s.q.SetTeamParent(ctx, db.SetTeamParentParams{OrganizationID: s.org.ID, ID: row.ID, ParentID: pgtype.Int8{Int64: s.teams[t.parent].ID, Valid: true}}); err != nil {
+			return err
+		}
+		if err := s.q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{OrganizationID: s.org.ID, TeamID: row.ID, UserID: s.users[t.member].ID, Role: "member"}); err != nil {
+			return err
+		}
+	}
+	// Sub-teams follow their top-level team into the department.
+	for _, d := range demoDepartments {
+		for _, team := range d.teams {
+			if _, err := s.q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: s.org.ID, Uuid: s.teams[team].Uuid, DepartmentID: ids[d.name]}); err != nil {
+				return err
+			}
+		}
+		// Work management role (TMS-8): reaches the department's teams and projects.
+		if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+			OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids[d.name].Int64, Relation: authz.Manager,
+			SubjectType: authz.TypeUser, SubjectID: s.users[d.manager].ID,
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
