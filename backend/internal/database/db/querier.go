@@ -2730,20 +2730,35 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
-	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) error
+	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
 	// Work management access (TMS-7). Every query is scoped by organization_id.
 	// 0 until the organization's access data changes for the first time.
 	WorkAuthzVersion(ctx context.Context, organizationID int64) (int64, error)
+	// Whether a role is given to the members of the team or of a team below it.
+	WorkBranchCarriesAccess(ctx context.Context, arg WorkBranchCarriesAccessParams) (bool, error)
+	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
 	// Every tuple that names the record, as object or as subject.
 	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	// Roles given directly on one organization, department or team. member_count
+	// is how many people a team or department subject stands for.
+	WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error)
 	WorkLockDepartments(ctx context.Context, arg WorkLockDepartmentsParams) ([]int64, error)
 	// FOR KEY SHARE on these three: a member, team or department that is being
 	// deleted waits for the tuple, and its trigger then removes it.
 	WorkLockMembers(ctx context.Context, arg WorkLockMembersParams) ([]int64, error)
 	WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([]int64, error)
-	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) error
+	// The objects on which a role is given to the members of the team, a team
+	// above it or its department, or to the members of the department (0 = not
+	// asked). Roles a private project pauses count too: they come back.
+	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
+	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
+	// The stored tuples that count on one object.
+	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)
 	// Tuples whose subject is one of the given records: stored ones, and the team
-	// and department structure in the same form.
+	// and department structure in the same form. Tuples a private project pauses
+	// are left out (TMS-10).
+	// Sub-teams are in their parent's department, so these are whole branches
+	// without a department.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)
 	WorkflowCount(ctx context.Context, organizationID int64) (int64, error)
 	WorkflowCreate(ctx context.Context, arg WorkflowCreateParams) (Workflow, error)

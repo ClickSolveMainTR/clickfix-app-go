@@ -39,7 +39,7 @@
   "projects.fields.owner_department_hint": "The department responsible for the project.",
   "projects.fields.owner_department_empty": "No department to choose from. Add a department first, or ask for permission to view departments.",
   "projects.fields.privacy": "Privacy",
-  "projects.fields.privacy_hint": "For now only members see a project; your choice is saved.",
+  "projects.fields.privacy_hint": "Only people added to a private project see it. On the other levels, roles given on the department or the whole company also count.",
   "projects.validation.name_required": "Project name is required.",
   "projects.validation.name_too_long": "Project name can be at most 120 characters.",
   "projects.validation.key_format": "Use 2-10 characters, A-Z and 0-9 only, starting with a letter.",

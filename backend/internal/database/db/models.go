@@ -4811,6 +4811,11 @@ type WorkAuthzVersion struct {
 	Version        int64 `json:"version"`
 }
 
+type WorkPrivateProject struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+}
+
 type WorkProject struct {
 	ID                int64              `json:"id"`
 	Uuid              uuid.UUID          `json:"uuid"`

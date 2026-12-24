@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	private        = "private" // only people named on the project (TMS-10)
 	maxName        = 120
 	maxDescription = 10000
 	maxEnvName     = 80
@@ -31,7 +32,7 @@ const (
 
 var (
 	keyRE        = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
-	privacies    = []string{"internal", "restricted", "private"}
+	privacies    = []string{"internal", "restricted", private}
 	projectRoles = []string{authz.Viewer, authz.Editor, authz.Manager}
 	envKinds     = []string{"prod", "stage", "dev"}
 )
@@ -60,6 +61,11 @@ func NewProjects(pool *pgxpool.Pool, q *db.Queries, check authz.Checker, tuples 
 }
 
 func object(id int64) authz.Object { return authz.Object{Type: authz.TypeProject, ID: id} }
+
+// owner links a project to its owner department, whose roles reach it.
+func owner(project, department int64) []authz.Tuple {
+	return []authz.Tuple{{Object: object(project), Relation: authz.Parent, Subject: authz.Subject{Type: authz.TypeDepartment, ID: department}}}
+}
 
 // load returns the project when the user has the relation on it: not found
 // when they may not see it, forbidden when they may only see it.
@@ -212,6 +218,9 @@ func (s *Projects) Create(ctx context.Context, org, user int64, in model.Project
 		if err != nil {
 			return mapDBError(err)
 		}
+		if err := s.tuples.Write(ctx, q, org, owner(created.ID, department), nil); err != nil {
+			return err
+		}
 		if err := s.setRole(ctx, q, org, created.ID, user, user, "", authz.Manager); err != nil {
 			return err
 		}
@@ -285,7 +294,21 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 		if err != nil {
 			return "", nil, err
 		}
+		// Roles that reach a private project from outside are paused (TMS-10), so
+		// without a direct manager nobody could manage it.
+		if slices.Contains(changed, "privacy") && cur.Privacy == private {
+			n, err := q.CountOtherWorkProjectManagers(ctx, db.CountOtherWorkProjectManagersParams{OrganizationID: org, ProjectID: cur.ID})
+			if err != nil {
+				return "", nil, err
+			}
+			if n == 0 {
+				return "", nil, model.ErrLastManager
+			}
+		}
 		if department != 0 && department != cur.OwnerDepartmentID {
+			if err := s.tuples.Write(ctx, q, org, owner(cur.ID, department), owner(cur.ID, cur.OwnerDepartmentID)); err != nil {
+				return "", nil, err
+			}
 			cur.OwnerDepartmentID = department
 			changed = append(changed, "owner_department")
 		}
@@ -440,9 +463,8 @@ func (s *Projects) setRole(ctx context.Context, q *db.Queries, org, project, mem
 	return s.tuples.Write(ctx, q, org, tuple(role), tuple(old))
 }
 
-// SetDepartments replaces the contributing departments.
-//
-// TODO(TMS-8): decide whether their members get access; today they do not.
+// SetDepartments replaces the contributing departments. They get no access by
+// contributing; only the roles of the owner department reach the project.
 func (s *Projects) SetDepartments(ctx context.Context, org, user int64, id uuid.UUID, in model.DepartmentsInput) (model.ProjectDetail, error) {
 	p, err := s.load(ctx, org, user, id, authz.CanManage)
 	if err != nil {

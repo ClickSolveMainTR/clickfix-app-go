@@ -34,9 +34,10 @@ type model map[string]map[string]relationDef
 // structural relations are read from the organization's own tables, so Write
 // refuses them.
 var structural = map[ref]bool{
-	{TypeTeam, "parent"}:     true,
+	{TypeTeam, Parent}:       true,
 	{TypeTeam, "lead"}:       true,
 	{TypeTeam, Member}:       true,
+	{TypeDepartment, Parent}: true,
 	{TypeDepartment, Member}: true,
 }
 

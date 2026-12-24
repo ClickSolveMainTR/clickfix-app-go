@@ -15,7 +15,7 @@ CREATE TABLE work_projects (
     key                 VARCHAR(10)  NOT NULL,
     name                VARCHAR(120) NOT NULL,
     description         TEXT         NOT NULL DEFAULT '',
-    -- TODO(TMS-10): the column is stored here, its access rules come with TMS-10.
+    -- Access rules: work_private_projects (000252), kept by the trigger below.
     privacy             TEXT         NOT NULL DEFAULT 'internal',
     version             BIGINT       NOT NULL DEFAULT 1,
     created_by          BIGINT       NULL REFERENCES users (id) ON DELETE SET NULL,
@@ -34,6 +34,8 @@ CREATE TABLE work_projects (
 CREATE INDEX idx_work_projects_owner ON work_projects (organization_id, owner_department_id);
 CREATE TRIGGER trg_work_projects_updated BEFORE UPDATE ON work_projects
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF privacy ON work_projects
+    FOR EACH ROW EXECUTE FUNCTION sync_work_project_privacy();
 
 CREATE TABLE work_project_departments (
     organization_id BIGINT      NOT NULL,

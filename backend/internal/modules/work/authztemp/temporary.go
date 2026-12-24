@@ -1,7 +1,8 @@
-// Package authztemp lets work admins open projects until department managers
-// exist.
+// Package authztemp lets work admins open projects while there is no screen to
+// name department managers (the roles API is in TMS-8). It gives nothing they
+// could not give themselves with that API.
 //
-// TODO(TMS-8): delete this package and pass the authz service itself.
+// TODO(TMS-14): delete this package and pass the authz service itself.
 package authztemp
 
 import (

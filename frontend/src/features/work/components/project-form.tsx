@@ -164,7 +164,6 @@ export function ProjectForm({
             options={departmentOptions}
             disabled={disabled || departmentOptions.length === 0}
           />
-          {/* TODO(TMS-10): the level is stored but has no effect yet. */}
           <AppSelect
             name="privacy"
             label={t("work.projects.fields.privacy")}

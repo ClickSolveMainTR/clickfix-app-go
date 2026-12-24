@@ -181,6 +181,8 @@ func TestWriteRefuses(t *testing.T) {
 		"team of another organization":       viewer(101, members(authz.TypeTeam, foreignTeam)),
 		"department of another organization": viewer(101, members(authz.TypeDepartment, foreignDepartment)),
 		"manager of a foreign department":    {Object: authz.Object{Type: authz.TypeDepartment, ID: foreignDepartment}, Relation: authz.Manager, Subject: u},
+		"another organization":               {Object: authz.Object{Type: authz.TypeOrganization, ID: f.orgB}, Relation: authz.Viewer, Subject: u},
+		"parent of a department":             {Object: authz.Object{Type: authz.TypeDepartment, ID: f.department(f.orgA, "Bölüm")}, Relation: authz.Parent, Subject: authz.Subject{Type: authz.TypeOrganization, ID: f.orgA}},
 		"team membership":                    {Object: authz.Object{Type: authz.TypeTeam, ID: ownTeam}, Relation: authz.Member, Subject: u},
 		"asked relation":                     {Object: project(101), Relation: authz.CanView, Subject: u},
 		"team itself, not its members":       viewer(101, authz.Subject{Type: authz.TypeTeam, ID: ownTeam}),
@@ -312,4 +314,48 @@ func TestVersionBumpsOncePerTransaction(t *testing.T) {
 	if got := version(); got <= after {
 		t.Errorf("a move kept the version at %d", got)
 	}
+}
+
+// Roles follow the structure tables: new departments, moved teams and a
+// project's owner department count from the commit on.
+func TestRolesFollowTheStructure(t *testing.T) {
+	f := setup(t)
+	orgManager, deptManager := f.users[0], f.users[1]
+	manages := func(what string, org, user int64, typ string, want ...int64) {
+		t.Helper()
+		got, err := f.svc.ListObjects(f.ctx, org, authz.User(user), authz.CanManage, typ)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: manages %s %v, %v; want %v", what, typ, got, err, want)
+		}
+	}
+	role := func(typ string, id, user int64) authz.Tuple {
+		return authz.Tuple{Object: authz.Object{Type: typ, ID: id}, Relation: authz.Manager, Subject: authz.User(user)}
+	}
+	owner := func(dept int64) []authz.Tuple {
+		return []authz.Tuple{{Object: project(101), Relation: authz.Parent, Subject: authz.Subject{Type: authz.TypeDepartment, ID: dept}}}
+	}
+	ops := f.department(f.orgA, "Operasyon")
+	f.must(f.write(f.orgA, []authz.Tuple{role(authz.TypeOrganization, f.orgA, orgManager), role(authz.TypeDepartment, ops, deptManager)}, nil))
+	manages("start", f.orgA, orgManager, authz.TypeDepartment, ops)
+	sales := f.department(f.orgA, "Satış")
+	manages("a new department", f.orgA, orgManager, authz.TypeDepartment, ops, sales)
+
+	top, sub := f.team(f.orgA, "Ekip"), f.team(f.orgA, "Alt ekip")
+	f.must(f.q.SetTeamParent(f.ctx, db.SetTeamParentParams{OrganizationID: f.orgA, ID: sub, ParentID: pgtype.Int8{Int64: top, Valid: true}}))
+	manages("teams without a department", f.orgA, orgManager, authz.TypeTeam, top, sub)
+	manages("teams without a department", f.orgA, deptManager, authz.TypeTeam)
+	f.exec("UPDATE teams SET department_id = $1 WHERE id = ANY($2)", ops, []int64{top, sub})
+	manages("the branch moved in", f.orgA, deptManager, authz.TypeTeam, top, sub)
+
+	f.must(f.write(f.orgA, owner(ops), nil))
+	f.sees("project of the department", f.orgA, deptManager, 101)
+	f.must(f.write(f.orgA, owner(sales), owner(ops)))
+	f.sees("project moved away", f.orgA, deptManager)
+	f.sees("project moved away", f.orgA, orgManager, 101)
+
+	f.department(f.orgB, "Yabancı")
+	manages("another organization", f.orgB, orgManager, authz.TypeDepartment)
+	f.exec("DELETE FROM departments WHERE id = $1", ops)
+	manages("department deleted", f.orgA, deptManager, authz.TypeTeam)
+	manages("department deleted", f.orgA, orgManager, authz.TypeDepartment, sales)
 }

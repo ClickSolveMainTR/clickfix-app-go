@@ -305,5 +305,8 @@
   "actions.work.projects.environment_created": "Proje ortamı eklendi",
   "actions.work.projects.environment_updated": "Proje ortamı güncellendi",
   "actions.work.projects.environment_deleted": "Proje ortamı silindi",
-  "resources.work.projects": "Projeler"
+  "resources.work.projects": "Projeler",
+  "actions.work.roles.granted": "İş Yönetimi rolü verildi",
+  "actions.work.roles.revoked": "İş Yönetimi rolü alındı",
+  "resources.work.roles": "İş Yönetimi rolleri"
 }

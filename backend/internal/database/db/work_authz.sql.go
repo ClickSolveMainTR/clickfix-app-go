@@ -7,9 +7,12 @@ package db
 
 import (
 	"context"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const workAddTuple = `-- name: WorkAddTuple :exec
+const workAddTuple = `-- name: WorkAddTuple :execrows
 INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation)
 VALUES ($1, $2, $3, $4,
         $5, $6, $7)
@@ -26,8 +29,8 @@ type WorkAddTupleParams struct {
 	SubjectRelation string `json:"subject_relation"`
 }
 
-func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) error {
-	_, err := q.db.Exec(ctx, workAddTuple,
+func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, workAddTuple,
 		arg.OrganizationID,
 		arg.ObjectType,
 		arg.ObjectID,
@@ -36,7 +39,10 @@ func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) erro
 		arg.SubjectID,
 		arg.SubjectRelation,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const workAuthzVersion = `-- name: WorkAuthzVersion :one
@@ -49,6 +55,53 @@ WHERE organization_id = $1
 // 0 until the organization's access data changes for the first time.
 func (q *Queries) WorkAuthzVersion(ctx context.Context, organizationID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, workAuthzVersion, organizationID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const workBranchCarriesAccess = `-- name: WorkBranchCarriesAccess :one
+WITH RECURSIVE down AS (
+    SELECT t.id FROM teams t
+    WHERE t.organization_id = $1 AND t.id = $2::bigint
+    UNION
+    SELECT c.id FROM teams c JOIN down ON c.parent_id = down.id
+    WHERE c.organization_id = $1
+)
+SELECT EXISTS (
+    SELECT 1 FROM work_relation_tuples w
+    WHERE w.organization_id = $1 AND w.subject_type = 'team'
+      AND w.subject_relation = 'member' AND w.subject_id IN (SELECT down.id FROM down)
+)::boolean
+`
+
+type WorkBranchCarriesAccessParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	TeamID         int64 `json:"team_id"`
+}
+
+// Whether a role is given to the members of the team or of a team below it.
+func (q *Queries) WorkBranchCarriesAccess(ctx context.Context, arg WorkBranchCarriesAccessParams) (bool, error) {
+	row := q.db.QueryRow(ctx, workBranchCarriesAccess, arg.OrganizationID, arg.TeamID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const workCountRoles = `-- name: WorkCountRoles :one
+SELECT COUNT(*)::bigint FROM work_relation_tuples w
+WHERE w.organization_id = $1
+  AND w.object_type = $2 AND w.object_id = $3
+`
+
+type WorkCountRolesParams struct {
+	OrganizationID int64  `json:"organization_id"`
+	ObjectType     string `json:"object_type"`
+	ObjectID       int64  `json:"object_id"`
+}
+
+func (q *Queries) WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, workCountRoles, arg.OrganizationID, arg.ObjectType, arg.ObjectID)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -71,6 +124,83 @@ type WorkDeleteObjectTuplesParams struct {
 func (q *Queries) WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error {
 	_, err := q.db.Exec(ctx, workDeleteObjectTuples, arg.OrganizationID, arg.Type, arg.ID)
 	return err
+}
+
+const workListRoles = `-- name: WorkListRoles :many
+SELECT w.relation, w.subject_type, w.created_at,
+       COALESCE(u.uuid, t.uuid, d.uuid)::uuid AS subject_uuid,
+       COALESCE(TRIM(u.name || ' ' || u.surname), t.name, d.name, '')::text AS subject_name,
+       (CASE w.subject_type
+            WHEN 'team' THEN (SELECT COUNT(*) FROM team_members tm
+                WHERE tm.organization_id = w.organization_id AND tm.team_id = w.subject_id)
+            WHEN 'department' THEN (SELECT COUNT(*) FROM (
+                SELECT dm.user_id FROM department_members dm
+                WHERE dm.organization_id = w.organization_id AND dm.department_id = w.subject_id
+                UNION
+                SELECT tm.user_id FROM team_members tm
+                JOIN teams dt ON dt.organization_id = tm.organization_id AND dt.id = tm.team_id
+                WHERE tm.organization_id = w.organization_id AND dt.department_id = w.subject_id) people)
+            ELSE 1 END)::bigint AS member_count
+FROM work_relation_tuples w
+LEFT JOIN users u ON w.subject_type = 'user' AND u.id = w.subject_id
+LEFT JOIN teams t ON w.subject_type = 'team' AND t.organization_id = w.organization_id AND t.id = w.subject_id
+LEFT JOIN departments d ON w.subject_type = 'department' AND d.organization_id = w.organization_id AND d.id = w.subject_id
+WHERE w.organization_id = $1
+  AND w.object_type = $2 AND w.object_id = $3
+ORDER BY w.id
+LIMIT $5 OFFSET $4
+`
+
+type WorkListRolesParams struct {
+	OrganizationID int64  `json:"organization_id"`
+	ObjectType     string `json:"object_type"`
+	ObjectID       int64  `json:"object_id"`
+	OffsetCount    int32  `json:"offset_count"`
+	LimitCount     int32  `json:"limit_count"`
+}
+
+type WorkListRolesRow struct {
+	Relation    string             `json:"relation"`
+	SubjectType string             `json:"subject_type"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	SubjectUuid uuid.UUID          `json:"subject_uuid"`
+	SubjectName string             `json:"subject_name"`
+	MemberCount int64              `json:"member_count"`
+}
+
+// Roles given directly on one organization, department or team. member_count
+// is how many people a team or department subject stands for.
+func (q *Queries) WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error) {
+	rows, err := q.db.Query(ctx, workListRoles,
+		arg.OrganizationID,
+		arg.ObjectType,
+		arg.ObjectID,
+		arg.OffsetCount,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkListRolesRow{}
+	for rows.Next() {
+		var i WorkListRolesRow
+		if err := rows.Scan(
+			&i.Relation,
+			&i.SubjectType,
+			&i.CreatedAt,
+			&i.SubjectUuid,
+			&i.SubjectName,
+			&i.MemberCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const workLockDepartments = `-- name: WorkLockDepartments :many
@@ -168,7 +298,56 @@ func (q *Queries) WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([
 	return items, nil
 }
 
-const workRemoveTuple = `-- name: WorkRemoveTuple :exec
+const workMemberRoleObjects = `-- name: WorkMemberRoleObjects :many
+WITH RECURSIVE up AS (
+    SELECT t.id, t.parent_id, t.department_id FROM teams t
+    WHERE t.organization_id = $1 AND t.id = $3::bigint
+    UNION
+    SELECT p.id, p.parent_id, p.department_id FROM teams p JOIN up ON p.id = up.parent_id
+    WHERE p.organization_id = $1
+)
+SELECT DISTINCT w.object_type, w.object_id FROM work_relation_tuples w
+WHERE w.organization_id = $1 AND w.subject_relation = 'member'
+  AND ((w.subject_type = 'team' AND w.subject_id IN (SELECT up.id FROM up))
+    OR (w.subject_type = 'department' AND (w.subject_id = $2::bigint
+        OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))))
+`
+
+type WorkMemberRoleObjectsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	DepartmentID   int64 `json:"department_id"`
+	TeamID         int64 `json:"team_id"`
+}
+
+type WorkMemberRoleObjectsRow struct {
+	ObjectType string `json:"object_type"`
+	ObjectID   int64  `json:"object_id"`
+}
+
+// The objects on which a role is given to the members of the team, a team
+// above it or its department, or to the members of the department (0 = not
+// asked). Roles a private project pauses count too: they come back.
+func (q *Queries) WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error) {
+	rows, err := q.db.Query(ctx, workMemberRoleObjects, arg.OrganizationID, arg.DepartmentID, arg.TeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkMemberRoleObjectsRow{}
+	for rows.Next() {
+		var i WorkMemberRoleObjectsRow
+		if err := rows.Scan(&i.ObjectType, &i.ObjectID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const workRemoveTuple = `-- name: WorkRemoveTuple :execrows
 DELETE FROM work_relation_tuples
 WHERE organization_id = $1
   AND object_type = $2 AND object_id = $3 AND relation = $4
@@ -185,8 +364,8 @@ type WorkRemoveTupleParams struct {
 	SubjectRelation string `json:"subject_relation"`
 }
 
-func (q *Queries) WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) error {
-	_, err := q.db.Exec(ctx, workRemoveTuple,
+func (q *Queries) WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, workRemoveTuple,
 		arg.OrganizationID,
 		arg.ObjectType,
 		arg.ObjectID,
@@ -195,7 +374,57 @@ func (q *Queries) WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams
 		arg.SubjectID,
 		arg.SubjectRelation,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const workTuplesByObject = `-- name: WorkTuplesByObject :many
+SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
+FROM work_relation_tuples w
+WHERE w.organization_id = $1
+  AND w.object_type = $2 AND w.object_id = $3
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
+`
+
+type WorkTuplesByObjectParams struct {
+	OrganizationID int64  `json:"organization_id"`
+	ObjectType     string `json:"object_type"`
+	ObjectID       int64  `json:"object_id"`
+}
+
+type WorkTuplesByObjectRow struct {
+	Relation        string `json:"relation"`
+	SubjectType     string `json:"subject_type"`
+	SubjectID       int64  `json:"subject_id"`
+	SubjectRelation string `json:"subject_relation"`
+}
+
+// The stored tuples that count on one object.
+func (q *Queries) WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error) {
+	rows, err := q.db.Query(ctx, workTuplesByObject, arg.OrganizationID, arg.ObjectType, arg.ObjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkTuplesByObjectRow{}
+	for rows.Next() {
+		var i WorkTuplesByObjectRow
+		if err := rows.Scan(
+			&i.Relation,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.SubjectRelation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const workTuplesBySubjects = `-- name: WorkTuplesBySubjects :many
@@ -203,6 +432,7 @@ SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.s
 FROM work_relation_tuples w
 WHERE w.organization_id = $1
   AND w.subject_type = $2::text AND w.subject_id = ANY($3::bigint[])
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 UNION ALL
 SELECT 'team', tm.team_id, tm.role, 'user', tm.user_id, ''
 FROM team_members tm
@@ -223,6 +453,21 @@ SELECT 'team', c.id, 'parent', 'team', c.parent_id::bigint, ''
 FROM teams c
 WHERE c.organization_id = $1
   AND $2::text = 'team' AND c.parent_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'team', t.id, 'parent', 'department', t.department_id::bigint, ''
+FROM teams t
+WHERE t.organization_id = $1
+  AND $2::text = 'department' AND t.department_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'department', d.id, 'parent', 'organization', d.organization_id, ''
+FROM departments d
+WHERE d.organization_id = $1
+  AND $2::text = 'organization' AND d.organization_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'team', t.id, 'parent', 'organization', t.organization_id, ''
+FROM teams t
+WHERE t.organization_id = $1 AND t.department_id IS NULL
+  AND $2::text = 'organization' AND t.organization_id = ANY($3::bigint[])
 `
 
 type WorkTuplesBySubjectsParams struct {
@@ -241,7 +486,10 @@ type WorkTuplesBySubjectsRow struct {
 }
 
 // Tuples whose subject is one of the given records: stored ones, and the team
-// and department structure in the same form.
+// and department structure in the same form. Tuples a private project pauses
+// are left out (TMS-10).
+// Sub-teams are in their parent's department, so these are whole branches
+// without a department.
 func (q *Queries) WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error) {
 	rows, err := q.db.Query(ctx, workTuplesBySubjects, arg.OrganizationID, arg.SubjectType, arg.SubjectIds)
 	if err != nil {

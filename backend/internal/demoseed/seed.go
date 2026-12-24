@@ -32,6 +32,7 @@ import (
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	orgrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/password"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
@@ -463,6 +464,13 @@ func (s *seeder) seedDepartments(ctx context.Context) error {
 			if _, err := s.q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: s.org.ID, Uuid: s.teams[team].Uuid, DepartmentID: ids[d.name]}); err != nil {
 				return err
 			}
+		}
+		// Work management role (TMS-8): reaches the department's teams and projects.
+		if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+			OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids[d.name].Int64, Relation: authz.Manager,
+			SubjectType: authz.TypeUser, SubjectID: s.users[d.manager].ID,
+		}); err != nil {
+			return err
 		}
 	}
 	return nil

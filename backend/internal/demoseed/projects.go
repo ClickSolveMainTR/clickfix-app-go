@@ -76,9 +76,8 @@ var demoProjects = []demoProject{
 }
 
 // seedProjects adds the projects of the work management module (TMS-20) with
-// the permission tuple of every member.
-//
-// TODO(TMS-8): also link each project to its owner department (authz.Parent).
+// the permission tuple of every member and the link to its owner department,
+// whose manager (seedDepartments) reaches the projects that are not private.
 func (s *seeder) seedProjects(ctx context.Context) error {
 	for _, p := range demoProjects {
 		creator := i8(s.users[p.members[0].user].ID)
@@ -89,6 +88,12 @@ func (s *seeder) seedProjects(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+			OrganizationID: s.org.ID, ObjectType: authz.TypeProject, ObjectID: row.ID, Relation: authz.Parent,
+			SubjectType: authz.TypeDepartment, SubjectID: row.OwnerDepartmentID,
+		}); err != nil {
+			return err
+		}
 		for _, m := range p.members {
 			user := s.users[m.user].ID
 			if err := s.q.SetWorkProjectMember(ctx, db.SetWorkProjectMemberParams{
@@ -96,7 +101,7 @@ func (s *seeder) seedProjects(ctx context.Context) error {
 			}); err != nil {
 				return err
 			}
-			if err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+			if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
 				OrganizationID: s.org.ID, ObjectType: authz.TypeProject, ObjectID: row.ID, Relation: m.role,
 				SubjectType: authz.TypeUser, SubjectID: user,
 			}); err != nil {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
@@ -59,9 +60,13 @@ func (s *Service) Members(ctx context.Context, org int64, department uuid.UUID, 
 }
 
 // AddMember makes a member of the organization a direct member of the
-// department. It reports false when the person already was one.
+// department. It reports false when the person already was one. A department whose
+// members have work management access needs more than departments.write (TMS-8).
 func (s *Service) AddMember(ctx context.Context, org int64, department, user uuid.UUID) (bool, error) {
 	return s.changeMember(ctx, org, department, user, events.WorkDepartmentMemberAdded, func(q *db.Queries, departmentID, userID int64) (int64, error) {
+		if err := authz.MayAddMembers(ctx, q, org, authz.Object{Type: authz.TypeDepartment, ID: departmentID}); err != nil {
+			return 0, err
+		}
 		return q.AddDepartmentMember(ctx, db.AddDepartmentMemberParams{OrganizationID: org, DepartmentID: departmentID, UserID: userID})
 	})
 }

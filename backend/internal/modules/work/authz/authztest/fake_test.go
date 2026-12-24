@@ -68,3 +68,14 @@ func TestFake(t *testing.T) {
 	}
 	list(org, user, authz.CanView, 2, 3)
 }
+
+func TestFakeAcceptsTheOwnerDepartment(t *testing.T) {
+	f := authztest.New()
+	owner := authz.Tuple{Object: authz.Object{Type: authz.TypeProject, ID: 1}, Relation: authz.Parent, Subject: authz.Subject{Type: authz.TypeDepartment, ID: 2}}
+	if err := f.Write(context.Background(), nil, 1, []authz.Tuple{owner}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := f.ListObjects(context.Background(), 1, authz.User(2), authz.CanView, authz.TypeProject); err != nil || len(ids) != 0 {
+		t.Errorf("the owner department gave %v, %v", ids, err)
+	}
+}

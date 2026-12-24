@@ -104,7 +104,7 @@ export interface paths {
         head?: never;
         /**
          * Update a project
-         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `409 PROJECT_ARCHIVED` on an archived project.
+         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `private` hides the project from everyone who is not a member of it, department managers included. `409 PROJECT_ARCHIVED` on an archived project. `409 PROJECT_LAST_MANAGER` when a project without a manager among its members would become private.
          */
         patch: operations["patchWorkProject"];
         trace?: never;
@@ -313,6 +313,50 @@ export interface paths {
          * @description Project managers only. Any subset of the fields.
          */
         patch: operations["patchWorkProjectEnvironment"];
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the work roles given on a scope
+         * @description Roles given directly on an organization, department or team; roles inherited from above are not repeated. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.
+         */
+        get: operations["listWorkRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/roles/{role}/{subject}/{subjectUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a work role on a scope
+         * @description The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a role twice changes nothing. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.
+         */
+        put: operations["grantWorkRole"];
+        post?: never;
+        /**
+         * Take a work role on a scope away
+         * @description Removes the role given directly on this scope; roles inherited from above stay. Taking away a role that was not given changes nothing. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Answers `status: revoked`.
+         */
+        delete: operations["revokeWorkRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/tenant/compliance/retention": {
@@ -4133,7 +4177,7 @@ export interface paths {
         put?: never;
         /**
          * Create a department
-         * @description `tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams.
+         * @description `tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams. Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`.
          */
         post: operations["postTenantDepartment"];
         delete?: never;
@@ -4193,7 +4237,7 @@ export interface paths {
         head?: never;
         /**
          * Update a department
-         * @description `tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list. Teams move with their sub-teams; a sub-team listed without its parent becomes a top-level team (TMS-4).
+         * @description `tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list. Teams move with their sub-teams; a sub-team listed without its parent becomes a top-level team (TMS-4). Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`.
          */
         patch: operations["patchTenantDepartment"];
         trace?: never;
@@ -4228,7 +4272,7 @@ export interface paths {
         get?: never;
         /**
          * Add a direct member to a department
-         * @description `tenant.departments.write` (TMS-4). The user must be a member of the organization (`404` otherwise). A person can be in several departments; adding twice changes nothing. A direct member sees the department's knowledge like the members of its teams, but is not a lead and gets no conversations through it. Answers `status: member`.
+         * @description `tenant.departments.write` (TMS-4). The user must be a member of the organization (`404` otherwise). A person can be in several departments; adding twice changes nothing. A direct member sees the department's knowledge like the members of its teams, but is not a lead and gets no conversations through it. When a work management role is given to the members of the department, the caller also needs `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin` (`403` otherwise). Answers `status: member`.
          */
         put: operations["putTenantDepartmentMember"];
         post?: never;
@@ -4389,7 +4433,7 @@ export interface paths {
         put?: never;
         /**
          * Create a team
-         * @description `tenant.teams.write`. `members` (optional) sets the initial members. Creating the team in a department, with `department_uuid` or through `parent_uuid`, needs `tenant.departments.write` or membership of that department (`403` otherwise). Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently.
+         * @description `tenant.teams.write`. `members` (optional) sets the initial members. Creating the team in a department, with `department_uuid` or through `parent_uuid`, needs `tenant.departments.write` or membership of that department (`403` otherwise). When a work management role is given to the members of that place, the caller also needs `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`. Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently.
          */
         post: operations["postTenantTeam"];
         delete?: never;
@@ -4421,7 +4465,7 @@ export interface paths {
         head?: never;
         /**
          * Update a team
-         * @description `tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Moving into another department, with `department_uuid` or by taking it over from the parent, needs `tenant.departments.write` or membership of that department (`403` otherwise). `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`.
+         * @description `tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Moving into another department, with `department_uuid` or by taking it over from the parent, needs `tenant.departments.write` or membership of that department (`403` otherwise). Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`. `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`.
          */
         patch: operations["patchTenantTeam"];
         trace?: never;
@@ -4436,7 +4480,7 @@ export interface paths {
         get?: never;
         /**
          * Add a member or change its team role
-         * @description `tenant.teams.write`. The user must be a member of the organization (`404` otherwise).
+         * @description `tenant.teams.write`. The user must be a member of the organization (`404` otherwise). When a work management role is given to the members of the team, a team above it or its department, the caller also needs `can_manage` on the team and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin` (`403` otherwise).
          */
         put: operations["putTenantTeamMember"];
         post?: never;
@@ -32809,6 +32853,32 @@ export interface components {
             data: components["schemas"]["HistorySettings"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkRoleAssignment: {
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager";
+            subject: {
+                /** @enum {string} */
+                type: "user" | "team" | "department";
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                /** @description People the subject stands for; 1 for a user. */
+                member_count: number;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        EnvelopeWorkRolePage: {
+            /** @constant */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkRoleAssignment"][];
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkOverview: {
             /** Format: uuid */
             organization_uuid: string;
@@ -33617,6 +33687,115 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkRoles: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRolePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    grantWorkRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+                role: "viewer" | "editor" | "manager";
+                subject: "user" | "team" | "department";
+                subjectUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    revokeWorkRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+                role: "viewer" | "editor" | "manager";
+                subject: "user" | "team" | "department";
+                subjectUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getRetentionPolicy: {

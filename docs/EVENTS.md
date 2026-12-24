@@ -80,3 +80,7 @@ also ends the direct memberships; its top-level teams get `work.team.updated`.
 Projects write `work.project.*` (`created`, `updated`, `archived`, `unarchived`,
 `member_set`, `member_removed`). `changed_fields` of `work.project.updated` also
 names `departments` and `environments`.
+
+`work.role.granted` and `work.role.revoked` name the organization, department or
+team whose roles changed (`roles` in `changed_fields`), not who got the role.
+People may gain or lose everything below that scope.

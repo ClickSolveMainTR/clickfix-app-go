@@ -305,5 +305,8 @@
   "actions.work.projects.environment_created": "Project environment added",
   "actions.work.projects.environment_updated": "Project environment updated",
   "actions.work.projects.environment_deleted": "Project environment deleted",
-  "resources.work.projects": "Projects"
+  "resources.work.projects": "Projects",
+  "actions.work.roles.granted": "Work management role granted",
+  "actions.work.roles.revoked": "Work management role revoked",
+  "resources.work.roles": "Work management roles"
 }

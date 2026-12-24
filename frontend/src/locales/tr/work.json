@@ -39,7 +39,7 @@
   "projects.fields.owner_department_hint": "Projeden sorumlu departman.",
   "projects.fields.owner_department_empty": "Seçilebilecek departman yok. Önce bir departman ekleyin veya departmanları görme yetkisi isteyin.",
   "projects.fields.privacy": "Gizlilik",
-  "projects.fields.privacy_hint": "Şimdilik her projeyi yalnız üyeleri görür; seçiminiz kaydedilir.",
+  "projects.fields.privacy_hint": "Gizli projeyi yalnız projeye eklenen kişiler görür. Diğer seviyelerde departman ve şirket genelinde verilen roller de geçerlidir.",
   "projects.validation.name_required": "Proje adı zorunludur.",
   "projects.validation.name_too_long": "Proje adı en fazla 120 karakter olabilir.",
   "projects.validation.key_format": "Kod 2-10 karakter olmalı, harfle başlamalı; yalnız A-Z ve 0-9.",

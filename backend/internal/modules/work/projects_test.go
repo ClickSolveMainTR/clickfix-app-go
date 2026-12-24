@@ -21,20 +21,12 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-type userLoader map[uuid.UUID]int64
-
-func (l userLoader) LoadPrincipal(_ *http.Request, c jwt.Claims) (authctx.Principal, error) {
-	id, _ := uuid.Parse(c.Subject)
-	return authctx.Principal{UserID: id, UserInternal: l[id]}, nil
-}
 
 // projectResolver gives every caller tenant.work.access; "admin" also gets
 // tenant.work.admin.
@@ -287,6 +279,36 @@ func TestProjects(t *testing.T) {
 	if got := column("SELECT action FROM activity_events WHERE organization_id = $1 AND action LIKE 'work.projects.%' ORDER BY id"); len(got) != len(want) {
 		t.Fatalf("audit = %v", got)
 	}
+
+	// Roles on the owner department reach the project, except a private one.
+	var salesID int64
+	if err := pool.QueryRow(ctx, "SELECT id FROM departments WHERE uuid = $1", sales).Scan(&salesID); err != nil {
+		t.Fatal(err)
+	}
+	lead := []authz.Tuple{{Object: authz.Object{Type: authz.TypeDepartment, ID: salesID}, Relation: authz.Manager, Subject: authz.User(users["ali"].ID)}}
+	if err := az.Write(ctx, q, orgs["a"], lead, nil); err != nil {
+		t.Fatal(err)
+	}
+	if d := call("ali", "a", get, id, nil, 200); d["can_manage"] != true {
+		t.Fatalf("department manager = %v", d)
+	}
+	call("admin", "a", patch, id, obj{"owner_department_uuid": software}, 200)
+	call("ali", "a", get, id, nil, 404)
+	call("admin", "a", patch, id, obj{"owner_department_uuid": sales}, 200)
+	total("ali", "a", "", 1)
+	call("admin", "a", patch, id, obj{"privacy": "private"}, 200)
+	call("ali", "a", get, id, nil, 404)
+	total("ali", "a", "", 0)
+	call("admin", "a", get, id, nil, 200)
+	call("admin", "a", patch, id, obj{"privacy": "restricted"}, 200)
+	call("ali", "a", get, id, nil, 200)
+
+	// Without a manager named on it, a private project would be out of reach.
+	if _, err := pool.Exec(ctx, "DELETE FROM work_project_members WHERE organization_id = $1 AND user_id = $2", orgs["a"], users["admin"].ID); err != nil {
+		t.Fatal(err)
+	}
+	call("ali", "a", patch, id, obj{"privacy": "private"}, 409)
+	call("ali", "a", patch, id, obj{"privacy": "internal"}, 200)
 
 	// Module off: 404 on every project route.
 	enabled[orgs["a"]] = false
