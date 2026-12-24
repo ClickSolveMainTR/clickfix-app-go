@@ -33,6 +33,16 @@ func TestFixturesAreFictional(t *testing.T) {
 	if !strings.HasSuffix(AgentDomain, ".example.com") {
 		t.Errorf("agent domain %s is not an example domain", AgentDomain)
 	}
+	for _, p := range demoProjects {
+		if len(p.members) == 0 || p.members[0].role != "manager" {
+			t.Errorf("project %s must start with a manager", p.key)
+		}
+		for _, e := range p.environments {
+			if e.url != "" && !strings.HasSuffix(e.url, ".example.com") {
+				t.Errorf("project %s uses a real-looking address %s", p.key, e.url)
+			}
+		}
+	}
 	for i, s := range scenarios {
 		if len(s.msgs) == 0 || strings.HasPrefix(s.msgs[0], "#") {
 			t.Errorf("scenario %d must start with a customer message", i)
@@ -60,6 +70,8 @@ func TestRunIsIdempotent(t *testing.T) {
 		ratings, views, notes, analytics, invalidNotes                  int
 		appointments, appointmentTypes, appointmentMonths               int
 		departments, directMembers, teamDepth                           int
+		projects, archivedProjects, projectMembers, projectTuples       int
+		environments                                                    int
 	}
 	read := func() counts {
 		var c counts
@@ -84,12 +96,27 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (WITH RECURSIVE tree AS (
 			           SELECT t.id, 1 AS lvl FROM teams t WHERE t.organization_id = (SELECT id FROM organizations WHERE slug = $1) AND t.parent_id IS NULL
 			           UNION ALL SELECT c.id, tree.lvl + 1 FROM teams c JOIN tree ON c.parent_id = tree.id WHERE c.organization_id IS NOT NULL
-			       ) SELECT max(lvl) FROM tree)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth)
+			       ) SELECT max(lvl) FROM tree),
+			       (SELECT count(*) FROM work_projects WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_projects WHERE organization_id = o.id AND archived_at IS NOT NULL),
+			       (SELECT count(*) FROM work_project_members WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_project_members m JOIN work_relation_tuples w ON w.organization_id = m.organization_id
+			          AND w.object_type = 'project' AND w.object_id = m.project_id AND w.relation = m.role
+			          AND w.subject_type = 'user' AND w.subject_id = m.user_id WHERE m.organization_id = o.id),
+			       (SELECT count(*) FROM work_project_environments WHERE organization_id = o.id)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return c
+	}
+
+	accessVersion := func() int64 {
+		var v int64
+		if err := pool.QueryRow(ctx, `SELECT v.version FROM work_authz_versions v JOIN organizations o ON o.id = v.organization_id WHERE o.slug = $1`, OrgSlug).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
 	}
 
 	first, err := Run(ctx, pool, Options{Conversations: 30})
@@ -108,6 +135,11 @@ func TestRunIsIdempotent(t *testing.T) {
 		t.Fatalf("unexpected department tree: %+v", a)
 	}
 
+	if a.projects != len(demoProjects) || a.archivedProjects != 1 || a.environments == 0 || a.projectMembers == 0 || a.projectTuples != a.projectMembers {
+		t.Fatalf("unexpected projects: %+v", a)
+	}
+	version := accessVersion()
+
 	second, err := Run(ctx, pool, Options{Conversations: 30})
 	if err != nil {
 		t.Fatalf("second run: %v", err)
@@ -120,6 +152,11 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if b := read(); b != a {
 		t.Fatalf("refresh changed the demo content: before %+v after %+v", a, b)
+	}
+
+	// Cached access answers carry the version: it must never repeat.
+	if v := accessVersion(); v <= version {
+		t.Fatalf("a refresh must raise the access version: before %d after %d", version, v)
 	}
 
 	var hash string

@@ -1,0 +1,125 @@
+package demoseed
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+)
+
+type demoProjectMember struct{ user, role string }
+
+type demoEnvironment struct{ kind, name, url string }
+
+type demoProject struct {
+	key, name, description, privacy string
+	department                      string
+	contributors                    []string
+	// members start with a manager, who is also the creator.
+	members      []demoProjectMember
+	environments []demoEnvironment
+	archived     bool
+}
+
+// demoProjects differ per person: the owner account is a member of all but the
+// private one, which only the finance people see.
+var demoProjects = []demoProject{
+	{
+		key: "MP", name: "Müşteri Portalı", privacy: "internal", department: "Destek", contributors: []string{"Finans"},
+		description: "Müşterilerin taleplerini ve faturalarını tek yerden izlediği portal.",
+		members: []demoProjectMember{
+			{"elif.kara", authz.Manager},
+			{"selin.arslan", authz.Manager},
+			{"burak.sahin", authz.Editor},
+			{"zeynep.aydin", authz.Viewer},
+		},
+		environments: []demoEnvironment{
+			{"prod", "Canlı", "https://portal.anadolu-yazilim.example.com"},
+			{"stage", "Test", "https://portal-test.anadolu-yazilim.example.com"},
+		},
+	},
+	{
+		key: "MU", name: "Mobil Uygulama", privacy: "restricted", department: "Destek",
+		description: "iOS ve Android uygulamasının yeni sürümü.",
+		members: []demoProjectMember{
+			{"mert.demir", authz.Manager},
+			{"selin.arslan", authz.Manager},
+			{"burak.sahin", authz.Editor},
+			{"deniz.yildiz", authz.Editor},
+		},
+		environments: []demoEnvironment{
+			{"stage", "Beta", "https://beta.anadolu-yazilim.example.com"},
+			{"dev", "Geliştirme", ""},
+		},
+	},
+	{
+		key: "EF", name: "E-Fatura Geçişi", privacy: "private", department: "Finans",
+		description: "Eski fatura sisteminden e-faturaya geçiş.",
+		members: []demoProjectMember{
+			{"emre.koc", authz.Manager},
+			{"deniz.yildiz", authz.Editor},
+		},
+	},
+	{
+		key: "YM", name: "Yardım Merkezi Yenileme", privacy: "internal", department: "Destek", archived: true,
+		description: "Yardım merkezinin yeni tasarımı. Tamamlandı.",
+		members: []demoProjectMember{
+			{"elif.kara", authz.Manager},
+			{"selin.arslan", authz.Viewer},
+		},
+		environments: []demoEnvironment{
+			{"prod", "Canlı", "https://yardim.anadolu-yazilim.example.com"},
+		},
+	},
+}
+
+// seedProjects adds the projects of the work management module (TMS-20) with
+// the permission tuple of every member.
+//
+// TODO(TMS-8): also link each project to its owner department (authz.Parent).
+func (s *seeder) seedProjects(ctx context.Context) error {
+	for _, p := range demoProjects {
+		creator := i8(s.users[p.members[0].user].ID)
+		row, err := s.q.CreateWorkProject(ctx, db.CreateWorkProjectParams{
+			OrganizationID: s.org.ID, OwnerDepartmentID: s.departments[p.department].ID, Key: p.key, Name: p.name,
+			Description: p.description, Privacy: p.privacy, CreatedBy: creator,
+		})
+		if err != nil {
+			return err
+		}
+		for _, m := range p.members {
+			user := s.users[m.user].ID
+			if err := s.q.SetWorkProjectMember(ctx, db.SetWorkProjectMemberParams{
+				OrganizationID: s.org.ID, ProjectID: row.ID, UserID: user, Role: m.role, AddedBy: creator,
+			}); err != nil {
+				return err
+			}
+			if err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+				OrganizationID: s.org.ID, ObjectType: authz.TypeProject, ObjectID: row.ID, Relation: m.role,
+				SubjectType: authz.TypeUser, SubjectID: user,
+			}); err != nil {
+				return err
+			}
+		}
+		contributors := make([]uuid.UUID, 0, len(p.contributors))
+		for _, name := range p.contributors {
+			contributors = append(contributors, s.departments[name].Uuid)
+		}
+		if _, err := s.q.AddWorkProjectDepartments(ctx, db.AddWorkProjectDepartmentsParams{OrganizationID: s.org.ID, ProjectID: row.ID, Uuids: contributors}); err != nil {
+			return err
+		}
+		for _, e := range p.environments {
+			if _, err := s.q.CreateWorkProjectEnvironment(ctx, db.CreateWorkProjectEnvironmentParams{OrganizationID: s.org.ID, ProjectID: row.ID, Kind: e.kind, Name: e.name, Url: e.url}); err != nil {
+				return err
+			}
+		}
+		if p.archived {
+			if _, err := s.q.SetWorkProjectArchived(ctx, db.SetWorkProjectArchivedParams{OrganizationID: s.org.ID, ID: row.ID, Archived: true}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
