@@ -12,6 +12,10 @@ Modül dışındaki bir işlemin İş Yönetimi verisine yan etkisi bu deftere d
 - Kişi verisi silinince (KVKK) açık portal davetleri de silinir.
 - Hesap kapanınca biten süreli yetkiler (TMS-5) `work.roles.expired` ve `work.projects.member_expired` olarak, sistem aktörüyle görünür; hesabı kimin kapattığı görünmez.
 
+## Acil durum erişimi
+
+Kişinin acil durum erişimi (TMS-13) açıkken yaptığı her değişikliğin payload'ında `break_glass_uuid` bulunur. Bunu `audit.Append` ekler; yeni işlemlerin ayrıca bir şey yapması gerekmez. Yalnız bu defterde vardır, `activity_events`'te yoktur. Erişimin gerekçesi deftere yazılmaz, çünkü serbest metindir.
+
 ## Yeni bir işlem eklerken
 
 Kaydı değişikliğin transaction'ında, outbox olayından sonra ve **en son** yazın:

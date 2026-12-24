@@ -101,6 +101,10 @@ or `work.project.member_removed` without an actor. It runs every five minutes,
 so the event follows the end of the access; a start in the future has no event
 of its own.
 
+`work.break_glass.*` (`started`, `revoked`, `expired`) names one use of
+break-glass access (TMS-13). The payload has neither the reason nor the person;
+`expired` has no actor and follows the end like the events above.
+
 `work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
 accounts of customers. An account that goes with its deleted, merged or erased
 contact gets no event of its own.

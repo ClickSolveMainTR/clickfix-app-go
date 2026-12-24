@@ -206,5 +206,6 @@
   "groups.tenant_departments": "Departmanlar",
   "labels.tenant.work.access": "İş yönetimine eriş",
   "labels.tenant.work.admin": "İş yönetimi ayarlarını yönet",
+  "labels.tenant.work.break_glass": "İş yönetiminde acil durum erişimi aç",
   "groups.tenant_work": "İş yönetimi"
 }

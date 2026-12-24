@@ -217,4 +217,6 @@ const (
 const (
 	PermTenantWorkAccess = "tenant.work.access"
 	PermTenantWorkAdmin  = "tenant.work.admin"
+	// PermTenantWorkBreakGlass opens break-glass access (TMS-13).
+	PermTenantWorkBreakGlass = "tenant.work.break_glass"
 )

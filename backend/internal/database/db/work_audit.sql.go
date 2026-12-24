@@ -37,7 +37,12 @@ INSERT INTO work_audit_events (
     client, request_id, action, resource, resource_uuid, payload, prev_hash, hash
 ) VALUES (
     $1, 0, now(), $2, $3, $4, $5,
-    $6, $7, $8, $9, $10, $11, '', ''
+    $6, $7, $8, $9, $10,
+    $11::jsonb || COALESCE((
+        SELECT jsonb_build_object('break_glass_uuid', b.uuid) FROM work_break_glass b
+        WHERE b.organization_id = $1 AND $2::text = 'user' AND b.user_id = $3::bigint
+          AND b.revoked_at IS NULL AND b.expires_at > now() AND b.uuid IS DISTINCT FROM $10::uuid
+        LIMIT 1), '{}'), '', ''
 )
 `
 
@@ -57,6 +62,8 @@ type InsertWorkAuditEventParams struct {
 
 // Append-only audit log of work management (TMS-11). The insert trigger sets
 // seq, created_at and the hashes; the empty values here are placeholders.
+// What a person does with break-glass access open names it (TMS-13), except the
+// records about that access itself.
 func (q *Queries) InsertWorkAuditEvent(ctx context.Context, arg InsertWorkAuditEventParams) error {
 	_, err := q.db.Exec(ctx, insertWorkAuditEvent,
 		arg.OrganizationID,
