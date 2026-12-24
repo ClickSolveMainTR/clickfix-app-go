@@ -210,6 +210,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"tags", s.seedTags},
 			{"channels", s.seedChannels},
 			{"companies", s.seedCompanies},
+			{"portal accounts", s.seedPortalAccounts},
 			{"conversations", func(ctx context.Context) error { return s.seedConversations(ctx, tx) }},
 			{"macros", s.seedMacros},
 			{"views", s.seedViews},

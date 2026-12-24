@@ -97,6 +97,19 @@ CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF pri
 
 Başka üyesi olan ve arşivde olmayan bir projenin tek yöneticisi, yerine biri seçilmeden organizasyondan ayrılamaz, çıkarılamaz ve hesabını kapatamaz (`409 PROJECT_MANAGER_REQUIRED`). Yanıt projenin adını vermez, çünkü çıkaran kişi projeyi göremiyor olabilir. SCIM ile çıkarma engellenmez; yeni yöneticiyi owner atar. Proje hiçbir durumda silinmez. Kontrol `usecase.Service.MayLeave`'dedir.
 
+## Müşteriler ve destek portalı
+
+Müşteri bir kullanıcı değil, rehber kaydıdır (`contacts`). Portal hesabı bu kayda bağlıdır (`work_portal_accounts`, TMS-44); müşterinin organizasyon üyeliği, izni ve bu paketteki rolleri yoktur.
+
+- **Hesap:** Kendi kendine kayıt yoktur. `/v1/work/portal-accounts` uçları için `tenant.work.access`, `tenant.work.admin` ve `tenant.contacts.read` gerekir.
+- **Giriş:** `/v1/work/portal/{organizasyon}/auth/code` e-postaya kod yollar, `auth/verify` kodu oturuma çevirir. Kod 10 dakika, tek kullanım ve beş deneme için geçerlidir; oturum 30 gün sürer.
+- **Oturum:** `Authorization: Portal <token>` ile gönderilir ve yalnız o organizasyonun portalında geçer. Panel uçları bunu, portal uçları da kullanıcı oturumunu kabul etmez.
+- **Giriş adresi** hesabın kendisindedir. Rehberdeki adresin değişmesi girişi başka birine taşımaz; adres değişecekse hesap silinip yeniden açılır.
+- **Rol:** `own` yalnız kendi talepleri, `all` tüm talepler. Taleplere TMS-46'da uygulanır.
+- Hesap pasife alınınca, müşteri engellenince veya organizasyon askıya alınınca erişim hemen durur. Müşteri kaydı silinir ya da anonimleştirilirse hesap da silinir; kayıtlar birleştirilirse hesap kalan kayda geçer (onun da hesabı varsa kendi hesabı kalır).
+
+Yeni portal uçları `handler.Portal`'ın `Organization` ve `Authenticate` katmanlarını kullanır; müşteri `handler.PortalCustomer(ctx)` ile okunur.
+
 ## Görünürlük etiketleri
 
 Arama ve bildirim, kayıt başına `Check` sormadan etiketle süzebilir:
