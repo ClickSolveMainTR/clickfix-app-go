@@ -111,7 +111,7 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
     },
     ref,
   ) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const { user } = useAuth();
     const [picker, setPicker] = useState<Picker | null>(null);
     const update = useUpdateConversation(c.uuid);
@@ -373,8 +373,14 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
                 size="sm"
                 disabled={!canManage}
                 className="h-8 gap-1.5"
+                aria-label={t("inbox.header.priority_label", {
+                  value: t(`inbox.priority.${c.priority}`),
+                })}
               >
-                <Flag className={cn("size-3.5", PRIORITY_TONE[c.priority])} />
+                <Flag
+                  className={cn("size-3.5", PRIORITY_TONE[c.priority])}
+                  aria-hidden
+                />
                 <span className="hidden xl:inline">
                   {t(`inbox.priority.${c.priority}`)}
                 </span>
@@ -514,11 +520,14 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
                       >
                         {t(`inbox.snooze.${o.key}`)}
                         <span className="text-muted-foreground ml-auto text-[11px]">
-                          {o.at.toLocaleString([], {
-                            weekday: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                          {o.at.toLocaleString(
+                            locale === "tr" ? "tr-TR" : "en-US",
+                            {
+                              weekday: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            },
+                          )}
                         </span>
                       </CommandItem>
                     ))}
@@ -534,6 +543,9 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
             disabled={!canManage}
             onClick={toggleResolve}
             className="h-8 gap-1.5"
+            aria-label={
+              resolved ? t("inbox.header.reopen") : t("inbox.header.resolve")
+            }
           >
             {resolved ? (
               <RotateCcw className="size-3.5" />

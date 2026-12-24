@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
@@ -58,6 +59,7 @@ import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 
 import {
+  useCompany,
   useCompanyList,
   useContact,
   useContactList,
@@ -99,6 +101,7 @@ export function ContactsPage() {
   // The endpoint sorts by one field; anything else falls back to its default.
   const sort = SORTS.find((item) => item === listState.params.sort);
   const list = useContactList({ q, company, limit, offset, sort });
+  const companyFilter = useCompany(company ?? null);
   const select = useCallback(
     (uuid: string | null) => {
       const next = new URLSearchParams(params.toString());
@@ -257,7 +260,13 @@ export function ContactsPage() {
       </p>
     );
   }
-  const hasFilters = Boolean(q);
+  const hasFilters = Boolean(q || company);
+  const clearCompany = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("company");
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -279,6 +288,24 @@ export function ContactsPage() {
           ) : null
         }
       />
+      {company ? (
+        <div className="bg-signal-soft text-signal-text flex w-fit items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium">
+          <span className="truncate">
+            {companyFilter.data
+              ? t("contacts.filter_company", { name: companyFilter.data.name })
+              : t("contacts.filter_company_unknown")}
+          </span>
+          <button
+            type="button"
+            onClick={clearCompany}
+            aria-label={t("contacts.clear_company_filter")}
+            title={t("contacts.clear_company_filter")}
+            className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      ) : null}
       <EntityTable
         columns={columns}
         data={list.data?.items ?? []}
@@ -358,6 +385,10 @@ function ContactSheet({
             contact={contact.data}
             onDeleted={onClose}
           />
+        ) : contact.isError ? (
+          <p role="alert" className="text-muted-foreground m-4 text-sm">
+            {t("contacts.sheet_load_failed")}
+          </p>
         ) : (
           <Skeleton className="m-4 h-40" />
         )}

@@ -443,5 +443,14 @@
   "edit.done.not_sent": "Mesaj düzenlendi; yeni metinle gönderilecek",
   "edit.error.window": "Düzenleme süresi (15 dakika) doldu.",
   "edit.error.not_editable": "Bu mesaj şu anda düzenlenemiyor. Sayfayı yenileyip tekrar deneyin.",
-  "edit.error.generic": "Mesaj düzenlenemedi. Tekrar deneyin."
+  "edit.error.generic": "Mesaj düzenlenemedi. Tekrar deneyin.",
+  "list.error_title": "Konuşmalar yüklenemedi",
+  "list.error_description": "Bağlantınızı kontrol edip tekrar deneyin. Bekleyen konuşmalarınız silinmedi.",
+  "list.filtered_empty_title": "Eşleşen konuşma yok",
+  "list.filtered_empty_description": "Arama veya filtrelere uyan konuşma bulunamadı.",
+  "list.clear_all_filters": "Filtreleri temizle",
+  "views_saved.delete_confirm": "\"{{name}}\" görünümü silinsin mi?",
+  "views_saved.delete_confirm_shared": "Bu görünüm organizasyonla paylaşılıyor; silinince herkesin listesinden kalkar.",
+  "views_saved.delete_confirm_personal": "Görünüm yalnız sizin listenizden kalkar; konuşmalar etkilenmez.",
+  "header.priority_label": "Öncelik: {{value}}"
 }

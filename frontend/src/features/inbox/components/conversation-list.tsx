@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
+  AlertTriangle,
   Clock3,
   Flame,
   Inbox as InboxIcon,
@@ -18,6 +19,7 @@ import {
   TextSearch,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -56,6 +58,12 @@ type Props = {
   onToggle?: (uuid: string) => void;
   /** Row menu: mark read / unread for the viewer (CF-247). */
   onReadState?: (uuid: string, unread: boolean) => void;
+  /** The list request failed: show the error with a retry, not "empty". */
+  error?: boolean;
+  onRetry?: () => void;
+  /** Search or filters are active: the empty text offers to clear them. */
+  filtered?: boolean;
+  onClearFilters?: () => void;
 };
 
 /** Virtualized conversation list: thousands of rows stay smooth. */
@@ -70,6 +78,10 @@ export function ConversationList({
   selected,
   onToggle,
   onReadState,
+  error = false,
+  onRetry,
+  filtered = false,
+  onClearFilters,
 }: Props) {
   const { t } = useLocale();
   const parentRef = useRef<HTMLDivElement>(null);
@@ -113,16 +125,53 @@ export function ConversationList({
     );
   }
 
+  if (error && items.length === 0) {
+    return (
+      <div
+        role="alert"
+        className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center"
+      >
+        <div className="bg-destructive/10 text-destructive flex size-10 items-center justify-center rounded-full">
+          <AlertTriangle className="size-5" aria-hidden />
+        </div>
+        <p className="text-sm font-medium">{t("inbox.list.error_title")}</p>
+        <p className="text-muted-foreground text-xs">
+          {t("inbox.list.error_description")}
+        </p>
+        {onRetry ? (
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            {t("common.retry")}
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <div className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
-          <InboxIcon className="size-5" />
+          <InboxIcon className="size-5" aria-hidden />
         </div>
-        <p className="text-sm font-medium">{t("inbox.list.empty_title")}</p>
-        <p className="text-muted-foreground text-xs">
-          {t("inbox.list.empty_description")}
+        <p className="text-sm font-medium">
+          {t(
+            filtered
+              ? "inbox.list.filtered_empty_title"
+              : "inbox.list.empty_title",
+          )}
         </p>
+        <p className="text-muted-foreground text-xs">
+          {t(
+            filtered
+              ? "inbox.list.filtered_empty_description"
+              : "inbox.list.empty_description",
+          )}
+        </p>
+        {filtered && onClearFilters ? (
+          <Button size="sm" variant="outline" onClick={onClearFilters}>
+            {t("inbox.list.clear_all_filters")}
+          </Button>
+        ) : null}
       </div>
     );
   }

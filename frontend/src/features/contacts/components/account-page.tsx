@@ -29,6 +29,7 @@ import {
 import { LinkedAppointmentsCard } from "@/features/calendar";
 import { ChannelGlyph } from "@/features/inbox/components/channel-glyph";
 import { shortAgo } from "@/features/inbox/lib/format";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 import {
@@ -218,6 +219,7 @@ function Stat({
 
 function Timeline({ uuid }: { uuid: string }) {
   const { t } = useLocale();
+  const { confirmDelete } = useDialogs();
   const scope = useContactsScope();
   const [filter, setFilter] = useState<Filter>("all");
   const [note, setNote] = useState("");
@@ -280,7 +282,13 @@ function Timeline({ uuid }: { uuid: string }) {
             key={`${it.kind}-${it.ref ?? ""}-${it.occurred_at}-${i}`}
             item={it}
             canDelete={scope.canWrite}
-            onDeleteNote={(ref) => notes.remove.mutate(ref)}
+            onDeleteNote={async (ref) => {
+              const ok = await confirmDelete({
+                title: t("contacts.profile.delete_note_confirm"),
+                description: t("contacts.profile.delete_note_confirm_body"),
+              });
+              if (ok) notes.remove.mutate(ref);
+            }}
           />
         ))}
       </ol>
@@ -423,8 +431,8 @@ function TimelineRow({
           {item.kind === "note" && canDelete && item.ref && (
             <button
               type="button"
-              aria-label={t("contacts.delete")}
-              className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+              aria-label={t("contacts.profile.delete_note")}
+              className="text-muted-foreground hover:text-destructive focus-visible:ring-ring rounded opacity-0 transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
               onClick={() => onDeleteNote(item.ref as string)}
             >
               <Trash2 className="size-3.5" />

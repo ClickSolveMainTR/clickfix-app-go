@@ -379,5 +379,14 @@
   "profile.consent.granted": "Granted",
   "profile.consent.revoked": "Withdrawn",
   "profile.requests": "KVKK requests",
-  "profile.requests_empty": "No requests."
+  "profile.requests_empty": "No requests.",
+  "profile.delete_note_confirm": "Delete this note?",
+  "profile.delete_note_confirm_body": "The note is deleted for the whole team and cannot be restored.",
+  "io.rollback_confirm": "Roll back this import?",
+  "io.rollback_confirm_body": "Contacts added by this import are deleted and updated contacts return to their previous state.",
+  "io.rollback_confirm_action": "Roll back",
+  "filter_company": "Company: {{name}}",
+  "filter_company_unknown": "Contacts of one company",
+  "clear_company_filter": "Remove company filter",
+  "sheet_load_failed": "The contact could not be loaded. It may have been deleted, or the connection failed."
 }

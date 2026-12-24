@@ -379,5 +379,14 @@
   "profile.consent.granted": "Verildi",
   "profile.consent.revoked": "Geri çekildi",
   "profile.requests": "KVKK talepleri",
-  "profile.requests_empty": "Talep yok."
+  "profile.requests_empty": "Talep yok.",
+  "profile.delete_note_confirm": "Not silinsin mi?",
+  "profile.delete_note_confirm_body": "Not ekibin tamamı için kalıcı olarak silinir ve geri alınamaz.",
+  "io.rollback_confirm": "İçe aktarma geri alınsın mı?",
+  "io.rollback_confirm_body": "Bu içe aktarmayla eklenen kişiler silinir, güncellenen kişiler önceki haline döner.",
+  "io.rollback_confirm_action": "Geri al",
+  "filter_company": "Şirket: {{name}}",
+  "filter_company_unknown": "Bir şirketin kişileri",
+  "clear_company_filter": "Şirket filtresini kaldır",
+  "sheet_load_failed": "Kişi yüklenemedi. Kişi silinmiş olabilir ya da bağlantıda bir sorun var."
 }
