@@ -35,8 +35,13 @@ export type WorkConfigSet = Schemas["WorkConfigSet"];
 export type WorkConfigItem = Schemas["WorkConfigItem"];
 export type WorkConfigItemInput = Schemas["WorkConfigItemInput"];
 export type WorkConfigSetInput = Schemas["WorkConfigSetInput"];
+export type WorkConfigReplacement = Schemas["WorkConfigReplacement"];
 export type WorkConfigKind = "status" | "label" | "priority";
 export type WorkStatusCategory = NonNullable<WorkConfigItem["category"]>;
 export type WorkConfigScope = { type: WorkConfigSet["source"]; uuid: string };
+/** Tasks and subtasks (TMS-22). */
+export type WorkTaskDetail = Schemas["WorkTaskDetail"];
+export type WorkTaskInput = Schemas["WorkTaskCreate"];
+export type WorkTaskPage = Schemas["EnvelopeWorkTaskPage"]["data"];
 /** What the link of an invitation shows. */
 export type WorkPortalInvitation = Schemas["WorkPortalInvitation"];

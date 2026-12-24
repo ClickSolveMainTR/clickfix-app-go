@@ -18,11 +18,14 @@ export function ConfigEditor({
   scope,
   readOnly = false,
   departmentName,
+  parent,
 }: {
   scope: WorkConfigScope;
   /** An archived project. */
   readOnly?: boolean;
   departmentName?: string;
+  /** What the scope inherits from; none for the organization. */
+  parent?: WorkConfigScope;
 }) {
   const { t } = useLocale();
   const query = useWorkConfig(scope);
@@ -51,6 +54,7 @@ export function ConfigEditor({
             set={set}
             canManage={config.can_manage && !readOnly}
             departmentName={departmentName}
+            parent={parent}
           />
         );
       })}

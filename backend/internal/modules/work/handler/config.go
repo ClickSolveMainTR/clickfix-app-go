@@ -48,12 +48,12 @@ func (h *Config) PutProject(w http.ResponseWriter, r *http.Request) {
 
 // DeleteProject serves DELETE /v1/work/projects/{uuid}/config/{kind}.
 func (h *Config) DeleteProject(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathUUID(w, r, "uuid")
+	id, in, ok := resetInput(w, r)
 	if !ok {
 		return
 	}
 	org, user := caller(r)
-	c, changed, err := h.svc.ResetProject(r.Context(), org, user, id, r.PathValue("kind"))
+	c, changed, err := h.svc.ResetProject(r.Context(), org, user, id, r.PathValue("kind"), in)
 	h.finish(w, r, "reset", authz.TypeProject, id, c, changed, err)
 }
 
@@ -82,13 +82,13 @@ func (h *Config) PutScope(w http.ResponseWriter, r *http.Request) {
 
 // DeleteScope serves DELETE /v1/work/scopes/{scope}/{uuid}/config/{kind}.
 func (h *Config) DeleteScope(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathUUID(w, r, "uuid")
+	id, in, ok := resetInput(w, r)
 	if !ok {
 		return
 	}
 	_, user := caller(r)
 	scope := r.PathValue("scope")
-	c, changed, err := h.svc.ResetScope(r.Context(), orgctx.Must(r.Context()), user, scope, id, r.PathValue("kind"))
+	c, changed, err := h.svc.ResetScope(r.Context(), orgctx.Must(r.Context()), user, scope, id, r.PathValue("kind"), in)
 	h.finish(w, r, "reset", scope, id, c, changed, err)
 }
 
@@ -96,6 +96,13 @@ func configInput(w http.ResponseWriter, r *http.Request) (uuid.UUID, model.Confi
 	var in model.ConfigSetInput
 	id, ok := pathUUID(w, r, "uuid")
 	ok = ok && decode(w, r, &in)
+	return id, in, ok
+}
+
+func resetInput(w http.ResponseWriter, r *http.Request) (uuid.UUID, model.ConfigResetInput, bool) {
+	var in model.ConfigResetInput
+	id, ok := pathUUID(w, r, "uuid")
+	ok = ok && decodeOptional(w, r, &in)
 	return id, in, ok
 }
 

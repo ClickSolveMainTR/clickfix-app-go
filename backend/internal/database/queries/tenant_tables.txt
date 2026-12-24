@@ -375,3 +375,7 @@ work_config_items
 # TMS-11 work management audit log
 work_audit_events
 work_audit_heads
+
+# TMS-22 tasks
+work_tasks
+work_task_labels

@@ -4912,6 +4912,7 @@ type WorkProject struct {
 	ArchivedAt        pgtype.Timestamptz `json:"archived_at"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	LabelRequired     bool               `json:"label_required"`
 }
 
 type WorkProjectCustomer struct {
@@ -4987,6 +4988,36 @@ type WorkRole struct {
 	CreatedBy      pgtype.Int8        `json:"created_by"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkTask struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Number         int64              `json:"number"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	StatusID       int64              `json:"status_id"`
+	PriorityID     int64              `json:"priority_id"`
+	StatusKind     string             `json:"status_kind"`
+	PriorityKind   string             `json:"priority_kind"`
+	AssigneeUserID pgtype.Int8        `json:"assignee_user_id"`
+	StartDate      pgtype.Date        `json:"start_date"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type WorkTaskLabel struct {
+	OrganizationID int64  `json:"organization_id"`
+	TaskID         int64  `json:"task_id"`
+	LabelID        int64  `json:"label_id"`
+	LabelKind      string `json:"label_kind"`
 }
 
 type Workflow struct {

@@ -144,7 +144,7 @@ export interface paths {
         head?: never;
         /**
          * Update a project
-         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `internal` lets every member of the organization read the project. `private` hides it from everyone who is not a member of it, department managers included; only the organization owner still manages it. `409 PROJECT_ARCHIVED` on an archived project. `409 PROJECT_LAST_MANAGER` when a project without a manager among its members would become private.
+         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `internal` lets every member of the organization read the project. `private` hides it from everyone who is not a member of it, department managers included; only the organization owner still manages it. `409 PROJECT_ARCHIVED` on an archived project. `409 PROJECT_LAST_MANAGER` when a project without a manager among its members would become private. `409 PROJECT_KEY_LOCKED` for a new key once the project has tasks. A new owner department may bring other statuses, priorities and labels: tasks move as when a set is saved, with `409 WORK_CONFIG_REPLACEMENT_REQUIRED` and `replacements`.
          */
         patch: operations["patchWorkProject"];
         trace?: never;
@@ -730,18 +730,70 @@ export interface paths {
         get?: never;
         /**
          * Save a set of a project
-         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Project managers only; `409 PROJECT_ARCHIVED` on an archived project.
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         put: operations["putWorkProjectConfig"];
         post?: never;
         /**
          * Inherit a set again
-         * @description Removes the project's own set; nothing changes when it has none. Project managers only; `409 PROJECT_ARCHIVED` on an archived project.
+         * @description Removes the project's own set; nothing changes when it has none. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         delete: operations["deleteWorkProjectConfig"];
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks of a project
+         * @description Newest first, subtasks included; deleted tasks are left out. `q` is part of the title or a whole code (`MOB-123`). Whoever sees the project sees its tasks; `404` otherwise.
+         */
+        get: operations["listWorkTasks"];
+        put?: never;
+        /**
+         * Create a task
+         * @description Needs the right to edit the project. The code is the project key and the next number; numbers of deleted tasks are not used again. Without `status_uuid` the task starts in the first `todo` status, without `priority_uuid` it gets the default priority. Statuses, priorities and labels are those of `GET /v1/work/projects/{uuid}/config`. With `parent_uuid` it is a subtask, to any depth, of a task of the same project. The assignee must be able to see the project. When the project has `label_required`, at least one label is needed. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["createWorkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a task
+         * @description `404` when the caller may not see its project.
+         */
+        get: operations["getWorkTask"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a task
+         * @description Its subtasks are deleted with it. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a task
+         * @description Any subset of the fields; `null` clears the assignee, the parent and the dates, and `label_uuids` replaces the labels. `version` is the one that was read: `409 WORK_TASK_CHANGED` when the task was changed meanwhile. A task cannot go below itself or its own subtasks. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        patch: operations["patchWorkTask"];
         trace?: never;
     };
     "/v1/work/scopes/{scope}/{uuid}/config": {
@@ -774,13 +826,13 @@ export interface paths {
         get?: never;
         /**
          * Save a set of the organization or a department
-         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Needs `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`.
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Needs `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         put: operations["putWorkScopeConfig"];
         post?: never;
         /**
          * Let a department inherit a set again
-         * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`.
+         * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         delete: operations["deleteWorkScopeConfig"];
         options?: never;
@@ -33394,6 +33446,132 @@ export interface components {
             /** Format: int64 */
             version: number;
             items: components["schemas"]["WorkConfigItemInput"][];
+            replacements?: components["schemas"]["WorkConfigReplacement"][];
+        };
+        WorkConfigResetInput: {
+            replacements?: components["schemas"]["WorkConfigReplacement"][];
+        };
+        /** @description Where the tasks of an item go that will no longer count. */
+        WorkConfigReplacement: {
+            /**
+             * Format: uuid
+             * @description The item the tasks use now.
+             */
+            uuid: string;
+            /** @description Name of an item in the set that will count. */
+            name: string;
+        };
+        WorkTaskPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkTaskRef: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+        };
+        WorkTask: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Project key and number: MOB-123. */
+            code: string;
+            title: string;
+            status: components["schemas"]["WorkConfigItem"];
+            priority: components["schemas"]["WorkConfigItem"];
+            labels: components["schemas"]["WorkConfigItem"][];
+            assignee: components["schemas"]["WorkTaskPerson"] | null;
+            parent: components["schemas"]["WorkTaskRef"] | null;
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            due_date: string | null;
+            /**
+             * Format: int64
+             * @description Tasks directly below this one.
+             */
+            subtasks: number;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkTaskDetail: components["schemas"]["WorkTask"] & {
+            /** @description Markdown. */
+            description: string;
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                key: string;
+                name: string;
+            };
+            can_edit: boolean;
+        };
+        WorkTaskCreate: {
+            title: string;
+            /** @description Markdown. */
+            description?: string;
+            /** Format: uuid */
+            status_uuid?: string;
+            /** Format: uuid */
+            priority_uuid?: string;
+            label_uuids?: string[];
+            /** Format: uuid */
+            assignee_uuid?: string | null;
+            /** Format: uuid */
+            parent_uuid?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Not before start_date.
+             */
+            due_date?: string | null;
+        };
+        WorkTaskPatch: {
+            /** Format: int64 */
+            version: number;
+            title?: string;
+            /** @description Markdown. */
+            description?: string;
+            /** Format: uuid */
+            status_uuid?: string;
+            /** Format: uuid */
+            priority_uuid?: string;
+            label_uuids?: string[];
+            /** Format: uuid */
+            assignee_uuid?: string | null;
+            /** Format: uuid */
+            parent_uuid?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Not before start_date.
+             */
+            due_date?: string | null;
+        };
+        EnvelopeWorkTaskDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTask"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkConfig: {
             /** @enum {boolean} */
@@ -33743,6 +33921,8 @@ export interface components {
             /** @enum {string} */
             privacy: "internal" | "restricted" | "private";
             owner_department: components["schemas"]["WorkDepartmentRef"];
+            /** @description Every new task needs at least one label. */
+            label_required: boolean;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -33761,6 +33941,8 @@ export interface components {
             /** @enum {string} */
             privacy: "internal" | "restricted" | "private";
             owner_department: components["schemas"]["WorkDepartmentRef"];
+            /** @description Every new task needs at least one label. */
+            label_required: boolean;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -33777,6 +33959,8 @@ export interface components {
             can_edit_settings: boolean;
             /** @description Members, up to the caller's own role. */
             can_manage_members: boolean;
+            /** @description The key can no longer change. */
+            has_tasks: boolean;
         };
         WorkProjectMember: {
             /** Format: uuid */
@@ -33830,6 +34014,10 @@ export interface components {
             privacy?: "internal" | "restricted" | "private";
             /** Format: uuid */
             owner_department_uuid?: string;
+            /** @description Every new task needs at least one label. Older tasks without one may still change. */
+            label_required?: boolean;
+            /** @description Only with a new owner department whose statuses do not match. */
+            replacements?: components["schemas"]["WorkConfigReplacement"][];
         };
         WorkProjectMemberInput: {
             /** @enum {string} */
@@ -35469,7 +35657,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigResetInput"];
+            };
+        };
         responses: {
             /** @description Success */
             200: {
@@ -35478,6 +35670,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTasks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the title or a whole code. */
+                q?: string;
+                /** @description Status uuid. */
+                status?: string;
+                /** @description Priority uuid. */
+                priority?: string;
+                /** @description Label uuid. */
+                label?: string;
+                /** @description User uuid. */
+                assignee?: string;
+                /** @description Uuid of the task they are directly below, or `none` to leave subtasks out. */
+                parent?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -35576,7 +35954,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigResetInput"];
+            };
+        };
         responses: {
             /** @description Success */
             200: {

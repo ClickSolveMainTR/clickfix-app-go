@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -20,6 +20,7 @@ import { ProjectCustomersTab } from "@/features/work/components/project-customer
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
+import { TaskCreateDialog } from "@/features/work/components/task-create-dialog";
 import {
   projectsKeys,
   useArchiveProject,
@@ -54,6 +55,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
   const pendingDetailRefreshRef = useRef(false);
+  const [creatingTask, setCreatingTask] = useState(false);
   // Access may end while the page is open: do not keep showing the project.
   const notFound = isApiError(query.error) && query.error.isNotFound;
   const project = notFound ? undefined : query.data;
@@ -98,6 +100,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   // A custom role can give these two without can_manage (TMS-9).
   const canEditSettings = Boolean(project?.can_edit_settings) && !archived;
   const canManageMembers = Boolean(project?.can_manage_members) && !archived;
+  const canEdit = Boolean(project?.can_edit) && !archived;
   const title = project?.name ?? t("work.projects.detail_title");
 
   return (
@@ -121,26 +124,38 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
         { label: title },
       ]}
       actions={
-        project?.can_manage ? (
+        project && (canEdit || project.can_manage) ? (
           <EntityActions>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={archive.isPending}
-              onClick={() =>
-                archived ? archive.mutate(false) : setConfirmArchive(true)
-              }
-            >
-              {archived ? (
-                <ArchiveRestore className="size-4" />
-              ) : (
-                <Archive className="size-4" />
-              )}
-              {archived
-                ? t("work.projects.actions.unarchive")
-                : t("work.projects.actions.archive")}
-            </Button>
+            {canEdit ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setCreatingTask(true)}
+              >
+                <Plus className="size-4" />
+                {t("work.tasks.actions.create")}
+              </Button>
+            ) : null}
+            {project.can_manage ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={archive.isPending}
+                onClick={() =>
+                  archived ? archive.mutate(false) : setConfirmArchive(true)
+                }
+              >
+                {archived ? (
+                  <ArchiveRestore className="size-4" />
+                ) : (
+                  <Archive className="size-4" />
+                )}
+                {archived
+                  ? t("work.projects.actions.unarchive")
+                  : t("work.projects.actions.archive")}
+              </Button>
+            ) : null}
           </EntityActions>
         ) : null
       }
@@ -190,7 +205,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 project={project}
                 disabled={!canEditSettings}
                 onDirtyChange={setFormDirty}
-                onSubmit={(values) => update.mutateAsync({ project, values })}
+                onSubmit={(values, replacements) =>
+                  update.mutateAsync({ project, values, replacements })
+                }
               />
             </TabsContent>
             <TabsContent value="members">
@@ -209,6 +226,10 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 scope={{ type: "project", uuid: project.uuid }}
                 readOnly={archived}
                 departmentName={project.owner_department.name}
+                parent={{
+                  type: "department",
+                  uuid: project.owner_department.uuid,
+                }}
               />
             </TabsContent>
             <TabsContent value="environments">
@@ -219,6 +240,12 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             </TabsContent>
           </Tabs>
         </>
+      ) : null}
+      {project && creatingTask ? (
+        <TaskCreateDialog
+          project={project}
+          onClose={() => setCreatingTask(false)}
+        />
       ) : null}
       <ConfirmDialog
         open={confirmArchive}

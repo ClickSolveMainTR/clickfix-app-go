@@ -12,6 +12,7 @@ import {
 } from "@/features/work/schemas/project-form";
 import type {
   ListWorkProjectsParams,
+  WorkConfigReplacement,
   WorkProjectCustomerInput,
   WorkProjectDetail,
   WorkProjectEnvironmentInput,
@@ -129,13 +130,19 @@ export function useUpdateProject(uuid: string) {
       {
         project,
         values,
-      }: { project: WorkProjectDetail; values: ProjectFormValues },
+        replacements,
+      }: {
+        project: WorkProjectDetail;
+        values: ProjectFormValues;
+        /** Where tasks go that have no match in the new department's list. */
+        replacements?: WorkConfigReplacement[];
+      },
     ) => {
       const silent = { silent: true };
       await projectsService.update(
         slug,
         uuid,
-        formToProjectInput(values),
+        { ...formToProjectInput(values), replacements },
         silent,
       );
       const before = project.departments.map((d) => d.uuid).sort();

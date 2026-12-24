@@ -79,19 +79,24 @@ func (s *Projects) load(ctx context.Context, org, user int64, id uuid.UUID, rela
 	if err != nil {
 		return p, err
 	}
+	return p, s.allow(ctx, org, user, p.ID, relation)
+}
+
+// allow is nil when the user has the relation on the project.
+func (s *Projects) allow(ctx context.Context, org, user, project int64, relation string) error {
 	for _, step := range []struct {
 		relation string
 		denied   error
 	}{{authz.CanView, model.ErrProjectNotFound}, {relation, model.ErrForbidden}} {
-		ok, err := s.check.Check(ctx, org, authz.User(user), step.relation, object(p.ID))
+		ok, err := s.check.Check(ctx, org, authz.User(user), step.relation, object(project))
 		if err != nil {
-			return p, err
+			return err
 		}
 		if !ok {
-			return p, step.denied
+			return step.denied
 		}
 	}
-	return p, nil
+	return nil
 }
 
 // department returns the id of a department on which the user has the relation
@@ -154,7 +159,7 @@ func (s *Projects) List(ctx context.Context, org, user int64, f model.ProjectFil
 
 func toProject(r db.ListWorkProjectsRow) model.Project {
 	p := model.Project{
-		UUID: r.Uuid, Key: r.Key, Name: r.Name, Description: r.Description, Privacy: r.Privacy, Version: r.Version,
+		UUID: r.Uuid, Key: r.Key, Name: r.Name, Description: r.Description, Privacy: r.Privacy, LabelRequired: r.LabelRequired, Version: r.Version,
 		OwnerDepartment: model.DepartmentRef{UUID: r.DepartmentUuid, Name: r.DepartmentName, Color: r.DepartmentColor},
 		CreatedAt:       r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 	}
@@ -194,6 +199,9 @@ func (s *Projects) detail(ctx context.Context, org, user, id int64) (model.Proje
 	for _, e := range environments {
 		out.Environments = append(out.Environments, toEnvironment(e))
 	}
+	if out.HasTasks, err = s.q.WorkProjectHasTasks(ctx, db.WorkProjectHasTasksParams{OrganizationID: org, ProjectID: id}); err != nil {
+		return out, err
+	}
 	for relation, may := range map[string]*bool{
 		authz.CanEdit: &out.CanEdit, authz.CanEditSettings: &out.CanEditSettings,
 		authz.CanManageMembers: &out.CanManageMembers, authz.CanManage: &out.CanManage,
@@ -228,7 +236,7 @@ func (s *Projects) Create(ctx context.Context, org, user int64, in model.Project
 	err = s.withTx(ctx, func(q *db.Queries) error {
 		created, err = q.CreateWorkProject(ctx, db.CreateWorkProjectParams{
 			OrganizationID: org, OwnerDepartmentID: department, Key: next.Key, Name: next.Name,
-			Description: next.Description, Privacy: next.Privacy, CreatedBy: pgtype.Int8{Int64: user, Valid: true},
+			Description: next.Description, Privacy: next.Privacy, LabelRequired: next.LabelRequired, CreatedBy: pgtype.Int8{Int64: user, Valid: true},
 		})
 		if err != nil {
 			return mapDBError(err)
@@ -286,6 +294,10 @@ func apply(p *db.WorkProject, in model.ProjectInput) ([]string, error) {
 		}
 		set("privacy", &p.Privacy, *in.Privacy)
 	}
+	if in.LabelRequired != nil && *in.LabelRequired != p.LabelRequired {
+		p.LabelRequired = *in.LabelRequired
+		changed = append(changed, "label_required")
+	}
 	return changed, nil
 }
 
@@ -293,8 +305,6 @@ func apply(p *db.WorkProject, in model.ProjectInput) ([]string, error) {
 // changing anything else needs can_manage (TMS-9). Moving it to another department needs the right to
 // manage both the project and that department for good. So does opening a
 // private project: the lasting roles it pauses, maybe the user's own, count again.
-//
-// TODO(TMS-22): refuse a new key once the project has tasks.
 func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in model.ProjectInput) (model.ProjectDetail, error) {
 	p, err := s.load(ctx, org, user, id, authz.CanEditSettings)
 	if err != nil {
@@ -328,7 +338,7 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 	entry := func() []audit.Entry {
 		return []audit.Entry{projectAudit(user, "updated", p.Uuid, map[string]any{"key": key})}
 	}
-	err = s.change(ctx, org, user, p.ID, entry, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
+	update := func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
 		wasPrivate := cur.Privacy == private
 		changed, err := apply(&cur, in)
 		if err != nil {
@@ -337,6 +347,15 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 		// The form sends every field, so only real changes count.
 		if !manages && (slices.Contains(changed, "key") || slices.Contains(changed, "privacy")) {
 			return "", nil, model.ErrForbidden
+		}
+		if slices.Contains(changed, "key") {
+			used, err := q.WorkProjectHasTasks(ctx, db.WorkProjectHasTasksParams{OrganizationID: org, ProjectID: cur.ID})
+			if err != nil {
+				return "", nil, err
+			}
+			if used {
+				return "", nil, model.ErrKeyLocked
+			}
 		}
 		if wasPrivate && cur.Privacy != private && !mayOpen {
 			return "", nil, model.ErrForbidden
@@ -358,6 +377,9 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 			}
 			cur.OwnerDepartmentID = department
 			changed = append(changed, "owner_department")
+			if err := moveProjectTasks(ctx, q, cur, in.Replacements); err != nil {
+				return "", nil, err
+			}
 		}
 		if len(changed) == 0 {
 			return "", nil, nil
@@ -365,8 +387,17 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 		key = cur.Key
 		return events.WorkProjectUpdated, changed, mapDBError(q.UpdateWorkProject(ctx, db.UpdateWorkProjectParams{
 			OrganizationID: org, ID: cur.ID, OwnerDepartmentID: cur.OwnerDepartmentID, Key: cur.Key,
-			Name: cur.Name, Description: cur.Description, Privacy: cur.Privacy,
+			Name: cur.Name, Description: cur.Description, Privacy: cur.Privacy, LabelRequired: cur.LabelRequired,
 		}))
+	}
+	err = s.withTx(ctx, func(q *db.Queries) error {
+		// Another department may mean other statuses for the tasks.
+		if department != 0 {
+			if err := q.LockWorkConfig(ctx, org); err != nil {
+				return err
+			}
+		}
+		return s.changeIn(ctx, q, org, user, p.ID, entry, update)
 	})
 	if err != nil {
 		return model.ProjectDetail{}, err
@@ -698,23 +729,32 @@ func toEnvironment(e db.WorkProjectEnvironment) model.Environment {
 // read-only. An empty event name means nothing changed. entries is called after
 // fn.
 func (s *Projects) change(ctx context.Context, org, user, id int64, entries func() []audit.Entry, fn func(q *db.Queries, cur db.WorkProject) (event string, changed []string, err error)) error {
-	return s.withTx(ctx, func(q *db.Queries) error {
-		cur, err := q.LockWorkProject(ctx, db.LockWorkProjectParams{OrganizationID: org, ID: id})
-		if err != nil {
-			return err
-		}
-		if cur.ArchivedAt.Valid {
-			return model.ErrArchived
-		}
-		name, changed, err := fn(q, cur)
-		if err != nil || name == "" {
-			return err
-		}
-		if err := enqueue(ctx, q, name, org, user, cur, changed...); err != nil {
-			return err
-		}
-		return audit.Append(ctx, q, org, entries()...)
-	})
+	return s.withTx(ctx, func(q *db.Queries) error { return s.changeIn(ctx, q, org, user, id, entries, fn) })
+}
+
+// changeIn is change in the caller's transaction.
+func (s *Projects) changeIn(ctx context.Context, q *db.Queries, org, user, id int64, entries func() []audit.Entry, fn func(q *db.Queries, cur db.WorkProject) (event string, changed []string, err error)) error {
+	cur, err := lockOpen(ctx, q, org, id)
+	if err != nil {
+		return err
+	}
+	name, changed, err := fn(q, cur)
+	if err != nil || name == "" {
+		return err
+	}
+	if err := enqueue(ctx, q, name, org, user, cur, changed...); err != nil {
+		return err
+	}
+	return audit.Append(ctx, q, org, entries()...)
+}
+
+// lockOpen locks a project that is not archived until the transaction ends.
+func lockOpen(ctx context.Context, q *db.Queries, org, id int64) (db.WorkProject, error) {
+	p, err := q.LockWorkProject(ctx, db.LockWorkProjectParams{OrganizationID: org, ID: id})
+	if err == nil && p.ArchivedAt.Valid {
+		err = model.ErrArchived
+	}
+	return p, err
 }
 
 func projectAudit(user int64, action string, project uuid.UUID, payload map[string]any) audit.Entry {

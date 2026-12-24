@@ -83,20 +83,17 @@ func (s *Config) SetProject(ctx context.Context, org, user int64, id uuid.UUID, 
 		return model.Config{}, false, err
 	}
 	return s.changeProject(ctx, org, user, id, kind, "updated", func(q *db.Queries, scope configScope) (bool, error) {
-		return saveConfig(ctx, q, scope, kind, in.Version, items)
+		return saveConfig(ctx, q, scope, kind, in, items)
 	})
 }
 
 // ResetProject removes a set of the project, so that it inherits again.
-//
-// TODO(TMS-22): move the tasks to the items they inherit, also when a set
-// loses an item or the project moves to another department.
-func (s *Config) ResetProject(ctx context.Context, org, user int64, id uuid.UUID, kind string) (model.Config, bool, error) {
+func (s *Config) ResetProject(ctx context.Context, org, user int64, id uuid.UUID, kind string, in model.ConfigResetInput) (model.Config, bool, error) {
 	if !slices.Contains(configKinds, kind) {
 		return model.Config{}, false, model.ErrConfigKindNotFound
 	}
 	return s.changeProject(ctx, org, user, id, kind, "reset", func(q *db.Queries, scope configScope) (bool, error) {
-		return resetConfig(ctx, q, scope, kind)
+		return resetConfig(ctx, q, scope, kind, in.Replacements)
 	})
 }
 
@@ -107,12 +104,17 @@ func (s *Config) changeProject(ctx context.Context, org, user int64, id uuid.UUI
 	}
 	changed := false
 	entry := func() []audit.Entry { return []audit.Entry{configAudit(user, action, kind, projectScope(p))} }
-	err = s.projects.change(ctx, org, user, p.ID, entry, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
-		p = cur
-		if changed, err = fn(q, projectScope(cur)); err != nil || !changed {
-			return "", nil, err
+	err = s.projects.withTx(ctx, func(q *db.Queries) error {
+		if err := q.LockWorkConfig(ctx, org); err != nil {
+			return err
 		}
-		return events.WorkConfigUpdated, []string{kind}, nil
+		return s.projects.changeIn(ctx, q, org, user, p.ID, entry, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
+			p = cur
+			if changed, err = fn(q, projectScope(cur)); err != nil || !changed {
+				return "", nil, err
+			}
+			return events.WorkConfigUpdated, []string{kind}, nil
+		})
 	})
 	if err != nil {
 		return model.Config{}, false, mapConfigError(err)
@@ -145,12 +147,12 @@ func (s *Config) SetScope(ctx context.Context, org orgctx.Scope, user int64, typ
 		return model.Config{}, false, err
 	}
 	return s.changeScope(ctx, org, user, typ, id, kind, "updated", func(q *db.Queries, scope configScope) (bool, error) {
-		return saveConfig(ctx, q, scope, kind, in.Version, items)
+		return saveConfig(ctx, q, scope, kind, in, items)
 	})
 }
 
 // ResetScope removes a set of a department, so that it inherits again.
-func (s *Config) ResetScope(ctx context.Context, org orgctx.Scope, user int64, typ string, id uuid.UUID, kind string) (model.Config, bool, error) {
+func (s *Config) ResetScope(ctx context.Context, org orgctx.Scope, user int64, typ string, id uuid.UUID, kind string, in model.ConfigResetInput) (model.Config, bool, error) {
 	if !slices.Contains(configKinds, kind) {
 		return model.Config{}, false, model.ErrConfigKindNotFound
 	}
@@ -158,7 +160,7 @@ func (s *Config) ResetScope(ctx context.Context, org orgctx.Scope, user int64, t
 		if scope.object.Type == authz.TypeOrganization {
 			return false, model.ErrConfigRequired
 		}
-		return resetConfig(ctx, q, scope, kind)
+		return resetConfig(ctx, q, scope, kind, in.Replacements)
 	})
 }
 
@@ -172,6 +174,9 @@ func (s *Config) changeScope(ctx context.Context, org orgctx.Scope, user int64, 
 	}
 	changed := false
 	err = s.projects.withTx(ctx, func(q *db.Queries) error {
+		if err := q.LockWorkConfig(ctx, org.ID); err != nil {
+			return err
+		}
 		if changed, err = fn(q, scope); err != nil || !changed {
 			return err
 		}
@@ -226,15 +231,7 @@ func (s *Config) read(ctx context.Context, scope configScope, manage bool) (mode
 	if scope.project.Valid {
 		department = scope.owner
 	}
-	sets, err := s.projects.q.WorkConfigSets(ctx, db.WorkConfigSetsParams{OrganizationID: scope.org, DepartmentID: department, ProjectID: scope.project})
-	if err != nil {
-		return out, err
-	}
-	ids := make([]int64, 0, len(sets))
-	for _, set := range sets {
-		ids = append(ids, set.ID)
-	}
-	rows, err := s.projects.q.WorkConfigItems(ctx, db.WorkConfigItemsParams{OrganizationID: scope.org, SetIds: ids})
+	sets, rows, err := effectiveSets(ctx, s.projects.q, scope.org, department, scope.project)
 	if err != nil {
 		return out, err
 	}
@@ -269,6 +266,21 @@ func (s *Config) read(ctx context.Context, scope configScope, manage bool) (mode
 		}
 	}
 	return out, nil
+}
+
+// effectiveSets returns the set of each kind that counts and all their items,
+// in order.
+func effectiveSets(ctx context.Context, q *db.Queries, org int64, department, project pgtype.Int8) ([]db.WorkConfigSet, []db.WorkConfigItem, error) {
+	sets, err := q.WorkConfigSets(ctx, db.WorkConfigSetsParams{OrganizationID: org, DepartmentID: department, ProjectID: project})
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := make([]int64, 0, len(sets))
+	for _, set := range sets {
+		ids = append(ids, set.ID)
+	}
+	rows, err := q.WorkConfigItems(ctx, db.WorkConfigItemsParams{OrganizationID: org, SetIds: ids})
+	return sets, rows, err
 }
 
 // normalizeConfig checks a whole set and returns its items trimmed.
@@ -327,9 +339,10 @@ func normalizeConfig(kind string, in []model.ConfigItemInput) ([]model.ConfigIte
 }
 
 // saveConfig makes the set of the scope equal to items and reports whether
-// that changed anything. version is what the caller has seen; 0 means the
-// scope had no set of its own.
-func saveConfig(ctx context.Context, q *db.Queries, scope configScope, kind string, version int64, items []model.ConfigItemInput) (bool, error) {
+// that changed anything. in.Version is what the caller has seen; 0 means the
+// scope had no set of its own. Tasks of items that no longer count move.
+func saveConfig(ctx context.Context, q *db.Queries, scope configScope, kind string, in model.ConfigSetInput, items []model.ConfigItemInput) (bool, error) {
+	version := in.Version
 	if err := q.AddWorkConfigSet(ctx, db.AddWorkConfigSetParams{OrganizationID: scope.org, Kind: kind, DepartmentID: scope.department, ProjectID: scope.project}); err != nil {
 		return false, err
 	}
@@ -379,11 +392,6 @@ func saveConfig(ctx context.Context, q *db.Queries, scope configScope, kind stri
 	if version != 0 && len(added)+len(updated)+len(old) == 0 {
 		return false, nil
 	}
-	for _, r := range old {
-		if err := q.DeleteWorkConfigItem(ctx, db.DeleteWorkConfigItemParams{OrganizationID: scope.org, SetID: set.ID, ID: r.ID}); err != nil {
-			return false, err
-		}
-	}
 	if len(updated)+len(added) > 0 {
 		if err := moveDefault(ctx, q, scope.org, set.ID, rows, items); err != nil {
 			return false, err
@@ -396,6 +404,21 @@ func saveConfig(ctx context.Context, q *db.Queries, scope configScope, kind stri
 	}
 	for _, a := range added {
 		if err := q.AddWorkConfigItem(ctx, a); err != nil {
+			return false, err
+		}
+	}
+	if version == 0 || len(old) > 0 {
+		rows, err := q.WorkConfigItems(ctx, db.WorkConfigItemsParams{OrganizationID: scope.org, SetIds: []int64{set.ID}})
+		if err != nil {
+			return false, err
+		}
+		rows = slices.DeleteFunc(rows, func(r db.WorkConfigItem) bool { _, gone := old[r.Uuid]; return gone })
+		if err := moveScopeTasks(ctx, q, scope, kind, rows, in.Replacements); err != nil {
+			return false, err
+		}
+	}
+	for _, r := range old {
+		if err := q.DeleteWorkConfigItem(ctx, db.DeleteWorkConfigItemParams{OrganizationID: scope.org, SetID: set.ID, ID: r.ID}); err != nil {
 			return false, err
 		}
 	}
@@ -412,7 +435,23 @@ func moveDefault(ctx context.Context, q *db.Queries, org, set int64, rows []db.W
 	return q.ClearWorkConfigDefault(ctx, db.ClearWorkConfigDefaultParams{OrganizationID: org, SetID: set})
 }
 
-func resetConfig(ctx context.Context, q *db.Queries, scope configScope, kind string) (bool, error) {
+// resetConfig moves the tasks to what the scope inherits and removes its set.
+func resetConfig(ctx context.Context, q *db.Queries, scope configScope, kind string, replacements []model.Replacement) (bool, error) {
+	_, err := q.LockWorkConfigSet(ctx, db.LockWorkConfigSetParams{OrganizationID: scope.org, Kind: kind, DepartmentID: scope.department, ProjectID: scope.project})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	// scope.owner is the department above a project and empty for a department.
+	sets, rows, err := effectiveSets(ctx, q, scope.org, scope.owner, pgtype.Int8{})
+	if err != nil {
+		return false, err
+	}
+	if err := moveScopeTasks(ctx, q, scope, kind, itemsOf(sets, rows, kind), replacements); err != nil {
+		return false, err
+	}
 	n, err := q.DeleteWorkConfigSet(ctx, db.DeleteWorkConfigSetParams{OrganizationID: scope.org, Kind: kind, DepartmentID: scope.department, ProjectID: scope.project})
 	return n > 0, err
 }

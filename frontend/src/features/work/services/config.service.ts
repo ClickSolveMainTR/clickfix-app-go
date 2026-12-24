@@ -1,6 +1,7 @@
 import type {
   WorkConfig,
   WorkConfigKind,
+  WorkConfigReplacement,
   WorkConfigScope,
   WorkConfigSetInput,
 } from "@/features/work/types";
@@ -46,11 +47,13 @@ export const configService = {
     slug: string,
     { type, uuid }: WorkConfigScope,
     kind: WorkConfigKind,
+    replacements: WorkConfigReplacement[],
   ) => {
     const result =
       type === "project"
         ? await apiClient.DELETE("/v1/work/projects/{uuid}/config/{kind}", {
             params: { header: header(slug), path: { uuid, kind } },
+            body: { replacements },
           })
         : await apiClient.DELETE(
             "/v1/work/scopes/{scope}/{uuid}/config/{kind}",
@@ -59,6 +62,7 @@ export const configService = {
                 header: header(slug),
                 path: { scope: type, uuid, kind },
               },
+              body: { replacements },
             },
           );
     return unwrap<WorkConfig>(result, silent);
