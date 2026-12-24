@@ -62,6 +62,7 @@ func (p *PlatformAI) Run(ctx context.Context, c Call) (ai.Result, error) {
 		c.Req.MaxTokens = 2048
 	}
 	started := time.Now()
+	ctx = ai.WithCallScope(ctx, c.Org, "assistant:"+c.Kind)
 	var (
 		res ai.Result
 		err error

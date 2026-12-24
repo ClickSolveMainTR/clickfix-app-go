@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Rejected is an explicit upstream rejection, before any response stream was accepted.
@@ -13,6 +14,8 @@ import (
 type Rejected struct {
 	Status int
 	Detail string
+	// RetryAfter is the provider's Retry-After on the final answer (0 = none).
+	RetryAfter time.Duration
 }
 
 func (e *Rejected) Error() string {

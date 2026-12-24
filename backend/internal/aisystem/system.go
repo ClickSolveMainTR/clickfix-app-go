@@ -60,6 +60,9 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 	anthropic := ai.NewAnthropic(os.Getenv("ANTHROPIC_API_KEY"))
 	// One embedding model for every vector (CF-214); empty = ai.DefaultEmbeddingModel.
 	openai := ai.NewOpenAI(os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENAI_BASE_URL"), ai.EmbeddingModel(strings.TrimSpace(os.Getenv("AI_EMBEDDING_MODEL"))))
+	// One usage record per model request, failed ones included (CF-272).
+	anthropic.Usage = ai.LogUsage{}
+	openai.Usage = ai.LogUsage{}
 	routes := map[string]ai.Route{}
 	for _, task := range []string{"triage", "reply", "complex"} {
 		prefix := "AI_" + strings.ToUpper(task)
