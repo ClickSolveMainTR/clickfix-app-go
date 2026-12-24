@@ -388,5 +388,18 @@
   "filter_company": "Şirket: {{name}}",
   "filter_company_unknown": "Bir şirketin kişileri",
   "clear_company_filter": "Şirket filtresini kaldır",
-  "sheet_load_failed": "Kişi yüklenemedi. Kişi silinmiş olabilir ya da bağlantıda bir sorun var."
+  "sheet_load_failed": "Kişi yüklenemedi. Kişi silinmiş olabilir ya da bağlantıda bir sorun var.",
+  "account.load_failed": "Şirket yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  "account.timeline_failed": "Zaman akışı yüklenemedi.",
+  "profile.timeline.load_failed": "Zaman akışı yüklenemedi",
+  "profile.timeline.load_failed_hint": "Bağlantınızı kontrol edip tekrar deneyin.",
+  "toast.contact_created": "Kişi oluşturuldu",
+  "toast.contact_saved": "Kişi kaydedildi",
+  "toast.contact_deleted": "Kişi silindi",
+  "toast.contacts_merged": "Kişiler birleştirildi",
+  "toast.company_created": "Şirket oluşturuldu",
+  "toast.company_saved": "Şirket kaydedildi",
+  "toast.company_deleted": "Şirket silindi",
+  "companies.domain_invalid": "Alan adını http:// ve / olmadan yazın (örn. sirketiniz.com.tr).",
+  "companies.required": "zorunlu"
 }

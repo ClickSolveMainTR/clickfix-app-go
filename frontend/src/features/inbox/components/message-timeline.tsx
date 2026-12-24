@@ -48,7 +48,7 @@ type Props = {
   hasOlder: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
-  onRetry: (message: string) => void;
+  onRetry: (message: string) => unknown;
   /** Splits a message off into a new conversation (CF-98); omitted without permission. */
   onSplit?: (message: OptimisticMessage) => void;
   /** Edits the agent's own reply (CF-248); omitted without reply permission. */
@@ -244,7 +244,7 @@ const MessageItem = memo(function MessageItem({
 }: {
   message: OptimisticMessage;
   grouped: boolean;
-  onRetry: (message: string) => void;
+  onRetry: (message: string) => unknown;
   onSplit?: (message: OptimisticMessage) => void;
   onEdit?: (message: OptimisticMessage) => void;
 }) {
@@ -448,21 +448,32 @@ function DeliveryState({
   onRetry,
 }: {
   message: OptimisticMessage;
-  onRetry: (message: string) => void;
+  onRetry: (message: string) => unknown;
 }) {
   const { t } = useLocale();
+  const [retrying, setRetrying] = useState(false);
   if (m.status === "failed") {
     return (
       <div className="flex items-center gap-1.5 px-1 text-[11px] text-red-600 dark:text-red-400">
-        <AlertCircle className="size-3" />
+        <AlertCircle className="size-3" aria-hidden />
         <span title={m.error}>{t("inbox.delivery.failed")}</span>
         {!m.optimistic && (
           <button
             type="button"
-            className="inline-flex items-center gap-0.5 font-medium underline-offset-2 hover:underline"
-            onClick={() => onRetry(m.uuid)}
+            disabled={retrying}
+            aria-busy={retrying || undefined}
+            className="focus-visible:ring-ring inline-flex items-center gap-0.5 rounded-sm font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-2 disabled:opacity-60"
+            onClick={() => {
+              setRetrying(true);
+              void Promise.resolve(onRetry(m.uuid))
+                .catch(() => undefined)
+                .finally(() => setRetrying(false));
+            }}
           >
-            <RotateCw className="size-3" />
+            <RotateCw
+              className={cn("size-3", retrying && "animate-spin")}
+              aria-hidden
+            />
             {t("inbox.delivery.retry")}
           </button>
         )}

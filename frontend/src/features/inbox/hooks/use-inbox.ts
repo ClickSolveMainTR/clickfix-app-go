@@ -331,8 +331,13 @@ export function useMessageEdits(
 }
 
 export function useRetryMessage(uuid: string) {
+  const { org } = useInboxScope();
+  const qc = useQueryClient();
   return useAppMutation({
     mutationFn: (message: string) => inboxService.retry(uuid, message),
+    // Show the new delivery state without waiting for a live update.
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: inboxKeys.messages(org, uuid) }),
   });
 }
 

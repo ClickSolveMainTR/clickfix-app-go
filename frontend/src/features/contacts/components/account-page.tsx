@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { routes } from "@/config/routes";
+import { isApiError } from "@/lib/api";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatMinor } from "@/features/billing/lib/money";
 import {
@@ -82,10 +83,34 @@ export function AccountPage({ uuid }: { uuid: string }) {
     );
   }
   if (!overview.data) {
+    const notFound =
+      isApiError(overview.error) && overview.error.status === 404;
     return (
-      <p className="text-muted-foreground p-8 text-sm">
-        {t("contacts.account.not_found")}
-      </p>
+      <div
+        role={notFound ? undefined : "alert"}
+        className="flex flex-col items-start gap-3 p-8"
+      >
+        <p className="text-muted-foreground text-sm">
+          {notFound
+            ? t("contacts.account.not_found")
+            : t("contacts.account.load_failed")}
+        </p>
+        {notFound ? (
+          <Button size="sm" variant="outline" asChild>
+            <Link href={routes.cms.companies.root}>
+              {t("contacts.companies.title")}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void overview.refetch()}
+          >
+            {t("common.retry")}
+          </Button>
+        )}
+      </div>
     );
   }
   const { company, stats } = overview.data;
@@ -258,6 +283,7 @@ function Timeline({ uuid }: { uuid: string }) {
             value={note}
             maxLength={10000}
             placeholder={t("contacts.account.note_placeholder")}
+            aria-label={t("contacts.account.note_placeholder")}
             onChange={(e) => setNote(e.target.value)}
           />
           <Button
@@ -271,7 +297,24 @@ function Timeline({ uuid }: { uuid: string }) {
         </form>
       )}
       {timeline.isLoading && <Skeleton className="h-40 rounded-lg" />}
-      {!timeline.isLoading && items.length === 0 && (
+      {timeline.isError && items.length === 0 && (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-2 py-10 text-center"
+        >
+          <p className="text-muted-foreground text-sm">
+            {t("contacts.account.timeline_failed")}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void timeline.refetch()}
+          >
+            {t("common.retry")}
+          </Button>
+        </div>
+      )}
+      {!timeline.isLoading && !timeline.isError && items.length === 0 && (
         <p className="text-muted-foreground py-10 text-center text-sm">
           {t("contacts.account.timeline_empty")}
         </p>

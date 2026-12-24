@@ -4,7 +4,7 @@
   "views.all": "Tümü",
   "views.mine": "Bana atanan",
   "views.unassigned": "Atanmamış",
-  "views.mentions": "Bahsedilen",
+  "views.mentions": "Benden bahsedilenler",
   "status_tabs.open": "Açık",
   "status_tabs.snoozed": "Ertelenen",
   "status_tabs.resolved": "Çözülen",
@@ -452,5 +452,13 @@
   "views_saved.delete_confirm": "\"{{name}}\" görünümü silinsin mi?",
   "views_saved.delete_confirm_shared": "Bu görünüm organizasyonla paylaşılıyor; silinince herkesin listesinden kalkar.",
   "views_saved.delete_confirm_personal": "Görünüm yalnız sizin listenizden kalkar; konuşmalar etkilenmez.",
-  "header.priority_label": "Öncelik: {{value}}"
+  "header.priority_label": "Öncelik: {{value}}",
+  "conversation.not_found_hint": "Konuşma silinmiş, birleştirilmiş veya erişiminiz kaldırılmış olabilir.",
+  "conversation.load_failed": "Konuşma yüklenemedi",
+  "conversation.load_failed_hint": "Bağlantınızı kontrol edip tekrar deneyin.",
+  "conversation.loading": "Konuşma yükleniyor",
+  "header.resolved_toast": "#{{number}} çözüldü",
+  "header.reopened_toast": "#{{number}} yeniden açıldı",
+  "composer.send_hint_ctrl": "Ctrl + Enter gönderir",
+  "composer.mention_list": "Bahsedilecek temsilci"
 }

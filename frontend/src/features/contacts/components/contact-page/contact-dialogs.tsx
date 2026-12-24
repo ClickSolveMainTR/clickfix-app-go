@@ -112,8 +112,14 @@ export function OwnerDialog({
       }
     >
       <div className="grid gap-1.5">
-        <Label>{t("contacts.companies.fields.account_owner")}</Label>
-        <OwnerPicker value={owner} onChange={setOwner} />
+        <Label htmlFor="contact-account-owner">
+          {t("contacts.companies.fields.account_owner")}
+        </Label>
+        <OwnerPicker
+          id="contact-account-owner"
+          value={owner}
+          onChange={setOwner}
+        />
       </div>
     </AppDialog>
   );
