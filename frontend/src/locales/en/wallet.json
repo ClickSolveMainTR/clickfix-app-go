@@ -98,5 +98,6 @@
   "pay.card_unavailable": "Card payment is not available right now. You can pay by bank transfer and upload your receipt.",
   "pay.card_failed": "The payment page could not be opened. Please try again.",
   "pay.not_ready": "Payments are not set up yet; our platform team will contact you.",
-  "pay.invoice_stays_open": "Your invoice stays open; you can pay it from the Invoices section once payments are ready."
+  "pay.invoice_stays_open": "Your invoice stays open; you can pay it from the Invoices section once payments are ready.",
+  "section.load_failed": "Credit details could not be loaded. Check your connection and try again."
 }

@@ -51,6 +51,8 @@ export function CreditsSection({
       <WalletBalances
         wallet={wallet.data}
         isLoading={wallet.isLoading}
+        isError={wallet.isError}
+        onRetry={() => void wallet.refetch()}
         alertLevel={alertLevel}
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -65,6 +67,7 @@ export function CreditsSection({
             settings={settings}
             canWrite={canWrite}
             recommended={recommended}
+            unavailable={wallet.isError && !wallet.data}
           />
         </div>
       </div>

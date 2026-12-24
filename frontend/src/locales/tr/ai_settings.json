@@ -484,5 +484,10 @@
   "reason.not_delivered": "Cevap gönderilemedi: ekip araya girdi veya kanal kapalıydı.",
   "reason.draft_ready": "Taslak ekibin onayını bekliyor.",
   "reason.interrupted": "İş yarıda kesildi.",
-  "reason.other": "Neden kaydedilmemiş."
+  "reason.other": "Neden kaydedilmemiş.",
+  "unsaved.title": "Kaydedilmemiş değişiklikler var",
+  "unsaved.description": "Bu sekmede kaydetmediğiniz değişiklikler kaybolacak. Yine de geçilsin mi?",
+  "unsaved.confirm": "Kaydetmeden geç",
+  "security.daily_calls_invalid": "1 ile 100.000 arasında bir tam sayı girin ya da boş bırakın.",
+  "security.concurrency_invalid": "1 ile 20 arasında bir tam sayı girin ya da boş bırakın."
 }

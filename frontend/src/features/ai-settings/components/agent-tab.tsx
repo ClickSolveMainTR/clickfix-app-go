@@ -45,6 +45,7 @@ import {
 import { QueryState, SettingRow, TagInput } from "./parts";
 import { TestChatPanel } from "./test-chat-panel";
 import type { AISettingsTabProps } from "./tab-registry";
+import { ReportUnsavedTab } from "./unsaved-tab";
 
 const MODES: { value: AIAgentMode; icon: typeof Bot }[] = [
   { value: "off", icon: PowerOff },
@@ -146,6 +147,7 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <ReportUnsavedTab dirty={dirty && !readOnly} />
       <div className="min-w-0 space-y-6">
         {stale !== null && (
           <Alert variant="destructive">

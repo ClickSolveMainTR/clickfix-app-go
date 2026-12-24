@@ -51,12 +51,17 @@ function RoleFields({
   mode,
   catalog,
   catalogLoading,
+  catalogError = false,
+  onCatalogRetry,
   onCancel,
 }: {
   form: UseFormReturn<TenantRoleFormValues>;
   mode: Mode;
   catalog: { slug: string; name: string }[];
   catalogLoading: boolean;
+  /** The permission catalog failed: show a retry, not an empty matrix. */
+  catalogError?: boolean;
+  onCatalogRetry?: () => void;
   onCancel: () => void;
 }) {
   const { t } = useLocale();
@@ -133,6 +138,13 @@ function RoleFields({
       >
         {catalogLoading ? (
           <Loading label={t("common.loading")} />
+        ) : catalogError ? (
+          <ErrorState
+            className="py-8"
+            title={t("common.error_generic")}
+            description={t("tenant_roles.form.catalog_failed")}
+            onRetry={onCatalogRetry}
+          />
         ) : (
           <PermissionSelector
             permissions={catalog}
@@ -151,7 +163,10 @@ function RoleFields({
           <Button type="button" variant="outline" onClick={onCancel}>
             {t("form.cancel")}
           </Button>
-          <Button type="submit" disabled={form.formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting || catalogError}
+          >
             {mode === "create"
               ? t("tenant_roles.actions.create")
               : t("tenant_roles.actions.save")}
@@ -207,6 +222,8 @@ function RoleForm({ mode, role }: { mode: Mode; role?: TenantRole }) {
           mode={mode}
           catalog={catalog}
           catalogLoading={catalogQuery.isLoading}
+          catalogError={catalogQuery.isError}
+          onCatalogRetry={() => void catalogQuery.refetch()}
           onCancel={backToList}
         />
       )}
