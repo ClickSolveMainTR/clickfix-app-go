@@ -4811,6 +4811,30 @@ type WorkAuthzVersion struct {
 	Version        int64 `json:"version"`
 }
 
+type WorkConfigItem struct {
+	ID             int64       `json:"id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	OrganizationID int64       `json:"organization_id"`
+	SetID          int64       `json:"set_id"`
+	Kind           string      `json:"kind"`
+	Name           string      `json:"name"`
+	Color          string      `json:"color"`
+	Category       pgtype.Text `json:"category"`
+	IsDefault      bool        `json:"is_default"`
+	SortOrder      int32       `json:"sort_order"`
+}
+
+type WorkConfigSet struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	Kind           string             `json:"kind"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	Version        int64              `json:"version"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkPortalAccount struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

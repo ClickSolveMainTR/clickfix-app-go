@@ -544,6 +544,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the statuses, labels and priorities of a project
+         * @description Each set comes from the nearest scope that has its own: the project, its owner department, the organization. `404` when the caller may not see the project.
+         */
+        get: operations["getWorkProjectConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/config/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a set of a project
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Project managers only; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        put: operations["putWorkProjectConfig"];
+        post?: never;
+        /**
+         * Inherit a set again
+         * @description Removes the project's own set; nothing changes when it has none. Project managers only; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        delete: operations["deleteWorkProjectConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the statuses, labels and priorities of the organization or a department
+         * @description What the projects below inherit. Every user of the module may read it; `can_manage` tells whether the caller may change it. Unknown scopes and those of another organization are `404`.
+         */
+        get: operations["getWorkScopeConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/config/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a set of the organization or a department
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Needs `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`.
+         */
+        put: operations["putWorkScopeConfig"];
+        post?: never;
+        /**
+         * Let a department inherit a set again
+         * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`.
+         */
+        delete: operations["deleteWorkScopeConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/scopes/{scope}/{uuid}/roles": {
         parameters: {
             query?: never;
@@ -33138,6 +33226,63 @@ export interface components {
              */
             expires_at?: string | null;
         };
+        WorkConfigItem: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+            /**
+             * @description Null except on statuses. The first status of a category is its default.
+             * @enum {string|null}
+             */
+            category: "todo" | "in_progress" | "in_review" | "done" | "cancelled" | null;
+            /** @description The priority of a new task; false on statuses and labels. */
+            is_default: boolean;
+        };
+        WorkConfigSet: {
+            /**
+             * @description The scope the set belongs to; inherited when it is not the one asked for.
+             * @enum {string}
+             */
+            source: "organization" | "department" | "project";
+            /**
+             * Format: int64
+             * @description 0 while the set is inherited.
+             */
+            version: number;
+            /** @description In order; priorities from the most to the least urgent. */
+            items: components["schemas"]["WorkConfigItem"][];
+        };
+        WorkConfig: {
+            statuses: components["schemas"]["WorkConfigSet"];
+            labels: components["schemas"]["WorkConfigSet"];
+            priorities: components["schemas"]["WorkConfigSet"];
+            can_manage: boolean;
+        };
+        WorkConfigItemInput: {
+            /** Format: uuid */
+            uuid?: string;
+            name: string;
+            color: string;
+            /**
+             * @description Required on statuses, not allowed on other kinds.
+             * @enum {string}
+             */
+            category?: "todo" | "in_progress" | "in_review" | "done" | "cancelled";
+            /** @description Priorities only. */
+            is_default?: boolean;
+        };
+        WorkConfigSetInput: {
+            /** Format: int64 */
+            version: number;
+            items: components["schemas"]["WorkConfigItemInput"][];
+        };
+        EnvelopeWorkConfig: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkConfig"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkRoleInput: {
             temporary?: components["schemas"]["WorkTemporaryAccess"];
         };
@@ -34594,6 +34739,217 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWorkProjectConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkProjectConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                kind: "status" | "label" | "priority";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigSetInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkProjectConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                kind: "status" | "label" | "priority";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkScopeConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkScopeConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department";
+                uuid: string;
+                kind: "status" | "label" | "priority";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigSetInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkScopeConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department";
+                uuid: string;
+                kind: "status" | "label" | "priority";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listWorkRoles: {
