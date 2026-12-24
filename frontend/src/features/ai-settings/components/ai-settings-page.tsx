@@ -2,6 +2,7 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useRef } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { EntityPage } from "@/components/entity/entity-page";
@@ -10,10 +11,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useActiveOrganization } from "@/features/organizations";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 
 import { AI_SETTINGS_TABS } from "./tab-registry";
+import { UnsavedTabContext } from "./unsaved-tab";
 
 /**
  * Organization "Yapay zeka" settings (`/settings/ai?tab=`): one page whose
@@ -35,7 +38,24 @@ export function AISettingsPage() {
   const tab = current.id;
   const basic = tabs.filter((x) => !x.advanced);
   const advanced = tabs.filter((x) => x.advanced);
-  const selectTab = (value: string) => {
+  const { confirm } = useDialogs();
+  // The open tab reports unsaved edits; switching away asks first.
+  const dirtyRef = useRef(false);
+  const reportDirty = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+  }, []);
+  const selectTab = async (value: string) => {
+    if (value === tab) return;
+    if (dirtyRef.current) {
+      const ok = await confirm({
+        title: t("ai_settings.unsaved.title"),
+        description: t("ai_settings.unsaved.description"),
+        confirmLabel: t("ai_settings.unsaved.confirm"),
+        variant: "destructive",
+      });
+      if (!ok) return;
+      dirtyRef.current = false;
+    }
     const params = new URLSearchParams();
     params.set("tab", value);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -69,7 +89,11 @@ export function AISettingsPage() {
           {t("ai_settings.read_only")}
         </p>
       )}
-      <Tabs value={tab} onValueChange={selectTab} className="gap-4">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => void selectTab(value)}
+        className="gap-4"
+      >
         <div className="-mx-1 space-y-2 overflow-x-auto px-1 pb-1">
           <TabsList className="w-max">
             {basic.map(({ id, labelKey, icon: Icon }) => (
@@ -100,7 +124,7 @@ export function AISettingsPage() {
                   size="sm"
                   variant={id === tab ? "secondary" : "ghost"}
                   aria-current={id === tab ? "page" : undefined}
-                  onClick={() => selectTab(id)}
+                  onClick={() => void selectTab(id)}
                 >
                   <Icon className="size-4" />
                   {t(labelKey)}
@@ -109,12 +133,14 @@ export function AISettingsPage() {
             </nav>
           )}
         </div>
-        {props.slug &&
-          tabs.map(({ id, component: Tab }) => (
-            <TabsContent key={id} value={id}>
-              {tab === id && <Tab key={props.slug} {...props} />}
-            </TabsContent>
-          ))}
+        <UnsavedTabContext.Provider value={reportDirty}>
+          {props.slug &&
+            tabs.map(({ id, component: Tab }) => (
+              <TabsContent key={id} value={id}>
+                {tab === id && <Tab key={props.slug} {...props} />}
+              </TabsContent>
+            ))}
+        </UnsavedTabContext.Provider>
       </Tabs>
     </EntityPage>
   );

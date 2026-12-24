@@ -484,5 +484,10 @@
   "reason.not_delivered": "The answer could not be sent: a teammate stepped in or the channel was closed.",
   "reason.draft_ready": "The draft waits for the team's approval.",
   "reason.interrupted": "The job was interrupted.",
-  "reason.other": "No reason recorded."
+  "reason.other": "No reason recorded.",
+  "unsaved.title": "You have unsaved changes",
+  "unsaved.description": "Changes you have not saved on this tab will be lost. Switch anyway?",
+  "unsaved.confirm": "Switch without saving",
+  "security.daily_calls_invalid": "Enter a whole number from 1 to 100,000, or leave it empty.",
+  "security.concurrency_invalid": "Enter a whole number from 1 to 20, or leave it empty."
 }

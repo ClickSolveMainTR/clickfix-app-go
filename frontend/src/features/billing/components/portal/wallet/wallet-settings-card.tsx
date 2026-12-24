@@ -271,8 +271,11 @@ export function WalletSettingsCard({
   settings,
   canWrite,
   recommended,
+  unavailable = false,
 }: {
   settings: TenantWalletSettings | undefined;
+  /** The wallet request failed (the balances above show the retry). */
+  unavailable?: boolean;
   canWrite: boolean;
   /** Default alert level: a fifth of the plan's monthly AI credits. */
   recommended: number | null;
@@ -291,6 +294,10 @@ export function WalletSettingsCard({
           canWrite={canWrite}
           recommended={recommended}
         />
+      ) : unavailable ? (
+        <p className="text-muted-foreground text-sm">
+          {t("wallet.section.load_failed")}
+        </p>
       ) : (
         <Skeleton className="h-64 w-full" />
       )}

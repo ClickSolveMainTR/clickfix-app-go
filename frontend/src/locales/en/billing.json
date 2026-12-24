@@ -492,5 +492,8 @@
   "portal.return.unknown_title": "Payment status unavailable",
   "portal.return.unknown": "We could not find this payment. Check the invoices list or contact support.",
   "portal.return.slow": "Confirmation is taking longer than usual. The result shows in the invoices list within a few minutes.",
-  "portal.return.dismiss": "Dismiss"
+  "portal.return.dismiss": "Dismiss",
+  "portal.usage.load_failed": "Usage could not be loaded.",
+  "portal.cards.load_failed": "Saved cards could not be loaded.",
+  "portal.pay.copy_failed": "Could not copy; select the value and copy it by hand."
 }
