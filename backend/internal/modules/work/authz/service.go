@@ -24,6 +24,8 @@ type store interface {
 	version(ctx context.Context, orgID int64) (int64, error)
 	// snapshot runs fn on one consistent view of version and tuples.
 	snapshot(ctx context.Context, orgID int64, fn func(version int64, read readTuples) error) error
+	// on returns the stored tuples that count on one object.
+	on(ctx context.Context, orgID int64, object Object) ([]Tuple, error)
 }
 
 // Service is the Checker and Writer of the server.
@@ -241,6 +243,18 @@ func (p pgStore) snapshot(ctx context.Context, orgID int64, fn func(version int6
 		}
 		return fn(version, tupleReader(q, orgID))
 	})
+}
+
+func (p pgStore) on(ctx context.Context, orgID int64, object Object) ([]Tuple, error) {
+	rows, err := p.q.WorkTuplesByObject(ctx, db.WorkTuplesByObjectParams{OrganizationID: orgID, ObjectType: object.Type, ObjectID: object.ID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Tuple, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Tuple{Object: object, Relation: r.Relation, Subject: Subject{Type: r.SubjectType, ID: r.SubjectID, Relation: r.SubjectRelation}})
+	}
+	return out, nil
 }
 
 // tupleReader reads the tuples of an organization with q.

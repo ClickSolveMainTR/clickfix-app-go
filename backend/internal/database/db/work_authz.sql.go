@@ -326,7 +326,7 @@ type WorkMemberRoleObjectsRow struct {
 
 // The objects on which a role is given to the members of the team, a team
 // above it or its department, or to the members of the department (0 = not
-// asked).
+// asked). Roles a private project pauses count too: they come back.
 func (q *Queries) WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error) {
 	rows, err := q.db.Query(ctx, workMemberRoleObjects, arg.OrganizationID, arg.DepartmentID, arg.TeamID)
 	if err != nil {
@@ -380,11 +380,59 @@ func (q *Queries) WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams
 	return result.RowsAffected(), nil
 }
 
+const workTuplesByObject = `-- name: WorkTuplesByObject :many
+SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
+FROM work_relation_tuples w
+WHERE w.organization_id = $1
+  AND w.object_type = $2 AND w.object_id = $3
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
+`
+
+type WorkTuplesByObjectParams struct {
+	OrganizationID int64  `json:"organization_id"`
+	ObjectType     string `json:"object_type"`
+	ObjectID       int64  `json:"object_id"`
+}
+
+type WorkTuplesByObjectRow struct {
+	Relation        string `json:"relation"`
+	SubjectType     string `json:"subject_type"`
+	SubjectID       int64  `json:"subject_id"`
+	SubjectRelation string `json:"subject_relation"`
+}
+
+// The stored tuples that count on one object.
+func (q *Queries) WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error) {
+	rows, err := q.db.Query(ctx, workTuplesByObject, arg.OrganizationID, arg.ObjectType, arg.ObjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkTuplesByObjectRow{}
+	for rows.Next() {
+		var i WorkTuplesByObjectRow
+		if err := rows.Scan(
+			&i.Relation,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.SubjectRelation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const workTuplesBySubjects = `-- name: WorkTuplesBySubjects :many
 SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = $1
   AND w.subject_type = $2::text AND w.subject_id = ANY($3::bigint[])
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 UNION ALL
 SELECT 'team', tm.team_id, tm.role, 'user', tm.user_id, ''
 FROM team_members tm
@@ -438,7 +486,8 @@ type WorkTuplesBySubjectsRow struct {
 }
 
 // Tuples whose subject is one of the given records: stored ones, and the team
-// and department structure in the same form.
+// and department structure in the same form. Tuples a private project pauses
+// are left out (TMS-10).
 // Sub-teams are in their parent's department, so these are whole branches
 // without a department.
 func (q *Queries) WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error) {

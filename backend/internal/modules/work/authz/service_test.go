@@ -39,6 +39,16 @@ func (s *memStore) read(_ context.Context, typ string, ids []int64) ([]Tuple, er
 	return out, nil
 }
 
+func (s *memStore) on(_ context.Context, _ int64, object Object) ([]Tuple, error) {
+	out := []Tuple{}
+	for _, t := range s.tuples {
+		if t.Object == object {
+			out = append(out, t)
+		}
+	}
+	return out, s.err
+}
+
 // tuple reads "project:1 viewer team:2#member"; ids are digits.
 func tuple(t *testing.T, s string) Tuple {
 	t.Helper()

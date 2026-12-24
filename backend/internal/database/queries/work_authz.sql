@@ -7,11 +7,13 @@ WHERE organization_id = sqlc.arg(organization_id);
 
 -- name: WorkTuplesBySubjects :many
 -- Tuples whose subject is one of the given records: stored ones, and the team
--- and department structure in the same form.
+-- and department structure in the same form. Tuples a private project pauses
+-- are left out (TMS-10).
 SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id)
   AND w.subject_type = sqlc.arg(subject_type)::text AND w.subject_id = ANY(sqlc.arg(subject_ids)::bigint[])
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 UNION ALL
 SELECT 'team', tm.team_id, tm.role, 'user', tm.user_id, ''
 FROM team_members tm
@@ -50,10 +52,18 @@ FROM teams t
 WHERE t.organization_id = sqlc.arg(organization_id) AND t.department_id IS NULL
   AND sqlc.arg(subject_type)::text = 'organization' AND t.organization_id = ANY(sqlc.arg(subject_ids)::bigint[]);
 
+-- name: WorkTuplesByObject :many
+-- The stored tuples that count on one object.
+SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
+FROM work_relation_tuples w
+WHERE w.organization_id = sqlc.arg(organization_id)
+  AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id)
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type);
+
 -- name: WorkMemberRoleObjects :many
 -- The objects on which a role is given to the members of the team, a team
 -- above it or its department, or to the members of the department (0 = not
--- asked).
+-- asked). Roles a private project pauses count too: they come back.
 WITH RECURSIVE up AS (
     SELECT t.id, t.parent_id, t.department_id FROM teams t
     WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(team_id)::bigint

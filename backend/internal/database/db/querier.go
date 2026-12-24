@@ -2722,11 +2722,14 @@ type Querier interface {
 	WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([]int64, error)
 	// The objects on which a role is given to the members of the team, a team
 	// above it or its department, or to the members of the department (0 = not
-	// asked).
+	// asked). Roles a private project pauses count too: they come back.
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
+	// The stored tuples that count on one object.
+	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)
 	// Tuples whose subject is one of the given records: stored ones, and the team
-	// and department structure in the same form.
+	// and department structure in the same form. Tuples a private project pauses
+	// are left out (TMS-10).
 	// Sub-teams are in their parent's department, so these are whole branches
 	// without a department.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)

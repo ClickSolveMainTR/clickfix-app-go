@@ -68,6 +68,40 @@ Roller birleşir: alttaki düşük rol, üstten geleni azaltmaz. Projeye katkı 
 
 Üyelik yazan yeni kod `authz.MayAddMembers` ve `authz.MayMoveTeam`'i aynı transaction'da çağırır.
 
+## Proje gizliliği
+
+| Seviye | Kim erişir |
+| --- | --- |
+| `internal`, `restricted` | Projede rolü olanlar ve rolü departman ya da organizasyondan miras geçenler |
+| `private` | Yalnız projeye kişi olarak eklenenler |
+
+Gizli (`private`) projede miras ve ekip/departman üyelerine verilen proje rolleri durur (TMS-10). Kayıtlar silinmez; proje gizlilikten çıkınca yeniden geçerli olur. Bu yüzden üyelerine gizli projede rol verilmiş ekibe üye eklemek yine o projede `can_manage` ister. Owner ve `tenant.work.admin` de gizli projeye kendiliğinden giremez. `internal` ile `restricted` arasında şimdilik erişim farkı yoktur.
+
+Yetki sorguları gizli projeleri `work_private_projects` tablosundan okur (migration 000252). Bu tabloya elle yazılmaz; proje tablosunu ekleyen migration (TMS-20) şu trigger'ı kurar:
+
+```sql
+CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF privacy ON work_projects
+    FOR EACH ROW EXECUTE FUNCTION sync_work_project_privacy();
+```
+
+- `authz.Parent` gizli projede de yazılır; yoksa gizlilik kalkınca departman rolleri geri gelmez.
+- Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi kimse yönetemez. Bunu proje modülü kontrol eder.
+
+## Görünürlük etiketleri
+
+Arama ve bildirim, kayıt başına `Check` sormadan etiketle süzebilir:
+
+```go
+labels, err := access.ObjectLabels(ctx, orgID, project)              // belgeye yazılır
+mine, err := access.SubjectLabels(ctx, orgID, authz.User(userID))    // sorgunun filtresi
+```
+
+İki listenin ortak etiketi varsa kişi projeyi görür; cevap `Check(can_view)` ile aynıdır. Etiketler `user:5`, `team:3#member`, `department:2#member` ve `department:2#can_view` biçimindedir; gizli projede yalnız `user:` etiketi olur. Görev, projesinin etiketlerini taşır.
+
+- Belge; projenin rolleri, sahip departmanı veya gizliliği değişince yeniden indekslenir. Ekip ve departman üyeliği değişince gerekmez.
+- İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden `ListObjects` ile de süzülür.
+- Etiketler iç id taşır, tarayıcıya gönderilmez.
+
 ## Yazmak
 
 ```go
