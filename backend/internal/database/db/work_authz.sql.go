@@ -60,11 +60,15 @@ const workAuthzVersion = `-- name: WorkAuthzVersion :one
 
 SELECT COALESCE((SELECT v.version FROM work_authz_versions v
                  WHERE v.organization_id = $1), 0)::bigint AS version,
-       COALESCE((SELECT EXTRACT(EPOCH FROM GREATEST(
+       COALESCE(EXTRACT(EPOCH FROM GREATEST(
+           (SELECT GREATEST(
                      MAX(w.starts_at) FILTER (WHERE w.starts_at <= now()),
-                     MAX(w.expires_at) FILTER (WHERE w.expires_at <= now()))) * 1000000
+                     MAX(w.expires_at) FILTER (WHERE w.expires_at <= now()))
                  FROM work_relation_tuples w
-                 WHERE w.organization_id = $1 AND w.expires_at IS NOT NULL), 0)::bigint AS boundary
+                 WHERE w.organization_id = $1 AND w.expires_at IS NOT NULL),
+           (SELECT MAX(b.expires_at) FROM work_break_glass b
+                 WHERE b.organization_id = $1 AND b.revoked_at IS NULL AND b.expires_at <= now())
+       )) * 1000000, 0)::bigint AS boundary
 `
 
 type WorkAuthzVersionRow struct {
@@ -615,6 +619,13 @@ JOIN roles r ON r.id = mr.role_id AND r.slug = 'owner' AND r.scope = 'tenant' AN
 WHERE om.organization_id = $1
   AND $2::text = 'user' AND om.user_id = ANY($3::bigint[])
 UNION ALL
+SELECT 'organization', b.organization_id, 'manager', 'user', b.user_id, ''
+FROM work_break_glass b
+WHERE b.organization_id = $1
+  AND $2::text = 'user' AND b.user_id = ANY($3::bigint[])
+  AND b.revoked_at IS NULL AND b.expires_at > now()
+  AND b.expires_at >= COALESCE($4::timestamptz, now())
+UNION ALL
 SELECT 'project', p.id, 'manager', 'organization', p.organization_id, 'owner'
 FROM work_projects p
 WHERE p.organization_id = $1
@@ -650,6 +661,8 @@ type WorkTuplesBySubjectsRow struct {
 // name of the permission as relation (TMS-9).
 // Sub-teams are in their parent's department, so these are whole branches
 // without a department.
+// Break-glass access (TMS-13) is a temporary manager of the organization; the
+// check of until is the one above.
 // Owners manage every project, private ones too.
 // Every member sees internal projects.
 func (q *Queries) WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error) {

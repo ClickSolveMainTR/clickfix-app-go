@@ -212,6 +212,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"teams", s.seedTeams},
 			{"departments", s.seedDepartments},
 			{"projects", s.seedProjects},
+			{"break-glass access", s.seedBreakGlass},
 			{"work config", s.seedConfig},
 			{"sla", s.seedSLA},
 			{"tags", s.seedTags},

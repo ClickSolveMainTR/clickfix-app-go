@@ -315,6 +315,7 @@ func SupportPermissions(mode string, all []string) []string {
 var supportExcluded = []string{
 	rbac.PermTenantMembersWrite, rbac.PermTenantRolesWrite, rbac.PermTenantBillingWrite,
 	rbac.PermTenantAuditExport, rbac.PermTenantSupportAccessManage, rbac.PermTenantSettingsWrite,
+	rbac.PermTenantWorkBreakGlass,
 }
 
 // --- /auth/me ----------------------------------------------------------------

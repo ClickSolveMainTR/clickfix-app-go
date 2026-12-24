@@ -61,6 +61,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/break-glass": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of break-glass access
+         * @description Newest first (TMS-13). `tenant.work.admin` sees everybody's; others with `tenant.work.access` see their own.
+         */
+        get: operations["getWorkBreakGlass"];
+        put?: never;
+        /**
+         * Open break-glass access
+         * @description Makes the caller a temporary manager of the whole organization in work management; private projects stay closed. It ends by itself, cannot be extended, and a manager with an end gives nobody access that lasts longer. Needs `tenant.work.access`, `tenant.work.break_glass` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused. `409 WORK_BREAK_GLASS_ACTIVE` while the caller has open access. The other members with `tenant.work.admin` are notified, and every change made while it is open names it in the audit log (`break_glass_uuid`).
+         */
+        post: operations["startWorkBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/break-glass/{uuid}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End break-glass access early
+         * @description The caller's own access, or anybody's with `tenant.work.admin`; `404` otherwise (TMS-13). Access that has already ended is returned as it is.
+         */
+        post: operations["revokeWorkBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects": {
         parameters: {
             query?: never;
@@ -33722,6 +33772,52 @@ export interface components {
              */
             broken_seq: number | null;
         };
+        WorkBreakGlassInput: {
+            /** @description Shown to the admins; not written to the audit log */
+            reason: string;
+            /** @default 60 */
+            duration_minutes: number;
+        };
+        WorkBreakGlassPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkBreakGlass: {
+            /** Format: uuid */
+            uuid: string;
+            user: components["schemas"]["WorkBreakGlassPerson"];
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "expired" | "revoked";
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            revoked_at: string | null;
+            revoked_by: components["schemas"]["WorkBreakGlassPerson"] | null;
+        };
+        WorkBreakGlassPage: {
+            items: components["schemas"]["WorkBreakGlass"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkBreakGlass: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkBreakGlass"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkBreakGlassPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkBreakGlassPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkAuditPage: {
             /** @enum {boolean} */
             success: true;
@@ -34116,6 +34212,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkAuditVerification"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkBreakGlass: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkBreakGlassPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startWorkBreakGlass: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkBreakGlassInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkBreakGlass"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeWorkBreakGlass: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkBreakGlass"];
                 };
             };
             400: components["responses"]["BadRequest"];

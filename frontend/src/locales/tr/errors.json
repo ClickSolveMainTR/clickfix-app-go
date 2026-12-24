@@ -56,5 +56,6 @@
   "codes.PROJECT_LAST_MANAGER": "Projede en az bir kalıcı yönetici kalmalı. Önce başka birini kalıcı yönetici yapın.",
   "codes.PROJECT_MANAGER_REQUIRED": "Bu kişi, başka üyeleri olan bir projenin tek kalıcı yöneticisi. Önce o projeye yeni bir kalıcı yönetici seçilmeli; bunu kişinin kendisi veya şirket sahibi yapabilir.",
   "codes.WORK_ROLE_IN_USE": "Bu rol hâlâ birine verilmiş. Silmek için önce geri alın.",
-  "codes.WORK_ACCESS_PERMANENT": "Bu yetki kalıcı. Süreli vermek için önce kaldırın."
+  "codes.WORK_ACCESS_PERMANENT": "Bu yetki kalıcı. Süreli vermek için önce kaldırın.",
+  "codes.WORK_BREAK_GLASS_ACTIVE": "Açık bir acil durum erişiminiz var. Yenisini açmak için önce onu kapatın."
 }

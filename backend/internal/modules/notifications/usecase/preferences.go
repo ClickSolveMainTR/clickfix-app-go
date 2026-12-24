@@ -103,6 +103,11 @@ var eventCatalog = []model.EventType{
 		Key: EventWorkTaskStatusChanged, Group: "work", Priority: model.PriorityNormal,
 		Defaults: on(true, false, true),
 	},
+	{
+		// Somebody made themselves a manager; the others must hear of it.
+		Key: events.WorkBreakGlassStarted, Group: "work", Priority: model.PriorityCritical,
+		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
+	},
 }
 
 // Catalog keys of events that have no constant in platform/events.

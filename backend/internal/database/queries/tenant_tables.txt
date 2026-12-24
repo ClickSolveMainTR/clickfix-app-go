@@ -375,3 +375,4 @@ work_config_items
 # TMS-11 work management audit log
 work_audit_events
 work_audit_heads
+work_break_glass

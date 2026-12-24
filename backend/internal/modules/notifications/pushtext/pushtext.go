@@ -175,6 +175,10 @@ var catalog = map[string]pair{
 		tr: Text{"Görev durumu güncellendi", "Atandığınız bir görevin durumu değişti."},
 		en: Text{"Task status updated", "A task assigned to you changed status."},
 	},
+	"work.break_glass.started": {
+		tr: Text{"Acil durum erişimi açıldı", "Bir üye kendini süreli olarak yönetici yaptı."},
+		en: Text{"Break-glass access opened", "A member made themselves a temporary manager."},
+	},
 }
 
 var fallback = pair{
