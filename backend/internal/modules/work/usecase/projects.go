@@ -659,7 +659,10 @@ func enqueue(ctx context.Context, q *db.Queries, name string, org, user int64, p
 	if err != nil {
 		return err
 	}
-	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_project", &p.ID, &p.Uuid).WithActor(user))
+	if user > 0 { // 0: a customer accepted an invitation
+		ev = ev.WithActor(user)
+	}
+	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_project", &p.ID, &p.Uuid))
 }
 
 func (s *Projects) withTx(ctx context.Context, fn func(q *db.Queries) error) error {

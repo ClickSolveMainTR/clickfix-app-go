@@ -222,10 +222,6 @@ func (s *Portal) RequestCode(ctx context.Context, scope orgctx.Scope, rawEmail s
 	}); err != nil {
 		return err
 	}
-	lang := "tr"
-	if strings.HasPrefix(strings.ToLower(a.Locale.String), "en") {
-		lang = "en"
-	}
 	name := a.ContactName
 	if name == "" {
 		name = a.Email
@@ -233,7 +229,7 @@ func (s *Portal) RequestCode(ctx context.Context, scope orgctx.Scope, rawEmail s
 	// No TenantID: like the panel's own codes, this one belongs in no list of
 	// the organization, where staff could read it.
 	if _, err := s.notifier.Enqueue(ctx, notifmodel.EnqueueInput{
-		Channels: []string{notifmodel.ChannelEmail}, Recipient: &a.Email, SecurityEmail: true, Language: lang,
+		Channels: []string{notifmodel.ChannelEmail}, Recipient: &a.Email, SecurityEmail: true, Language: portalLanguage(a.Locale),
 		TemplateCode: portalLoginTemplate, SourceEvent: portalLoginTemplate,
 		TemplateVars: map[string]string{
 			"name": name, "code": code, "organization": scope.Name, "expires_minutes": strconv.Itoa(int(portalCodeTTL.Minutes())),
@@ -343,7 +339,10 @@ func portalEvent(ctx context.Context, q *db.Queries, name string, org, user, id 
 	if err != nil {
 		return err
 	}
-	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("portal_account", &id, &uid).WithActor(user))
+	if user > 0 { // 0: a customer accepted an invitation
+		ev = ev.WithActor(user)
+	}
+	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("portal_account", &id, &uid))
 }
 
 func validPortalRole(role string) error {
@@ -358,6 +357,14 @@ func portalEmail(raw string) (string, bool) {
 	email := strings.ToLower(strings.TrimSpace(raw))
 	addr, err := mail.ParseAddress(email)
 	return email, err == nil && addr.Address == email && len(email) <= 254
+}
+
+// portalLanguage is the e-mail language of a contact.
+func portalLanguage(locale pgtype.Text) string {
+	if strings.HasPrefix(strings.ToLower(locale.String), "en") {
+		return "en"
+	}
+	return "tr"
 }
 
 func portalHash(secret string) string {

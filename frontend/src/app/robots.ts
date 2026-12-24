@@ -52,6 +52,7 @@ export default function robots(): MetadataRoute.Robots {
           "/docs/search",
           "/docs/og/",
           "/invite/",
+          "/portal/",
           "/share/",
           "/r/",
           "/unauthorized",

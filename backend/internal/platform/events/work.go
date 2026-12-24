@@ -24,7 +24,7 @@ const (
 )
 
 // Project events (TMS-20). changed_fields of work.project.updated also names
-// "departments" and "environments".
+// "departments", "environments" and "customers" (TMS-45).
 const (
 	WorkProjectCreated       = "work.project.created"
 	WorkProjectUpdated       = "work.project.updated"

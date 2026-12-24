@@ -107,6 +107,7 @@ func (s *seeder) seedProjects(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		s.projects[p.key] = row
 		if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
 			OrganizationID: s.org.ID, ObjectType: authz.TypeProject, ObjectID: row.ID, Relation: authz.Parent,
 			SubjectType: authz.TypeDepartment, SubjectID: row.OwnerDepartmentID,
