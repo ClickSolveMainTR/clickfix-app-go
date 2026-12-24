@@ -307,7 +307,7 @@
   "setup.gallery.empty": "There are no templates to show right now. Go back and try the guided set-up.",
   "setup.load_failed": "Set-up details could not be loaded",
   "setup.load_failed_hint": "Check your connection and try again, or start over.",
-  "setup.chat.website_placeholder": "yourcompany.com",
+  "setup.chat.website_placeholder": "e.g. yourcompany.com",
   "setup.chat.website_invalid": "Enter a valid website address (e.g. yourcompany.com) or leave it empty to skip.",
   "setup.chat.edit_website": "Change address",
   "setup.chat.save_website": "Save address"

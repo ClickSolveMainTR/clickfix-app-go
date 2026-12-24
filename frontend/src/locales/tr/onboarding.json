@@ -307,7 +307,7 @@
   "setup.gallery.empty": "Şu anda gösterilecek şablon yok. Geri dönüp sohbetle kurulumu deneyin.",
   "setup.load_failed": "Kurulum bilgileri yüklenemedi",
   "setup.load_failed_hint": "Bağlantınızı kontrol edip tekrar deneyin ya da baştan başlayın.",
-  "setup.chat.website_placeholder": "sirketiniz.com.tr",
+  "setup.chat.website_placeholder": "örn. sirketiniz.com.tr",
   "setup.chat.website_invalid": "Geçerli bir web sitesi adresi yazın (örn. sirketiniz.com) ya da boş bırakıp geçin.",
   "setup.chat.edit_website": "Adresi değiştir",
   "setup.chat.save_website": "Adresi kaydet"
