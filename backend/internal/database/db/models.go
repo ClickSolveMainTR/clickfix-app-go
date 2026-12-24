@@ -2933,6 +2933,8 @@ type InternalMessage struct {
 	ClientID       uuid.UUID          `json:"client_id"`
 	IsAi           bool               `json:"is_ai"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 type InternalThread struct {
@@ -4848,6 +4850,24 @@ type WorkBreakGlass struct {
 	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
 	RevokedBy        pgtype.Int8        `json:"revoked_by"`
 	ExpiryRecordedAt pgtype.Timestamptz `json:"expiry_recorded_at"`
+}
+
+type WorkChannel struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	ThreadID       int64              `json:"thread_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	TeamID         pgtype.Int8        `json:"team_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkChannelRead struct {
+	OrganizationID int64              `json:"organization_id"`
+	ThreadID       int64              `json:"thread_id"`
+	UserID         int64              `json:"user_id"`
+	LastReadAt     pgtype.Timestamptz `json:"last_read_at"`
 }
 
 type WorkConfigItem struct {

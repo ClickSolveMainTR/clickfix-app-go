@@ -122,7 +122,10 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 		consumers = append(consumers, eventdispatch.WebhookConsumer(deps.Webhooks))
 	}
 	if deps.WorkLive != nil && deps.WorkLiveOrgs != nil {
-		consumers = append(consumers, worklive.EventConsumer(deps.WorkLive, deps.WorkLiveOrgs))
+		consumers = append(consumers,
+			worklive.EventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
+			worklive.ChannelEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
+		)
 	}
 	return eventdispatch.NewRegistry(consumers...)
 }

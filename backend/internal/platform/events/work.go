@@ -75,9 +75,19 @@ const (
 	WorkPortalAccountDeleted = "work.portal_account.deleted"
 )
 
+// Channel events (TMS-39): EntityUUID is the channel (thread) UUID; MessageUUID
+// is set for message_created/updated/deleted. Identifiers only, never content.
+const (
+	WorkChannelCreated        = "work.channel.created"
+	WorkChannelMessageCreated = "work.channel.message_created"
+	WorkChannelMessageUpdated = "work.channel.message_updated"
+	WorkChannelMessageDeleted = "work.channel.message_deleted"
+)
+
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only
 // field names, never values.
 type WorkPayload struct {
-	EntityUUID    uuid.UUID `json:"entity_uuid"`
-	ChangedFields []string  `json:"changed_fields,omitempty"`
+	EntityUUID    uuid.UUID  `json:"entity_uuid"`
+	MessageUUID   *uuid.UUID `json:"message_uuid,omitempty"`
+	ChangedFields []string   `json:"changed_fields,omitempty"`
 }

@@ -48,6 +48,10 @@ tags
 channel_instances
 channel_email_domains
 
+# Work chat channels (TMS-39)
+work_channels
+work_channel_reads
+
 # CRM
 contacts
 contact_identities

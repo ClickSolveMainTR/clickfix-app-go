@@ -4,12 +4,12 @@ ON CONFLICT(organization_id,direct_key) DO UPDATE SET direct_key=excluded.direct
 -- name: ChatAddMember :exec
 INSERT INTO internal_thread_members(organization_id,thread_id,user_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING;
 -- name: ChatGetThread :one
-SELECT t.* FROM internal_threads t WHERE t.organization_id=$1 AND t.uuid=$2 AND EXISTS(SELECT 1 FROM internal_thread_members m WHERE m.organization_id=t.organization_id AND m.thread_id=t.id AND m.user_id=$3) FOR UPDATE;
+SELECT t.* FROM internal_threads t WHERE t.organization_id=$1 AND t.uuid=$2 AND t.kind<>'channel' AND EXISTS(SELECT 1 FROM internal_thread_members m WHERE m.organization_id=t.organization_id AND m.thread_id=t.id AND m.user_id=$3) FOR UPDATE;
 -- name: ChatListThreads :many
 SELECT t.uuid,t.kind,t.title,t.closed_at,t.updated_at,
- (SELECT count(*) FROM internal_messages x WHERE x.organization_id=t.organization_id AND x.thread_id=t.id AND x.created_at>COALESCE(m.last_read_at,'epoch'))::bigint AS unread
+ (SELECT count(*) FROM internal_messages x WHERE x.organization_id=t.organization_id AND x.thread_id=t.id AND x.deleted_at IS NULL AND x.created_at>COALESCE(m.last_read_at,'epoch'))::bigint AS unread
 FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id
-WHERE t.organization_id=$1 AND m.user_id=$2 ORDER BY t.created_at DESC,t.id DESC LIMIT $3 OFFSET $4;
+WHERE t.organization_id=$1 AND m.user_id=$2 AND t.kind<>'channel' ORDER BY t.created_at DESC,t.id DESC LIMIT $3 OFFSET $4;
 -- name: ChatThreadMembers :many
 SELECT u.id,u.uuid FROM internal_thread_members m JOIN users u ON u.id=m.user_id
 JOIN organization_members om ON om.organization_id=m.organization_id AND om.user_id=m.user_id
@@ -26,4 +26,4 @@ UPDATE internal_thread_members SET last_read_at=now() WHERE organization_id=$1 A
 -- name: ChatClose :exec
 UPDATE internal_threads SET closed_at=now() WHERE organization_id=$1 AND id=$2;
 -- name: ChatCountThreads :one
-SELECT count(*) FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id WHERE t.organization_id=$1 AND m.user_id=$2;
+SELECT count(*) FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id WHERE t.organization_id=$1 AND m.user_id=$2 AND t.kind<>'channel';

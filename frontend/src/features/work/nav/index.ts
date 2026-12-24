@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase } from "lucide-react";
+import { Briefcase, MessagesSquare } from "lucide-react";
 
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
@@ -19,6 +19,15 @@ export const workNavItem = defineNavItem({
   titleKey: "layout.nav_work",
   href: routes.cms.work,
   icon: Briefcase,
+  permission: permissions.tenant.work.access,
+  Visible: WorkNavVisibility,
+});
+
+export const workChannelsNavItem = defineNavItem({
+  id: "work-channels",
+  titleKey: "layout.nav_work_channels",
+  href: routes.cms.workChannels,
+  icon: MessagesSquare,
   permission: permissions.tenant.work.access,
   Visible: WorkNavVisibility,
 });

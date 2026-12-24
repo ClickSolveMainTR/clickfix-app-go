@@ -42,7 +42,7 @@ func (q *Queries) ChatClose(ctx context.Context, arg ChatCloseParams) error {
 }
 
 const chatCountThreads = `-- name: ChatCountThreads :one
-SELECT count(*) FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id WHERE t.organization_id=$1 AND m.user_id=$2
+SELECT count(*) FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id WHERE t.organization_id=$1 AND m.user_id=$2 AND t.kind<>'channel'
 `
 
 type ChatCountThreadsParams struct {
@@ -98,7 +98,7 @@ func (q *Queries) ChatCreateThread(ctx context.Context, arg ChatCreateThreadPara
 }
 
 const chatGetThread = `-- name: ChatGetThread :one
-SELECT t.id, t.uuid, t.organization_id, t.kind, t.title, t.direct_key, t.conversation_id, t.created_by, t.closed_at, t.created_at, t.updated_at FROM internal_threads t WHERE t.organization_id=$1 AND t.uuid=$2 AND EXISTS(SELECT 1 FROM internal_thread_members m WHERE m.organization_id=t.organization_id AND m.thread_id=t.id AND m.user_id=$3) FOR UPDATE
+SELECT t.id, t.uuid, t.organization_id, t.kind, t.title, t.direct_key, t.conversation_id, t.created_by, t.closed_at, t.created_at, t.updated_at FROM internal_threads t WHERE t.organization_id=$1 AND t.uuid=$2 AND t.kind<>'channel' AND EXISTS(SELECT 1 FROM internal_thread_members m WHERE m.organization_id=t.organization_id AND m.thread_id=t.id AND m.user_id=$3) FOR UPDATE
 `
 
 type ChatGetThreadParams struct {
@@ -128,9 +128,9 @@ func (q *Queries) ChatGetThread(ctx context.Context, arg ChatGetThreadParams) (I
 
 const chatListThreads = `-- name: ChatListThreads :many
 SELECT t.uuid,t.kind,t.title,t.closed_at,t.updated_at,
- (SELECT count(*) FROM internal_messages x WHERE x.organization_id=t.organization_id AND x.thread_id=t.id AND x.created_at>COALESCE(m.last_read_at,'epoch'))::bigint AS unread
+ (SELECT count(*) FROM internal_messages x WHERE x.organization_id=t.organization_id AND x.thread_id=t.id AND x.deleted_at IS NULL AND x.created_at>COALESCE(m.last_read_at,'epoch'))::bigint AS unread
 FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id
-WHERE t.organization_id=$1 AND m.user_id=$2 ORDER BY t.created_at DESC,t.id DESC LIMIT $3 OFFSET $4
+WHERE t.organization_id=$1 AND m.user_id=$2 AND t.kind<>'channel' ORDER BY t.created_at DESC,t.id DESC LIMIT $3 OFFSET $4
 `
 
 type ChatListThreadsParams struct {
@@ -235,7 +235,7 @@ func (q *Queries) ChatMessages(ctx context.Context, arg ChatMessagesParams) ([]C
 
 const chatPost = `-- name: ChatPost :one
 INSERT INTO internal_messages(organization_id,thread_id,sender_id,body,client_id,is_ai) VALUES($1,$2,$3,$4,$5,$6)
-ON CONFLICT(organization_id,thread_id,client_id) DO UPDATE SET client_id=excluded.client_id RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at
+ON CONFLICT(organization_id,thread_id,client_id) DO UPDATE SET client_id=excluded.client_id RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at
 `
 
 type ChatPostParams struct {
@@ -267,6 +267,8 @@ func (q *Queries) ChatPost(ctx context.Context, arg ChatPostParams) (InternalMes
 		&i.ClientID,
 		&i.IsAi,
 		&i.CreatedAt,
+		&i.EditedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }

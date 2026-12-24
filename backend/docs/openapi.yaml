@@ -86,6 +86,216 @@ tags:
 
 paths:
   "/v1/work": {"get": {"operationId": "getWorkOverview", "summary": "Get work management overview for the current organization", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkOverview"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  /v1/tenant/work/channels:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: listWorkChannels
+      summary: List work channels
+      description: "`tenant.work.access` (TMS-39). Lists department, team, and project channels the caller is a member of or can view, with unread counts."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Work]
+      operationId: openWorkChannel
+      summary: Open work channel
+      description: "`tenant.work.access` (TMS-39). Idempotently creates or returns the channel for a department, team, or project."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkChannelOpenInput"
+      responses:
+        "200":
+          description: Existing channel returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannel"
+        "201":
+          description: Channel created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannel"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/tenant/work/channels/available:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: listAvailableWorkChannels
+      summary: List available work channel scopes
+      description: "`tenant.work.access` (TMS-39). Lists departments and teams the caller is a member of and non-archived projects the caller can view that do not have a channel yet."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelAvailableList"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/tenant/work/channels/{uuid}/messages:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Work]
+      operationId: listWorkChannelMessages
+      summary: List channel messages
+      description: "`tenant.work.access` (TMS-39). Lists non-deleted messages newest first."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelMessagePage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Work]
+      operationId: postWorkChannelMessage
+      summary: Post channel message
+      description: "`tenant.work.access` (TMS-39). Posts a message with `client_id` idempotency."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkChannelMessagePostInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelMessage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/tenant/work/channels/{uuid}/messages/{messageUuid}:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: messageUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Work]
+      operationId: editWorkChannelMessage
+      summary: Edit own channel message
+      description: "`tenant.work.access` (TMS-39). Edits a message authored by the caller."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkChannelMessageEditInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelMessage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Work]
+      operationId: deleteWorkChannelMessage
+      summary: Delete own channel message
+      description: "`tenant.work.access` (TMS-39). Soft-deletes a message authored by the caller."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelDeleted"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/tenant/work/channels/{uuid}/read:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Work]
+      operationId: markWorkChannelRead
+      summary: Mark work channel as read
+      description: "`tenant.work.access` (TMS-39). Updates the caller's read marker for the channel."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelRead"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/work/audit:
     get:
       tags: [Work]
@@ -68397,4 +68607,129 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkOverview" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkChannel:
+      type: object
+      required: [uuid, scope, scope_uuid, scope_name, title, unread, created_at, updated_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        scope: { type: string, enum: [department, team, project] }
+        scope_uuid: { type: string, format: uuid }
+        scope_name: { type: string }
+        title: { type: string }
+        unread: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WorkChannelPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkChannel" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkChannelOpenInput:
+      type: object
+      required: [scope, uuid]
+      properties:
+        scope: { type: string, enum: [department, team, project] }
+        uuid: { type: string, format: uuid }
+    WorkChannelMessage:
+      type: object
+      required: [uuid, body, sender_uuid, client_id, is_ai, created_at, edited_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        body: { type: string }
+        sender_uuid: { type: string, format: uuid }
+        client_id: { type: string, format: uuid }
+        is_ai: { type: boolean }
+        created_at: { type: string, format: date-time }
+        edited_at: { type: ["string", "null"], format: date-time }
+    WorkChannelMessagePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkChannelMessage" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkChannelMessagePostInput:
+      type: object
+      required: [body, client_id]
+      properties:
+        body: { type: string, maxLength: 8000 }
+        client_id: { type: string, format: uuid }
+    WorkChannelMessageEditInput:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, maxLength: 8000 }
+    EnvelopeWorkChannel:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChannel" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChannelPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChannelPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChannelMessage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChannelMessage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChannelMessagePage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChannelMessagePage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChannelRead:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [read]
+          properties:
+            read: { type: boolean }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChannelDeleted:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [status]
+          properties:
+            status: { type: string }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkChannelAvailableScope:
+      type: object
+      required: [scope, uuid, name]
+      properties:
+        scope: { type: string, enum: [department, team, project] }
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+    WorkChannelAvailableList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkChannelAvailableScope" } }
+    EnvelopeWorkChannelAvailableList:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChannelAvailableList" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
