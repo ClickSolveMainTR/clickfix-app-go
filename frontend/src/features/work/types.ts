@@ -29,5 +29,14 @@ export type ListWorkProjectsParams = {
 export type WorkProjectCustomer = Schemas["WorkProjectCustomer"];
 export type WorkProjectCustomerPage = Schemas["WorkProjectCustomerPage"];
 export type WorkProjectCustomerInput = Schemas["WorkProjectCustomerInput"];
+/** Statuses, labels and priorities that count for a scope (TMS-21). */
+export type WorkConfig = Schemas["WorkConfig"];
+export type WorkConfigSet = Schemas["WorkConfigSet"];
+export type WorkConfigItem = Schemas["WorkConfigItem"];
+export type WorkConfigItemInput = Schemas["WorkConfigItemInput"];
+export type WorkConfigSetInput = Schemas["WorkConfigSetInput"];
+export type WorkConfigKind = "status" | "label" | "priority";
+export type WorkStatusCategory = NonNullable<WorkConfigItem["category"]>;
+export type WorkConfigScope = { type: WorkConfigSet["source"]; uuid: string };
 /** What the link of an invitation shows. */
 export type WorkPortalInvitation = Schemas["WorkPortalInvitation"];

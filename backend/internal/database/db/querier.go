@@ -161,6 +161,9 @@ type Querier interface {
 	AddMemberRole(ctx context.Context, arg AddMemberRoleParams) error
 	AddOrganizationMember(ctx context.Context, arg AddOrganizationMemberParams) (OrganizationMember, error)
 	AddOrganizationOnboardingStep(ctx context.Context, arg AddOrganizationOnboardingStepParams) (int64, error)
+	AddWorkConfigItem(ctx context.Context, arg AddWorkConfigItemParams) error
+	// Version 0 is a set that has not been saved yet.
+	AddWorkConfigSet(ctx context.Context, arg AddWorkConfigSetParams) error
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
 	AnalyticsDashboard(ctx context.Context, arg AnalyticsDashboardParams) ([]byte, error)
@@ -652,6 +655,8 @@ type Querier interface {
 	ClearConversationStatusMismatch(ctx context.Context, arg ClearConversationStatusMismatchParams) (int64, error)
 	ClearDefaultBusinessHours(ctx context.Context, organizationID int64) error
 	ClearWidgetIdentityRejection(ctx context.Context, arg ClearWidgetIdentityRejectionParams) error
+	// Before the default moves to another item: only one may have it at a time.
+	ClearWorkConfigDefault(ctx context.Context, arg ClearWorkConfigDefaultParams) error
 	ClearWorkProjectDepartments(ctx context.Context, arg ClearWorkProjectDepartmentsParams) error
 	CoachingComplete(ctx context.Context, arg CoachingCompleteParams) (int64, error)
 	CoachingCount(ctx context.Context, arg CoachingCountParams) (int64, error)
@@ -935,6 +940,9 @@ type Querier interface {
 	DeleteWebAuthnCredentialByUUID(ctx context.Context, arg DeleteWebAuthnCredentialByUUIDParams) error
 	DeleteWidgetDraft(ctx context.Context, arg DeleteWidgetDraftParams) error
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
+	DeleteWorkConfigItem(ctx context.Context, arg DeleteWorkConfigItemParams) error
+	// Never the set of the organization: everything inherits from it.
+	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
 	DeleteWorkPortalAccount(ctx context.Context, arg DeleteWorkPortalAccountParams) (int64, error)
 	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
 	DeleteWorkPortalSession(ctx context.Context, arg DeleteWorkPortalSessionParams) error
@@ -1947,6 +1955,8 @@ type Querier interface {
 	LockTeamTree(ctx context.Context, organizationID int64) error
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
+	// The set of exactly this scope. Serializes its changes until the transaction ends.
+	LockWorkConfigSet(ctx context.Context, arg LockWorkConfigSetParams) (WorkConfigSet, error)
 	// Read again under the project's lock: the link may have been used, renewed or
 	// withdrawn in the meantime.
 	LockWorkPortalInvitation(ctx context.Context, arg LockWorkPortalInvitationParams) (WorkProjectCustomer, error)
@@ -2582,6 +2592,7 @@ type Querier interface {
 	// five minutes so busy sites do not turn every page view into a write.
 	TouchWidgetInstall(ctx context.Context, arg TouchWidgetInstallParams) error
 	TouchWidgetToken(ctx context.Context, id int64) error
+	TouchWorkConfigSet(ctx context.Context, arg TouchWorkConfigSetParams) error
 	// A change of members, departments or environments is a new project version.
 	TouchWorkProject(ctx context.Context, arg TouchWorkProjectParams) error
 	TranscriptByVideo(ctx context.Context, arg TranscriptByVideoParams) (uuid.UUID, error)
@@ -2666,6 +2677,7 @@ type Querier interface {
 	// one, docs/widget/05). Name always; e-mail and phone only fill empty ones.
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
+	UpdateWorkConfigItem(ctx context.Context, arg UpdateWorkConfigItemParams) error
 	UpdateWorkPortalAccount(ctx context.Context, arg UpdateWorkPortalAccountParams) error
 	UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error
 	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
@@ -2785,6 +2797,11 @@ type Querier interface {
 	WorkAuthzVersion(ctx context.Context, organizationID int64) (WorkAuthzVersionRow, error)
 	// Whether a role is given to the members of the team or of a team below it.
 	WorkBranchCarriesAccess(ctx context.Context, arg WorkBranchCarriesAccessParams) (bool, error)
+	WorkConfigItems(ctx context.Context, arg WorkConfigItemsParams) ([]WorkConfigItem, error)
+	// Status, label and priority sets of the work management module (TMS-21).
+	// The set of each kind that counts for a project (with its owner department),
+	// a department or, without ids, the organization.
+	WorkConfigSets(ctx context.Context, arg WorkConfigSetsParams) ([]WorkConfigSet, error)
 	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
 	// Every tuple that names the record, as object or as subject.
 	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
