@@ -13,6 +13,7 @@ func TestWorkEventsRoundTrip(t *testing.T) {
 	names := []string{
 		WorkTaskCreated,
 		WorkTaskUpdated,
+		WorkTaskDeleted,
 		WorkRequestCreated,
 		WorkTeamCreated,
 		WorkTeamUpdated,

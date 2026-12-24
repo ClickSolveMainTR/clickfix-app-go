@@ -27,8 +27,8 @@ type Lookup interface {
 	UserName(ctx context.Context, userID int64) string
 }
 
-// TaskLookup resolves work task facts and view access for notifications
-// until the tasks table exists (TMS-22).
+// TaskLookup resolves work task facts and view access for notifications. The
+// work module implements it (TMS-22).
 type TaskLookup interface {
 	Task(ctx context.Context, orgID int64, task uuid.UUID) (TaskInfo, bool, error)
 	CanView(ctx context.Context, orgID, userID int64, task uuid.UUID) (bool, error)

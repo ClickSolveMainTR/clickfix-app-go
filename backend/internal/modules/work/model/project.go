@@ -20,7 +20,9 @@ var (
 	ErrKeyTaken            = errors.New("project key is already used")
 	ErrEnvironmentTaken    = errors.New("environment name is already used")
 	ErrArchived            = errors.New("project is archived")
-	ErrLastManager         = errors.New("a project needs at least one manager")
+	// ErrKeyLocked: the key is part of the codes of the tasks (MOB-123).
+	ErrKeyLocked   = errors.New("the key cannot change once the project has tasks")
+	ErrLastManager = errors.New("a project needs at least one manager")
 	// ErrManagerRequired stops a departure. It names no project: whoever
 	// removes the person may not see them.
 	ErrManagerRequired = errors.New("the person is the only permanent manager of a project that has other members; choose another permanent manager first")
@@ -41,10 +43,12 @@ type Project struct {
 	Description     string        `json:"description"`
 	Privacy         string        `json:"privacy"`
 	OwnerDepartment DepartmentRef `json:"owner_department"`
-	Version         int64         `json:"version"`
-	ArchivedAt      *time.Time    `json:"archived_at"`
-	CreatedAt       time.Time     `json:"created_at"`
-	UpdatedAt       time.Time     `json:"updated_at"`
+	// LabelRequired: every task needs at least one label (TMS-22).
+	LabelRequired bool       `json:"label_required"`
+	Version       int64      `json:"version"`
+	ArchivedAt    *time.Time `json:"archived_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 // ProjectDetail is one project with its settings and what the caller may do.
@@ -57,6 +61,8 @@ type ProjectDetail struct {
 	// Parts of CanManage that a custom role can give alone (TMS-9).
 	CanEditSettings  bool `json:"can_edit_settings"`
 	CanManageMembers bool `json:"can_manage_members"`
+	// HasTasks: the key can no longer change.
+	HasTasks bool `json:"has_tasks"`
 }
 
 // ProjectInput creates or changes a project; nil fields stay as they are.
@@ -66,6 +72,9 @@ type ProjectInput struct {
 	Description         *string    `json:"description"`
 	Privacy             *string    `json:"privacy"`
 	OwnerDepartmentUUID *uuid.UUID `json:"owner_department_uuid"`
+	LabelRequired       *bool      `json:"label_required"`
+	// Replacements answer a ReplacementError of a new owner department.
+	Replacements []Replacement `json:"replacements"`
 }
 
 // ProjectFilter narrows the project list.

@@ -1,0 +1,103 @@
+package demoseed
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+)
+
+type demoTask struct {
+	project, title, status, priority string
+	// parent is the title of an earlier task of the project.
+	parent   string
+	assignee string
+	labels   []string
+	// due is in days from now; 0 is no date.
+	due int
+}
+
+// demoTasks use the statuses of their project: the mobile app has its own.
+var demoTasks = []demoTask{
+	{project: "MP", title: "Fatura listesinde tarih filtresi", status: "Devam ediyor", priority: "Yüksek", assignee: "burak.sahin", labels: []string{"Müşteri isteği"}, due: 5},
+	{project: "MP", title: "Talep ekranını sadeleştir", status: "Yapılacak", priority: "Normal", assignee: "elif.kara", labels: []string{"Tasarım", "İyileştirme"}, due: 12},
+	{project: "MP", title: "Yeni talep formunun taslağı", parent: "Talep ekranını sadeleştir", status: "İncelemede", priority: "Normal", assignee: "burak.sahin", labels: []string{"Tasarım"}, due: 6},
+	{project: "MP", title: "PDF indirme bazı faturalarda hata veriyor", status: "Yapılacak", priority: "Acil", assignee: "selin.arslan", labels: []string{"Hata"}, due: 1},
+	{project: "MP", title: "Portal giriş metinleri", status: "Bitti", priority: "Düşük", assignee: "elif.kara"},
+	{project: "MU", title: "Bildirimlere dokununca doğru ekran açılsın", status: "Test ediliyor", priority: "Yüksek", assignee: "burak.sahin", labels: []string{"Hata"}, due: 3},
+	{project: "MU", title: "3.0 sürümü", status: "Devam ediyor", priority: "Yüksek", assignee: "mert.demir", due: 20},
+	{project: "MU", title: "Karanlık tema", parent: "3.0 sürümü", status: "Devam ediyor", priority: "Normal", assignee: "deniz.yildiz", labels: []string{"Tasarım"}, due: 10},
+	{project: "MU", title: "Tema seçimini ayarlara ekle", parent: "Karanlık tema", status: "Yapılacak", priority: "Normal", assignee: "deniz.yildiz", due: 9},
+	{project: "MU", title: "Mağaza görsellerini yenile", parent: "3.0 sürümü", status: "Mağaza onayında", priority: "Düşük", labels: []string{"Tasarım"}},
+	{project: "EF", title: "E-fatura entegratörünü seç", status: "Yapılacak", priority: "Normal", assignee: "emre.koc", due: 15},
+}
+
+// seedTasks adds the tasks of the work management module (TMS-22). The creator
+// is the first manager of the project.
+func (s *seeder) seedTasks(ctx context.Context) error {
+	ids, record := map[string]int64{}, []audit.Entry{}
+	for _, t := range demoTasks {
+		project := s.projects[t.project]
+		sets, err := s.q.WorkConfigSets(ctx, db.WorkConfigSetsParams{OrganizationID: s.org.ID, DepartmentID: i8(project.OwnerDepartmentID), ProjectID: i8(project.ID)})
+		if err != nil {
+			return err
+		}
+		setIDs := make([]int64, 0, len(sets))
+		for _, set := range sets {
+			setIDs = append(setIDs, set.ID)
+		}
+		items, err := s.q.WorkConfigItems(ctx, db.WorkConfigItemsParams{OrganizationID: s.org.ID, SetIds: setIDs})
+		if err != nil {
+			return err
+		}
+		item := func(kind, name string) (int64, error) {
+			i := slices.IndexFunc(items, func(it db.WorkConfigItem) bool { return it.Kind == kind && it.Name == name })
+			if i < 0 {
+				return 0, fmt.Errorf("task %q: no %s %q", t.title, kind, name)
+			}
+			return items[i].ID, nil
+		}
+		status, err := item(model.ConfigStatus, t.status)
+		if err != nil {
+			return err
+		}
+		priority, err := item(model.ConfigPriority, t.priority)
+		if err != nil {
+			return err
+		}
+		labels := []int64{}
+		for _, name := range t.labels {
+			id, err := item(model.ConfigLabel, name)
+			if err != nil {
+				return err
+			}
+			labels = append(labels, id)
+		}
+		due := pgtype.Date{}
+		if t.due != 0 {
+			due = pgtype.Date{Time: time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, t.due), Valid: true}
+		}
+		row, err := s.q.CreateWorkTask(ctx, db.CreateWorkTaskParams{
+			OrganizationID: s.org.ID, ProjectID: project.ID, ParentID: i8(ids[t.parent]), Title: t.title, StatusID: status, PriorityID: priority,
+			AssigneeUserID: i8(s.users[t.assignee].ID), DueDate: due, CreatedBy: project.CreatedBy,
+		})
+		if err != nil {
+			return err
+		}
+		ids[t.title] = row.ID
+		if err := s.q.SetWorkTaskLabels(ctx, db.SetWorkTaskLabelsParams{OrganizationID: s.org.ID, TaskID: row.ID, LabelIds: labels}); err != nil {
+			return err
+		}
+		record = append(record, audit.Entry{
+			Actor: audit.User(project.CreatedBy.Int64), Action: model.TaskResource + ".created", Resource: model.TaskResource,
+			ResourceUUID: row.Uuid, Payload: map[string]any{"code": fmt.Sprintf("%s-%d", project.Key, row.Number)},
+		})
+	}
+	return audit.Append(ctx, s.q, s.org.ID, record...)
+}

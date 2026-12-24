@@ -1,9 +1,9 @@
 -- Projects of the work management module (TMS-20).
 
 -- name: CreateWorkProject :one
-INSERT INTO work_projects (organization_id, owner_department_id, key, name, description, privacy, created_by)
+INSERT INTO work_projects (organization_id, owner_department_id, key, name, description, privacy, label_required, created_by)
 VALUES (sqlc.arg(organization_id), sqlc.arg(owner_department_id), sqlc.arg(key), sqlc.arg(name),
-        sqlc.arg(description), sqlc.arg(privacy), sqlc.narg(created_by))
+        sqlc.arg(description), sqlc.arg(privacy), sqlc.arg(label_required), sqlc.narg(created_by))
 RETURNING *;
 
 -- name: GetWorkProjectByUUID :one
@@ -35,7 +35,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: ListWorkProjects :many
 -- ids are the projects the caller may see (authz ListObjects).
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
@@ -64,7 +64,7 @@ FOR UPDATE;
 -- name: UpdateWorkProject :exec
 UPDATE work_projects
 SET owner_department_id = sqlc.arg(owner_department_id), key = sqlc.arg(key), name = sqlc.arg(name),
-    description = sqlc.arg(description), privacy = sqlc.arg(privacy), version = version + 1
+    description = sqlc.arg(description), privacy = sqlc.arg(privacy), label_required = sqlc.arg(label_required), version = version + 1
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);
 
 -- name: TouchWorkProject :exec
@@ -165,7 +165,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: GetWorkProjectView :one
 -- Same columns as ListWorkProjects.
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id

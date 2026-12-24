@@ -36,6 +36,14 @@ Her tür (`status`, `label`, `priority`) sıralı bir listedir. Proje için geç
 
 Değişiklik `work.config.updated` olayını yazar. Olayın varlığı şirket, departman veya projedir; `changed_fields` türü taşır. Listeyi miras alan alt kapsamlar da etkilenir.
 
-## TMS-22'ye kalanlar
+## Liste değişince görevler
 
-Görev tablosu gelince: liste değişince, mirasa dönülünce veya proje başka departmana geçince görevler yeni listedeki karşılığına taşınır (önce aynı ad ve kategori, yoksa kategorinin varsayılanı). Görev, maddeye `(organization_id, kind, id)` anahtarıyla bağlanır; böylece statü yerine etiket yazılamaz.
+Görev, maddeye `(organization_id, kind, id)` anahtarıyla bağlıdır; statü yerine etiket yazılamaz ve kullanılan madde görevler taşınmadan silinemez. Bir proje için geçerli liste değişince (kayıt, mirasa dönüş, departmanın ilk listesi, projenin başka departmana geçmesi) görevler aynı işlemde yeni listeye taşınır:
+
+| Tür | Sırayla |
+| --- | --- |
+| Statü | aynı ad ve kategori → kategorinin ilk statüsü → kullanıcı seçer |
+| Öncelik | aynı ad → varsayılan öncelik |
+| Etiket | aynı ad → etiket görevden kalkar |
+
+Kullanıcının seçmesi gerekiyorsa hiçbir şey kaydedilmez ve `409 WORK_CONFIG_REPLACEMENT_REQUIRED` döner: `details` içindeki `field` statünün `uuid`'si, `message` adıdır. İstek `replacements: [{uuid, name}]` ile yinelenir; `name`, yeni listedeki statünün adıdır. Arşivdeki projelerin görevleri de taşınır. Taşınan görev için ayrı `work.task.updated` yazılmaz; `work.config.updated` veya `work.project.updated` bunu kapsar.

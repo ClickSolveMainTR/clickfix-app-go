@@ -82,6 +82,10 @@ Projects write `work.project.*` (`created`, `updated`, `archived`, `unarchived`,
 names `departments`, `environments` and `customers` (invited, joined or removed;
 no actor when the customer accepted the invitation).
 
+Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
+`work_task`. Deleting a task writes one event for each task below it as well
+(TMS-22).
+
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.

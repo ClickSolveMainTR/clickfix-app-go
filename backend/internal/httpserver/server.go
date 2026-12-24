@@ -601,6 +601,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, authztemp.New(workAccess), workAccess)
 	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workProjects, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
 	}
@@ -878,6 +879,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		Work:     workSvc,
 		Checker:  workAccess,
 		Projects: worklive.DBProjectResolver{Queries: deps.Queries},
+		Tasks:    workusecase.TaskFacts{Queries: deps.Queries, Checker: workAccess},
 	}
 	rtHandler := realtime.NewHandler(rtIssuer, remotesupport.Authorizer{Next: rtAuthz, Resolver: tenantResolver, Queries: deps.Queries}).
 		WithConnInfo(func(ctx context.Context, userID int64) map[string]any {
@@ -1048,19 +1050,19 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		ChannelStatus:       &channelsmodule.StatusNotifier{Channels: inboxCore.Channels},
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: deps.Queries},
-		// TODO(TMS-22): wire NotificationsTasks once the tasks table exists.
-		SLA:            slaSvc,
-		Analytics:      analyticsSvc,
-		Surveys:        surveysSvc,
-		Status:         statusSvc,
-		Routing:        routingSvc,
-		Knowledge:      aiCore.RAG,
-		Memory:         aiCore.Memory,
-		Agents:         agentSvc,
-		LiveActivities: mobileSvc,
-		Categories:     categoriesSvc,
-		WorkLive:       deps.Realtime,
-		WorkLiveOrgs:   deps.Queries,
+		NotificationsTasks:  workusecase.TaskFacts{Queries: deps.Queries, Checker: workAccess},
+		SLA:                 slaSvc,
+		Analytics:           analyticsSvc,
+		Surveys:             surveysSvc,
+		Status:              statusSvc,
+		Routing:             routingSvc,
+		Knowledge:           aiCore.RAG,
+		Memory:              aiCore.Memory,
+		Agents:              agentSvc,
+		LiveActivities:      mobileSvc,
+		Categories:          categoriesSvc,
+		WorkLive:            deps.Realtime,
+		WorkLiveOrgs:        deps.Queries,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: event consumers: %w", err)

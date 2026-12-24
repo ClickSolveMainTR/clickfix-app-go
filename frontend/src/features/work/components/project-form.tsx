@@ -1,24 +1,30 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
 import {
   AppInput,
   AppMultiCombobox,
   AppSelect,
+  AppSwitch,
   AppTextarea,
   FormActions,
   FormSection,
 } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { useDepartmentOptions } from "@/features/departments";
+import { ReplacementDialog } from "@/features/work/components/replacement-dialog";
 import { showFormError } from "@/features/work/lib/form-errors";
 import {
   normalizeProjectKey,
   suggestProjectKey,
 } from "@/features/work/lib/project-key";
+import {
+  type UnmatchedItem,
+  unmatchedItems,
+} from "@/features/work/lib/replacements";
 import {
   createProjectSchema,
   emptyProjectForm,
@@ -26,7 +32,10 @@ import {
   projectToForm,
   type ProjectFormValues,
 } from "@/features/work/schemas/project-form";
-import type { WorkProjectDetail } from "@/features/work/types";
+import type {
+  WorkConfigReplacement,
+  WorkProjectDetail,
+} from "@/features/work/types";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -43,7 +52,10 @@ export function ProjectForm({
 }: {
   project?: WorkProjectDetail;
   disabled?: boolean;
-  onSubmit: (values: ProjectFormValues) => Promise<unknown>;
+  onSubmit: (
+    values: ProjectFormValues,
+    replacements?: WorkConfigReplacement[],
+  ) => Promise<unknown>;
   onCancel?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -102,6 +114,9 @@ export function ProjectForm({
     form.reset(projectToForm(project));
   }, [project, isDirty, form]);
 
+  // Statuses of tasks that the new owner department does not have.
+  const [unmatched, setUnmatched] = useState<UnmatchedItem[] | null>(null);
+
   useUnsavedChangesGuard(isDirty && !isSubmitting);
 
   const changeName = (name: string) => {
@@ -110,12 +125,19 @@ export function ProjectForm({
     setValue("key", suggestProjectKey(name), { shouldValidate: isSubmitted });
   };
 
-  const submit = form.handleSubmit(async (values) => {
+  const save = async (
+    values: ProjectFormValues,
+    replacements?: WorkConfigReplacement[],
+  ) => {
     try {
-      await onSubmit(values);
+      await onSubmit(values, replacements);
+      setUnmatched(null);
       // Saved: the leave prompt stops.
       form.reset(values);
     } catch (error) {
+      const items = unmatchedItems(error);
+      setUnmatched(items);
+      if (items) return;
       showFormError(
         error,
         setError,
@@ -124,7 +146,8 @@ export function ProjectForm({
         t("common.error_generic"),
       );
     }
-  });
+  };
+  const submit = form.handleSubmit((values) => save(values));
 
   return (
     <FormProvider {...form}>
@@ -146,9 +169,13 @@ export function ProjectForm({
           <AppInput
             name="key"
             label={t("work.projects.fields.key")}
-            description={t("work.projects.fields.key_hint")}
+            description={
+              project?.has_tasks
+                ? t("work.projects.fields.key_locked_hint")
+                : t("work.projects.fields.key_hint")
+            }
             autoComplete="off"
-            disabled={managerOnly}
+            disabled={managerOnly || project?.has_tasks}
             onChange={(event) => {
               const key = normalizeProjectKey(event.target.value);
               // Uncontrolled input: write the cleaned value back.
@@ -167,6 +194,15 @@ export function ProjectForm({
             rows={3}
             disabled={disabled}
           />
+          {project ? (
+            <AppSwitch
+              name="label_required"
+              label={t("work.projects.fields.label_required")}
+              description={t("work.projects.fields.label_required_hint")}
+              className="sm:col-span-2"
+              disabled={disabled}
+            />
+          ) : null}
         </FormSection>
         <FormSection
           title={t("work.projects.form.section_access")}
@@ -225,6 +261,17 @@ export function ProjectForm({
           </FormActions>
         )}
       </form>
+      {unmatched ? (
+        <ReplacementDialog
+          items={unmatched}
+          scope={{ type: "department", uuid: owner }}
+          isPending={isSubmitting}
+          onCancel={() => setUnmatched(null)}
+          onSubmit={(replacements) =>
+            void form.handleSubmit((values) => save(values, replacements))()
+          }
+        />
+      ) : null}
     </FormProvider>
   );
 }
