@@ -44,8 +44,20 @@ var demoDependencies = [][2]string{
 	{"Tema seçimini ayarlara ekle", "Mağaza görsellerini yenile"},
 }
 
-// seedTasks adds the tasks of the work management module (TMS-22, TMS-23). The creator
-// is the first manager of the project.
+// demoComments are on demoTasks, oldest first. mentions are written as @names.
+var demoComments = []struct {
+	task, author, body string
+	mentions           []string
+	// before is the text it had before it was edited.
+	before string
+}{
+	{task: "PDF indirme bazı faturalarda hata veriyor", author: "elif.kara", body: "@Selin Arslan bugün iki müşteri daha yazdı, bakabilir misin?", mentions: []string{"selin.arslan"}},
+	{task: "PDF indirme bazı faturalarda hata veriyor", author: "selin.arslan", body: "Hata yalnız **2025 öncesi** faturalarda çıkıyor.", before: "Hata eski faturalarda çıkıyor."},
+	{task: "Yeni talep formunun taslağı", author: "burak.sahin", body: "Taslak hazır, incelemeye aldım."},
+}
+
+// seedTasks adds the tasks of the work management module and what belongs to
+// them (TMS-22 to TMS-24). The creator is the first manager of the project.
 func (s *seeder) seedTasks(ctx context.Context) error {
 	rows, codes, record := map[string]db.WorkTask{}, map[string]string{}, []audit.Entry{}
 	for _, t := range demoTasks {
@@ -114,6 +126,36 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 			Actor: audit.User(blocked.CreatedBy.Int64), Action: model.TaskResource + ".dependency_added", Resource: model.TaskResource,
 			ResourceUUID: blocked.Uuid, Payload: map[string]any{"blocker": codes[d[0]], "blocked": codes[d[1]]},
 		})
+	}
+	for _, c := range demoComments {
+		task, author := rows[c.task], s.users[c.author]
+		body := c.body
+		if c.before != "" {
+			body = c.before
+		}
+		row, err := s.q.CreateWorkComment(ctx, db.CreateWorkCommentParams{OrganizationID: s.org.ID, TaskID: task.ID, AuthorUserID: i8(author.ID), Body: body})
+		if err != nil {
+			return err
+		}
+		entry := audit.Entry{
+			Actor: audit.User(author.ID), Action: model.TaskResource + ".comment_added", Resource: model.TaskResource,
+			ResourceUUID: task.Uuid, Payload: map[string]any{"code": codes[c.task], "comment_uuid": row.Uuid},
+		}
+		record = append(record, entry)
+		if c.before != "" {
+			if err := s.q.EditWorkComment(ctx, db.EditWorkCommentParams{OrganizationID: s.org.ID, ID: row.ID, Body: c.body}); err != nil {
+				return err
+			}
+			entry.Action = model.TaskResource + ".comment_edited"
+			record = append(record, entry)
+		}
+		people := []int64{}
+		for _, name := range c.mentions {
+			people = append(people, s.users[name].ID)
+		}
+		if err := s.q.SetWorkCommentMentions(ctx, db.SetWorkCommentMentionsParams{OrganizationID: s.org.ID, CommentID: row.ID, UserIds: people}); err != nil {
+			return err
+		}
 	}
 	return audit.Append(ctx, s.q, s.org.ID, record...)
 }
