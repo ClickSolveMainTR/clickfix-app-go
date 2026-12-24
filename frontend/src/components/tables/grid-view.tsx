@@ -48,6 +48,7 @@ function CardShell({
   /** From `rowClickProps`: click, keyboard and focus wiring of the card. */
   clickProps?: React.HTMLAttributes<HTMLElement>;
 }) {
+  const { t } = useLocale();
   const clickable = Boolean(clickProps?.onClick);
   return (
     <article
@@ -66,7 +67,7 @@ function CardShell({
             checked={selected}
             disabled={!onToggleSelect}
             onCheckedChange={(value) => onToggleSelect?.(Boolean(value))}
-            aria-label="Select row"
+            aria-label={t("table.select_row")}
             className="border-muted-foreground/40 size-5"
           />
         </div>

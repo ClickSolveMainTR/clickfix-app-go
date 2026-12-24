@@ -313,7 +313,7 @@ export function TeamStep({
             </p>
           ) : null}
           <Link
-            href={`${routes.cms.onboarding}?adim=channel`}
+            href={routes.cms.channels}
             className="text-muted-foreground text-xs hover:underline"
           >
             {t("onboarding.setup.team.other_channels")}

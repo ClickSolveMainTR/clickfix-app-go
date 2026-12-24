@@ -32,5 +32,14 @@
   "theme_dark": "Koyu",
   "theme_system": "Sistem",
   "no_results": "Sonuç bulunamadı",
-  "copy": "Kopyala"
+  "copy": "Kopyala",
+  "not_found_title": "Sayfa bulunamadı",
+  "not_found_description": "Aradığınız sayfa taşınmış veya kaldırılmış olabilir. Adresi kontrol edin ya da ana sayfaya dönün.",
+  "go_home": "Ana sayfaya dön",
+  "error_boundary_description": "Bu ekran yüklenirken beklenmeyen bir sorun oluştu. Tekrar deneyin; sorun sürerse sayfayı yenileyin.",
+  "breadcrumb": "Sayfa yolu",
+  "toggle_sidebar": "Kenar çubuğunu aç/kapat",
+  "opens_in_new_tab": "(yeni sekmede açılır)",
+  "completed": "tamamlandı",
+  "skipped": "atlandı"
 }

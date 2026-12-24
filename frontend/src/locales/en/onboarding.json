@@ -301,5 +301,14 @@
   "setup.errors.discover_limit": "Too many attempts today. You can pick one of the ready templates.",
   "setup.errors.active": "Another setup is being applied; wait for it to finish.",
   "setup.errors.not_draft": "This plan was already applied.",
-  "setup.errors.website": "The website address is invalid. Enter a public address (e.g. company.com)."
+  "setup.errors.website": "The website address is invalid. Enter a public address (e.g. company.com).",
+  "setup.build.title_failed": "Set-up stopped part way",
+  "setup.build.failed_hint": "Some items could not be created. You can undo what was created and start over, or continue to the panel and finish the rest by hand.",
+  "setup.gallery.empty": "There are no templates to show right now. Go back and try the guided set-up.",
+  "setup.load_failed": "Set-up details could not be loaded",
+  "setup.load_failed_hint": "Check your connection and try again, or start over.",
+  "setup.chat.website_placeholder": "e.g. yourcompany.com",
+  "setup.chat.website_invalid": "Enter a valid website address (e.g. yourcompany.com) or leave it empty to skip.",
+  "setup.chat.edit_website": "Change address",
+  "setup.chat.save_website": "Save address"
 }

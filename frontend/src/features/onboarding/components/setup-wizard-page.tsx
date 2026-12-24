@@ -14,6 +14,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -174,7 +175,8 @@ export function SetupWizardPage() {
   const router = useRouter();
   const params = useSearchParams();
   const wantsNew = params.get("yeni") === "1";
-  const { slug, organization, data, isLoading, isError } = useOnboarding();
+  const { slug, organization, data, isLoading, isError, refetch } =
+    useOnboarding();
   const { finish } = useOnboardingActions(slug);
 
   const header = (
@@ -221,7 +223,20 @@ export function SetupWizardPage() {
     );
   }
 
-  if (isError || !data || data.steps.length === 0 || !data.active) {
+  if (isError && !data) {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+        {header}
+        <ErrorState
+          title={t("common.error_generic")}
+          description={t("common.error_server")}
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!data || data.steps.length === 0 || !data.active) {
     return (
       <div className="flex flex-col gap-6">
         {header}
@@ -270,6 +285,7 @@ export function SetupWizardPage() {
         >
           <div className="flex items-center gap-3 px-1">
             <ProgressRing
+              decorative
               value={data.completed}
               total={data.total}
               className="size-12"
@@ -318,6 +334,14 @@ export function SetupWizardPage() {
                     </span>
                     <span className="min-w-0 flex-1 truncate">
                       {t(`onboarding.steps.${step.key}_title`)}
+                      {step.done || step.skipped ? (
+                        <span className="sr-only">
+                          {" "}
+                          (
+                          {t(step.done ? "common.completed" : "common.skipped")}
+                          )
+                        </span>
+                      ) : null}
                     </span>
                     <Icon
                       className="text-muted-foreground size-4 shrink-0"
