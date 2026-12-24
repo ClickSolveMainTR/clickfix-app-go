@@ -11,6 +11,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/popover";
 import { useBrands } from "@/features/brands/hooks/use-brands";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 import {
@@ -60,6 +62,7 @@ export function FilterBar({ filters, savedView, setParams }: Props) {
   const views = useConversationViews();
   const counts = useConversationViewCounts();
   const m = useConversationViewMutations();
+  const { confirmDelete } = useDialogs();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
@@ -297,15 +300,15 @@ export function FilterBar({ filters, savedView, setParams }: Props) {
                 autoFocus
                 value={name}
                 maxLength={60}
+                aria-label={t("inbox.views_saved.name")}
                 placeholder={t("inbox.views_saved.name")}
                 onChange={(e) => setName(e.target.value)}
               />
               {scope.canManage && (
                 <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={shared}
-                    onChange={(e) => setShared(e.target.checked)}
+                    onCheckedChange={(v) => setShared(v === true)}
                   />
                   {t("inbox.views_saved.share")}
                 </label>
@@ -353,14 +356,25 @@ export function FilterBar({ filters, savedView, setParams }: Props) {
                           <button
                             type="button"
                             aria-label={t("inbox.views_saved.delete")}
-                            className="text-muted-foreground hover:text-destructive"
-                            onClick={(e) => {
+                            className="text-muted-foreground hover:text-destructive focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-2"
+                            onClick={async (e) => {
                               e.stopPropagation();
+                              const ok = await confirmDelete({
+                                title: t("inbox.views_saved.delete_confirm", {
+                                  name: v.name,
+                                }),
+                                description: t(
+                                  v.scope !== "personal"
+                                    ? "inbox.views_saved.delete_confirm_shared"
+                                    : "inbox.views_saved.delete_confirm_personal",
+                                ),
+                              });
+                              if (!ok) return;
                               m.remove.mutate(v.uuid);
                               if (v.uuid === savedView) setParams({ sv: null });
                             }}
                           >
-                            <Trash2 className="size-3.5" />
+                            <Trash2 className="size-3.5" aria-hidden />
                           </button>
                         )}
                       </CommandItem>

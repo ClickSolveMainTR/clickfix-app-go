@@ -90,7 +90,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   { conversation, canReply, canNote, onTypingChange, canCopilot = canReply },
   ref,
 ) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const uuid = conversation.uuid;
   const draft = useDrafts((s) => s.drafts[uuid]);
   const saveDraft = useDrafts((s) => s.set);
@@ -269,6 +269,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     const used = mentions
       .filter((a) => content.includes(`@${a.name}`))
       .map((a) => a.uuid);
+    const sentUploads = ready;
     send.mutate(
       {
         client_id: crypto.randomUUID(),
@@ -283,6 +284,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       {
         onError: () => {
           setText((cur) => (cur.trim() ? cur : content));
+          // Give the uploaded files back too, so they need not be re-sent.
+          setUploads((cur) => (cur.length > 0 ? cur : sentUploads));
         },
       },
     );
@@ -559,7 +562,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 {t("inbox.composer.window_until", {
                   time: new Date(
                     conversation.window_ends_at,
-                  ).toLocaleTimeString([], {
+                  ).toLocaleTimeString(locale === "tr" ? "tr-TR" : "en-US", {
                     hour: "2-digit",
                     minute: "2-digit",
                   }),

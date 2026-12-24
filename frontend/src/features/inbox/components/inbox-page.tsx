@@ -188,6 +188,20 @@ export function InboxPage() {
     ],
   );
 
+  // Anything beyond the view and status tabs narrows the list.
+  const listFiltered = Boolean(
+    debouncedQ ||
+    unread ||
+    contact ||
+    company ||
+    prParam ||
+    chParam ||
+    tgParam ||
+    brParam ||
+    idParam ||
+    savedView,
+  );
+
   const setParams = useCallback(
     (patch: Record<string, string | null>) => {
       const next = new URLSearchParams(params.toString());
@@ -585,7 +599,12 @@ export function InboxPage() {
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
-                title={`${t(`inbox.views.${v}`)} (${i + 1})`}
+                title={
+                  // Only views 1-4 have a number-key shortcut.
+                  i < 4
+                    ? `${t(`inbox.views.${v}`)} (${i + 1})`
+                    : t(`inbox.views.${v}`)
+                }
               >
                 {t(`inbox.views.${v}`)}
                 {viewCount(v) != null && viewCount(v)! > 0 && (
@@ -699,6 +718,23 @@ export function InboxPage() {
             selected={selected}
             onToggle={toggleSelected}
             onReadState={setReadState}
+            error={list.isError}
+            onRetry={() => void list.refetch()}
+            filtered={listFiltered}
+            onClearFilters={() => {
+              setQ("");
+              setUnread(false);
+              setParams({
+                contact: null,
+                company: null,
+                pr: null,
+                ch: null,
+                tg: null,
+                br: null,
+                id: null,
+                sv: null,
+              });
+            }}
           />
         </div>
         <div className="text-muted-foreground flex items-center justify-between border-t px-3 py-1.5 text-[11px]">
