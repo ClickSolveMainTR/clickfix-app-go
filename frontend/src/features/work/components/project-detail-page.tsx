@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
@@ -25,9 +26,15 @@ import {
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 
-const TABS = ["general", "members", "customers", "environments"] as const;
+const TABS = [
+  "general",
+  "members",
+  "customers",
+  "config",
+  "environments",
+] as const;
 
-/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -151,6 +158,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 <ProjectCustomersTab project={project} canManage={canManage} />
               </TabsContent>
             ) : null}
+            <TabsContent value="config">
+              <ConfigEditor
+                scope={{ type: "project", uuid: project.uuid }}
+                readOnly={archived}
+                departmentName={project.owner_department.name}
+              />
+            </TabsContent>
             <TabsContent value="environments">
               <ProjectEnvironmentsTab project={project} canManage={canManage} />
             </TabsContent>
