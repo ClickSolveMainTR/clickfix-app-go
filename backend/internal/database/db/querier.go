@@ -138,6 +138,9 @@ type Querier interface {
 	AIToolSave(ctx context.Context, arg AIToolSaveParams) (uuid.UUID, error)
 	AIToolStart(ctx context.Context, arg AIToolStartParams) (AiToolCall, error)
 	AITools(ctx context.Context, arg AIToolsParams) ([]AIToolsRow, error)
+	AIUsageByTrace(ctx context.Context, traceID string) ([]AiUsage, error)
+	// One model request (CF-272); organization 0 is stored as NULL (platform).
+	AIUsageRecord(ctx context.Context, arg AIUsageRecordParams) error
 	AIUsageToday(ctx context.Context, organizationID int64) (AIUsageTodayRow, error)
 	AIWalletFunded(ctx context.Context, arg AIWalletFundedParams) (bool, error)
 	AIWalletRelease(ctx context.Context, arg AIWalletReleaseParams) error
