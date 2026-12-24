@@ -81,5 +81,7 @@
   "skills.saved": "Skills saved.",
   "fields.department": "Department",
   "fields.department_hint": "The team uses this business unit's knowledge, SLA and hours.",
-  "fields.no_department": "No department"
+  "fields.no_department": "No department",
+  "toast.moved": "Team moved.",
+  "fields.department_from_parent": "Same department as the parent team {{name}}. Move the team in the tree on the Departments page."
 }

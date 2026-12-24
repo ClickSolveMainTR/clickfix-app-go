@@ -11,7 +11,7 @@ import type {
   DepartmentTransferInput,
   ListDepartmentsParams,
 } from "@/features/departments/types";
-import { teamsKeys } from "@/features/teams/hooks/use-teams";
+import { refreshOrgTree } from "@/features/teams/hooks/use-teams";
 import { useTenant } from "@/features/tenant/components/tenant-provider";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
@@ -24,6 +24,9 @@ export const departmentsKeys = {
     [...departmentsKeys.all(slug), "list", params] as const,
   detail: (slug: string, uuid: string) =>
     [...departmentsKeys.all(slug), "detail", uuid] as const,
+  tree: (slug: string) => [...departmentsKeys.all(slug), "tree"] as const,
+  members: (slug: string, uuid: string) =>
+    [...departmentsKeys.all(slug), "members", uuid] as const,
   shares: (slug: string, uuid: string) =>
     [...departmentsKeys.all(slug), "shares", uuid] as const,
   conversation: (slug: string, uuid: string) =>
@@ -68,20 +71,73 @@ export function useDepartment(uuid: string) {
   });
 }
 
+/** Departments with their nested teams (TMS-6). */
+export function useDepartmentTree() {
+  const { slug } = useTenant();
+  return useQuery({
+    queryKey: departmentsKeys.tree(slug),
+    queryFn: () => departmentsService.tree(slug),
+    enabled: Boolean(slug),
+  });
+}
+
+export function useDepartmentMembers(
+  uuid: string,
+  params: { limit: number; offset: number },
+) {
+  const { slug } = useTenant();
+  return useQuery({
+    queryKey: [...departmentsKeys.members(slug, uuid), params],
+    queryFn: () => departmentsService.members(slug, uuid, params),
+    placeholderData: (previous) => previous,
+    enabled: Boolean(slug && uuid),
+  });
+}
+
+/** Adds (`member: true`) or removes a direct member of a department. */
+export function useSetDepartmentMember(uuid: string) {
+  const { slug } = useTenant();
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      userUuid,
+      member,
+    }: {
+      userUuid: string;
+      member: boolean;
+    }) =>
+      member
+        ? departmentsService.addMember(slug, uuid, userUuid)
+        : departmentsService.removeMember(slug, uuid, userUuid),
+    onSuccess: (_, { member }) => {
+      appToast.success(
+        t(
+          member
+            ? "departments.toast.member_added"
+            : "departments.toast.member_removed",
+        ),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: departmentsKeys.members(slug, uuid),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: departmentsKeys.tree(slug),
+      });
+    },
+  });
+}
+
 function useDepartmentRefresh() {
   const { slug } = useTenant();
   const queryClient = useQueryClient();
   return (department?: Department) => {
+    refreshOrgTree(queryClient, slug);
     if (department)
       queryClient.setQueryData(
         departmentsKeys.detail(slug, department.uuid),
         department,
       );
-    void queryClient.invalidateQueries({
-      queryKey: [...departmentsKeys.all(slug), "list"],
-    });
-    // Team lists show the department of each team.
-    void queryClient.invalidateQueries({ queryKey: teamsKeys.all(slug) });
   };
 }
 
