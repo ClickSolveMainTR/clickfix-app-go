@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -24,6 +25,22 @@ const ConsumerName = "notifications"
 type Lookup interface {
 	Conversation(ctx context.Context, organizationID, conversationID int64) (ConversationInfo, error)
 	UserName(ctx context.Context, userID int64) string
+}
+
+// TaskLookup resolves work task facts and view access for notifications
+// until the tasks table exists (TMS-22).
+type TaskLookup interface {
+	Task(ctx context.Context, orgID int64, task uuid.UUID) (TaskInfo, bool, error)
+	CanView(ctx context.Context, orgID, userID int64, task uuid.UUID) (bool, error)
+}
+
+// TaskInfo is the part of a work task a notification needs.
+type TaskInfo struct {
+	Title          string
+	ProjectName    string
+	Status         string
+	AssigneeUserID *int64
+	Private        bool
 }
 
 // ConversationInfo is the part of a conversation a notification needs.
@@ -119,6 +136,7 @@ var consumedEvents = []string{
 	events.TicketAssigned, events.TicketCommented, events.SLAWarning, events.SLABreached,
 	events.CompanyHealthDropped, events.CSATSubmitted,
 	events.MessagesReceived, events.SurveyResponded,
+	events.WorkTaskCreated, events.WorkTaskUpdated,
 }
 
 // messageWindow coalesces new-message notifications: one per conversation
@@ -127,14 +145,14 @@ const messageWindow = 5 * time.Minute
 
 // EventConsumer turns helpdesk domain events into per-user notifications
 // through the preference matrix. Users never get notified of their own action.
-func EventConsumer(svc *notifusecase.Service, lookup Lookup) eventdispatch.Consumer {
+func EventConsumer(svc *notifusecase.Service, lookup Lookup, tasks TaskLookup) eventdispatch.Consumer {
 	return eventdispatch.Consumer{
 		Name:     ConsumerName,
 		Events:   consumedEvents,
 		MaxRetry: 8,
 		Timeout:  time.Minute,
 		Handle: func(ctx context.Context, ev events.Event) error {
-			in, err := notifyInput(ctx, lookup, ev)
+			in, err := notifyInput(ctx, lookup, tasks, ev)
 			if err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					return nil // the conversation is gone; nothing to tell
@@ -182,11 +200,14 @@ func one(id *int64) []int64 {
 
 // notifyInput maps an event to recipients and content facts; nil means
 // nobody is notified.
-func notifyInput(ctx context.Context, lookup Lookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
 	if ev.TenantID == nil {
 		return nil, nil
 	}
 	org := *ev.TenantID
+	if ev.Name == events.WorkTaskCreated || ev.Name == events.WorkTaskUpdated {
+		return notifyTaskInput(ctx, org, lookup, taskLookup, ev)
+	}
 	conv := func(id int64) (ConversationInfo, map[string]string, error) {
 		c, err := lookup.Conversation(ctx, org, id)
 		if err != nil {
@@ -343,4 +364,72 @@ func csat(conv func(int64) (ConversationInfo, map[string]string, error), convers
 	vars["comment"] = comment
 	vars["preview"] = ""
 	return &notifusecase.NotifyInput{Event: event, UserIDs: one(c.AssigneeUserID), Vars: vars, ActionURL: conversationURL(c.UUID)}, nil
+}
+
+const workActionURL = "/work"
+
+func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+	if taskLookup == nil {
+		return nil, nil
+	}
+	p, err := events.DecodePayload[events.WorkPayload](ev)
+	if err != nil || p.EntityUUID == uuid.Nil {
+		return nil, err
+	}
+	kind := ""
+	switch ev.Name {
+	case events.WorkTaskCreated:
+		kind = notifusecase.EventWorkTaskAssigned
+	case events.WorkTaskUpdated:
+		switch {
+		case slices.Contains(p.ChangedFields, "assignee"):
+			kind = notifusecase.EventWorkTaskAssigned
+		case slices.Contains(p.ChangedFields, "status"):
+			kind = notifusecase.EventWorkTaskStatusChanged
+		default:
+			return nil, nil
+		}
+	default:
+		return nil, nil
+	}
+	info, ok, err := taskLookup.Task(ctx, org, p.EntityUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	if info.AssigneeUserID == nil || *info.AssigneeUserID <= 0 {
+		return nil, nil
+	}
+	assignee := *info.AssigneeUserID
+	if ev.ActorUserID != nil && *ev.ActorUserID == assignee {
+		return nil, nil
+	}
+	canView, err := taskLookup.CanView(ctx, org, assignee, p.EntityUUID)
+	if err != nil || !canView {
+		return nil, err
+	}
+	vars := map[string]string{
+		"title": info.Title,
+		"url":   workActionURL,
+	}
+	if info.Private {
+		vars["private"] = "1"
+	} else {
+		if info.ProjectName != "" {
+			vars["project"] = info.ProjectName
+		}
+		if info.Status != "" {
+			vars["status"] = info.Status
+		}
+		if ev.ActorUserID != nil && lookup != nil {
+			if actor := lookup.UserName(ctx, *ev.ActorUserID); actor != "" {
+				vars["actor"] = actor
+			}
+		}
+	}
+	return &notifusecase.NotifyInput{
+		Event:     kind,
+		UserIDs:   []int64{assignee},
+		Vars:      vars,
+		ActionURL: workActionURL,
+	}, nil
 }

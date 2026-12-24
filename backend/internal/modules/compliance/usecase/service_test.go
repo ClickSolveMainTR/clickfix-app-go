@@ -151,6 +151,10 @@ func TestSubjectExportAndErasureIsolation(t *testing.T) {
 	if !found {
 		t.Fatal("attachment bytes missing from ZIP")
 	}
+	f.exec(t, "UPDATE contacts SET email='Ozel@example.test' WHERE organization_id=$1 AND id=$2", f.org, f.contact)
+	f.exec(t, `WITH d AS (INSERT INTO departments (organization_id, name) VALUES ($1, 'Davet') RETURNING id),
+		p AS (INSERT INTO work_projects (organization_id, owner_department_id, key, name) SELECT $1, id, 'DVT', 'Davet' FROM d RETURNING id)
+		INSERT INTO work_project_customers (organization_id, project_id, email, token_hash, expires_at) SELECT $1, id, 'ozel@example.test', gen_random_uuid()::text, now() + interval '1 day' FROM p`, f.org)
 	erasure := f.request(t, "erase")
 	f.store.fail = true
 	if e = f.svc.Process(ctx, f.org, erasure.UUID); e == nil {
@@ -175,6 +179,10 @@ func TestSubjectExportAndErasureIsolation(t *testing.T) {
 	}
 	if !erased || content != "" {
 		t.Fatal("subject data remains")
+	}
+	var invitations int
+	if e = f.pool.QueryRow(ctx, "SELECT count(*) FROM work_project_customers WHERE organization_id=$1", f.org).Scan(&invitations); e != nil || invitations != 0 {
+		t.Fatalf("open portal invitation remains: %d %v", invitations, e)
 	}
 	exists, _ := f.store.Exists(ctx, key)
 	if exists {

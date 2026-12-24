@@ -363,3 +363,6 @@ work_private_projects
 work_portal_accounts
 work_portal_codes
 work_portal_sessions
+
+# TMS-45 customers of a project and their invitations
+work_project_customers

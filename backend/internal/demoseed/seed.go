@@ -97,7 +97,9 @@ type seeder struct {
 	users  map[string]db.User // by demoUser.key
 	teams  map[string]db.Team
 	// by demoDepartments name
-	departments map[string]db.Department
+	departments    map[string]db.Department
+	projects       map[string]db.WorkProject
+	portalAccounts []db.WorkPortalAccount
 	// team name -> member user ids
 	teamMembers map[string][]int64
 	tags        map[string]db.Tag
@@ -182,7 +184,7 @@ func newSeeder(pool *pgxpool.Pool, opts Options, domain string) (*seeder, error)
 		pool: pool, q: db.New(pool), opts: opts, domain: domain,
 		// A fixed seed keeps the sample data the same on every refresh.
 		rnd:   mrand.New(mrand.NewPCG(134, 2026)), // #nosec G404 -- reproducible fixture data, not a secret
-		users: map[string]db.User{}, teams: map[string]db.Team{}, departments: map[string]db.Department{}, teamMembers: map[string][]int64{},
+		users: map[string]db.User{}, teams: map[string]db.Team{}, departments: map[string]db.Department{}, projects: map[string]db.WorkProject{}, teamMembers: map[string][]int64{},
 		tags: map[string]db.Tag{}, channels: map[string]db.ChannelInstance{}, policies: map[string]db.SlaPolicy{},
 		targets: map[string]map[string]int32{}, convByScn: map[int][]db.Conversation{},
 	}, nil
@@ -211,6 +213,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"channels", s.seedChannels},
 			{"companies", s.seedCompanies},
 			{"portal accounts", s.seedPortalAccounts},
+			{"project customers", s.seedProjectCustomers},
 			{"conversations", func(ctx context.Context) error { return s.seedConversations(ctx, tx) }},
 			{"macros", s.seedMacros},
 			{"views", s.seedViews},

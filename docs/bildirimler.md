@@ -159,6 +159,16 @@ Kısaltmalar: **K** = olay matrisinde (katalog), varsayılanlar `in-app / e-post
 | `ticket.assigned`        | tüketici (kanonik olayı yayınlayan modül **henüz yok**) | Atanan       | in-app 🔒 / e-posta ✓ / push ✓       | "Ürün talebi size atandı · #7"                                   | (talep sayfası gelince) | "Ürün talebi size atandı"                                            | K ✓               |
 | `ticket.commented`       | — (takipçi modeli yok)                                  | —            | —                                    | —                                                                | —                       | —                                                                    | K ✓ (üretici yok) |
 
+### İş yönetimi (TMS-18)
+
+`work.task.created` ve `work.task.updated` olayları `TaskLookup` arayüzü üzerinden işlenir, görev tablosu gelene kadar (TMS-22) sunucuda `nil` bırakılır ve kimseye bildirim gitmez. Aktör ve görevi görme yetkisi olmayan kullanıcı dışlanır, bağlantı `/work` olarak verilir. Gizli projedeki görevlerde tüm kanallarda yalnızca görev başlığı taşınır, proje adı, durum, önizleme ve aktör eklenmez. `work.task.mentioned` için şimdilik yalnızca şablon vardır.
+
+| Olay                       | Üretici / Tetik                            | Alıcı                | Kanallar (varsayılan)                   | Başlık (tr) / içerik                                           | CTA         | Push (kilit ekranı)                                             | Tercih / SS / T |
+| -------------------------- | ------------------------------------------ | -------------------- | --------------------------------------- | -------------------------------------------------------------- | ----------- | --------------------------------------------------------------- | --------------- |
+| `work.task.assigned`       | `work.task.created` veya `assignee` alanı  | Atanan (aktör hariç) | in-app 🔒 / e-posta ✓ / push ✓ · yüksek | "Görev size atandı · …", proje ve durum (gizli projede yalnız başlık) | Görevi aç   | "Görev size atandı" / "Size bir görev atandı."                  | K ✓ / SS ✓ / T ✓ |
+| `work.task.mentioned`      | — (bahsetme olayı henüz yok)               | —                    | in-app 🔒 / e-posta ✓ / push ✓ · yüksek | "Bir görevde sizden bahsedildi · …"                            | Görevi aç   | "Sizden bahsedildi" / "Bir görevde sizden bahsedildi."          | K ✓             |
+| `work.task.status_changed` | `work.task.updated` (`status` alanı)       | Atanan (aktör hariç) | in-app / e-posta ✗ / push ✓ · normal    | "Görev durumu güncellendi · …"                                 | Görevi aç   | "Görev durumu güncellendi" / "Atandığınız bir görevin durumu değişti." | K ✓ / SS ✓ / T ✓ |
+
 ### Takvim (randevuların host tarafı)
 
 Üretici `appointments/usecase/notify.go` (`notifyHost`). Host kendi yaptığı değişiklikte

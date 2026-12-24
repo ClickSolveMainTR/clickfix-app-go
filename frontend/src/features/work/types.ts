@@ -24,3 +24,10 @@ export type ListWorkProjectsParams = {
   /** Only archived projects; otherwise only active ones. */
   archived?: boolean;
 };
+
+/** A customer of a project, or an open invitation (TMS-45). */
+export type WorkProjectCustomer = Schemas["WorkProjectCustomer"];
+export type WorkProjectCustomerPage = Schemas["WorkProjectCustomerPage"];
+export type WorkProjectCustomerInput = Schemas["WorkProjectCustomerInput"];
+/** What the link of an invitation shows. */
+export type WorkPortalInvitation = Schemas["WorkPortalInvitation"];

@@ -1,3 +1,4 @@
+export { PortalInvitationPage } from "./components/portal-invitation-page";
 export { ProjectCreatePage } from "./components/project-create-page";
 export { ProjectDetailPage } from "./components/project-detail-page";
 export { WorkPage } from "./components/work-page";

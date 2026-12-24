@@ -154,6 +154,63 @@ func ConversationChannel(conversationUUID uuid.UUID) string {
 	return "conversation:" + conversationUUID.String()
 }
 
+// WorkChannelPrefix is the Centrifugo namespace for the work management
+// module (TMS-16); only the backend publishes.
+const WorkChannelPrefix = "work:"
+
+// WorkProjectChannel returns the channel for a work project.
+func WorkProjectChannel(orgUUID, projectUUID uuid.UUID) string {
+	return WorkChannelPrefix + orgUUID.String() + ":project:" + projectUUID.String()
+}
+
+// WorkTaskChannel returns the channel for a work task.
+func WorkTaskChannel(orgUUID, taskUUID uuid.UUID) string {
+	return WorkChannelPrefix + orgUUID.String() + ":task:" + taskUUID.String()
+}
+
+// WorkChatChannel returns the channel for a work chat channel (TMS-39).
+func WorkChatChannel(orgUUID, channelUUID uuid.UUID) string {
+	return WorkChannelPrefix + orgUUID.String() + ":channel:" + channelUUID.String()
+}
+
+// ParseWorkProjectChannel returns the organization and project UUIDs from
+// "work:{orgUUID}:project:{projectUUID}".
+func ParseWorkProjectChannel(channel string) (orgUUID, projectUUID uuid.UUID, ok bool) {
+	return parseWorkEntityChannel(channel, "project")
+}
+
+// ParseWorkTaskChannel returns the organization and task UUIDs from
+// "work:{orgUUID}:task:{taskUUID}".
+func ParseWorkTaskChannel(channel string) (orgUUID, taskUUID uuid.UUID, ok bool) {
+	return parseWorkEntityChannel(channel, "task")
+}
+
+// ParseWorkChatChannel returns the organization and chat channel UUIDs from
+// "work:{orgUUID}:channel:{channelUUID}".
+func ParseWorkChatChannel(channel string) (orgUUID, channelUUID uuid.UUID, ok bool) {
+	return parseWorkEntityChannel(channel, "channel")
+}
+
+func parseWorkEntityChannel(channel, kind string) (orgUUID, entityUUID uuid.UUID, ok bool) {
+	raw, ok := stripPrefix(channel, WorkChannelPrefix)
+	if !ok {
+		return uuid.Nil, uuid.Nil, false
+	}
+	parts := strings.Split(raw, ":")
+	if len(parts) != 3 || parts[1] != kind {
+		return uuid.Nil, uuid.Nil, false
+	}
+	o, err := uuid.Parse(parts[0])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, false
+	}
+	e, err := uuid.Parse(parts[2])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, false
+	}
+	return o, e, true
+}
+
 // Realtime message types published by CF-10.
 const (
 	EventPresenceChanged    = "presence.changed"

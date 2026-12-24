@@ -57,7 +57,7 @@ Kapsam rolü ve proje üyeliği süreli verilebilir (TMS-12). `PUT` gövdesine `
 - İki alan da isteğe bağlıdır. `{ "temporary": {} }` şimdi başlar ve 7 gün sürer. En uzun süre başlangıçtan itibaren 30 gündür.
 - Yetki tam zamanında başlar ve biter: her soru veritabanı saatine bakar. `app:work:access-expiry` işi beş dakikada bir süresi dolan kayıtları siler, denetim kaydını (`work.roles.expired`, `work.projects.member_expired`) ve olayı yazar.
 - Süreli yetki yeniden verilince yeni süreyi alır; `temporary` olmadan verilince kalıcı olur. Kalıcı yetki süreliye çevrilmez: `409 WORK_ACCESS_PERMANENT`. Proje üyeliği kişi başına tek kayıt olduğu için bu, rol farklı olsa da geçerlidir.
-- **Kimse kendi süresinden uzun yetki veremez.** Süreli yönetici, bitişi kendisininkini aşmayan süreli yetki verebilir ve yetki geri alabilir. Kalıcı sonuç doğuran işleri yapamaz: kalıcı rol vermek, üyelerine rol verilmiş ekibe üye eklemek, böyle bir ekibi taşımak, proje açmak, projenin sahip departmanını değiştirmek, gizli projeyi açmak (duran kalıcı roller geri gelir).
+- **Kimse kendi süresinden uzun yetki veremez.** Süreli yönetici, bitişi kendisininkini aşmayan süreli yetki verebilir ve yetki geri alabilir. Kalıcı sonuç doğuran işleri yapamaz: kalıcı rol vermek, üyelerine rol verilmiş ekibe üye eklemek, böyle bir ekibi taşımak, proje açmak, projenin sahip departmanını değiştirmek, gizli projeyi açmak (duran kalıcı roller geri gelir), projeye müşteri davet etmek veya daveti yenilemek.
 - Projenin son yöneticisi hesabına yalnız kalıcı yöneticiler girer.
 
 Yetki veren yeni kod `Check` yerine `CheckUntil` sorar ve `Grant` ile yazar:
@@ -130,6 +130,17 @@ Müşteri bir kullanıcı değil, rehber kaydıdır (`contacts`). Portal hesabı
 - Hesap pasife alınınca, müşteri engellenince veya organizasyon askıya alınınca erişim hemen durur. Müşteri kaydı silinir ya da anonimleştirilirse hesap da silinir; kayıtlar birleştirilirse hesap kalan kayda geçer (onun da hesabı varsa kendi hesabı kalır).
 
 Yeni portal uçları `handler.Portal`'ın `Organization` ve `Authenticate` katmanlarını kullanır; müşteri `handler.PortalCustomer(ctx)` ile okunur.
+
+### Projeye davet
+
+Proje yöneticisi (`can_manage`) müşteriyi e-postayla projeye davet eder (TMS-45). `work_project_customers` satırı kabul edilene kadar davet, sonra müşterinin o projeye erişimidir. Müşterinin projeye erişimi yalnız bu tablodan okunur; yetki kaydı (tuple) yazılmaz, çünkü `Check` panel kullanıcıları içindir.
+
+- **Bağlantı** 7 gün geçerlidir ve bir kez kullanılır; yeniden gönderilince eskisi çalışmaz. Veritabanında yalnız özeti durur.
+- **Kabul** etmek hesabı ve gerekirse rehber kaydını açar ama oturum açmaz. Giriş için adrese giden kod yine gerekir; bağlantıyı ele geçiren biri portala giremez.
+- **Rol** yalnız o proje içindir: `own` kendi talepleri, `all` tüm talepler. Davetle açılan hesabın kendi rolü `own` olur; organizasyon genelinde `all` rolünü yalnız `tenant.work.admin` sahibi verir. TMS-46 ikisini birleştirir.
+- Davet, pasif hesabı veya engellenmiş müşteriyi geri açmaz (`409 PORTAL_ACCOUNT_CLOSED`).
+- Rehberde adresi eşleşen kayıt kullanılır. Doğrulanmamış web sohbeti ziyaretçisinin kaydı kullanılmaz, çünkü ziyaretçi oraya başkasının adresini yazabilir.
+- Projeden çıkarılan müşterinin hesabı ve diğer projeleri kalır. Arşivdeki projeye davet gönderilmez, bekleyen bağlantıları da çalışmaz.
 
 ## Görünürlük etiketleri
 

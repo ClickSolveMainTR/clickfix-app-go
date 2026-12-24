@@ -205,16 +205,17 @@ func main() {
 		Routing:             routingSvc,
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: queries},
-		SLA:                 slaSvc,
-		AutoReply:           autoReplySvc,
-		Knowledge:           aiCore.RAG,
-		Memory:              aiCore.Memory,
-		Agents:              agentSvc,
-		Analytics:           analyticsSvc,
-		Surveys:             surveysSvc,
-		Status:              statusSvc,
-		LiveActivities:      mobileextmodule.NewService(cfg.APNs, pool, queries, log),
-		Categories:          categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
+		// TODO(TMS-22): wire NotificationsTasks once the tasks table exists.
+		SLA:            slaSvc,
+		AutoReply:      autoReplySvc,
+		Knowledge:      aiCore.RAG,
+		Memory:         aiCore.Memory,
+		Agents:         agentSvc,
+		Analytics:      analyticsSvc,
+		Surveys:        surveysSvc,
+		Status:         statusSvc,
+		LiveActivities: mobileextmodule.NewService(cfg.APNs, pool, queries, log),
+		Categories:     categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)

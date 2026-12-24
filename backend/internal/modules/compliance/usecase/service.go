@@ -237,10 +237,14 @@ func (s *Service) export(ctx context.Context, q *db.Queries, r db.DataSubjectReq
 	if err != nil {
 		return "", err
 	}
+	projects, err := q.ListWorkProjectCustomersForExport(ctx, db.ListWorkProjectCustomersForExportParams{OrganizationID: r.OrganizationID, ContactID: c.ID, Email: c.Email.String})
+	if err != nil {
+		return "", err
+	}
 	for _, entry := range []struct {
 		name string
 		data any
-	}{{"contact.json", c}, {"conversations.json", convs}, {"ai_runs.json", ai}, {"consents.json", consents}, {"notes.json", notes}, {"portal_account.json", portal}} {
+	}{{"contact.json", c}, {"conversations.json", convs}, {"ai_runs.json", ai}, {"consents.json", consents}, {"notes.json", notes}, {"portal_account.json", portal}, {"portal_projects.json", projects}} {
 		if err = z.JSON(entry.name, entry.data); err != nil {
 			return "", err
 		}
@@ -396,6 +400,11 @@ func (s *Service) erase(ctx context.Context, q *db.Queries, org int64, c db.Cont
 	}
 	if _, err = q.DeleteContactAISummaries(ctx, db.DeleteContactAISummariesParams{OrganizationID: org, ContactID: c.ID}); err != nil {
 		return err
+	}
+	if c.Email.Valid {
+		if err = q.DeleteOpenWorkPortalInvitations(ctx, db.DeleteOpenWorkPortalInvitationsParams{OrganizationID: org, Email: c.Email.String}); err != nil {
+			return err
+		}
 	}
 	return q.ComplianceEraseContact(ctx, db.ComplianceEraseContactParams{OrganizationID: org, ID: c.ID})
 }
