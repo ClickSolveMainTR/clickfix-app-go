@@ -1,0 +1,41 @@
+# Görev ayarları: statüler, etiketler, öncelikler
+
+Bir projedeki görevlerin hangi statüleri, etiketleri ve öncelikleri kullanacağı burada belirlenir (TMS-21). Kod: `usecase/config.go`, tablolar: `work_config_sets` ve `work_config_items` (migration 000258).
+
+## Miras
+
+Her tür (`status`, `label`, `priority`) sıralı bir listedir. Proje için geçerli liste ilk bulunandır:
+
+1. projenin kendi listesi
+2. sahip departmanın listesi
+3. şirket varsayılanı
+
+- Liste bütün olarak miras alınır, madde madde birleştirilmez.
+- Özelleştirmek kopya almaktır. Kendi listesi olan proje, departmanda veya şirkette sonradan yapılan değişiklikten etkilenmez.
+- Boş etiket listesi de bir tercihtir; miras alınıyor anlamına gelmez.
+- Katkı veren departmanların listesi projeye geçmez.
+- Her şirkette üç liste de hep vardır: yeni şirkete veritabanı ekler (`work_seed_config`). Şirket listesi silinmez.
+
+## Kurallar
+
+- Statünün adı serbest, kategorisi sabittir: `todo`, `in_progress`, `in_review`, `done`, `cancelled`. Rapor, pano ve otomasyon ada değil **kategoriye** bakar.
+- Statü listesinde en az bir `todo` ve bir `done` bulunur. Bir kategorinin varsayılanı, listedeki ilk statüsüdür.
+- Öncelikler en acilden en az acile sıralanır. Tam olarak bir tanesi `is_default`'tur ve yeni göreve verilir.
+- Ad, listede bir kez geçer. Bir listede en fazla 100 madde olur.
+
+## Uçlar
+
+| Uç | Kim |
+| --- | --- |
+| `GET /v1/work/projects/{uuid}/config` | Projeyi görebilen |
+| `PUT`, `DELETE /v1/work/projects/{uuid}/config/{kind}` | Projede `can_manage` |
+| `GET /v1/work/scopes/{organization\|department}/{uuid}/config` | İş Yönetimi kullanıcısı |
+| `PUT`, `DELETE /v1/work/scopes/{organization\|department}/{uuid}/config/{kind}` | Kapsamda `can_manage` veya `tenant.work.admin` |
+
+`PUT` listenin tamamını sırasıyla alır: `uuid`'li madde korunur, `uuid`'siz madde eklenir, gönderilmeyen silinir. `version` okunan sürümdür, miras alınan listede `0`'dır; araya başka kayıt girdiyse `409 WORK_CONFIG_CHANGED` döner. `DELETE` mirasa döndürür.
+
+Değişiklik `work.config.updated` olayını yazar. Olayın varlığı şirket, departman veya projedir; `changed_fields` türü taşır. Listeyi miras alan alt kapsamlar da etkilenir.
+
+## TMS-22'ye kalanlar
+
+Görev tablosu gelince: liste değişince, mirasa dönülünce veya proje başka departmana geçince görevler yeni listedeki karşılığına taşınır (önce aynı ad ve kategori, yoksa kategorinin varsayılanı). Görev, maddeye `(organization_id, kind, id)` anahtarıyla bağlanır; böylece statü yerine etiket yazılamaz.

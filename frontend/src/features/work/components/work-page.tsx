@@ -1,16 +1,20 @@
 "use client";
 
+import { Settings2 } from "lucide-react";
+import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import {
+  EntityActions,
   EntityCreateButton,
   EntityPage,
   EntityTable,
   EntityToolbar,
   useServerListState,
 } from "@/components/entity";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -89,11 +93,19 @@ export function WorkPage() {
         { label: t("work.page_title") },
       ]}
       actions={
-        <EntityCreateButton
-          onClick={() => router.push(routes.cms.workProjectCreate)}
-          label={t("work.projects.actions.create")}
-          permission={permissions.tenant.work.admin}
-        />
+        <EntityActions>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workSettings}>
+              <Settings2 className="size-4" />
+              {t("work.config.page_title")}
+            </Link>
+          </Button>
+          <EntityCreateButton
+            onClick={() => router.push(routes.cms.workProjectCreate)}
+            label={t("work.projects.actions.create")}
+            permission={permissions.tenant.work.admin}
+          />
+        </EntityActions>
       }
     >
       <EntityTable

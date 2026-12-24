@@ -72,6 +72,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		departments, directMembers, teamDepth                           int
 		projects, archivedProjects, projectMembers, projectTuples       int
 		environments, portalAccounts, projectCustomers                  int
+		labels, projectStatuses, workDefaults                           int
 	}
 	read := func() counts {
 		var c counts
@@ -105,8 +106,11 @@ func TestRunIsIdempotent(t *testing.T) {
 			          AND w.subject_type = 'user' AND w.subject_id = m.user_id WHERE m.organization_id = o.id),
 			       (SELECT count(*) FROM work_project_environments WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_portal_accounts WHERE organization_id = o.id),
-			       (SELECT count(*) FROM work_project_customers WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers)
+			       (SELECT count(*) FROM work_project_customers WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_config_items WHERE organization_id = o.id AND kind = 'label'),
+			       (SELECT count(*) FROM work_config_items i JOIN work_config_sets c ON c.id = i.set_id WHERE c.organization_id = o.id AND c.project_id IS NOT NULL),
+			       (SELECT count(*) FROM work_config_items i JOIN work_config_sets c ON c.id = i.set_id WHERE c.organization_id = o.id AND c.project_id IS NULL AND i.kind <> 'label')
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,6 +146,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.portalAccounts != 4 || a.projectCustomers != 6 {
 		t.Fatalf("unexpected portal accounts: %+v", a)
+	}
+	if a.labels != len(demoLabels) || a.projectStatuses != len(demoStatuses) || a.workDefaults != 9 {
+		t.Fatalf("unexpected work configuration: %+v", a)
 	}
 	version := accessVersion()
 
