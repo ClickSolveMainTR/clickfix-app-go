@@ -3,10 +3,12 @@ import type {
   ConversationDepartment,
   Department,
   DepartmentInput,
+  DepartmentMemberPage,
   DepartmentPage,
   DepartmentShare,
   DepartmentShareInput,
   DepartmentTransferInput,
+  DepartmentTree,
   ListDepartmentsParams,
 } from "@/features/departments/types";
 import { tenantRequest } from "@/lib/api/tenant-request";
@@ -24,6 +26,41 @@ export const departmentsService = {
 
   meta(slug: string) {
     return tenantRequest<ResourceMeta>(slug, "GET", `${BASE}/meta`);
+  },
+
+  /** Every department and team; also needs `tenant.teams.read` (TMS-4). */
+  tree(slug: string) {
+    return tenantRequest<DepartmentTree>(slug, "GET", `${BASE}/tree`);
+  },
+
+  /** Direct members only, not those of the department's teams. */
+  members(
+    slug: string,
+    uuid: string,
+    params: { limit: number; offset: number },
+  ) {
+    return tenantRequest<DepartmentMemberPage>(
+      slug,
+      "GET",
+      `${BASE}/${uuid}/members`,
+      { query: params },
+    );
+  },
+
+  addMember(slug: string, uuid: string, userUuid: string) {
+    return tenantRequest<{ status: string }>(
+      slug,
+      "PUT",
+      `${BASE}/${uuid}/members/${userUuid}`,
+    );
+  },
+
+  removeMember(slug: string, uuid: string, userUuid: string) {
+    return tenantRequest<{ status: string }>(
+      slug,
+      "DELETE",
+      `${BASE}/${uuid}/members/${userUuid}`,
+    );
   },
 
   get(slug: string, uuid: string) {
