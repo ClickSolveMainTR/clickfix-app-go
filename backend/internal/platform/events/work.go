@@ -41,6 +41,14 @@ const (
 	WorkRoleRevoked = "work.role.revoked"
 )
 
+// Portal account events (TMS-44). An account that goes with its deleted or
+// erased contact gets no event of its own.
+const (
+	WorkPortalAccountCreated = "work.portal_account.created"
+	WorkPortalAccountUpdated = "work.portal_account.updated"
+	WorkPortalAccountDeleted = "work.portal_account.deleted"
+)
+
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only
 // field names, never values.
 type WorkPayload struct {

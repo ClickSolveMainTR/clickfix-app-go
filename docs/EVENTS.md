@@ -89,3 +89,7 @@ When temporary access ends (TMS-12), the cleanup job writes `work.role.revoked`
 or `work.project.member_removed` without an actor. It runs every five minutes,
 so the event follows the end of the access; a start in the future has no event
 of its own.
+
+`work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
+accounts of customers. An account that goes with its deleted, merged or erased
+contact gets no event of its own.

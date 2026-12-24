@@ -4811,6 +4811,38 @@ type WorkAuthzVersion struct {
 	Version        int64 `json:"version"`
 }
 
+type WorkPortalAccount struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ContactID      int64              `json:"contact_id"`
+	Email          string             `json:"email"`
+	Role           string             `json:"role"`
+	Status         string             `json:"status"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	LastLoginAt    pgtype.Timestamptz `json:"last_login_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkPortalCode struct {
+	AccountID      int64              `json:"account_id"`
+	OrganizationID int64              `json:"organization_id"`
+	CodeHash       string             `json:"code_hash"`
+	AttemptCount   int32              `json:"attempt_count"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkPortalSession struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	AccountID      int64              `json:"account_id"`
+	TokenHash      string             `json:"token_hash"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type WorkPrivateProject struct {
 	OrganizationID int64 `json:"organization_id"`
 	ProjectID      int64 `json:"project_id"`

@@ -600,6 +600,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
 	}
+	workmodule.RegisterPortalRoutes(mux, workSvc, workhandler.NewPortal(workusecase.NewPortal(deps.DB, deps.Queries, notifSvc, log), activityRec, ratelimit.New(deps.Redis, cfg.App.Env)), tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{

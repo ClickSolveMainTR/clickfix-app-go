@@ -315,6 +315,131 @@ export interface paths {
         patch: operations["patchWorkProjectEnvironment"];
         trace?: never;
     };
+    "/v1/work/portal-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List customer portal accounts
+         * @description By e-mail address. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        get: operations["listWorkPortalAccounts"];
+        put?: never;
+        /**
+         * Open a portal account for a contact
+         * @description A contact has at most one account, and an address belongs to one account of the organization (`409`). Without `email` the contact's address is used. The account keeps its own address: changing the contact's does not move the sign-in. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        post: operations["createWorkPortalAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal-accounts/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portal account
+         * @description Closes its sessions; the contact stays. Answers `status: deleted`. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        delete: operations["deleteWorkPortalAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a portal account's role or status
+         * @description The role applies to open sessions at once; disabling closes them. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        patch: operations["updateWorkPortalAccount"];
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/auth/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a portal sign-in code
+         * @description There is no sign-up: only existing accounts get a code. The answer (`status: accepted`) is the same for unknown addresses. The code is valid for 10 minutes, for one sign-in and five tries.
+         */
+        post: operations["requestWorkPortalCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a code for a portal session
+         * @description `400 INVALID_PORTAL_CODE` for wrong, expired, used and exhausted codes and for unknown addresses. The token is valid for 30 days in this organization's portal only; no panel route accepts it.
+         */
+        post: operations["verifyWorkPortalCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the portal session
+         * @description Answers `status: signed_out`.
+         */
+        post: operations["logoutWorkPortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in customer */
+        get: operations["getWorkPortalMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/scopes/{scope}/{uuid}/roles": {
         parameters: {
             query?: never;
@@ -32908,6 +33033,103 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkPortalAccount: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            /**
+             * @description own: the customer's own requests; all: all requests.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            /** @enum {string} */
+            status: "active" | "disabled";
+            contact: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            };
+            /** Format: date-time */
+            last_login_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkPortalAccountPage: {
+            items: components["schemas"]["WorkPortalAccount"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPortalAccountInput: {
+            /** Format: uuid */
+            contact_uuid: string;
+            email?: string;
+            /**
+             * @description own: the customer's own requests; all: all requests.
+             * @enum {string}
+             */
+            role?: "own" | "all";
+        };
+        WorkPortalAccountPatch: {
+            /**
+             * @description own: the customer's own requests; all: all requests.
+             * @enum {string}
+             */
+            role?: "own" | "all";
+            /** @enum {string} */
+            status?: "active" | "disabled";
+        };
+        WorkPortalCodeInput: {
+            email: string;
+        };
+        WorkPortalVerifyInput: {
+            email: string;
+            code: string;
+        };
+        WorkPortalMe: {
+            name: string;
+            email: string;
+            /**
+             * @description own: the customer's own requests; all: all requests.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            organization: {
+                slug: string;
+                name: string;
+            };
+        };
+        WorkPortalSession: {
+            /** @description Send as `Authorization: Portal <token>`. Shown once. */
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+            account: components["schemas"]["WorkPortalMe"];
+        };
+        EnvelopeWorkPortalAccount: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalAccount"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalAccountPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalAccountPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalMe: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalMe"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalSession: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalSession"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkOverview: {
             /** Format: uuid */
             organization_uuid: string;
@@ -33727,6 +33949,256 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPortalAccounts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the address or the contact's name. */
+                q?: string;
+                /** @description Only the account of this contact. */
+                contact?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalAccountPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalAccountInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkPortalAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkPortalAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalAccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestWorkPortalCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    verifyWorkPortalCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    logoutWorkPortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkPortalMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalMe"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkRoles: {

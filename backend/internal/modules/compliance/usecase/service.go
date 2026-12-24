@@ -233,10 +233,14 @@ func (s *Service) export(ctx context.Context, q *db.Queries, r db.DataSubjectReq
 	if err != nil {
 		return "", err
 	}
+	portal, err := q.ListWorkPortalAccountsForExport(ctx, db.ListWorkPortalAccountsForExportParams{OrganizationID: r.OrganizationID, ContactID: c.ID})
+	if err != nil {
+		return "", err
+	}
 	for _, entry := range []struct {
 		name string
 		data any
-	}{{"contact.json", c}, {"conversations.json", convs}, {"ai_runs.json", ai}, {"consents.json", consents}, {"notes.json", notes}} {
+	}{{"contact.json", c}, {"conversations.json", convs}, {"ai_runs.json", ai}, {"consents.json", consents}, {"notes.json", notes}, {"portal_account.json", portal}} {
 		if err = z.JSON(entry.name, entry.data); err != nil {
 			return "", err
 		}
