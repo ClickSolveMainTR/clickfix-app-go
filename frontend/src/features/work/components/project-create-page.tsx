@@ -20,7 +20,7 @@ export function ProjectCreatePage() {
     <EntityPage
       title={t("work.projects.create_title")}
       description={t("work.projects.create_description")}
-      // TODO(TMS-8): managers of a department may open projects too.
+      // TODO(TMS-14): the API also lets department managers open projects.
       permission={permissions.tenant.work.admin}
       forbiddenFallback={
         <ErrorState
