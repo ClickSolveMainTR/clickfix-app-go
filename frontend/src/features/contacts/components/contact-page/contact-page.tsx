@@ -263,10 +263,7 @@ function ContactPageBody({ data }: { data: ContactOverview }) {
 /** Loading skeleton in the page's shape. */
 export function ContactPageSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-4"
-      aria-busy="true"
-    >
+    <div className="flex flex-col gap-4" aria-busy="true">
       <Skeleton className="h-5 w-24" />
       <div className="bg-card flex gap-4 rounded-2xl border p-5">
         <Skeleton className="size-16 shrink-0 rounded-2xl" />
