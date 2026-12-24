@@ -8,7 +8,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 )
 
 type demoProjectMember struct{ user, role string }
@@ -144,11 +146,27 @@ func (s *seeder) seedProjects(ctx context.Context) error {
 				return err
 			}
 		}
+		record := []audit.Entry{s.projectAudit(p, "created", map[string]any{"key": p.key})}
+		for _, m := range slices.Concat(p.members[1:], p.temporary) {
+			record = append(record, s.projectAudit(p, "member_set", map[string]any{"user_uuid": s.users[m.user].Uuid.String(), "role": m.role}))
+		}
 		if p.archived {
+			record = append(record, s.projectAudit(p, "archived", map[string]any{"key": p.key}))
 			if _, err := s.q.SetWorkProjectArchived(ctx, db.SetWorkProjectArchivedParams{OrganizationID: s.org.ID, ID: row.ID, Archived: true}); err != nil {
 				return err
 			}
 		}
+		if err := audit.Append(ctx, s.q, s.org.ID, record...); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// projectAudit is a record of the audit log (TMS-11) by the creator.
+func (s *seeder) projectAudit(p demoProject, action string, payload map[string]any) audit.Entry {
+	return audit.Entry{
+		Actor: audit.User(s.users[p.members[0].user].ID), Action: model.Resource + "." + action, Resource: model.Resource,
+		ResourceUUID: s.projects[p.key].Uuid, Payload: payload,
+	}
 }

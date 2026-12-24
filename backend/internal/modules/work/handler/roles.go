@@ -79,19 +79,11 @@ func (h *Roles) finish(w http.ResponseWriter, r *http.Request, action, status st
 	}
 	if changed {
 		p := authctx.MustPrincipal(r.Context())
-		h.activity.Record(r.Context(), &p.UserInternal, action, "work.roles", &ref.ScopeUUID, withWindow(map[string]any{
+		h.activity.Record(r.Context(), &p.UserInternal, action, "work.roles", &ref.ScopeUUID, usecase.WithWindow(map[string]any{
 			"scope": ref.Scope, "role": ref.Role, "subject": ref.Subject, "subject_uuid": ref.SubjectUUID.String(),
 		}, window), r)
 	}
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": status})
-}
-
-// withWindow adds the start and end of temporary access to an audit payload.
-func withWindow(payload map[string]any, window authz.Window) map[string]any {
-	if !window.Permanent() {
-		payload["starts_at"], payload["expires_at"] = window.StartsAt, window.ExpiresAt
-	}
-	return payload
 }
 
 func roleRef(w http.ResponseWriter, r *http.Request) (model.RoleRef, bool) {

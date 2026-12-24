@@ -88,6 +88,7 @@ func TestProjectCustomers(t *testing.T) {
 		}
 		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", userIDs)
 	})
+	checkAudit(t, orgs["a"], "work.projects.customer_joined", "work.portal_accounts.created")
 	project := func(org, key string) db.WorkProject {
 		t.Helper()
 		d, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: orgs[org], Name: "Dep " + key, AiEnabled: true})

@@ -803,6 +803,7 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
+	CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkProjectCustomers(ctx context.Context, arg CountWorkProjectCustomersParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
@@ -1496,6 +1497,9 @@ type Querier interface {
 	InsertWidgetReplayChunk(ctx context.Context, arg InsertWidgetReplayChunkParams) (WidgetReplayChunk, error)
 	InsertWidgetSession(ctx context.Context, arg InsertWidgetSessionParams) (WidgetSession, error)
 	InsertWidgetVersion(ctx context.Context, arg InsertWidgetVersionParams) (WidgetVersion, error)
+	// Append-only audit log of work management (TMS-11). The insert trigger sets
+	// seq, created_at and the hashes; the empty values here are placeholders.
+	InsertWorkAuditEvent(ctx context.Context, arg InsertWorkAuditEventParams) error
 	IntegrationActionByKey(ctx context.Context, arg IntegrationActionByKeyParams) (IntegrationActionByKeyRow, error)
 	IntegrationActions(ctx context.Context, organizationID int64) ([]IntegrationActionsRow, error)
 	// CF-197: connected system ("Sistemini bağla").
@@ -1930,6 +1934,7 @@ type Querier interface {
 	// Active members shown on the widget header (first names only).
 	ListWidgetTeam(ctx context.Context, arg ListWidgetTeamParams) ([]ListWidgetTeamRow, error)
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
+	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The name is the contact's, known once the invitation is accepted.
@@ -2722,6 +2727,9 @@ type Querier interface {
 	UserHasDesktopSession(ctx context.Context, userID int64) (bool, error)
 	UserHasPlatformPermission(ctx context.Context, arg UserHasPlatformPermissionParams) (bool, error)
 	UserHasRoleSlug(ctx context.Context, arg UserHasRoleSlugParams) (bool, error)
+	// One statement, so all three values see the same rows. broken_seq is 0 when
+	// the chain is intact.
+	VerifyWorkAudit(ctx context.Context, organizationID int64) (VerifyWorkAuditRow, error)
 	VideoActiveRecording(ctx context.Context, arg VideoActiveRecordingParams) (VideoRecording, error)
 	VideoActiveRecordingCount(ctx context.Context, organizationID int64) (int64, error)
 	VideoActiveRoomsInOrg(ctx context.Context, organizationID int64) (int64, error)

@@ -18,6 +18,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	notifmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
@@ -115,8 +116,11 @@ func (s *Portal) Create(ctx context.Context, org, user int64, in model.PortalAcc
 			return err
 		}
 		full, err := q.GetWorkPortalAccount(ctx, db.GetWorkPortalAccountParams{OrganizationID: org, Uuid: row.Uuid})
+		if err != nil {
+			return err
+		}
 		out = portalAccount(full)
-		return err
+		return audit.Append(ctx, q, org, portalAudit(audit.User(user), "created", out.UUID, map[string]any{"contact_uuid": out.Contact.UUID.String(), "role": out.Role}))
 	})
 	return out, err
 }
@@ -161,7 +165,10 @@ func (s *Portal) Update(ctx context.Context, org, user int64, id uuid.UUID, in m
 				return err
 			}
 		}
-		return portalEvent(ctx, q, events.WorkPortalAccountUpdated, org, user, row.ID, row.Uuid, changed)
+		if err := portalEvent(ctx, q, events.WorkPortalAccountUpdated, org, user, row.ID, row.Uuid, changed); err != nil {
+			return err
+		}
+		return audit.Append(ctx, q, org, portalAudit(audit.User(user), "updated", row.Uuid, map[string]any{"changed_fields": changed, "role": row.Role, "status": row.Status}))
 	})
 	if err != nil {
 		return model.PortalAccount{}, nil, err
@@ -177,10 +184,17 @@ func (s *Portal) Delete(ctx context.Context, org, user int64, id uuid.UUID) erro
 		if err != nil {
 			return err
 		}
-		if _, err := q.DeleteWorkPortalAccount(ctx, db.DeleteWorkPortalAccountParams{OrganizationID: org, ID: row.ID}); err != nil {
+		n, err := q.DeleteWorkPortalAccount(ctx, db.DeleteWorkPortalAccountParams{OrganizationID: org, ID: row.ID})
+		if err != nil {
 			return err
 		}
-		return portalEvent(ctx, q, events.WorkPortalAccountDeleted, org, user, row.ID, row.Uuid, nil)
+		if n == 0 { // a parallel request deleted it
+			return model.ErrPortalAccountNotFound
+		}
+		if err := portalEvent(ctx, q, events.WorkPortalAccountDeleted, org, user, row.ID, row.Uuid, nil); err != nil {
+			return err
+		}
+		return audit.Append(ctx, q, org, portalAudit(audit.User(user), "deleted", row.Uuid, nil))
 	})
 }
 
@@ -278,9 +292,12 @@ func (s *Portal) Verify(ctx context.Context, scope orgctx.Scope, rawEmail, code 
 		if err := q.DeleteExpiredWorkPortalSessions(ctx, db.DeleteExpiredWorkPortalSessionsParams{OrganizationID: scope.ID, AccountID: a.ID}); err != nil {
 			return err
 		}
-		return q.CreateWorkPortalSession(ctx, db.CreateWorkPortalSessionParams{
+		if err := q.CreateWorkPortalSession(ctx, db.CreateWorkPortalSessionParams{
 			OrganizationID: scope.ID, AccountID: a.ID, TokenHash: portalHash(token), ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
-		})
+		}); err != nil {
+			return err
+		}
+		return audit.Append(ctx, q, scope.ID, portalAudit(audit.Customer(a.ID), "signed_in", a.Uuid, nil))
 	})
 	if err != nil {
 		return model.PortalSession{}, err
@@ -309,9 +326,19 @@ func (s *Portal) Me(ctx context.Context, scope orgctx.Scope, token string) (mode
 	return me, nil
 }
 
-// Logout closes one session.
-func (s *Portal) Logout(ctx context.Context, scope orgctx.Scope, token string) error {
-	return s.q.DeleteWorkPortalSession(ctx, db.DeleteWorkPortalSessionParams{OrganizationID: scope.ID, TokenHash: portalHash(token)})
+// Logout closes one session of the customer.
+func (s *Portal) Logout(ctx context.Context, scope orgctx.Scope, me model.PortalMe, token string) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if err := q.DeleteWorkPortalSession(ctx, db.DeleteWorkPortalSessionParams{OrganizationID: scope.ID, TokenHash: portalHash(token)}); err != nil {
+			return err
+		}
+		return audit.Append(ctx, q, scope.ID, portalAudit(audit.Customer(me.AccountID), "signed_out", me.AccountUUID, nil))
+	})
+}
+
+func portalAudit(actor audit.Actor, action string, account uuid.UUID, payload map[string]any) audit.Entry {
+	return audit.Entry{Actor: actor, Action: model.PortalResource + "." + action, Resource: model.PortalResource, ResourceUUID: account, Payload: payload}
 }
 
 func getPortalAccount(ctx context.Context, q *db.Queries, org int64, id uuid.UUID) (db.GetWorkPortalAccountRow, error) {

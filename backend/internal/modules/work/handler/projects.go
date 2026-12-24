@@ -26,8 +26,6 @@ type Projects struct {
 }
 
 // NewProjects builds the handler.
-//
-// TODO(TMS-11): write to the append-only audit store once it is merged.
 func NewProjects(svc *usecase.Projects, rec *activity.Recorder) *Projects {
 	return &Projects{svc: svc, activity: rec}
 }
@@ -204,7 +202,7 @@ func (h *Projects) PutMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if changed {
-		h.record(r, "member_set", id, withWindow(map[string]any{"user_uuid": member.String(), "role": in.Role}, window))
+		h.record(r, "member_set", id, usecase.WithWindow(map[string]any{"user_uuid": member.String(), "role": in.Role}, window))
 	}
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": "member"})
 }

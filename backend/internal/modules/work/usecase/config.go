@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
@@ -81,7 +82,7 @@ func (s *Config) SetProject(ctx context.Context, org, user int64, id uuid.UUID, 
 	if err != nil {
 		return model.Config{}, false, err
 	}
-	return s.changeProject(ctx, org, user, id, kind, func(q *db.Queries, scope configScope) (bool, error) {
+	return s.changeProject(ctx, org, user, id, kind, "updated", func(q *db.Queries, scope configScope) (bool, error) {
 		return saveConfig(ctx, q, scope, kind, in.Version, items)
 	})
 }
@@ -94,18 +95,19 @@ func (s *Config) ResetProject(ctx context.Context, org, user int64, id uuid.UUID
 	if !slices.Contains(configKinds, kind) {
 		return model.Config{}, false, model.ErrConfigKindNotFound
 	}
-	return s.changeProject(ctx, org, user, id, kind, func(q *db.Queries, scope configScope) (bool, error) {
+	return s.changeProject(ctx, org, user, id, kind, "reset", func(q *db.Queries, scope configScope) (bool, error) {
 		return resetConfig(ctx, q, scope, kind)
 	})
 }
 
-func (s *Config) changeProject(ctx context.Context, org, user int64, id uuid.UUID, kind string, fn func(q *db.Queries, scope configScope) (bool, error)) (model.Config, bool, error) {
+func (s *Config) changeProject(ctx context.Context, org, user int64, id uuid.UUID, kind, action string, fn func(q *db.Queries, scope configScope) (bool, error)) (model.Config, bool, error) {
 	p, err := s.projects.load(ctx, org, user, id, authz.CanManage)
 	if err != nil {
 		return model.Config{}, false, err
 	}
 	changed := false
-	err = s.projects.change(ctx, org, user, p.ID, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
+	entry := func() []audit.Entry { return []audit.Entry{configAudit(user, action, kind, projectScope(p))} }
+	err = s.projects.change(ctx, org, user, p.ID, entry, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
 		p = cur
 		if changed, err = fn(q, projectScope(cur)); err != nil || !changed {
 			return "", nil, err
@@ -117,6 +119,13 @@ func (s *Config) changeProject(ctx context.Context, org, user int64, id uuid.UUI
 	}
 	out, err := s.read(ctx, projectScope(p), true)
 	return out, changed, err
+}
+
+func configAudit(user int64, action, kind string, scope configScope) audit.Entry {
+	return audit.Entry{
+		Actor: audit.User(user), Action: model.ConfigResource + "." + action, Resource: model.ConfigResource, ResourceUUID: scope.uuid,
+		Payload: map[string]any{"scope": scope.object.Type, "kind": kind},
+	}
 }
 
 // Scope returns what counts for the organization or a department. Every user
@@ -135,7 +144,7 @@ func (s *Config) SetScope(ctx context.Context, org orgctx.Scope, user int64, typ
 	if err != nil {
 		return model.Config{}, false, err
 	}
-	return s.changeScope(ctx, org, user, typ, id, kind, func(q *db.Queries, scope configScope) (bool, error) {
+	return s.changeScope(ctx, org, user, typ, id, kind, "updated", func(q *db.Queries, scope configScope) (bool, error) {
 		return saveConfig(ctx, q, scope, kind, in.Version, items)
 	})
 }
@@ -145,7 +154,7 @@ func (s *Config) ResetScope(ctx context.Context, org orgctx.Scope, user int64, t
 	if !slices.Contains(configKinds, kind) {
 		return model.Config{}, false, model.ErrConfigKindNotFound
 	}
-	return s.changeScope(ctx, org, user, typ, id, kind, func(q *db.Queries, scope configScope) (bool, error) {
+	return s.changeScope(ctx, org, user, typ, id, kind, "reset", func(q *db.Queries, scope configScope) (bool, error) {
 		if scope.object.Type == authz.TypeOrganization {
 			return false, model.ErrConfigRequired
 		}
@@ -153,7 +162,7 @@ func (s *Config) ResetScope(ctx context.Context, org orgctx.Scope, user int64, t
 	})
 }
 
-func (s *Config) changeScope(ctx context.Context, org orgctx.Scope, user int64, typ string, id uuid.UUID, kind string, fn func(q *db.Queries, scope configScope) (bool, error)) (model.Config, bool, error) {
+func (s *Config) changeScope(ctx context.Context, org orgctx.Scope, user int64, typ string, id uuid.UUID, kind, action string, fn func(q *db.Queries, scope configScope) (bool, error)) (model.Config, bool, error) {
 	scope, manage, err := s.scope(ctx, org, user, typ, id)
 	if err != nil {
 		return model.Config{}, false, err
@@ -170,7 +179,10 @@ func (s *Config) changeScope(ctx context.Context, org orgctx.Scope, user int64, 
 		if err != nil {
 			return err
 		}
-		return outbox.EnqueueQueries(ctx, q, ev.WithEntity(scope.object.Type, &scope.object.ID, &scope.uuid).WithActor(user))
+		if err := outbox.EnqueueQueries(ctx, q, ev.WithEntity(scope.object.Type, &scope.object.ID, &scope.uuid).WithActor(user)); err != nil {
+			return err
+		}
+		return audit.Append(ctx, q, org.ID, configAudit(user, action, kind, scope))
 	})
 	if err != nil {
 		return model.Config{}, false, mapConfigError(err)

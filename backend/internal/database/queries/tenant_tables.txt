@@ -370,3 +370,7 @@ work_project_customers
 # TMS-21 statuses, labels and priorities
 work_config_sets
 work_config_items
+
+# TMS-11 work management audit log
+work_audit_events
+work_audit_heads

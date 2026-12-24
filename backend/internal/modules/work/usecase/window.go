@@ -62,3 +62,11 @@ func timePtr(t pgtype.Timestamptz) *time.Time {
 func timestamps(w authz.Window) (starts, expires pgtype.Timestamptz) {
 	return pgtype.Timestamptz{Time: w.StartsAt, Valid: !w.Permanent()}, pgtype.Timestamptz{Time: w.ExpiresAt, Valid: !w.Permanent()}
 }
+
+// WithWindow adds the start and end of temporary access to an audit payload.
+func WithWindow(payload map[string]any, window authz.Window) map[string]any {
+	if !window.Permanent() {
+		payload["starts_at"], payload["expires_at"] = window.StartsAt, window.ExpiresAt
+	}
+	return payload
+}

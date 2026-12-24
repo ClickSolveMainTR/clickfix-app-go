@@ -95,6 +95,7 @@ func TestRoleRoutes(t *testing.T) {
 			_, _ = pool.Exec(bg, "DELETE FROM users WHERE id = $1", u.ID)
 		}
 	})
+	checkAudit(t, a.ID)
 	dept := func(org int64, name string) db.Department {
 		t.Helper()
 		d, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: org, Name: name, AiEnabled: true})

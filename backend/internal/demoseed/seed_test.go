@@ -72,7 +72,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		departments, directMembers, teamDepth                           int
 		projects, archivedProjects, projectMembers, projectTuples       int
 		environments, portalAccounts, projectCustomers                  int
-		labels, projectStatuses, workDefaults                           int
+		labels, projectStatuses, workDefaults, auditEvents              int
 	}
 	read := func() counts {
 		var c counts
@@ -109,8 +109,9 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_project_customers WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_config_items WHERE organization_id = o.id AND kind = 'label'),
 			       (SELECT count(*) FROM work_config_items i JOIN work_config_sets c ON c.id = i.set_id WHERE c.organization_id = o.id AND c.project_id IS NOT NULL),
-			       (SELECT count(*) FROM work_config_items i JOIN work_config_sets c ON c.id = i.set_id WHERE c.organization_id = o.id AND c.project_id IS NULL AND i.kind <> 'label')
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults)
+			       (SELECT count(*) FROM work_config_items i JOIN work_config_sets c ON c.id = i.set_id WHERE c.organization_id = o.id AND c.project_id IS NULL AND i.kind <> 'label'),
+			       (SELECT count(*) FROM work_audit_events WHERE organization_id = o.id)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,6 +145,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	if a.projects != len(demoProjects) || a.archivedProjects != 1 || a.environments == 0 || a.projectMembers == 0 || a.projectTuples != a.projectMembers {
 		t.Fatalf("unexpected projects: %+v", a)
 	}
+	if a.auditEvents == 0 {
+		t.Error("no audit events")
+	}
 	if a.portalAccounts != 4 || a.projectCustomers != 6 {
 		t.Fatalf("unexpected portal accounts: %+v", a)
 	}
@@ -162,7 +166,12 @@ func TestRunIsIdempotent(t *testing.T) {
 	if second.Password == first.Password {
 		t.Fatal("a refresh must rotate the demo password")
 	}
-	if b := read(); b != a {
+	b := read()
+	if b.auditEvents <= a.auditEvents {
+		t.Errorf("a refresh must keep the audit log and add to it: before %d after %d", a.auditEvents, b.auditEvents)
+	}
+	b.auditEvents = a.auditEvents
+	if b != a {
 		t.Fatalf("refresh changed the demo content: before %+v after %+v", a, b)
 	}
 

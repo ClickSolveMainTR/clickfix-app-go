@@ -128,7 +128,7 @@ func (q *Queries) DeleteWorkProjectCustomer(ctx context.Context, arg DeleteWorkP
 }
 
 const getWorkPortalInvitation = `-- name: GetWorkPortalInvitation :one
-SELECT pc.id, pc.uuid, pc.project_id, pc.email, pc.role, pc.expires_at, pc.accepted_at, p.name AS project_name
+SELECT pc.id, pc.uuid, pc.project_id, pc.email, pc.role, pc.expires_at, pc.accepted_at, p.uuid AS project_uuid, p.name AS project_name
 FROM work_project_customers pc
 JOIN work_projects p ON p.organization_id = pc.organization_id AND p.id = pc.project_id AND p.archived_at IS NULL
 WHERE pc.organization_id = $1 AND pc.token_hash = $2
@@ -147,6 +147,7 @@ type GetWorkPortalInvitationRow struct {
 	Role        string             `json:"role"`
 	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 	AcceptedAt  pgtype.Timestamptz `json:"accepted_at"`
+	ProjectUuid uuid.UUID          `json:"project_uuid"`
 	ProjectName string             `json:"project_name"`
 }
 
@@ -162,6 +163,7 @@ func (q *Queries) GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortal
 		&i.Role,
 		&i.ExpiresAt,
 		&i.AcceptedAt,
+		&i.ProjectUuid,
 		&i.ProjectName,
 	)
 	return i, err

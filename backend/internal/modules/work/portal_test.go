@@ -86,6 +86,7 @@ func TestPortalRoutes(t *testing.T) {
 		}
 		_, _ = pool.Exec(bg, "DELETE FROM users WHERE id = $1", staff.ID)
 	})
+	checkAudit(t, a.ID, "work.portal_accounts.signed_in")
 	contact := func(org int64, name, email string) db.Contact {
 		t.Helper()
 		c, err := q.InsertContact(ctx, db.InsertContactParams{OrganizationID: org, Name: name, Email: pgtype.Text{String: email, Valid: email != ""}, CustomFields: []byte(`{}`)})

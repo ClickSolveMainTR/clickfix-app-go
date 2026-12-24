@@ -1,10 +1,13 @@
 package usecase
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -71,6 +74,8 @@ func (s *Expiry) roles(ctx context.Context) (int, error) {
 		if rows, err = q.WorkExpireRoles(ctx, expireBatch); err != nil {
 			return err
 		}
+		// audit.Append wants the organizations in order.
+		slices.SortStableFunc(rows, func(a, b db.WorkExpireRolesRow) int { return cmp.Compare(a.OrganizationID, b.OrganizationID) })
 		for _, r := range rows {
 			ev, err := events.NewDomain(events.WorkRoleRevoked, r.OrganizationID, events.WorkPayload{EntityUUID: r.ObjectUuid, ChangedFields: []string{"roles"}})
 			if err != nil {
@@ -80,15 +85,18 @@ func (s *Expiry) roles(ctx context.Context) (int, error) {
 				return err
 			}
 		}
+		for _, r := range rows {
+			if err := audit.Append(ctx, q, r.OrganizationID, expiredRole(r)); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
 	for _, r := range rows {
-		s.record(ctx, r.OrganizationID, "work.roles.expired", "work.roles", r.ObjectUuid, map[string]any{
-			"scope": r.ObjectType, "role": r.Relation, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
-		})
+		s.record(ctx, r.OrganizationID, expiredRole(r))
 	}
 	return len(rows), nil
 }
@@ -120,7 +128,15 @@ func (s *Expiry) members(ctx context.Context, org, id int64) (int, error) {
 		if err != nil {
 			return err
 		}
-		return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_project", &project.ID, &project.Uuid))
+		if err := outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_project", &project.ID, &project.Uuid)); err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if err := audit.Append(ctx, q, org, expiredMember(project.Uuid, r)); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil // the project is gone, and its members with it
@@ -129,13 +145,24 @@ func (s *Expiry) members(ctx context.Context, org, id int64) (int, error) {
 		return 0, err
 	}
 	for _, r := range rows {
-		s.record(ctx, org, model.Resource+".member_expired", model.Resource, project.Uuid, map[string]any{
-			"user_uuid": r.UserUuid.String(), "role": r.Role, "expires_at": r.ExpiresAt.Time.UTC(),
-		})
+		s.record(ctx, org, expiredMember(project.Uuid, r))
 	}
 	return len(rows), nil
 }
 
-func (s *Expiry) record(ctx context.Context, org int64, action, resource string, id uuid.UUID, payload map[string]any) {
-	s.activity.Record(orgctx.WithOrganizationID(ctx, org), nil, action, resource, &id, payload, nil)
+func expiredRole(r db.WorkExpireRolesRow) audit.Entry {
+	return audit.Entry{Actor: audit.System(), Action: "work.roles.expired", Resource: "work.roles", ResourceUUID: r.ObjectUuid, Payload: map[string]any{
+		"scope": r.ObjectType, "role": r.Relation, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
+	}}
+}
+
+func expiredMember(project uuid.UUID, r db.WorkExpireProjectMembersRow) audit.Entry {
+	return audit.Entry{Actor: audit.System(), Action: model.Resource + ".member_expired", Resource: model.Resource, ResourceUUID: project, Payload: map[string]any{
+		"user_uuid": r.UserUuid.String(), "role": r.Role, "expires_at": r.ExpiresAt.Time.UTC(),
+	}}
+}
+
+// record writes the entry to the audit log of the organization (activity).
+func (s *Expiry) record(ctx context.Context, org int64, e audit.Entry) {
+	s.activity.Record(orgctx.WithOrganizationID(ctx, org), nil, e.Action, e.Resource, &e.ResourceUUID, e.Payload, nil)
 }

@@ -202,11 +202,11 @@ func (h *Portal) Me(w http.ResponseWriter, r *http.Request) {
 // Logout serves POST /v1/work/portal/{organization}/auth/logout.
 func (h *Portal) Logout(w http.ResponseWriter, r *http.Request) {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), portalScheme)
-	if err := h.svc.Logout(r.Context(), orgctx.Must(r.Context()), token); err != nil {
+	me, _ := PortalCustomer(r.Context())
+	if err := h.svc.Logout(r.Context(), orgctx.Must(r.Context()), me, token); err != nil {
 		writePortalError(w, r, err)
 		return
 	}
-	me, _ := PortalCustomer(r.Context())
 	h.record(r, nil, "signed_out", me.AccountUUID, map[string]any{})
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": "signed_out"})
 }

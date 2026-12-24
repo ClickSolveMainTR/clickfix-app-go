@@ -86,6 +86,54 @@ tags:
 
 paths:
   "/v1/work": {"get": {"operationId": "getWorkOverview", "summary": "Get work management overview for the current organization", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"name": "X-Organization", "in": "header", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkOverview"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  /v1/work/audit:
+    get:
+      tags: [Work]
+      operationId: getWorkAudit
+      summary: Append-only audit log
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: max_seq
+          in: query
+          description: Leave out records with a higher `seq`
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAuditPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/audit/verify:
+    get:
+      tags: [Work]
+      operationId: getWorkAuditVerify
+      summary: Verify the hash chain of the audit log
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-11). Recomputes the whole chain of the organization. The check itself is recorded as `work.audit.verified`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAuditVerification"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/work/projects:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -67835,6 +67883,62 @@ components:
         uuid: { type: string, format: uuid }
         name: { type: string }
         color: { type: string }
+    WorkAuditActor:
+      type: object
+      required: [type, uuid, email, name, surname]
+      properties:
+        type: { type: string, enum: [user, agent, customer, system] }
+        uuid: { type: ["string", "null"], format: uuid, description: "User or portal account; null for agents, the system and deleted portal accounts" }
+        email: { type: string }
+        name: { type: string }
+        surname: { type: string }
+    WorkAuditEvent:
+      type: object
+      required: [uuid, seq, actor, impersonator_uuid, via_support, client, request_id, action, resource, resource_uuid, payload, hash, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        seq: { type: integer, format: int64, description: "Number in the organization's chain, without gaps" }
+        actor: { $ref: "#/components/schemas/WorkAuditActor" }
+        impersonator_uuid: { type: ["string", "null"], format: uuid }
+        via_support: { type: boolean }
+        client: { type: string, enum: [web, mobile, worker] }
+        request_id: { type: string }
+        action: { type: string }
+        resource: { type: string }
+        resource_uuid: { type: ["string", "null"], format: uuid }
+        payload: { type: object, additionalProperties: true }
+        hash: { type: string, description: SHA-256 (hex) }
+        created_at: { type: string, format: date-time }
+    WorkAuditPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAuditEvent" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkAuditVerification:
+      type: object
+      required: [valid, checked, head_seq, broken_seq]
+      properties:
+        valid: { type: boolean }
+        checked: { type: integer, format: int64 }
+        head_seq: { type: integer, format: int64 }
+        broken_seq: { type: ["integer", "null"], format: int64, description: First number where the chain does not hold }
+    EnvelopeWorkAuditPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAuditPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAuditVerification:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAuditVerification" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkProject:
       type: object
       required: [uuid, key, name, description, privacy, owner_department, version, archived_at, created_at, updated_at]

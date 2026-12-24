@@ -21,6 +21,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Append-only audit log
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account.
+         */
+        get: operations["getWorkAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify the hash chain of the audit log
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-11). Recomputes the whole chain of the organization. The check itself is recorded as `work.audit.verified`.
+         */
+        get: operations["getWorkAuditVerify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects": {
         parameters: {
             query?: never;
@@ -33468,6 +33508,76 @@ export interface components {
             name: string;
             color: string;
         };
+        WorkAuditActor: {
+            /** @enum {string} */
+            type: "user" | "agent" | "customer" | "system";
+            /**
+             * Format: uuid
+             * @description User or portal account; null for agents, the system and deleted portal accounts
+             */
+            uuid: string | null;
+            email: string;
+            name: string;
+            surname: string;
+        };
+        WorkAuditEvent: {
+            /** Format: uuid */
+            uuid: string;
+            /**
+             * Format: int64
+             * @description Number in the organization's chain, without gaps
+             */
+            seq: number;
+            actor: components["schemas"]["WorkAuditActor"];
+            /** Format: uuid */
+            impersonator_uuid: string | null;
+            via_support: boolean;
+            /** @enum {string} */
+            client: "web" | "mobile" | "worker";
+            request_id: string;
+            action: string;
+            resource: string;
+            /** Format: uuid */
+            resource_uuid: string | null;
+            payload: {
+                [key: string]: unknown;
+            };
+            /** @description SHA-256 (hex) */
+            hash: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkAuditPage: {
+            items: components["schemas"]["WorkAuditEvent"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAuditVerification: {
+            valid: boolean;
+            /** Format: int64 */
+            checked: number;
+            /** Format: int64 */
+            head_seq: number;
+            /**
+             * Format: int64
+             * @description First number where the chain does not hold
+             */
+            broken_seq: number | null;
+        };
+        EnvelopeWorkAuditPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAuditPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAuditVerification: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAuditVerification"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkProject: {
             /** Format: uuid */
             uuid: string;
@@ -33786,6 +33896,71 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAudit: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Leave out records with a higher `seq` */
+                max_seq?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAuditPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAuditVerify: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAuditVerification"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
         };
     };

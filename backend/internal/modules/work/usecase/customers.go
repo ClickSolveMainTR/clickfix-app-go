@@ -15,6 +15,7 @@ import (
 	convrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
 	notifmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/model"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
@@ -148,7 +149,10 @@ func (s *Customers) send(ctx context.Context, scope orgctx.Scope, user int64, pr
 	}
 	expires := pgtype.Timestamptz{Time: time.Now().Add(customerInviteTTL), Valid: true}
 	var row db.WorkProjectCustomer
-	err = s.change(ctx, scope.ID, user, p.ID, func(q *db.Queries) error {
+	entry := func() []audit.Entry {
+		return []audit.Entry{projectAudit(user, "customer_invited", p.Uuid, map[string]any{"customer_uuid": row.Uuid.String(), "role": row.Role})}
+	}
+	err = s.change(ctx, scope.ID, user, p.ID, entry, func(q *db.Queries) error {
 		row, err = save(q, p.ID, portalHash(token), expires)
 		return err
 	})
@@ -194,7 +198,10 @@ func (s *Customers) Remove(ctx context.Context, org, user int64, project, custom
 	if err != nil {
 		return err
 	}
-	return s.change(ctx, org, user, p.ID, func(q *db.Queries) error {
+	entry := func() []audit.Entry {
+		return []audit.Entry{projectAudit(user, "customer_removed", p.Uuid, map[string]any{"customer_uuid": customer.String()})}
+	}
+	return s.change(ctx, org, user, p.ID, entry, func(q *db.Queries) error {
 		n, err := q.DeleteWorkProjectCustomer(ctx, db.DeleteWorkProjectCustomerParams{OrganizationID: org, ProjectID: p.ID, Uuid: customer})
 		if err == nil && n == 0 {
 			err = model.ErrCustomerNotFound
@@ -204,8 +211,8 @@ func (s *Customers) Remove(ctx context.Context, org, user int64, project, custom
 }
 
 // change is Projects.change for the customers of a project.
-func (s *Customers) change(ctx context.Context, org, user, project int64, fn func(q *db.Queries) error) error {
-	return s.projects.change(ctx, org, user, project, func(q *db.Queries, _ db.WorkProject) (string, []string, error) {
+func (s *Customers) change(ctx context.Context, org, user, project int64, entries func() []audit.Entry, fn func(q *db.Queries) error) error {
+	return s.projects.change(ctx, org, user, project, entries, func(q *db.Queries, _ db.WorkProject) (string, []string, error) {
 		if err := fn(q); err != nil {
 			return "", nil, err
 		}
@@ -244,7 +251,16 @@ func (s *Customers) Accept(ctx context.Context, scope orgctx.Scope, token string
 		return model.AcceptedInvitation{}, err
 	}
 	var out model.AcceptedInvitation
-	err = s.change(ctx, org, 0, found.ProjectID, func(q *db.Queries) error {
+	var customer audit.Actor
+	entries := func() []audit.Entry {
+		joined := projectAudit(0, "customer_joined", found.ProjectUuid, map[string]any{"customer_uuid": out.Customer.String()})
+		joined.Actor = customer
+		if out.Account == nil {
+			return []audit.Entry{joined}
+		}
+		return []audit.Entry{joined, portalAudit(customer, "created", *out.Account, map[string]any{"role": model.PortalRoleOwn})}
+	}
+	err = s.change(ctx, org, 0, found.ProjectID, entries, func(q *db.Queries) error {
 		inv, err := q.LockWorkPortalInvitation(ctx, db.LockWorkPortalInvitationParams{OrganizationID: org, TokenHash: portalHash(token)})
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -270,6 +286,7 @@ func (s *Customers) Accept(ctx context.Context, scope orgctx.Scope, token string
 		case account.Status != model.PortalActive || account.Blocked:
 			return model.ErrPortalAccountClosed
 		}
+		customer = audit.Customer(account.ID)
 		return q.AcceptWorkPortalInvitation(ctx, db.AcceptWorkPortalInvitationParams{
 			OrganizationID: org, ID: inv.ID, AccountID: pgtype.Int8{Int64: account.ID, Valid: true},
 		})
