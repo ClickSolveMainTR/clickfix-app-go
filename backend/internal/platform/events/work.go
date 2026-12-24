@@ -49,6 +49,11 @@ const (
 	WorkCustomRoleDeleted = "work.custom_role.deleted"
 )
 
+// WorkConfigUpdated (TMS-21): the entity is the organization, department or
+// project whose set changed, and changed_fields names the kind (status, label,
+// priority). Everything below it that inherits the set is affected too.
+const WorkConfigUpdated = "work.config.updated"
+
 // Portal account events (TMS-44). An account that goes with its deleted or
 // erased contact gets no event of its own.
 const (

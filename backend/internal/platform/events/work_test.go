@@ -28,6 +28,7 @@ func TestWorkEventsRoundTrip(t *testing.T) {
 		WorkProjectUnarchived,
 		WorkProjectMemberSet,
 		WorkProjectMemberRemoved,
+		WorkConfigUpdated,
 		WorkRoleGranted,
 		WorkRoleRevoked,
 		WorkCustomRoleCreated,

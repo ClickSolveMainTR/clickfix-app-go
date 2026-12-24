@@ -216,6 +216,8 @@ func main() {
 		Status:         statusSvc,
 		LiveActivities: mobileextmodule.NewService(cfg.APNs, pool, queries, log),
 		Categories:     categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
+		WorkLive:       publisher,
+		WorkLiveOrgs:   queries,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)

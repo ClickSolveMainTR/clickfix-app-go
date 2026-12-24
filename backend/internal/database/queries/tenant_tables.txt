@@ -367,3 +367,7 @@ work_portal_sessions
 
 # TMS-45 customers of a project and their invitations
 work_project_customers
+
+# TMS-21 statuses, labels and priorities
+work_config_sets
+work_config_items

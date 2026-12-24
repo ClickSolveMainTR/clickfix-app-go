@@ -63,8 +63,12 @@ class RealtimeManager {
     return connectionManager.getReconnectCount();
   }
 
-  async subscribe(channel: string, onPublication: RealtimePublicationHandler) {
-    return channelManager.subscribe(channel, onPublication);
+  async subscribe(
+    channel: string,
+    onPublication: RealtimePublicationHandler,
+    options?: { onResubscribe?: () => void },
+  ) {
+    return channelManager.subscribe(channel, onPublication, options);
   }
 
   unsubscribe(channel: string) {

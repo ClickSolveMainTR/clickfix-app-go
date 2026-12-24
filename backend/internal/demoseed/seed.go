@@ -199,6 +199,10 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			if err := wipe(ctx, tx, s.org.ID); err != nil {
 				return fmt.Errorf("wipe: %w", err)
 			}
+			// A new organization gets these from a trigger (000258).
+			if _, err := tx.Exec(ctx, "SELECT work_seed_config($1)", s.org.ID); err != nil {
+				return fmt.Errorf("work defaults: %w", err)
+			}
 		}
 		steps := []struct {
 			name string
@@ -208,6 +212,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"teams", s.seedTeams},
 			{"departments", s.seedDepartments},
 			{"projects", s.seedProjects},
+			{"work config", s.seedConfig},
 			{"sla", s.seedSLA},
 			{"tags", s.seedTags},
 			{"channels", s.seedChannels},

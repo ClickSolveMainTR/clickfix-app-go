@@ -1,8 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
@@ -13,33 +14,79 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
 import {
+  projectsKeys,
   useArchiveProject,
   useProject,
   useUpdateProject,
 } from "@/features/work/hooks/use-projects";
+import { useWorkLive } from "@/features/work/hooks/use-work-live";
 import { isApiError } from "@/lib/api/client";
+import { RealtimeChannels } from "@/lib/realtime";
 import { useLocale } from "@/providers/locale-provider";
 
-const TABS = ["general", "members", "customers", "environments"] as const;
+const TABS = [
+  "general",
+  "members",
+  "customers",
+  "config",
+  "environments",
+] as const;
 
-/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const param = useSearchParams().get("tab");
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const queryClient = useQueryClient();
   const query = useProject(uuid);
   const update = useUpdateProject(uuid);
   const archive = useArchiveProject(uuid);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
+  const pendingDetailRefreshRef = useRef(false);
   // Access may end while the page is open: do not keep showing the project.
   const notFound = isApiError(query.error) && query.error.isNotFound;
   const project = notFound ? undefined : query.data;
+
+  useWorkLive(
+    active?.uuid && project
+      ? RealtimeChannels.workProject(active.uuid, project.uuid)
+      : null,
+    formDirty
+      ? [
+          projectsKeys.members(slug, uuid),
+          projectsKeys.customers(slug, uuid),
+          [...projectsKeys.all(slug), "list"],
+        ]
+      : [projectsKeys.detail(slug, uuid), [...projectsKeys.all(slug), "list"]],
+    {
+      events: ["work.project.changed"],
+      onInvalidate: () => {
+        if (formDirty) {
+          pendingDetailRefreshRef.current = true;
+        }
+      },
+    },
+  );
+
+  useEffect(() => {
+    if (!formDirty && pendingDetailRefreshRef.current && slug) {
+      pendingDetailRefreshRef.current = false;
+      void queryClient.invalidateQueries({
+        queryKey: projectsKeys.detail(slug, uuid),
+      });
+    }
+  }, [formDirty, queryClient, slug, uuid]);
   // Customers are shown to project managers only, as in the API.
   const tabs = TABS.filter(
     (value) => value !== "customers" || project?.can_manage,
@@ -140,9 +187,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             </TabsList>
             <TabsContent value="general">
               <ProjectForm
-                key={project.version}
                 project={project}
                 disabled={!canEditSettings}
+                onDirtyChange={setFormDirty}
                 onSubmit={(values) => update.mutateAsync({ project, values })}
               />
             </TabsContent>
@@ -157,6 +204,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 <ProjectCustomersTab project={project} canManage={canManage} />
               </TabsContent>
             ) : null}
+            <TabsContent value="config">
+              <ConfigEditor
+                scope={{ type: "project", uuid: project.uuid }}
+                readOnly={archived}
+                departmentName={project.owner_department.name}
+              />
+            </TabsContent>
             <TabsContent value="environments">
               <ProjectEnvironmentsTab
                 project={project}

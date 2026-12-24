@@ -39,14 +39,20 @@ export function useConnectionState(): RealtimeConnectionState {
 export function useChannel(
   channel: string | null | undefined,
   onPublication: RealtimePublicationHandler,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; onResubscribe?: () => void },
 ) {
-  const enabled = options?.enabled ?? true;
+  const enabled = (options?.enabled ?? true) && realtimeConfig.enabled;
   const handlerRef = useRef(onPublication);
+  const resubscribeRef = useRef(options?.onResubscribe);
+  const hasResubscribe = Boolean(options?.onResubscribe);
 
   useEffect(() => {
     handlerRef.current = onPublication;
   }, [onPublication]);
+
+  useEffect(() => {
+    resubscribeRef.current = options?.onResubscribe;
+  }, [options?.onResubscribe]);
 
   useEffect(() => {
     if (!enabled || !channel) return;
@@ -58,8 +64,12 @@ export function useChannel(
       handlerRef.current(message, meta);
     };
 
+    const subscribeOptions = hasResubscribe
+      ? { onResubscribe: () => resubscribeRef.current?.() }
+      : undefined;
+
     realtimeManager
-      .subscribe(channel, stableHandler)
+      .subscribe(channel, stableHandler, subscribeOptions)
       .then((unsub) => {
         if (cancelled) {
           unsub();
@@ -78,7 +88,7 @@ export function useChannel(
       cancelled = true;
       unsubscribe?.();
     };
-  }, [channel, enabled]);
+  }, [channel, enabled, hasResubscribe]);
 }
 
 /** Listen to a domain event type (or `*`) via the shared dispatcher. */

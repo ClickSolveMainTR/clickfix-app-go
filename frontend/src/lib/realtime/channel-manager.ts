@@ -14,6 +14,7 @@ import { realtimeService } from "@/services/realtime.service";
 type ChannelEntry = {
   subscription: Subscription;
   listeners: Set<RealtimePublicationHandler>;
+  resubscribeListeners: Set<() => void>;
 };
 
 /**
@@ -32,6 +33,7 @@ export class ChannelManager {
   async subscribe(
     channel: string,
     onPublication: RealtimePublicationHandler,
+    options?: { onResubscribe?: () => void },
   ): Promise<() => void> {
     if (!channel) {
       throw new Error("Realtime channel is required");
@@ -56,9 +58,13 @@ export class ChannelManager {
     }
 
     entry.listeners.add(onPublication);
+    const onResubscribe = options?.onResubscribe;
+    if (onResubscribe) {
+      entry.resubscribeListeners.add(onResubscribe);
+    }
 
     return () => {
-      this.removeListener(channel, onPublication);
+      this.removeListener(channel, onPublication, onResubscribe);
     };
   }
 
@@ -83,7 +89,17 @@ export class ChannelManager {
     const entry: ChannelEntry = {
       subscription: sub,
       listeners: new Set(),
+      resubscribeListeners: new Set(),
     };
+
+    let subscribedOnce = sub.state === SubscriptionState.Subscribed;
+    sub.on("subscribed", () => {
+      if (!subscribedOnce) {
+        subscribedOnce = true;
+        return;
+      }
+      entry.resubscribeListeners.forEach((listener) => listener());
+    });
 
     sub.on("publication", (ctx) => {
       const parsed = parseRealtimeMessage(ctx.data);
@@ -136,11 +152,15 @@ export class ChannelManager {
   private removeListener(
     channel: string,
     onPublication: RealtimePublicationHandler,
+    onResubscribe?: () => void,
   ) {
     const entry = this.channels.get(channel);
     if (!entry) return;
 
     entry.listeners.delete(onPublication);
+    if (onResubscribe) {
+      entry.resubscribeListeners.delete(onResubscribe);
+    }
     if (entry.listeners.size > 0) return;
 
     entry.subscription.unsubscribe();
