@@ -1,0 +1,481 @@
+package usecase_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
+	orgrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
+	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/realtime"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type testEntitlement struct{ orgID int64 }
+
+func (e testEntitlement) Require(_ context.Context, orgID int64, feature string) error {
+	if feature == model.Feature && orgID == e.orgID {
+		return nil
+	}
+	return &entitlement.Error{Code: entitlement.CodeFeatureRequired, Feature: feature}
+}
+
+func (e testEntitlement) CheckLimit(context.Context, int64, string, int64, int64) (entitlement.Decision, error) {
+	return entitlement.Decision{}, nil
+}
+
+func (e testEntitlement) RequireWritable(context.Context, int64) error { return nil }
+
+type testResolver map[int64]orgctx.Scope
+
+func (r testResolver) Resolve(_ context.Context, _ string, userID int64) (orgctx.Scope, error) {
+	s, ok := r[userID]
+	if !ok {
+		return orgctx.Scope{}, orgctx.ErrNotMember
+	}
+	return s, nil
+}
+
+func TestWorkChannelsIntegration(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	q := db.New(pool)
+	suffix := uuid.NewString()[:8]
+
+	users := map[string]db.User{}
+	userIDs := make([]int64, 0, 4)
+	for _, name := range []string{"admin", "submember", "parentmember", "outsider"} {
+		u, err := q.CreateUser(ctx, db.CreateUserParams{
+			Email:        "ch-" + name + "-" + suffix + "@example.test",
+			PasswordHash: "x",
+			Name:         name,
+			Surname:      "C",
+			Status:       "active",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		users[name] = u
+		userIDs = append(userIDs, u.ID)
+	}
+
+	orgSvc := orgusecase.New(orgrepository.NewPostgres(pool, q), nil)
+	org, err := orgSvc.CreateOrganization(ctx, orgmodel.CreateOrganizationInput{
+		Name:        "Channels " + suffix,
+		OwnerUserID: users["admin"].ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"submember", "parentmember", "outsider"} {
+		if _, err := orgSvc.AddMember(ctx, org.UUID, users[name].Uuid, "agent"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Cleanup(func() {
+		for _, stmt := range []string{
+			"DELETE FROM outbox_events WHERE organization_id = $1",
+			"DELETE FROM activity_events WHERE organization_id = $1",
+			"DELETE FROM organizations WHERE id = $1",
+		} {
+			if _, err := pool.Exec(ctx, stmt, org.ID); err != nil {
+				t.Error(err)
+			}
+		}
+		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", userIDs)
+	})
+
+	dept, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{
+		OrganizationID: org.ID,
+		Name:           "Engineering",
+		AiEnabled:      true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parentTeam, err := q.CreateTeam(ctx, db.CreateTeamParams{
+		OrganizationID: org.ID,
+		Name:           "Platform",
+		Skills:         []string{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{
+		OrganizationID: org.ID,
+		Uuid:           parentTeam.Uuid,
+		DepartmentID:   pgtype.Int8{Int64: dept.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	subTeam, err := q.CreateTeam(ctx, db.CreateTeamParams{
+		OrganizationID: org.ID,
+		Name:           "API",
+		Skills:         []string{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{
+		OrganizationID: org.ID,
+		Uuid:           subTeam.Uuid,
+		DepartmentID:   pgtype.Int8{Int64: dept.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.SetTeamParent(ctx, db.SetTeamParentParams{
+		OrganizationID: org.ID,
+		ID:             subTeam.ID,
+		ParentID:       pgtype.Int8{Int64: parentTeam.ID, Valid: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{
+		OrganizationID: org.ID,
+		TeamID:         subTeam.ID,
+		UserID:         users["submember"].ID,
+		Role:           "member",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{
+		OrganizationID: org.ID,
+		TeamID:         parentTeam.ID,
+		UserID:         users["parentmember"].ID,
+		Role:           "member",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	az, err := authz.New(pool, q, nil, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	adminCtx := authctx.WithPrincipal(ctx, authctx.Principal{UserInternal: users["admin"].ID})
+	adminCtx = orgctx.WithScope(adminCtx, orgctx.Scope{
+		ID:          org.ID,
+		UUID:        org.UUID,
+		Permissions: []string{rbac.PermTenantWorkAdmin, rbac.PermTenantWorkAccess},
+	})
+
+	projUC := usecase.NewProjects(pool, q, authztemp.New(az), az)
+	key, name, privacy := "CHAN", "Private Chat", "private"
+	proj, err := projUC.Create(adminCtx, org.ID, users["admin"].ID, model.ProjectInput{
+		Key:                 &key,
+		Name:                &name,
+		Privacy:             &privacy,
+		OwnerDepartmentUUID: &dept.Uuid,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := projUC.SetMember(adminCtx, org.ID, users["admin"].ID, proj.UUID, users["submember"].Uuid, model.MemberInput{Role: authz.Viewer}); err != nil {
+		t.Fatal(err)
+	}
+
+	chUC := usecase.NewChannels(pool, q, az)
+
+	// 0. Available scopes before channels are opened.
+	availSub, err := chUC.ListAvailable(ctx, org.ID, users["submember"].ID)
+	if err != nil {
+		t.Fatalf("ListAvailable submember: %v", err)
+	}
+	if len(availSub) != 3 {
+		t.Fatalf("ListAvailable submember = %+v, want 3 scopes (dept, subTeam, proj)", availSub)
+	}
+	for _, a := range availSub {
+		if a.UUID == parentTeam.Uuid {
+			t.Fatalf("submember should not see parentTeam in available scopes")
+		}
+	}
+	availOut, err := chUC.ListAvailable(ctx, org.ID, users["outsider"].ID)
+	if err != nil || len(availOut) != 0 {
+		t.Fatalf("ListAvailable outsider = (%+v, %v), want empty", availOut, err)
+	}
+
+	// 1. Sub-team member can open sub-team, department, and project channels,
+	//    but NOT parent team channel.
+	subCh, created, err := chUC.Open(ctx, org.ID, users["submember"].ID, model.OpenChannelInput{Scope: "team", UUID: subTeam.Uuid})
+	if err != nil || !created {
+		t.Fatalf("Open sub-team: ch=%+v created=%v err=%v", subCh, created, err)
+	}
+	// Idempotent open returns created=false and same UUID.
+	subCh2, created2, err := chUC.Open(ctx, org.ID, users["submember"].ID, model.OpenChannelInput{Scope: "team", UUID: subTeam.Uuid})
+	if err != nil || created2 || subCh2.UUID != subCh.UUID {
+		t.Fatalf("Open idempotent: ch=%+v created=%v err=%v", subCh2, created2, err)
+	}
+	deptCh, _, err := chUC.Open(ctx, org.ID, users["submember"].ID, model.OpenChannelInput{Scope: "department", UUID: dept.Uuid})
+	if err != nil {
+		t.Fatalf("Open dept by sub-team member: %v", err)
+	}
+	if _, _, err := chUC.Open(ctx, org.ID, users["submember"].ID, model.OpenChannelInput{Scope: "team", UUID: parentTeam.Uuid}); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("sub-team member opening parent team channel = %v, want ErrChannelNotFound", err)
+	}
+	parentCh, _, err := chUC.Open(ctx, org.ID, users["parentmember"].ID, model.OpenChannelInput{Scope: "team", UUID: parentTeam.Uuid})
+	if err != nil {
+		t.Fatalf("Open parent team: %v", err)
+	}
+	if _, _, err := chUC.Open(ctx, org.ID, users["parentmember"].ID, model.OpenChannelInput{Scope: "team", UUID: subTeam.Uuid}); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("parent team member opening sub-team channel = %v, want ErrChannelNotFound", err)
+	}
+	projCh, _, err := chUC.Open(ctx, org.ID, users["submember"].ID, model.OpenChannelInput{Scope: "project", UUID: proj.UUID})
+	if err != nil {
+		t.Fatalf("Open project by viewer: %v", err)
+	}
+	availAfter, err := chUC.ListAvailable(ctx, org.ID, users["submember"].ID)
+	if err != nil || len(availAfter) != 0 {
+		t.Fatalf("ListAvailable submember after opening all = (%+v, %v), want empty", availAfter, err)
+	}
+
+	// 2. Non-member cannot list, open, read, post, edit, delete, or subscribe.
+	outsiderID := users["outsider"].ID
+	outsiderList, outsiderTotal, err := chUC.List(ctx, org.ID, outsiderID, 20, 0)
+	if err != nil || outsiderTotal != 0 || len(outsiderList) != 0 {
+		t.Fatalf("outsider List = (%d, %d, %v), want empty", len(outsiderList), outsiderTotal, err)
+	}
+	for _, sc := range []model.OpenChannelInput{
+		{Scope: "department", UUID: dept.Uuid},
+		{Scope: "team", UUID: subTeam.Uuid},
+		{Scope: "project", UUID: proj.UUID},
+	} {
+		if _, _, err := chUC.Open(ctx, org.ID, outsiderID, sc); !errors.Is(err, model.ErrChannelNotFound) {
+			t.Fatalf("outsider Open(%s) = %v, want ErrChannelNotFound", sc.Scope, err)
+		}
+	}
+	if _, _, err := chUC.ListMessages(ctx, org.ID, outsiderID, subCh.UUID, 20, 0); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider ListMessages = %v, want ErrChannelNotFound", err)
+	}
+	if err := chUC.MarkRead(ctx, org.ID, outsiderID, subCh.UUID); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider MarkRead = %v, want ErrChannelNotFound", err)
+	}
+	if _, err := chUC.PostMessage(ctx, org.ID, outsiderID, subCh.UUID, model.PostChannelMessageInput{Body: "hi", ClientID: uuid.New()}); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider PostMessage = %v, want ErrChannelNotFound", err)
+	}
+
+	// 3. Post, idempotency, edit/delete only own, deleted body never returned, mark read.
+	clientID := uuid.New()
+	msg, err := chUC.PostMessage(ctx, org.ID, users["submember"].ID, deptCh.UUID, model.PostChannelMessageInput{
+		Body:     "hello dept",
+		ClientID: clientID,
+	})
+	if err != nil {
+		t.Fatalf("PostMessage: %v", err)
+	}
+	msgReplay, err := chUC.PostMessage(ctx, org.ID, users["submember"].ID, deptCh.UUID, model.PostChannelMessageInput{
+		Body:     "hello dept",
+		ClientID: clientID,
+	})
+	if err != nil || msgReplay.UUID != msg.UUID {
+		t.Fatalf("PostMessage idempotent: msg=%+v err=%v", msgReplay, err)
+	}
+
+	// Unread count for sender (submember) is 0; for parentmember on deptCh it is 1 before MarkRead, 0 after.
+	subList, _, err := chUC.List(ctx, org.ID, users["submember"].ID, 20, 0)
+	if err != nil {
+		t.Fatalf("submember List: %v", err)
+	}
+	for _, c := range subList {
+		if c.UUID == deptCh.UUID && c.Unread != 0 {
+			t.Fatalf("sender deptCh unread = %d, want 0", c.Unread)
+		}
+	}
+	pmList, _, err := chUC.List(ctx, org.ID, users["parentmember"].ID, 20, 0)
+	if err != nil {
+		t.Fatalf("parentmember List: %v", err)
+	}
+	var foundDept bool
+	for _, c := range pmList {
+		if c.UUID == deptCh.UUID {
+			foundDept = true
+			if c.Unread != 1 {
+				t.Fatalf("deptCh unread = %d, want 1", c.Unread)
+			}
+		}
+		if c.UUID == subCh.UUID || c.UUID == projCh.UUID {
+			t.Fatalf("parentmember should not see subCh or projCh, got %+v", c)
+		}
+	}
+	if !foundDept {
+		t.Fatalf("parentmember did not see deptCh")
+	}
+	if err := chUC.MarkRead(ctx, org.ID, users["parentmember"].ID, deptCh.UUID); err != nil {
+		t.Fatalf("MarkRead: %v", err)
+	}
+
+	// Another member cannot edit or delete someone else's message.
+	if _, err := chUC.EditMessage(ctx, org.ID, users["parentmember"].ID, deptCh.UUID, msg.UUID, model.EditChannelMessageInput{Body: "hijack"}); !errors.Is(err, model.ErrMessageForbidden) {
+		t.Fatalf("other member EditMessage = %v, want ErrMessageForbidden", err)
+	}
+	if err := chUC.DeleteMessage(ctx, org.ID, users["parentmember"].ID, deptCh.UUID, msg.UUID); !errors.Is(err, model.ErrMessageForbidden) {
+		t.Fatalf("other member DeleteMessage = %v, want ErrMessageForbidden", err)
+	}
+	// Outsider still gets ErrChannelNotFound on edit/delete.
+	if _, err := chUC.EditMessage(ctx, org.ID, outsiderID, deptCh.UUID, msg.UUID, model.EditChannelMessageInput{Body: "hijack"}); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider EditMessage = %v, want ErrChannelNotFound", err)
+	}
+	if err := chUC.DeleteMessage(ctx, org.ID, outsiderID, deptCh.UUID, msg.UUID); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider DeleteMessage = %v, want ErrChannelNotFound", err)
+	}
+
+	// Author edits, then deletes; body is cleared and never returned afterwards.
+	edited, err := chUC.EditMessage(ctx, org.ID, users["submember"].ID, deptCh.UUID, msg.UUID, model.EditChannelMessageInput{Body: "updated secret"})
+	if err != nil || edited.Body != "updated secret" || edited.EditedAt == nil {
+		t.Fatalf("EditMessage: %+v err=%v", edited, err)
+	}
+	if err := chUC.DeleteMessage(ctx, org.ID, users["submember"].ID, deptCh.UUID, msg.UUID); err != nil {
+		t.Fatalf("DeleteMessage: %v", err)
+	}
+	msgs, total, err := chUC.ListMessages(ctx, org.ID, users["submember"].ID, deptCh.UUID, 20, 0)
+	if err != nil || total != 0 || len(msgs) != 0 {
+		t.Fatalf("ListMessages after delete = (%d, %d, %v), want empty", len(msgs), total, err)
+	}
+	var rawBody string
+	if err := pool.QueryRow(ctx, "SELECT body FROM internal_messages WHERE uuid = $1", msg.UUID).Scan(&rawBody); err != nil {
+		t.Fatal(err)
+	}
+	if rawBody != "" {
+		t.Fatalf("deleted message raw body = %q, want empty", rawBody)
+	}
+
+	// 3b. Tamper-evident audit records (TMS-11): created (no duplicate on idempotent open),
+	//     message_created, message_updated, message_deleted; no mark-read; no message text or names.
+	auditRows, err := pool.Query(ctx, `
+		SELECT action, resource, resource_uuid, payload::text
+		FROM work_audit_events
+		WHERE organization_id = $1 AND resource = $2
+		ORDER BY seq ASC
+	`, org.ID, model.ChannelResource)
+	if err != nil {
+		t.Fatalf("query work_audit_events: %v", err)
+	}
+	defer auditRows.Close()
+
+	actionCounts := map[string]int{}
+	for auditRows.Next() {
+		var action, resource string
+		var resUUID pgtype.UUID
+		var payload string
+		if err := auditRows.Scan(&action, &resource, &resUUID, &payload); err != nil {
+			t.Fatalf("scan work_audit_events: %v", err)
+		}
+		if resource != model.ChannelResource {
+			t.Fatalf("audit resource = %q, want %q", resource, model.ChannelResource)
+		}
+		if !resUUID.Valid || uuid.UUID(resUUID.Bytes) == uuid.Nil {
+			t.Fatalf("audit resource_uuid invalid for action %q", action)
+		}
+		for _, forbidden := range []string{"hello dept", "updated secret", "hijack", "Engineering", "Platform", "API", "Private Chat"} {
+			if strings.Contains(payload, forbidden) {
+				t.Fatalf("audit payload for %q leaked %q: %s", action, forbidden, payload)
+			}
+		}
+		switch action {
+		case "work.channels.message_created", "work.channels.message_updated", "work.channels.message_deleted":
+			if uuid.UUID(resUUID.Bytes) != deptCh.UUID {
+				t.Fatalf("audit %q resource_uuid = %s, want %s", action, uuid.UUID(resUUID.Bytes), deptCh.UUID)
+			}
+			if !strings.Contains(payload, msg.UUID.String()) {
+				t.Fatalf("audit %q payload missing message_uuid %s: %s", action, msg.UUID, payload)
+			}
+		}
+		actionCounts[action]++
+	}
+	if err := auditRows.Err(); err != nil {
+		t.Fatalf("iterate work_audit_events: %v", err)
+	}
+	if actionCounts["work.channels.created"] != 4 {
+		t.Fatalf("work.channels.created count = %d, want 4", actionCounts["work.channels.created"])
+	}
+	for _, act := range []string{
+		"work.channels.message_created",
+		"work.channels.message_updated",
+		"work.channels.message_deleted",
+	} {
+		if actionCounts[act] == 0 {
+			t.Fatalf("missing audit rows for %q", act)
+		}
+	}
+	if len(actionCounts) != 4 {
+		t.Fatalf("unexpected audit actions: %+v", actionCounts)
+	}
+
+	// 4. Team chat queries never expose work channels.
+	tcCount, err := q.ChatCountThreads(ctx, db.ChatCountThreadsParams{OrganizationID: org.ID, UserID: users["submember"].ID})
+	if err != nil || tcCount != 0 {
+		t.Fatalf("ChatCountThreads = (%d, %v), want 0", tcCount, err)
+	}
+	tcList, err := q.ChatListThreads(ctx, db.ChatListThreadsParams{OrganizationID: org.ID, UserID: users["submember"].ID, Limit: 20, Offset: 0})
+	if err != nil || len(tcList) != 0 {
+		t.Fatalf("ChatListThreads = (%d, %v), want 0", len(tcList), err)
+	}
+	if _, err := q.ChatGetThread(ctx, db.ChatGetThreadParams{OrganizationID: org.ID, Uuid: deptCh.UUID, UserID: users["submember"].ID}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("ChatGetThread on channel = %v, want ErrNoRows", err)
+	}
+
+	// 5. Live Authorizer checks work:{org}:channel:{uuid} with the same rule.
+	authzLive := live.Authorizer{
+		Resolver: testResolver{
+			users["submember"].ID:    {ID: org.ID, UUID: org.UUID, Permissions: []string{rbac.PermTenantWorkAccess}},
+			users["parentmember"].ID: {ID: org.ID, UUID: org.UUID, Permissions: []string{rbac.PermTenantWorkAccess}},
+			users["outsider"].ID:     {ID: org.ID, UUID: org.UUID, Permissions: []string{rbac.PermTenantWorkAccess}},
+		},
+		Queries:  q,
+		Work:     usecase.New(testEntitlement{orgID: org.ID}),
+		Checker:  az,
+		Projects: live.DBProjectResolver{Queries: q},
+		Channels: live.DBChannelResolver{Queries: q},
+	}
+
+	for _, tc := range []struct {
+		name    string
+		user    uuid.UUID
+		channel uuid.UUID
+		want    bool
+	}{
+		{"submember subscribes subCh", users["submember"].Uuid, subCh.UUID, true},
+		{"submember subscribes deptCh", users["submember"].Uuid, deptCh.UUID, true},
+		{"submember subscribes projCh", users["submember"].Uuid, projCh.UUID, true},
+		{"submember denied parentCh", users["submember"].Uuid, parentCh.UUID, false},
+		{"parentmember denied subCh", users["parentmember"].Uuid, subCh.UUID, false},
+		{"outsider denied deptCh", users["outsider"].Uuid, deptCh.UUID, false},
+	} {
+		ok, err := authzLive.CanSubscribeChannel(ctx, tc.user, false, realtime.WorkChatChannel(org.UUID, tc.channel))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if ok != tc.want {
+			t.Fatalf("%s: got %v, want %v", tc.name, ok, tc.want)
+		}
+	}
+}

@@ -16,9 +16,16 @@ const (
 	// ProjectConsumerName is the durable outbox consumer name for work project live updates.
 	ProjectConsumerName = "work.project_live"
 
+	// ChannelConsumerName is the durable outbox consumer name for work channel live updates.
+	ChannelConsumerName = "work.channel_live"
+
 	// EventWorkProjectChanged is published to work:{org_uuid}:project:{project_uuid}
 	// whenever a project or its memberships/departments/environments/customers change.
 	EventWorkProjectChanged = "work.project.changed"
+
+	// EventWorkChannelChanged is published to work:{org_uuid}:channel:{channel_uuid}
+	// whenever a channel or its messages change.
+	EventWorkChannelChanged = "work.channel.changed"
 )
 
 // OrgLookup resolves an internal organization ID to its public UUID.
@@ -56,6 +63,42 @@ func EventConsumer(pub realtime.Publisher, orgs OrgLookup) eventdispatch.Consume
 				Type: EventWorkProjectChanged,
 				Data: map[string]any{
 					"project_uuid": projUUID.String(),
+					"event":        ev.Name,
+				},
+			})
+		},
+	}
+}
+
+// ChannelEventConsumer returns the outbox consumer that publishes work.channel.*
+// events to the channel's Centrifugo channel (TMS-39).
+func ChannelEventConsumer(pub realtime.Publisher, orgs OrgLookup) eventdispatch.Consumer {
+	return eventdispatch.Consumer{
+		Name:     ChannelConsumerName,
+		Events:   []string{"work.channel.*"},
+		Detached: true,
+		Handle: func(ctx context.Context, ev events.Event) error {
+			if pub == nil || orgs == nil || ev.TenantID == nil || *ev.TenantID <= 0 {
+				return nil
+			}
+			chUUID := projectUUID(ev)
+			if chUUID == uuid.Nil {
+				return nil
+			}
+			org, err := orgs.GetOrganizationByID(ctx, *ev.TenantID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if org.Uuid == uuid.Nil {
+				return nil
+			}
+			return pub.Publish(ctx, realtime.WorkChatChannel(org.Uuid, chUUID), realtime.Message{
+				Type: EventWorkChannelChanged,
+				Data: map[string]any{
+					"channel_uuid": chUUID.String(),
 					"event":        ev.Name,
 				},
 			})

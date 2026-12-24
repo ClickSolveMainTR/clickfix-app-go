@@ -804,6 +804,8 @@ type Querier interface {
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
 	CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error)
+	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
+	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkProjectCustomers(ctx context.Context, arg CountWorkProjectCustomersParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
@@ -866,6 +868,8 @@ type Querier interface {
 	// CF-201: mobile app keys (hash only; the key is shown once on creation).
 	CreateWidgetAppKey(ctx context.Context, arg CreateWidgetAppKeyParams) (WidgetAppKey, error)
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
+	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
+	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
 	// Projects of the work management module (TMS-20).
@@ -949,6 +953,7 @@ type Querier interface {
 	DeleteWebAuthnCredentialByUUID(ctx context.Context, arg DeleteWebAuthnCredentialByUUIDParams) error
 	DeleteWidgetDraft(ctx context.Context, arg DeleteWidgetDraftParams) error
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
+	DeleteWorkChannelMessage(ctx context.Context, arg DeleteWorkChannelMessageParams) (DeleteWorkChannelMessageRow, error)
 	DeleteWorkConfigItem(ctx context.Context, arg DeleteWorkConfigItemParams) error
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
@@ -976,6 +981,7 @@ type Querier interface {
 	// channel (pending) are never rewritten, so a send never carries a text the
 	// edit history does not know.
 	EditOutboundMessage(ctx context.Context, arg EditOutboundMessageParams) (Message, error)
+	EditWorkChannelMessage(ctx context.Context, arg EditWorkChannelMessageParams) (InternalMessage, error)
 	// E-mail notification delivery since $1: sent, retrying (failed with attempts
 	// left), dead-lettered (failed, no attempts left) and still waiting.
 	EmailDeliveryHealth(ctx context.Context, since pgtype.Timestamptz) (EmailDeliveryHealthRow, error)
@@ -1334,6 +1340,11 @@ type Querier interface {
 	GetWidgetReplayChunk(ctx context.Context, arg GetWidgetReplayChunkParams) (WidgetReplayChunk, error)
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
+	GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error)
+	GetWorkChannelByProject(ctx context.Context, arg GetWorkChannelByProjectParams) (GetWorkChannelByProjectRow, error)
+	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
+	GetWorkChannelByUUID(ctx context.Context, arg GetWorkChannelByUUIDParams) (GetWorkChannelByUUIDRow, error)
+	GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkChannelMessageByUUIDParams) (GetWorkChannelMessageByUUIDRow, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
 	// The invitation of a link. Archived projects take no customers.
 	GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortalInvitationParams) (GetWorkPortalInvitationRow, error)
@@ -1514,6 +1525,9 @@ type Querier interface {
 	// Append-only audit log of work management (TMS-11). The insert trigger sets
 	// seq, created_at and the hashes; the empty values here are placeholders.
 	InsertWorkAuditEvent(ctx context.Context, arg InsertWorkAuditEventParams) error
+	InsertWorkChannelForDepartment(ctx context.Context, arg InsertWorkChannelForDepartmentParams) (WorkChannel, error)
+	InsertWorkChannelForProject(ctx context.Context, arg InsertWorkChannelForProjectParams) (WorkChannel, error)
+	InsertWorkChannelForTeam(ctx context.Context, arg InsertWorkChannelForTeamParams) (WorkChannel, error)
 	IntegrationActionByKey(ctx context.Context, arg IntegrationActionByKeyParams) (IntegrationActionByKeyRow, error)
 	IntegrationActions(ctx context.Context, organizationID int64) ([]IntegrationActionsRow, error)
 	// CF-197: connected system ("Sistemini bağla").
@@ -1649,6 +1663,7 @@ type Querier interface {
 	ListAutomationConversations(ctx context.Context, arg ListAutomationConversationsParams) ([]uuid.UUID, error)
 	ListAutomationExecutions(ctx context.Context, arg ListAutomationExecutionsParams) ([]AutomationExecution, error)
 	ListAutomationRules(ctx context.Context, arg ListAutomationRulesParams) ([]AutomationRule, error)
+	ListAvailableWorkChannelScopes(ctx context.Context, arg ListAvailableWorkChannelScopesParams) ([]ListAvailableWorkChannelScopesRow, error)
 	ListBrandEmailTemplates(ctx context.Context, arg ListBrandEmailTemplatesParams) ([]BrandEmailTemplate, error)
 	ListBrands(ctx context.Context, organizationID int64) ([]Brand, error)
 	ListBulkChangesForJob(ctx context.Context, jobID int64) ([]BulkChange, error)
@@ -1949,6 +1964,9 @@ type Querier interface {
 	ListWidgetTeam(ctx context.Context, arg ListWidgetTeamParams) ([]ListWidgetTeamRow, error)
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
+	ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error)
+	// department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
+	ListWorkChannels(ctx context.Context, arg ListWorkChannelsParams) ([]ListWorkChannelsRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The name is the contact's, known once the invitation is accepted.
@@ -2054,6 +2072,7 @@ type Querier interface {
 	MarkSideMessageSent(ctx context.Context, arg MarkSideMessageSentParams) (SideConversationMessage, error)
 	// OAuth sign-up stores a random hash; the user never chose a password.
 	MarkUserPasswordUnset(ctx context.Context, id int64) error
+	MarkWorkChannelRead(ctx context.Context, arg MarkWorkChannelReadParams) error
 	// Nothing changes when the account was disabled in the meantime.
 	MarkWorkPortalLogin(ctx context.Context, arg MarkWorkPortalLoginParams) (int64, error)
 	MarketingCopyOwnerAttribution(ctx context.Context, organizationID int64) error
@@ -2232,6 +2251,7 @@ type Querier interface {
 	OutboxHealth(ctx context.Context) (OutboxHealthRow, error)
 	PendingAutomationExecutions(ctx context.Context, arg PendingAutomationExecutionsParams) ([]uuid.UUID, error)
 	PingDB(ctx context.Context) (int32, error)
+	PostWorkChannelMessage(ctx context.Context, arg PostWorkChannelMessageParams) (PostWorkChannelMessageRow, error)
 	ProductFeedbackAttachmentsOwned(ctx context.Context, arg ProductFeedbackAttachmentsOwnedParams) (int64, error)
 	ProductFeedbackCount(ctx context.Context, arg ProductFeedbackCountParams) (int64, error)
 	ProductFeedbackCreate(ctx context.Context, arg ProductFeedbackCreateParams) (uuid.UUID, error)
@@ -2630,6 +2650,7 @@ type Querier interface {
 	// five minutes so busy sites do not turn every page view into a write.
 	TouchWidgetInstall(ctx context.Context, arg TouchWidgetInstallParams) error
 	TouchWidgetToken(ctx context.Context, id int64) error
+	TouchWorkChannelThread(ctx context.Context, arg TouchWorkChannelThreadParams) error
 	TouchWorkConfigSet(ctx context.Context, arg TouchWorkConfigSetParams) error
 	// A change of members, departments or environments is a new project version.
 	TouchWorkProject(ctx context.Context, arg TouchWorkProjectParams) error

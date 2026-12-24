@@ -45,3 +45,16 @@ export type WorkTaskInput = Schemas["WorkTaskCreate"];
 export type WorkTaskPage = Schemas["EnvelopeWorkTaskPage"]["data"];
 /** What the link of an invitation shows. */
 export type WorkPortalInvitation = Schemas["WorkPortalInvitation"];
+
+/** Work management chat channels (TMS-39). */
+export type WorkChannel = Schemas["WorkChannel"];
+export type WorkChannelPage = Schemas["WorkChannelPage"];
+export type WorkChannelOpenInput = Schemas["WorkChannelOpenInput"];
+export type WorkChannelMessage = Schemas["WorkChannelMessage"];
+export type WorkChannelMessagePage = Schemas["WorkChannelMessagePage"];
+export type WorkChannelMessagePostInput =
+  Schemas["WorkChannelMessagePostInput"];
+export type WorkChannelMessageEditInput =
+  Schemas["WorkChannelMessageEditInput"];
+export type WorkChannelAvailableScope = Schemas["WorkChannelAvailableScope"];
+export type WorkChannelAvailableList = Schemas["WorkChannelAvailableList"];

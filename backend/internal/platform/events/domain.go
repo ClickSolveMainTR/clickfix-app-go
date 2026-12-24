@@ -300,6 +300,10 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkPayload](WorkPortalAccountCreated, false),
 		def[WorkPayload](WorkPortalAccountUpdated, false),
 		def[WorkPayload](WorkPortalAccountDeleted, false),
+		def[WorkPayload](WorkChannelCreated, false),
+		def[WorkPayload](WorkChannelMessageCreated, false),
+		def[WorkPayload](WorkChannelMessageUpdated, false),
+		def[WorkPayload](WorkChannelMessageDeleted, false),
 	}
 	out := make(map[string]Definition, len(list))
 	for _, d := range list {

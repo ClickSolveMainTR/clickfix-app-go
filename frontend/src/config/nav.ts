@@ -70,7 +70,7 @@ import { CalendarNavAdornment } from "@/features/calendar/nav";
 import { inboxNavAdornments } from "@/features/inbox/nav";
 import { TeamChatNavAdornment } from "@/features/team-chat/nav";
 import { usersNavItem } from "@/features/users/nav";
-import { workNavItem } from "@/features/work/nav";
+import { workChannelsNavItem, workNavItem } from "@/features/work/nav";
 
 const integrationReadPermissions = [
   permissions.integrations.google.read,
@@ -541,6 +541,7 @@ export const cmsNav = defineNav({
           permission: permissions.tenant.schedules.read,
         },
         workNavItem,
+        workChannelsNavItem,
         {
           id: "coaching",
           titleKey: "layout.nav_coaching",

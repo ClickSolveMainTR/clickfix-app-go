@@ -29,6 +29,9 @@ export const realtimeConfig = {
     /** Work management project events (TMS-17). */
     workProject: (orgUuid: string, projectUuid: string) =>
       `work:${orgUuid}:project:${projectUuid}`,
+    /** Work management chat channel events (TMS-39). */
+    workChannel: (orgUuid: string, channelUuid: string) =>
+      `work:${orgUuid}:channel:${channelUuid}`,
   },
   presenceEnabled: true,
   /** When false, RealtimeProvider stays idle (no connect attempts). */
