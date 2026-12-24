@@ -253,6 +253,7 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		req.Turns[0].Text = ai.ConversationData(unmaskedInput)
 	}
 	started := time.Now()
+	ctx = ai.WithCallScope(ctx, org, recordedTask)
 	var result ai.Result
 	if len(options.Tools) > 0 {
 		result, err = ai.Chat(ctx, route.Provider, req, 3, options.Runner)
