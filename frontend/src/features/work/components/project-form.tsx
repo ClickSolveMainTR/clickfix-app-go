@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
 import {
@@ -39,11 +39,13 @@ export function ProjectForm({
   disabled,
   onSubmit,
   onCancel,
+  onDirtyChange,
 }: {
   project?: WorkProjectDetail;
   disabled?: boolean;
   onSubmit: (values: ProjectFormValues) => Promise<unknown>;
   onCancel?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
   const departments = useDepartmentOptions();
@@ -80,6 +82,22 @@ export function ProjectForm({
   );
   const { getFieldState, setError, setValue } = form;
   const { isDirty, isSubmitting, isSubmitted } = form.formState;
+  const lastVersionRef = useRef(project?.version);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => {
+      onDirtyChange?.(false);
+    };
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!project || isDirty) return;
+    if (lastVersionRef.current === project.version) return;
+    lastVersionRef.current = project.version;
+    keyEdited.current = true;
+    form.reset(projectToForm(project));
+  }, [project, isDirty, form]);
 
   useUnsavedChangesGuard(isDirty && !isSubmitting);
 

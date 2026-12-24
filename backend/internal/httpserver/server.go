@@ -1048,16 +1048,18 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: deps.Queries},
 		// TODO(TMS-22): wire NotificationsTasks once the tasks table exists.
-		SLA:                 slaSvc,
-		Analytics:           analyticsSvc,
-		Surveys:             surveysSvc,
-		Status:              statusSvc,
-		Routing:             routingSvc,
-		Knowledge:           aiCore.RAG,
-		Memory:              aiCore.Memory,
-		Agents:              agentSvc,
-		LiveActivities:      mobileSvc,
-		Categories:          categoriesSvc,
+		SLA:            slaSvc,
+		Analytics:      analyticsSvc,
+		Surveys:        surveysSvc,
+		Status:         statusSvc,
+		Routing:        routingSvc,
+		Knowledge:      aiCore.RAG,
+		Memory:         aiCore.Memory,
+		Agents:         agentSvc,
+		LiveActivities: mobileSvc,
+		Categories:     categoriesSvc,
+		WorkLive:       deps.Realtime,
+		WorkLiveOrgs:   deps.Queries,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: event consumers: %w", err)
