@@ -76,3 +76,7 @@ Team and department structure changes use the same payload: `work.team.*`
 with `department` or `parent` in `changed_fields` covers the team's whole
 branch; its sub-teams get no event of their own. `work.department.deleted`
 also ends the direct memberships; its top-level teams get `work.team.updated`.
+
+`work.role.granted` and `work.role.revoked` name the organization, department or
+team whose roles changed (`roles` in `changed_fields`), not who got the role.
+People may gain or lose everything below that scope.

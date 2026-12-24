@@ -294,5 +294,8 @@
   "actions.departments.member_added": "Department member added",
   "actions.departments.member_removed": "Department member removed",
   "actions.departments.conversation_transferred": "Conversation transferred to another department",
-  "resources.tenant.departments": "Departments"
+  "resources.tenant.departments": "Departments",
+  "actions.work.roles.granted": "Work management role granted",
+  "actions.work.roles.revoked": "Work management role revoked",
+  "resources.work.roles": "Work management roles"
 }

@@ -22,6 +22,8 @@ func TestWorkEventsRoundTrip(t *testing.T) {
 		WorkDepartmentDeleted,
 		WorkDepartmentMemberAdded,
 		WorkDepartmentMemberRemoved,
+		WorkRoleGranted,
+		WorkRoleRevoked,
 	}
 
 	const orgID int64 = 42

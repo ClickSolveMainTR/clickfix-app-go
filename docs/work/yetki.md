@@ -8,7 +8,7 @@
 access, err := authz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
 ```
 
-Paket henüz `httpserver` içinde kurulmaz; ilk kullanan modül (TMS-20) bağlar. Birim testlerinde `authztest.New()` kullanılır.
+`httpserver` içinde bir kez kurulur (`workAccess`); yeni modüller aynı servisi alır. Birim testlerinde `authztest.New()` kullanılır.
 
 ## Sormak
 
@@ -23,12 +23,84 @@ ids, err := access.ListObjects(ctx, orgID, authz.User(userID), authz.CanView, au
 
 | Sorulan | Kimde var |
 | --- | --- |
-| proje `can_view` | `viewer`, `editor`, `manager` |
-| proje `can_edit` | `editor`, `manager` |
-| proje `can_manage` | `manager` |
-| departman `can_manage` | departmanın `manager`'ı (kaydı TMS-8 yazacak) |
+| `can_view` | `viewer`, `editor`, `manager` |
+| `can_edit` | `editor`, `manager` |
+| `can_manage` | `manager` |
 
-Proje yetkisi bir kişiye, bir ekibin üyelerine veya bir departmanın üyelerine verilebilir. Departman üyeleri, doğrudan üyeler ile departmandaki ekiplerin üyeleridir. Üst ekibin üyesi alt ekibin yetkisini almaz; miras TMS-8'dedir.
+Üçü de organizasyon, departman, ekip ve proje için sorulabilir; rol o kapsamda ya da üst kapsamda verilmiş olabilir.
+
+## Roller ve kapsamlar
+
+Sistem rolleri `viewer`, `editor` ve `manager`'dır (TMS-8). Rol bir kişiye, bir ekibin üyelerine veya bir departmanın üyelerine verilir. Departman üyeleri, doğrudan üyeler ile departmandaki ekiplerin üyeleridir.
+
+Rol yalnız aşağı doğru miras geçer:
+
+- organizasyon → departman → ekip → alt ekip
+- departman → sahibi olduğu projeler
+
+Roller birleşir: alttaki düşük rol, üstten geleni azaltmaz. Projeye katkı veren departman kendiliğinden erişim almaz. Bir ekibin **üyelerine** verilen rol de alt ekibin üyelerine geçmez.
+
+**İş Yönetimi yöneticisi**, kapsamda `can_manage` olan kişidir: orada veya üst kapsamda `manager` rolü vardır. Ekip lideri (`team_members.role = 'lead'`) İş Yönetimi yöneticisi **değildir**, burada yalnız ekip üyesi sayılır. Liderliği `tenant.teams.write` sahibi verebildiği için yetki kaynağı olamaz.
+
+### Rol vermek
+
+`/v1/work/scopes/{organization|department|team}/{uuid}/roles` uçları listeler, verir ve geri alır. Bunun için `tenant.work.access` ile birlikte kapsamda `can_manage` veya `tenant.work.admin` gerekir. `tenant.work.admin` rol verdirir ama projeleri kendiliğinden göstermez; sahibi kendine rol verirse bu denetim kaydına düşer. Proje rolleri proje uçlarındadır (TMS-20).
+
+### Ekip ve departman üyeliği
+
+Üyelerine rol verilmiş bir ekibe girmek o rolü almak demektir. Bu yüzden üyelere rol verilmişse, uçların kendi izinlerine (`tenant.teams.write`, `tenant.departments.write`) ek olarak şu aranır; yoksa 403 döner:
+
+- Kişi hem ekibi veya departmanı hem de **üyelerin rol aldığı her nesneyi** (proje, ekip, departman) yönetmelidir: hepsinde `can_manage`.
+- Üyelere organizasyon genelinde bir rol verilmişse işlemi yalnız owner veya `tenant.work.admin` sahibi yapabilir; organizasyondaki `manager` rolü yetmez.
+- Owner ve `tenant.work.admin` sahibi her durumda yapabilir.
+- Kişinin kendini eklemesi de aynı kurala tabidir.
+
+Örnek: Destek ekibinin üyelerine bir projede `editor` verilmiş olsun. Yalnız ekibi yöneten kişi, projeyi yönetmiyorsa ne kendini ne başkasını ekibe ekleyebilir. Böylece kimse yönetmediği bir yetkiyi alamaz ve dağıtamaz.
+
+| İşlem | Üyelerine rol verilmiş mi diye bakılan | `can_manage` aranan kapsam |
+| --- | --- | --- |
+| Ekibe üye ekleme, ekip içi rolü değiştirme | ekip, üst ekipleri, departmanı | ekip ve rollerin nesneleri |
+| Departmana doğrudan üye ekleme | departman | departman ve rollerin nesneleri |
+| Ekibi taşıma (ekip veya departman formundan) | ekip ve alt ekipleri; hedef üst ekip zinciri ve departman | taşınan ekip; hedef ve hedefteki rollerin nesneleri |
+| Ekip oluşturma | hedef üst ekip zinciri ve departman | hedef ve rollerin nesneleri |
+
+Üye çıkarma ve SCIM bu kurala tabi değildir. Yalnız yöneticisi olan veya proje sahibi olan departman kurala girmez, çünkü üyeleri bundan yetki almaz. Kural geriye dönük değildir: rol verildiğinde ekipte olan herkes rolü alır; rol listesindeki `member_count` bunu gösterir.
+
+Üyelik yazan yeni kod `authz.MayAddMembers` ve `authz.MayMoveTeam`'i aynı transaction'da çağırır.
+
+## Proje gizliliği
+
+| Seviye | Kim erişir |
+| --- | --- |
+| `internal`, `restricted` | Projede rolü olanlar ve rolü departman ya da organizasyondan miras geçenler |
+| `private` | Yalnız projeye kişi olarak eklenenler |
+
+Gizli (`private`) projede miras ve ekip/departman üyelerine verilen proje rolleri durur (TMS-10). Kayıtlar silinmez; proje gizlilikten çıkınca yeniden geçerli olur. Bu yüzden üyelerine gizli projede rol verilmiş ekibe üye eklemek yine o projede `can_manage` ister. Owner ve `tenant.work.admin` de gizli projeye kendiliğinden giremez. `internal` ile `restricted` arasında şimdilik erişim farkı yoktur.
+
+Yetki sorguları gizli projeleri `work_private_projects` tablosundan okur (migration 000252). Bu tabloya elle yazılmaz; proje tablosunu ekleyen migration (TMS-20) şu trigger'ı kurar:
+
+```sql
+CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF privacy ON work_projects
+    FOR EACH ROW EXECUTE FUNCTION sync_work_project_privacy();
+```
+
+- `authz.Parent` gizli projede de yazılır; yoksa gizlilik kalkınca departman rolleri geri gelmez.
+- Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi kimse yönetemez. Bunu proje modülü kontrol eder.
+
+## Görünürlük etiketleri
+
+Arama ve bildirim, kayıt başına `Check` sormadan etiketle süzebilir:
+
+```go
+labels, err := access.ObjectLabels(ctx, orgID, project)              // belgeye yazılır
+mine, err := access.SubjectLabels(ctx, orgID, authz.User(userID))    // sorgunun filtresi
+```
+
+İki listenin ortak etiketi varsa kişi projeyi görür; cevap `Check(can_view)` ile aynıdır. Etiketler `user:5`, `team:3#member`, `department:2#member` ve `department:2#can_view` biçimindedir; gizli projede yalnız `user:` etiketi olur. Görev, projesinin etiketlerini taşır.
+
+- Belge; projenin rolleri, sahip departmanı veya gizliliği değişince yeniden indekslenir. Ekip ve departman üyeliği değişince gerekmez.
+- İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden `ListObjects` ile de süzülür.
+- Etiketler iç id taşır, tarayıcıya gönderilmez.
 
 ## Yazmak
 
@@ -40,7 +112,13 @@ err := access.DeleteObject(ctx, q, orgID, project)
 - `Write`, işlemi yapanın yetkisine **bakmaz**. Çağıran önce `can_manage` sorar.
 - Denetim kaydını ve outbox olayını, değişikliği yapan çağıran yazar.
 - Kişi, ekip ve departmanın organizasyonda olduğunu `Write` kontrol eder. Projenin organizasyona ait olduğunu çağıran bilir.
-- Ekip ve departman üyeliği buraya yazılmaz; `teams`, `team_members` ve `department_members` tablolarından okunur.
+- Ekip ve departman yapısı buraya yazılmaz; `teams`, `team_members`, `departments` ve `department_members` tablolarından okunur.
+- Proje, sahip departmanına `authz.Parent` ile bağlanır. Proje oluşturan kod bunu aynı transaction'da yazar, sahip değişince eskisini siler; yoksa departman rolleri projeye ulaşmaz:
+
+```go
+authz.Tuple{Object: project, Relation: authz.Parent, Subject: authz.Subject{Type: authz.TypeDepartment, ID: departmentID}}
+```
+
 - Organizasyondan ayrılan kişinin, silinen ekip ve departmanın kayıtlarını veritabanı siler. Silinen projeninkiler için `DeleteObject` çağrılır.
 
 ## Model

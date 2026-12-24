@@ -17,6 +17,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
@@ -337,7 +338,8 @@ func (s *Service) Delete(ctx context.Context, orgID int64, id uuid.UUID) error {
 	})
 }
 
-// SetMember adds a member to a team or changes its team role.
+// SetMember adds a member to a team or changes its team role. A team whose
+// members have work management access needs more than teams.write (TMS-8).
 func (s *Service) SetMember(ctx context.Context, orgID int64, teamID uuid.UUID, in model.MemberInput) (model.Team, error) {
 	team, err := s.q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: teamID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -355,6 +357,13 @@ func (s *Service) SetMember(ctx context.Context, orgID int64, teamID uuid.UUID, 
 		return model.Team{}, err
 	}
 	if err := s.withTx(ctx, func(q *db.Queries) error {
+		// The guard reads the team's place, so the team may not move meanwhile.
+		if err := q.LockTeamTree(ctx, orgID); err != nil {
+			return err
+		}
+		if err := authz.MayAddMembers(ctx, q, orgID, authz.Object{Type: authz.TypeTeam, ID: team.ID}); err != nil {
+			return err
+		}
 		if err := q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{
 			OrganizationID: orgID, TeamID: team.ID, UserID: members[0].userID, Role: members[0].role,
 		}); err != nil {
@@ -631,8 +640,13 @@ func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64,
 	if !in.Parent.Set && !in.Department.Set {
 		return nil
 	}
+	current, err := q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: id})
+	if err != nil {
+		return err
+	}
+	parentID := current.ParentID
 	if in.Parent.Set {
-		parentID := pgtype.Int8{}
+		parentID = pgtype.Int8{}
 		if in.Parent.Value != nil {
 			invalid := func(code, msg string) error {
 				return &ValidationError{Details: []FieldError{{Field: "parent_uuid", Code: code, Message: msg}}}
@@ -655,7 +669,14 @@ func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64,
 				return invalid("department_mismatch", "a sub-team is in the department of its parent team")
 			}
 			parentID, dept = pgtype.Int8{Int64: parent.ID, Valid: true}, parent.DepartmentID
+		} else if !in.Department.Set {
+			dept = current.DepartmentID
 		}
+	}
+	if err := mayPlace(ctx, q, orgID, current, parentID, dept); err != nil {
+		return err
+	}
+	if in.Parent.Set {
 		if err := q.SetTeamParent(ctx, db.SetTeamParentParams{OrganizationID: orgID, ID: teamID, ParentID: parentID}); err != nil {
 			return err
 		}
@@ -663,11 +684,29 @@ func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64,
 			return nil
 		}
 	}
-	if err := mayJoinDepartment(ctx, q, orgID, id, dept); err != nil {
+	if err := mayJoinDepartment(ctx, q, orgID, current, dept); err != nil {
 		return err
 	}
-	_, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: orgID, Uuid: id, DepartmentID: dept})
+	_, err = q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: orgID, Uuid: id, DepartmentID: dept})
 	return err
+}
+
+// mayPlace guards work management access when a team moves (TMS-8): the team's
+// own, and that of the place whose access its members would get.
+func mayPlace(ctx context.Context, q *db.Queries, orgID int64, current db.GetTeamByUUIDRow, parent, dept pgtype.Int8) error {
+	if parent == current.ParentID && dept == current.DepartmentID {
+		return nil
+	}
+	if err := authz.MayMoveTeam(ctx, q, orgID, current.ID); err != nil {
+		return err
+	}
+	if parent.Valid && parent != current.ParentID {
+		return authz.MayAddMembers(ctx, q, orgID, authz.Object{Type: authz.TypeTeam, ID: parent.Int64})
+	}
+	if dept.Valid && dept != current.DepartmentID {
+		return authz.MayAddMembers(ctx, q, orgID, authz.Object{Type: authz.TypeDepartment, ID: dept.Int64})
+	}
+	return nil
 }
 
 // mayJoinDepartment guards the department a team moves into, named directly or
@@ -675,15 +714,8 @@ func (s *Service) place(ctx context.Context, q *db.Queries, orgID, teamID int64,
 // its members get that department's knowledge and its leads may share it. So
 // the caller needs departments.write or must be in that department already. A
 // context without a member scope is refused.
-func mayJoinDepartment(ctx context.Context, q *db.Queries, orgID int64, team uuid.UUID, dept pgtype.Int8) error {
-	if !dept.Valid {
-		return nil
-	}
-	current, err := q.GetTeamByUUID(ctx, db.GetTeamByUUIDParams{OrganizationID: orgID, Uuid: team})
-	if err != nil {
-		return err
-	}
-	if current.DepartmentID == dept {
+func mayJoinDepartment(ctx context.Context, q *db.Queries, orgID int64, current db.GetTeamByUUIDRow, dept pgtype.Int8) error {
+	if !dept.Valid || current.DepartmentID == dept {
 		return nil
 	}
 	if scope, ok := orgctx.From(ctx); ok && scope.ID == orgID && scope.Has(rbac.PermTenantDepartmentsWrite) {

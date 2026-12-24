@@ -8,7 +8,8 @@ import (
 // readTuples returns the tuples whose subject is one of the records of a type.
 type readTuples func(ctx context.Context, subjectType string, ids []int64) ([]Tuple, error)
 
-// reached is everything one person can reach: "project#can_view" -> sorted ids.
+// reached is everything one person can reach: "project#can_view" -> sorted
+// ids. "team#member" and "department#member" are for SubjectLabels.
 type reached map[string][]int64
 
 func reachKey(typ, relation string) string { return typ + "#" + relation }
@@ -101,7 +102,7 @@ func (m model) reach(ctx context.Context, subject Subject, read readTuples) (rea
 
 	out := reached{}
 	for h := range seen {
-		if m.asks(h.object.Type, h.relation) {
+		if h.relation == Member || m.asks(h.object.Type, h.relation) {
 			key := reachKey(h.object.Type, h.relation)
 			out[key] = append(out[key], h.object.ID)
 		}

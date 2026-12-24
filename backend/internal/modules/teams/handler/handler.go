@@ -9,6 +9,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/teams/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/bulkengine"
@@ -298,7 +299,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, usecase.ErrNotFound), errors.Is(err, usecase.ErrMemberNotFound):
 		response.NotFound(w, r, err.Error())
-	case errors.Is(err, usecase.ErrDepartmentForbidden):
+	case errors.Is(err, usecase.ErrDepartmentForbidden), errors.Is(err, authz.ErrMembersForbidden):
 		response.Forbidden(w, r, err.Error())
 	case errors.Is(err, usecase.ErrNameTaken):
 		response.ErrorWithDetails(w, r, http.StatusConflict, response.CodeConflict, err.Error(), []response.Detail{{

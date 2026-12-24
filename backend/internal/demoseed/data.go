@@ -37,9 +37,10 @@ var demoTeams = []demoTeam{
 var demoDepartments = []struct {
 	name, description, color string
 	teams, members           []string
+	manager                  string
 }{
-	{"Destek", "Teknik sorular, kurulum ve eğitim", "#2563eb", []string{"Teknik Destek", "Müşteri Başarısı"}, []string{"zeynep.aydin"}},
-	{"Finans", "Fatura, ödeme ve iade", "#d97706", []string{"Faturalandırma"}, []string{"zeynep.aydin"}},
+	{"Destek", "Teknik sorular, kurulum ve eğitim", "#2563eb", []string{"Teknik Destek", "Müşteri Başarısı"}, []string{"zeynep.aydin"}, "elif.kara"},
+	{"Finans", "Fatura, ödeme ve iade", "#d97706", []string{"Faturalandırma"}, []string{"zeynep.aydin"}, "emre.koc"},
 }
 
 // demoSubTeams are listed parents first.

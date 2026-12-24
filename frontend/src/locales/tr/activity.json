@@ -294,5 +294,8 @@
   "actions.departments.member_added": "Departmana üye eklendi",
   "actions.departments.member_removed": "Üye departmandan çıkarıldı",
   "actions.departments.conversation_transferred": "Konuşma başka departmana devredildi",
-  "resources.tenant.departments": "Departmanlar"
+  "resources.tenant.departments": "Departmanlar",
+  "actions.work.roles.granted": "İş Yönetimi rolü verildi",
+  "actions.work.roles.revoked": "İş Yönetimi rolü alındı",
+  "resources.work.roles": "İş Yönetimi rolleri"
 }
