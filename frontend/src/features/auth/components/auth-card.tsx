@@ -5,7 +5,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { FieldDescription } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
@@ -27,7 +26,13 @@ export function AuthCard({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">{title}</CardTitle>
+          {/* The card title is the page's only visible heading: make it the h1. */}
+          <h1
+            data-slot="card-title"
+            className="text-xl leading-none font-semibold"
+          >
+            {title}
+          </h1>
           {description ? (
             <CardDescription>{description}</CardDescription>
           ) : null}

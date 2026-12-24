@@ -1,7 +1,7 @@
 {
   "steps.customer_title": "Müşteriyi tanıt",
   "steps.customer_body": "AI ve otomasyon önce kimle konuştuğunu bilmeli: widget kimlik anahtarı, müşterilerin dış kimliği, paketi ve şirket bilgileriniz.",
-  "steps.system_title": "Sistemini bağla",
+  "steps.system_title": "Sisteminizi bağlayın",
   "steps.system_body": "Müşterinin kendi sistemini (sipariş, abonelik, CRM) bağlayın; AI yanıtları ve otomasyonlar gerçek veriyle çalışsın.",
   "steps.ai_title": "AI'a öğret",
   "steps.ai_body": "Yapay zekâyı açın ve ilk prosedürü (niyeti) yayınlayın: hangi istekte ne yapılacağını AI buradan öğrenir.",
@@ -36,7 +36,7 @@
   "wizard.links.contacts": "Kişiler",
   "wizard.links.companies": "Şirketler",
   "wizard.links.organization": "Organizasyon ayarları",
-  "wizard.links.system": "Sistemini bağla",
+  "wizard.links.system": "Sisteminizi bağlayın",
   "wizard.links.ai": "AI ayarlarını aç",
   "wizard.links.knowledge": "Bilgi bankasını aç",
   "wizard.links.sla": "SLA ayarları",
@@ -301,5 +301,14 @@
   "setup.errors.discover_limit": "Bugün çok fazla deneme yapıldı. Hazır şablonlardan birini seçebilirsiniz.",
   "setup.errors.active": "Başka bir kurulum şu an uygulanıyor; bitmesini bekleyin.",
   "setup.errors.not_draft": "Bu plan zaten uygulandı.",
-  "setup.errors.website": "Web sitesi adresi geçersiz. Herkese açık bir adres yazın (örn. sirketiniz.com)."
+  "setup.errors.website": "Web sitesi adresi geçersiz. Herkese açık bir adres yazın (örn. sirketiniz.com).",
+  "setup.build.title_failed": "Kurulum yarıda kaldı",
+  "setup.build.failed_hint": "Bazı öğeler oluşturulamadı. Oluşanları geri alıp baştan başlayabilir veya panele geçip eksikleri elle tamamlayabilirsiniz.",
+  "setup.gallery.empty": "Şu anda gösterilecek şablon yok. Geri dönüp sohbetle kurulumu deneyin.",
+  "setup.load_failed": "Kurulum bilgileri yüklenemedi",
+  "setup.load_failed_hint": "Bağlantınızı kontrol edip tekrar deneyin ya da baştan başlayın.",
+  "setup.chat.website_placeholder": "sirketiniz.com.tr",
+  "setup.chat.website_invalid": "Geçerli bir web sitesi adresi yazın (örn. sirketiniz.com) ya da boş bırakıp geçin.",
+  "setup.chat.edit_website": "Adresi değiştir",
+  "setup.chat.save_website": "Adresi kaydet"
 }

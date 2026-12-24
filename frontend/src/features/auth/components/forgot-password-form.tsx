@@ -26,6 +26,7 @@ import { AuthCard } from "./auth-card";
 export function ForgotPasswordForm() {
   const { t } = useLocale();
   const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState("");
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const schema = useMemo(() => createForgotPasswordSchema(t), [t]);
@@ -35,6 +36,7 @@ export function ForgotPasswordForm() {
     setPending(true);
     try {
       await authService.forgotPassword({ email: values.email });
+      setSentTo(values.email);
       setSent(true);
       toast.success(t("auth.forgot.success"));
     } catch (error) {
@@ -58,7 +60,9 @@ export function ForgotPasswordForm() {
           <FieldDescription>{t("auth.forgot.mailhog_hint")}</FieldDescription>
           <Field>
             <Button asChild>
-              <Link href={routes.guest.resetPassword}>
+              <Link
+                href={`${routes.guest.resetPassword}?email=${encodeURIComponent(sentTo)}`}
+              >
                 {t("auth.forgot.go_reset")}
               </Link>
             </Button>
