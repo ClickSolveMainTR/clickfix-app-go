@@ -195,9 +195,9 @@ export function SetupWizardPage() {
 
   if (!organization || wantsNew) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {header}
-        <section className="bg-card rounded-xl border p-6 shadow-sm">
+        <section className="bg-card w-full max-w-3xl rounded-xl border p-6 shadow-sm">
           <h2 className="font-display mb-1 text-lg font-semibold tracking-tight">
             {t("onboarding.create.title")}
           </h2>
@@ -214,7 +214,7 @@ export function SetupWizardPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {header}
         <Skeleton className="h-80 w-full rounded-xl" />
       </div>
@@ -223,7 +223,7 @@ export function SetupWizardPage() {
 
   if (isError || !data || data.steps.length === 0 || !data.active) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {header}
         <EmptyState
           title={
@@ -260,7 +260,7 @@ export function SetupWizardPage() {
     router.replace(`${routes.cms.onboarding}?adim=${key}`, { scroll: false });
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {header}
       <SmartSetupBanner />
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">

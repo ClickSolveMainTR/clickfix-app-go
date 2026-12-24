@@ -172,7 +172,7 @@ export function CompaniesPage() {
   }
   const hasFilters = Boolean(q);
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("contacts.companies.title")}
         description={t("contacts.companies.description")}

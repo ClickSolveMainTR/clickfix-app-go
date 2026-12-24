@@ -260,7 +260,7 @@ export function ContactsPage() {
   const hasFilters = Boolean(q);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("contacts.title")}
         description={t("contacts.description")}
