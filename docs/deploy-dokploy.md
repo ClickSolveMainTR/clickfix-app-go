@@ -190,6 +190,26 @@ Redis (kuyruk ve önbellek, AOF ile kalıcı) ve Meilisearch (veritabanından ye
 Meilisearch kaybolursa backend konteynerinde `/app/search-reindex` ile dizinler yeniden kurulur.
 Felaket kurtarma ve yedek geri yükleme denemesi CF-129'da.
 
+## Postgres imajı değişiminden sonra
+
+Aynı veri volume'u üzerinde Postgres imajının işletim sistemi tabanı veya `libc` sürümü değiştiğinde (örneğin alpine/musl'dan Debian/glibc'ye geçiş ya da dağıtım sürümü yükseltmesi) uygulanır. Sıralama (collation) düzeni değişebilir ve metin dizinleri sessizce bozulabilir. Tekil (unique) dizinler yinelenen satırlara izin verebilir ve bu durum sonraki yedek geri yüklemelerinin başarısız olmasına yol açar.
+
+1. Değişiklik öncesinde yedek alın. Bakım penceresi için yazma yapan servisleri (`backend`, `worker`, `worker-sync`) durdurun ve imajı değiştirin.
+2. `clickfix` veritabanında süper kullanıcı olarak `psql` içinde, bir transaction bloğu dışında aşağıdaki komutları sırayla çalıştırın (`DATABASE` biçimi sistem kataloglarını atlar, `SYSTEM` biçimi ise `CONCURRENTLY` çalışamaz ve kilit alır). `ALTER DATABASE` komutunu yalnızca tüm dizinler sorunsuz yeniden kurulduktan sonra çalıştırın:
+
+```sql
+REINDEX DATABASE CONCURRENTLY clickfix;
+REINDEX SYSTEM clickfix;
+ALTER DATABASE clickfix REFRESH COLLATION VERSION;
+```
+
+3. `REINDEX` bir tekil dizinde hata verirse yinelenen satırlar oluşmuş demektir. Bu satırları inceleyin, hangisinin kalacağına karar verip diğerlerini silin, `_ccnew` sonekiyle kalmış `INVALID` dizinleri silin (`DROP INDEX`) ve yeniden dizinleyin.
+4. Doğrulama için `pg_index` tablosunda `NOT indisvalid` sorgusunun boş döndüğünü doğrulayın ve değişiklik sonrasında alınan bir yedekle geri yükleme tatbikatını tekrarlayın:
+
+```sql
+SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;
+```
+
 ## Geri dönüş
 
 - **Kod**: Dokploy → ClickFix → Deployments listesinden önceki başarılı deploy'u yeniden çalıştırın veya
