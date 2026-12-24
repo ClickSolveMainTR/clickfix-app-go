@@ -149,7 +149,6 @@ type Querier interface {
 	AccountDeletionLockOrganization(ctx context.Context, id int64) (int64, error)
 	AccountDeletionOrganizations(ctx context.Context, userID int64) ([]int64, error)
 	AccountDeletionPurgeOrganization(ctx context.Context, arg AccountDeletionPurgeOrganizationParams) error
-	AccountDeletionRevokeDelegatedSessions(ctx context.Context, userID int64) error
 	AccountDeletionScrubAudit(ctx context.Context, actorUserID pgtype.Int8) error
 	AccountDeletionSearchMessages(ctx context.Context, senderUserID pgtype.Int8) ([]AccountDeletionSearchMessagesRow, error)
 	AccountDeletionSoleOwner(ctx context.Context, arg AccountDeletionSoleOwnerParams) (bool, error)

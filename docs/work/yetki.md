@@ -56,6 +56,7 @@ Kapsam rolü ve proje üyeliği süreli verilebilir (TMS-12). `PUT` gövdesine `
 
 - İki alan da isteğe bağlıdır. `{ "temporary": {} }` şimdi başlar ve 7 gün sürer. En uzun süre başlangıçtan itibaren 30 gündür.
 - Yetki tam zamanında başlar ve biter: her soru veritabanı saatine bakar. `app:work:access-expiry` işi beş dakikada bir süresi dolan kayıtları siler, denetim kaydını (`work.roles.expired`, `work.projects.member_expired`) ve olayı yazar.
+- Hesap kapanınca veya devre dışı bırakılınca kişiye verilmiş süreli yetkiler o anda biter; başlamamış olanlar da başlamaz (TMS-5, migration 000259). Hesap yeniden açılırsa geri gelmez. Kalıcı yetkiler durur.
 - Süreli yetki yeniden verilince yeni süreyi alır; `temporary` olmadan verilince kalıcı olur. Kalıcı yetki süreliye çevrilmez: `409 WORK_ACCESS_PERMANENT`. Proje üyeliği kişi başına tek kayıt olduğu için bu, rol farklı olsa da geçerlidir.
 - **Kimse kendi süresinden uzun yetki veremez.** Süreli yönetici, bitişi kendisininkini aşmayan süreli yetki verebilir ve yetki geri alabilir. Kalıcı sonuç doğuran işleri yapamaz: kalıcı rol vermek, üyelerine rol verilmiş ekibe üye eklemek, böyle bir ekibi taşımak, proje açmak, projenin sahip departmanını değiştirmek, gizli projeyi açmak (duran kalıcı roller geri gelir), projeye müşteri davet etmek veya daveti yenilemek.
 - Projenin son yöneticisi hesabına yalnız kalıcı yöneticiler girer.

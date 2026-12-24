@@ -2920,7 +2920,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update platform user */
+        /**
+         * Update platform user
+         * @description Setting `status` to `disabled` permanently ends the user's sessions (also
+         *     the ones opened as another user), MCP connections, API keys and temporary
+         *     work management access. Enabling the user again does not restore them.
+         */
         patch: operations["patchPlatformUser"];
         trace?: never;
     };
@@ -23611,6 +23616,11 @@ export interface components {
             refresh_expires_at: string;
         };
         PublicUser: {
+            /**
+             * Format: date-time
+             * @description Set when the person closed the account and left. Absent for a user an admin disabled.
+             */
+            deactivated_at?: string;
             /** Format: uuid */
             uuid: string;
             /** Format: email */
@@ -24070,6 +24080,11 @@ export interface components {
             name: string;
             surname: string;
             status: string;
+            /**
+             * Format: date-time
+             * @description Set when the person closed the account and left. Absent for a user an admin disabled.
+             */
+            deactivated_at?: string;
         };
         TenantMember: {
             user: components["schemas"]["TenantMemberUser"];

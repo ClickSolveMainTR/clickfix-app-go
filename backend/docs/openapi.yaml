@@ -4984,6 +4984,10 @@ paths:
       tags: [Platform]
       operationId: patchPlatformUser
       summary: Update platform user
+      description: |
+        Setting `status` to `disabled` permanently ends the user's sessions (also
+        the ones opened as another user), MCP connections, API keys and temporary
+        work management access. Enabling the user again does not restore them.
       security:
         - bearerAuth: []
       parameters:
@@ -55379,6 +55383,10 @@ components:
       required:
         [uuid, email, name, surname, status, is_super_admin, email_verified]
       properties:
+        deactivated_at:
+          type: string
+          format: date-time
+          description: Set when the person closed the account and left. Absent for a user an admin disabled.
         uuid:
           type: string
           format: uuid
@@ -55929,6 +55937,10 @@ components:
         name: { type: string }
         surname: { type: string }
         status: { type: string }
+        deactivated_at:
+          type: string
+          format: date-time
+          description: Set when the person closed the account and left. Absent for a user an admin disabled.
 
     TenantMember:
       type: object

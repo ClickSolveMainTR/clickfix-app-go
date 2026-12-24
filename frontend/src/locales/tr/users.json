@@ -42,6 +42,7 @@
   "picker.empty": "Kullanıcı bulunamadı",
   "roles_empty": "Henüz tanımlı rol yok.",
   "status.active": "Aktif",
+  "status.departed": "Ayrılmış",
   "status.disabled": "Devre dışı",
   "status.pending": "Beklemede",
   "verified.yes": "Doğrulandı",

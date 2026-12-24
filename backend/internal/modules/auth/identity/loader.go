@@ -41,6 +41,18 @@ func (l Loader) LoadPrincipal(r *http.Request, claims jwt.Claims) (authctx.Princ
 		return authctx.Principal{
 			SSOOrganizationID: claims.SSOOrganizationID}, err
 	}
+	// The session ends with the account of the person behind it.
+	if impersonatorUUID != nil {
+		impersonator, err := l.UC.LoadUserByUUID(ctx, *impersonatorUUID)
+		if err != nil {
+			return authctx.Principal{
+				SSOOrganizationID: claims.SSOOrganizationID}, err
+		}
+		if impersonator.Status == "disabled" {
+			return authctx.Principal{
+				SSOOrganizationID: claims.SSOOrganizationID}, usecase.ErrUserDisabled
+		}
+	}
 	return authctx.Principal{
 		SSOOrganizationID:  claims.SSOOrganizationID,
 		UserID:             user.UUID,
