@@ -7,6 +7,9 @@ type user
 # everything below it: organization > department > team > sub-team, and
 # department > project. It never reaches up or sideways, and roles add up.
 #
+# A role may be temporary (TMS-12). It is stored with its start and end and is
+# not read outside them, so the model needs no condition.
+#
 # The work management manager of a scope is whoever has can_manage on it: the
 # manager relation there or on a scope above. The lead of a team is not one:
 # lead comes from team_members, which tenant.teams.write can change, and only

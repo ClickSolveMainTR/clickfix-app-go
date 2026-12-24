@@ -53,5 +53,6 @@
   "codes.CUSTOM_FIELD_KEY_TAKEN": "This key is already used.",
   "codes.CUSTOM_FIELD_LIMIT_REACHED": "The field or object limit for this record type has been reached.",
   "codes.PROJECT_ARCHIVED": "The project is archived. Unarchive it to make changes.",
-  "codes.PROJECT_LAST_MANAGER": "A project needs at least one manager. Make someone else a manager first."
+  "codes.PROJECT_LAST_MANAGER": "A project needs at least one permanent manager. Make someone else a permanent manager first.",
+  "codes.WORK_ACCESS_PERMANENT": "This access is permanent. Remove it first to give temporary access."
 }

@@ -46,11 +46,32 @@ Roller birleşir: alttaki düşük rol, üstten geleni azaltmaz. Projeye katkı 
 
 `/v1/work/scopes/{organization|department|team}/{uuid}/roles` uçları listeler, verir ve geri alır. Bunun için `tenant.work.access` ile birlikte kapsamda `can_manage` veya `tenant.work.admin` gerekir. `tenant.work.admin` rol verdirir ama projeleri kendiliğinden göstermez; sahibi kendine rol verirse bu denetim kaydına düşer. Proje rolleri proje uçlarındadır (TMS-20).
 
+### Süreli yetki
+
+Kapsam rolü ve proje üyeliği süreli verilebilir (TMS-12). `PUT` gövdesine `temporary` eklenir; alan yoksa yetki kalıcıdır:
+
+```json
+{ "temporary": { "starts_at": "2027-01-04T09:00:00Z", "expires_at": "2027-01-11T09:00:00Z" } }
+```
+
+- İki alan da isteğe bağlıdır. `{ "temporary": {} }` şimdi başlar ve 7 gün sürer. En uzun süre başlangıçtan itibaren 30 gündür.
+- Yetki tam zamanında başlar ve biter: her soru veritabanı saatine bakar. `app:work:access-expiry` işi beş dakikada bir süresi dolan kayıtları siler, denetim kaydını (`work.roles.expired`, `work.projects.member_expired`) ve olayı yazar.
+- Süreli yetki yeniden verilince yeni süreyi alır; `temporary` olmadan verilince kalıcı olur. Kalıcı yetki süreliye çevrilmez: `409 WORK_ACCESS_PERMANENT`. Proje üyeliği kişi başına tek kayıt olduğu için bu, rol farklı olsa da geçerlidir.
+- **Kimse kendi süresinden uzun yetki veremez.** Süreli yönetici, bitişi kendisininkini aşmayan süreli yetki verebilir ve yetki geri alabilir. Kalıcı sonuç doğuran işleri yapamaz: kalıcı rol vermek, üyelerine rol verilmiş ekibe üye eklemek, böyle bir ekibi taşımak, proje açmak, projenin sahip departmanını değiştirmek, gizli projeyi açmak (duran kalıcı roller geri gelir).
+- Projenin son yöneticisi hesabına yalnız kalıcı yöneticiler girer.
+
+Yetki veren yeni kod `Check` yerine `CheckUntil` sorar ve `Grant` ile yazar:
+
+```go
+ok, err := access.CheckUntil(ctx, orgID, authz.User(userID), authz.CanManage, object, window.ExpiresAt) // sıfır zaman: kalıcı mı
+given, err := access.Grant(ctx, q, orgID, tuple, window)                                             // sıfır Window: kalıcı
+```
+
 ### Ekip ve departman üyeliği
 
 Üyelerine rol verilmiş bir ekibe girmek o rolü almak demektir. Bu yüzden üyelere rol verilmişse, uçların kendi izinlerine (`tenant.teams.write`, `tenant.departments.write`) ek olarak şu aranır; yoksa 403 döner:
 
-- Kişi hem ekibi veya departmanı hem de **üyelerin rol aldığı her nesneyi** (proje, ekip, departman) yönetmelidir: hepsinde `can_manage`.
+- Kişi hem ekibi veya departmanı hem de **üyelerin rol aldığı her nesneyi** (proje, ekip, departman) yönetmelidir: hepsinde kalıcı `can_manage`.
 - Üyelere organizasyon genelinde bir rol verilmişse işlemi yalnız owner veya `tenant.work.admin` sahibi yapabilir; organizasyondaki `manager` rolü yetmez.
 - Owner ve `tenant.work.admin` sahibi her durumda yapabilir.
 - Kişinin kendini eklemesi de aynı kurala tabidir.
@@ -100,6 +121,7 @@ mine, err := access.SubjectLabels(ctx, orgID, authz.User(userID))    // sorgunun
 İki listenin ortak etiketi varsa kişi projeyi görür; cevap `Check(can_view)` ile aynıdır. Etiketler `user:5`, `team:3#member`, `department:2#member` ve `department:2#can_view` biçimindedir; gizli projede yalnız `user:` etiketi olur. Görev, projesinin etiketlerini taşır.
 
 - Belge; projenin rolleri, sahip departmanı veya gizliliği değişince yeniden indekslenir. Ekip ve departman üyeliği değişince gerekmez.
+- Başlamamış süreli rol de etiketlere girer, çünkü başlangıç anında olay yazılmaz.
 - İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden `ListObjects` ile de süzülür.
 - Etiketler iç id taşır, tarayıcıya gönderilmez.
 
@@ -110,7 +132,7 @@ err := access.Write(ctx, q, orgID, add, remove) // q: çağıranın transaction'
 err := access.DeleteObject(ctx, q, orgID, project)
 ```
 
-- `Write`, işlemi yapanın yetkisine **bakmaz**. Çağıran önce `can_manage` sorar.
+- `Write`, işlemi yapanın yetkisine **bakmaz**. Çağıran önce `CheckUntil` ile `can_manage` sorar.
 - Denetim kaydını ve outbox olayını, değişikliği yapan çağıran yazar.
 - Kişi, ekip ve departmanın organizasyonda olduğunu `Write` kontrol eder. Projenin organizasyona ait olduğunu çağıran bilir.
 - Ekip ve departman yapısı buraya yazılmaz; `teams`, `team_members`, `departments` ve `department_members` tablolarından okunur.
@@ -128,4 +150,4 @@ authz.Tuple{Object: project, Relation: authz.Parent, Subject: authz.Subject{Type
 
 ## Önbellek
 
-Kişinin eriştikleri Redis'te organizasyonun yetki sürümüyle saklanır. Sürüm, yetkiyi etkileyen her değişiklikte aynı commit'te artar (`work_authz_versions`, migration 000250). Değişikliği API, SCIM veya onboarding yapmış olabilir; çağıranın temizlemesi gereken bir şey yoktur. Redis kapalıysa cevap veritabanından gelir.
+Kişinin eriştikleri Redis'te organizasyonun yetki sürümüyle saklanır. Sürüm, yetkiyi etkileyen her değişiklikte aynı commit'te artar (`work_authz_versions`, migration 000250). Anahtarda ayrıca en son başlayan veya biten süreli yetkinin zamanı vardır; süre dolunca eski cevap kullanılmaz. Değişikliği API, SCIM veya onboarding yapmış olabilir; çağıranın temizlemesi gereken bir şey yoktur. Redis kapalıysa cevap veritabanından gelir.

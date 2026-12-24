@@ -79,11 +79,16 @@ type ProjectMember struct {
 	Status   string    `json:"status"`
 	Role     string    `json:"role"`
 	JoinedAt time.Time `json:"joined_at"`
+	// StartsAt and ExpiresAt are null for a permanent member.
+	StartsAt  *time.Time `json:"starts_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
-// MemberInput sets the role of a project member.
+// MemberInput sets the role of a project member; without Temporary it is
+// permanent.
 type MemberInput struct {
-	Role string `json:"role"`
+	Role      string     `json:"role"`
+	Temporary *Temporary `json:"temporary"`
 }
 
 // DepartmentsInput replaces the contributing departments.

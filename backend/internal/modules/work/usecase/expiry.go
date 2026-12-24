@@ -1,0 +1,141 @@
+package usecase
+
+import (
+	"context"
+	"errors"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// expireBatch is how many roles one transaction removes.
+const expireBatch = 200
+
+// Expiry removes temporary access that has ended (TMS-12). The access itself
+// ends on time without it; this clears the rows and tells the audit log and
+// the event consumers. The actor is empty: the system did it.
+type Expiry struct {
+	pool     *pgxpool.Pool
+	q        *db.Queries
+	tuples   authz.Writer
+	activity *activity.Recorder
+}
+
+// NewExpiry builds the job.
+func NewExpiry(pool *pgxpool.Pool, q *db.Queries, tuples authz.Writer, rec *activity.Recorder) *Expiry {
+	return &Expiry{pool: pool, q: q, tuples: tuples, activity: rec}
+}
+
+// Sweep removes everything that has expired, in all organizations, and
+// returns how much it was.
+func (s *Expiry) Sweep(ctx context.Context) (int, error) {
+	count := 0
+	for {
+		n, err := s.roles(ctx)
+		count += n
+		if err != nil {
+			return count, err
+		}
+		if n < expireBatch {
+			break
+		}
+	}
+	projects, err := s.q.WorkProjectsWithExpiredMembers(ctx)
+	if err != nil {
+		return count, err
+	}
+	// One project that fails does not keep the others from being cleaned.
+	var failed error
+	for _, p := range projects {
+		n, err := s.members(ctx, p.OrganizationID, p.ProjectID)
+		count += n
+		failed = errors.Join(failed, err)
+	}
+	return count, failed
+}
+
+// roles removes one batch of roles on organizations, departments and teams.
+func (s *Expiry) roles(ctx context.Context) (int, error) {
+	var rows []db.WorkExpireRolesRow
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if rows, err = q.WorkExpireRoles(ctx, expireBatch); err != nil {
+			return err
+		}
+		for _, r := range rows {
+			ev, err := events.NewDomain(events.WorkRoleRevoked, r.OrganizationID, events.WorkPayload{EntityUUID: r.ObjectUuid, ChangedFields: []string{"roles"}})
+			if err != nil {
+				return err
+			}
+			if err := outbox.EnqueueQueries(ctx, q, ev.WithEntity(r.ObjectType, &r.ObjectID, &r.ObjectUuid)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range rows {
+		s.record(ctx, r.OrganizationID, "work.roles.expired", "work.roles", r.ObjectUuid, map[string]any{
+			"scope": r.ObjectType, "role": r.Relation, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
+		})
+	}
+	return len(rows), nil
+}
+
+// members ends the expired memberships of one project, archived or not.
+func (s *Expiry) members(ctx context.Context, org, id int64) (int, error) {
+	var project db.WorkProject
+	var rows []db.WorkExpireProjectMembersRow
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if project, err = q.LockWorkProject(ctx, db.LockWorkProjectParams{OrganizationID: org, ID: id}); err != nil {
+			return err
+		}
+		if rows, err = q.WorkExpireProjectMembers(ctx, db.WorkExpireProjectMembersParams{OrganizationID: org, ProjectID: id}); err != nil || len(rows) == 0 {
+			return err
+		}
+		gone := make([]authz.Tuple, 0, len(rows))
+		for _, r := range rows {
+			gone = append(gone, authz.Tuple{Object: object(id), Relation: r.Role, Subject: authz.User(r.UserID)})
+		}
+		if err := s.tuples.Write(ctx, q, org, nil, gone); err != nil {
+			return err
+		}
+		if err := q.TouchWorkProject(ctx, db.TouchWorkProjectParams{OrganizationID: org, ID: id}); err != nil {
+			return err
+		}
+		ev, err := events.NewDomain(events.WorkProjectMemberRemoved, org, events.WorkPayload{EntityUUID: project.Uuid, ChangedFields: []string{"members"}})
+		if err != nil {
+			return err
+		}
+		return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_project", &project.ID, &project.Uuid))
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil // the project is gone, and its members with it
+	}
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range rows {
+		s.record(ctx, org, model.Resource+".member_expired", model.Resource, project.Uuid, map[string]any{
+			"user_uuid": r.UserUuid.String(), "role": r.Role, "expires_at": r.ExpiresAt.Time.UTC(),
+		})
+	}
+	return len(rows), nil
+}
+
+func (s *Expiry) record(ctx context.Context, org int64, action, resource string, id uuid.UUID, payload map[string]any) {
+	s.activity.Record(orgctx.WithOrganizationID(ctx, org), nil, action, resource, &id, payload, nil)
+}

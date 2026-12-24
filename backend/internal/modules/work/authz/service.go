@@ -10,6 +10,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -18,12 +19,20 @@ import (
 // key keeps answers correct.
 const cacheTTL = 60 * time.Second
 
+// version names one state of the access data of an organization: the number of
+// the last change and the last start or end of a temporary role that passed.
+type version struct{ change, boundary int64 }
+
 // store reads the access data of an organization.
 type store interface {
-	// version changes in the same commit as the access data.
-	version(ctx context.Context, orgID int64) (int64, error)
+	// version changes in the same commit as the access data, and when a
+	// temporary role starts or ends.
+	version(ctx context.Context, orgID int64) (version, error)
 	// snapshot runs fn on one consistent view of version and tuples.
-	snapshot(ctx context.Context, orgID int64, fn func(version int64, read readTuples) error) error
+	snapshot(ctx context.Context, orgID int64, fn func(v version, read readTuples) error) error
+	// lasting is snapshot for the access that lasts until the given time; the
+	// zero time is for good.
+	lasting(ctx context.Context, orgID int64, until time.Time, fn func(read readTuples) error) error
 	// on returns the stored tuples that count on one object.
 	on(ctx context.Context, orgID int64, object Object) ([]Tuple, error)
 }
@@ -31,9 +40,9 @@ type store interface {
 // Service is the Checker and Writer of the server.
 //
 // What a person can reach is cached in Redis under
-// app:{env}:workauthz:{org}:{version}:{type}:{id}. The version is read from
-// PostgreSQL for every question, so a revoked access is gone with the commit
-// that revoked it. Redis errors fall back to PostgreSQL; a PostgreSQL error is
+// app:{env}:workauthz:{org}:{change}.{boundary}:{type}:{id}. The version is read
+// from PostgreSQL for every question, so a revoked access is gone with the
+// commit that revoked it, and a temporary one the moment it expires. Redis errors fall back to PostgreSQL; a PostgreSQL error is
 // returned and means no.
 type Service struct {
 	store  store
@@ -74,13 +83,39 @@ func (s *Service) Check(ctx context.Context, orgID int64, subject Subject, relat
 	return ok, nil
 }
 
-// ListObjects implements Checker.
-func (s *Service) ListObjects(ctx context.Context, orgID int64, subject Subject, relation, objectType string) ([]int64, error) {
+// CheckUntil implements Checker. It is asked when access is given, so it is
+// not cached.
+func (s *Service) CheckUntil(ctx context.Context, orgID int64, subject Subject, relation string, object Object, until time.Time) (bool, error) {
+	if err := s.askable(subject, relation, object.Type); err != nil {
+		return false, err
+	}
+	ok := false
+	err := s.store.lasting(ctx, orgID, until, func(read readTuples) error {
+		all, err := s.model.reach(ctx, subject, read)
+		ok = slices.Contains(all[reachKey(object.Type, relation)], object.ID)
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("authz: read tuples: %w", err)
+	}
+	return ok, nil
+}
+
+// askable refuses questions the model does not answer.
+func (s *Service) askable(subject Subject, relation, objectType string) error {
 	if subject != User(subject.ID) {
-		return nil, fmt.Errorf("%w: cannot ask about %+v", ErrInvalid, subject)
+		return fmt.Errorf("%w: cannot ask about %+v", ErrInvalid, subject)
 	}
 	if !s.model.asks(objectType, relation) {
-		return nil, fmt.Errorf("%w: cannot ask for %s on %s", ErrInvalid, relation, objectType)
+		return fmt.Errorf("%w: cannot ask for %s on %s", ErrInvalid, relation, objectType)
+	}
+	return nil
+}
+
+// ListObjects implements Checker.
+func (s *Service) ListObjects(ctx context.Context, orgID int64, subject Subject, relation, objectType string) ([]int64, error) {
+	if err := s.askable(subject, relation, objectType); err != nil {
+		return nil, err
 	}
 	all, err := s.reached(ctx, orgID, subject)
 	if err != nil {
@@ -94,11 +129,11 @@ func (s *Service) ListObjects(ctx context.Context, orgID int64, subject Subject,
 
 func (s *Service) reached(ctx context.Context, orgID int64, subject Subject) (reached, error) {
 	if s.rdb != nil {
-		version, err := s.store.version(ctx, orgID)
+		at, err := s.store.version(ctx, orgID)
 		if err != nil {
 			return nil, fmt.Errorf("authz: read version: %w", err)
 		}
-		if raw, err := s.rdb.Get(ctx, s.key(orgID, version, subject)).Bytes(); err == nil {
+		if raw, err := s.rdb.Get(ctx, s.key(orgID, at, subject)).Bytes(); err == nil {
 			var out reached
 			if json.Unmarshal(raw, &out) == nil {
 				return out, nil
@@ -106,10 +141,10 @@ func (s *Service) reached(ctx context.Context, orgID int64, subject Subject) (re
 		}
 	}
 	var out reached
-	var version int64
-	err := s.store.snapshot(ctx, orgID, func(v int64, read readTuples) error {
+	var at version
+	err := s.store.snapshot(ctx, orgID, func(v version, read readTuples) error {
 		var err error
-		version = v
+		at = v
 		out, err = s.model.reach(ctx, subject, read)
 		return err
 	})
@@ -118,14 +153,14 @@ func (s *Service) reached(ctx context.Context, orgID int64, subject Subject) (re
 	}
 	if s.rdb != nil {
 		if raw, err := json.Marshal(out); err == nil {
-			s.rdb.Set(ctx, s.key(orgID, version, subject), raw, cacheTTL)
+			s.rdb.Set(ctx, s.key(orgID, at, subject), raw, cacheTTL)
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) key(orgID, version int64, subject Subject) string {
-	return fmt.Sprintf("%s%d:%d:%s:%d", s.prefix, orgID, version, subject.Type, subject.ID)
+func (s *Service) key(orgID int64, at version, subject Subject) string {
+	return fmt.Sprintf("%s%d:%d.%d:%s:%d", s.prefix, orgID, at.change, at.boundary, subject.Type, subject.ID)
 }
 
 // Write implements Writer. Users, teams and departments of added tuples must
@@ -138,6 +173,20 @@ func (s *Service) Write(ctx context.Context, q *db.Queries, orgID int64, add, re
 // Change is Write that also returns how many tuples were stored or removed; 0
 // means everything was already so.
 func (s *Service) Change(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple) (int64, error) {
+	return s.change(ctx, q, orgID, add, remove, Window{})
+}
+
+// Grant implements Writer.
+func (s *Service) Grant(ctx context.Context, q *db.Queries, orgID int64, t Tuple, w Window) (bool, error) {
+	if t.Relation == Parent {
+		return false, fmt.Errorf("%w: %s is not a role", ErrInvalid, t.Relation)
+	}
+	n, err := s.change(ctx, q, orgID, []Tuple{t}, nil, w)
+	return n > 0, err
+}
+
+// change removes and adds tuples; the added ones get the window.
+func (s *Service) change(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple, w Window) (int64, error) {
 	changed := int64(0)
 	for _, t := range slices.Concat(add, remove) {
 		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) || structural[ref{t.Object.Type, t.Relation}] {
@@ -161,6 +210,8 @@ func (s *Service) Change(ctx context.Context, q *db.Queries, orgID int64, add, r
 		n, err := q.WorkAddTuple(ctx, db.WorkAddTupleParams{
 			OrganizationID: orgID, ObjectType: t.Object.Type, ObjectID: t.Object.ID, Relation: t.Relation,
 			SubjectType: t.Subject.Type, SubjectID: t.Subject.ID, SubjectRelation: t.Subject.Relation,
+			StartsAt:  pgtype.Timestamptz{Time: w.StartsAt, Valid: !w.Permanent()},
+			ExpiresAt: pgtype.Timestamptz{Time: w.ExpiresAt, Valid: !w.Permanent()},
 		})
 		if err != nil {
 			return 0, fmt.Errorf("authz: add tuple: %w", err)
@@ -229,20 +280,37 @@ type pgStore struct {
 	q    *db.Queries
 }
 
-func (p pgStore) version(ctx context.Context, orgID int64) (int64, error) {
-	return p.q.WorkAuthzVersion(ctx, orgID)
+func (p pgStore) version(ctx context.Context, orgID int64) (version, error) {
+	return readVersion(ctx, p.q, orgID)
 }
 
-func (p pgStore) snapshot(ctx context.Context, orgID int64, fn func(version int64, read readTuples) error) error {
-	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
-	return pgx.BeginTxFunc(ctx, p.pool, opts, func(tx pgx.Tx) error {
-		q := p.q.WithTx(tx)
-		version, err := q.WorkAuthzVersion(ctx, orgID)
+func readVersion(ctx context.Context, q *db.Queries, orgID int64) (version, error) {
+	row, err := q.WorkAuthzVersion(ctx, orgID)
+	return version{change: row.Version, boundary: row.Boundary}, err
+}
+
+func (p pgStore) snapshot(ctx context.Context, orgID int64, fn func(v version, read readTuples) error) error {
+	return p.readTx(ctx, func(q *db.Queries) error {
+		v, err := readVersion(ctx, q, orgID)
 		if err != nil {
 			return err
 		}
-		return fn(version, tupleReader(q, orgID))
+		return fn(v, tupleReader(q, orgID, pgtype.Timestamptz{}))
 	})
+}
+
+func (p pgStore) lasting(ctx context.Context, orgID int64, until time.Time, fn func(read readTuples) error) error {
+	limit := forGood
+	if !until.IsZero() {
+		limit = pgtype.Timestamptz{Time: until, Valid: true}
+	}
+	return p.readTx(ctx, func(q *db.Queries) error { return fn(tupleReader(q, orgID, limit)) })
+}
+
+// readTx runs fn on one consistent view of the data and of now().
+func (p pgStore) readTx(ctx context.Context, fn func(q *db.Queries) error) error {
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	return pgx.BeginTxFunc(ctx, p.pool, opts, func(tx pgx.Tx) error { return fn(p.q.WithTx(tx)) })
 }
 
 func (p pgStore) on(ctx context.Context, orgID int64, object Object) ([]Tuple, error) {
@@ -257,10 +325,14 @@ func (p pgStore) on(ctx context.Context, orgID int64, object Object) ([]Tuple, e
 	return out, nil
 }
 
-// tupleReader reads the tuples of an organization with q.
-func tupleReader(q *db.Queries, orgID int64) readTuples {
+// forGood leaves only permanent access to a tupleReader.
+var forGood = pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
+
+// tupleReader reads the tuples of an organization that count now with q; with
+// until, only those that last at least until then.
+func tupleReader(q *db.Queries, orgID int64, until pgtype.Timestamptz) readTuples {
 	return func(ctx context.Context, subjectType string, ids []int64) ([]Tuple, error) {
-		rows, err := q.WorkTuplesBySubjects(ctx, db.WorkTuplesBySubjectsParams{OrganizationID: orgID, SubjectType: subjectType, SubjectIds: ids})
+		rows, err := q.WorkTuplesBySubjects(ctx, db.WorkTuplesBySubjectsParams{OrganizationID: orgID, SubjectType: subjectType, SubjectIds: ids, Until: until})
 		if err != nil {
 			return nil, err
 		}

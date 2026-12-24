@@ -4858,6 +4858,8 @@ type WorkProjectMember struct {
 	Role           string             `json:"role"`
 	AddedBy        pgtype.Int8        `json:"added_by"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 }
 
 type WorkRelationTuple struct {
@@ -4870,6 +4872,8 @@ type WorkRelationTuple struct {
 	SubjectID       int64              `json:"subject_id"`
 	SubjectRelation string             `json:"subject_relation"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	StartsAt        pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 }
 
 type Workflow struct {

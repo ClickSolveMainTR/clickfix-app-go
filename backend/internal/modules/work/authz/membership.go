@@ -15,7 +15,7 @@ import (
 
 // ErrMembersForbidden: the team or department carries work management access,
 // so changing who is in it would hand that access out.
-var ErrMembersForbidden = errors.New("the members have work management access; this needs can_manage on the team or department and on everything they have access to, or tenant.work.admin")
+var ErrMembersForbidden = errors.New("the members have work management access; this needs permanent can_manage on the team or department and on everything they have access to, or tenant.work.admin")
 
 var parsedModel = sync.OnceValues(func() (model, error) { return parseModel(modelSource) })
 
@@ -61,7 +61,8 @@ func MayMoveTeam(ctx context.Context, q *db.Queries, orgID, teamID int64) error 
 	return requireManager(ctx, q, orgID, Object{Type: TypeTeam, ID: teamID})
 }
 
-// requireManager checks that the caller manages all the objects.
+// requireManager checks that the caller manages all the objects for good: a
+// membership has no end, so a temporary manager cannot give one (TMS-12).
 func requireManager(ctx context.Context, q *db.Queries, orgID int64, objects ...Object) error {
 	scope, ok := orgctx.From(ctx)
 	if !ok || scope.ID != orgID {
@@ -78,7 +79,7 @@ func requireManager(ctx context.Context, q *db.Queries, orgID int64, objects ...
 	if err != nil {
 		return err
 	}
-	all, err := m.reach(ctx, User(p.UserInternal), tupleReader(q, orgID))
+	all, err := m.reach(ctx, User(p.UserInternal), tupleReader(q, orgID, forGood))
 	if err != nil {
 		return err
 	}

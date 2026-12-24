@@ -776,6 +776,7 @@ type Querier interface {
 	// every member of the organization.
 	CountOrganizationSeats(ctx context.Context, organizationID int64) (CountOrganizationSeatsRow, error)
 	CountOrganizationsWithStats(ctx context.Context, arg CountOrganizationsWithStatsParams) (int64, error)
+	// Permanent managers only: a temporary one leaves the project without any.
 	CountOtherWorkProjectManagers(ctx context.Context, arg CountOtherWorkProjectManagersParams) (int64, error)
 	CountOutboundDeliveries(ctx context.Context, organizationID int64) (int64, error)
 	CountOutboundWebhooks(ctx context.Context, organizationID int64) (int64, error)
@@ -1299,7 +1300,7 @@ type Querier interface {
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
 	GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectByUUIDParams) (WorkProject, error)
-	GetWorkProjectMemberRole(ctx context.Context, arg GetWorkProjectMemberRoleParams) (string, error)
+	GetWorkProjectMember(ctx context.Context, arg GetWorkProjectMemberParams) (GetWorkProjectMemberRow, error)
 	// Same columns as ListWorkProjects.
 	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
@@ -1902,6 +1903,7 @@ type Querier interface {
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
 	ListWorkProjectDepartments(ctx context.Context, arg ListWorkProjectDepartmentsParams) ([]ListWorkProjectDepartmentsRow, error)
 	ListWorkProjectEnvironments(ctx context.Context, arg ListWorkProjectEnvironmentsParams) ([]WorkProjectEnvironment, error)
+	// Temporary members are listed until they expire, also before they start.
 	ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error)
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
@@ -2459,6 +2461,7 @@ type Querier interface {
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
+	// Without starts_at and expires_at the membership is permanent.
 	SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error
 	ShiftCategoryDescendantDepth(ctx context.Context, arg ShiftCategoryDescendantDepthParams) error
 	SidebarAppCount(ctx context.Context, organizationID int64) (int64, error)
@@ -2730,15 +2733,24 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
+	// A temporary tuple gets the new window, or becomes permanent without one. A
+	// permanent tuple stays as it is (0 rows).
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
 	// Work management access (TMS-7). Every query is scoped by organization_id.
-	// 0 until the organization's access data changes for the first time.
-	WorkAuthzVersion(ctx context.Context, organizationID int64) (int64, error)
+	// version is 0 until the organization's access data changes for the first time.
+	// boundary is the last start or end of temporary access that has passed (in
+	// microseconds, 0 = none): time changes the access data too (TMS-12).
+	WorkAuthzVersion(ctx context.Context, organizationID int64) (WorkAuthzVersionRow, error)
 	// Whether a role is given to the members of the team or of a team below it.
 	WorkBranchCarriesAccess(ctx context.Context, arg WorkBranchCarriesAccessParams) (bool, error)
 	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
 	// Every tuple that names the record, as object or as subject.
 	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	// Lock the project first, as every other change of its members does.
+	WorkExpireProjectMembers(ctx context.Context, arg WorkExpireProjectMembersParams) ([]WorkExpireProjectMembersRow, error)
+	// Platform-wide worker: removes expired roles on organizations, departments and
+	// teams. Project memberships end with WorkExpireProjectMembers.
+	WorkExpireRoles(ctx context.Context, limitCount int32) ([]WorkExpireRolesRow, error)
 	// Roles given directly on one organization, department or team. member_count
 	// is how many people a team or department subject stands for.
 	WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error)
@@ -2749,14 +2761,21 @@ type Querier interface {
 	WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([]int64, error)
 	// The objects on which a role is given to the members of the team, a team
 	// above it or its department, or to the members of the department (0 = not
-	// asked). Roles a private project pauses count too: they come back.
+	// asked). Roles a private project pauses count too: they come back. So do
+	// temporary roles that have not started yet.
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
+	// Access windows are set and checked with the database clock.
+	WorkNow(ctx context.Context) (pgtype.Timestamptz, error)
+	// Platform-wide worker (TMS-12).
+	WorkProjectsWithExpiredMembers(ctx context.Context) ([]WorkProjectsWithExpiredMembersRow, error)
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
-	// The stored tuples that count on one object.
+	// The stored tuples that count on one object, now or once they start.
 	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)
 	// Tuples whose subject is one of the given records: stored ones, and the team
 	// and department structure in the same form. Tuples a private project pauses
-	// are left out (TMS-10).
+	// are left out (TMS-10), and so is temporary access outside its window. With
+	// until, only access that lasts at least until then counts; 'infinity' leaves
+	// the permanent ones (TMS-12).
 	// Sub-teams are in their parent's department, so these are whole branches
 	// without a department.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)

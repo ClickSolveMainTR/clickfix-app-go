@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
@@ -92,7 +93,8 @@ func (s *Projects) load(ctx context.Context, org, user int64, id uuid.UUID, rela
 	return p, nil
 }
 
-// department returns the id of a department the user may manage.
+// department returns the id of a department the user manages for good: owning a
+// project there gives lasting access (TMS-12).
 func (s *Projects) department(ctx context.Context, org, user int64, id uuid.UUID) (int64, error) {
 	d, err := s.q.GetDepartmentByUUID(ctx, db.GetDepartmentByUUIDParams{OrganizationID: org, Uuid: id})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -101,14 +103,17 @@ func (s *Projects) department(ctx context.Context, org, user int64, id uuid.UUID
 	if err != nil {
 		return 0, err
 	}
-	ok, err := s.check.Check(ctx, org, authz.User(user), authz.CanManage, authz.Object{Type: authz.TypeDepartment, ID: d.ID})
-	if err != nil {
-		return 0, err
+	return d.ID, s.managesUntil(ctx, org, user, authz.Object{Type: authz.TypeDepartment, ID: d.ID}, time.Time{})
+}
+
+// managesUntil is ErrForbidden unless the user manages the object at least
+// until the given time; the zero time is for good.
+func (s *Projects) managesUntil(ctx context.Context, org, user int64, o authz.Object, until time.Time) error {
+	ok, err := s.check.CheckUntil(ctx, org, authz.User(user), authz.CanManage, o, until)
+	if err == nil && !ok {
+		err = model.ErrForbidden
 	}
-	if !ok {
-		return 0, model.ErrForbidden
-	}
-	return d.ID, nil
+	return err
 }
 
 // List returns the projects the user may see.
@@ -221,7 +226,7 @@ func (s *Projects) Create(ctx context.Context, org, user int64, in model.Project
 		if err := s.tuples.Write(ctx, q, org, owner(created.ID, department), nil); err != nil {
 			return err
 		}
-		if err := s.setRole(ctx, q, org, created.ID, user, user, "", authz.Manager); err != nil {
+		if err := s.setRole(ctx, q, org, created.ID, user, user, "", authz.Manager, authz.Window{}); err != nil {
 			return err
 		}
 		return enqueue(ctx, q, events.WorkProjectCreated, org, user, created)
@@ -271,8 +276,9 @@ func apply(p *db.WorkProject, in model.ProjectInput) ([]string, error) {
 	return changed, nil
 }
 
-// Update changes a project. Moving it to another department also needs the
-// right to manage that department.
+// Update changes a project. Moving it to another department needs the right to
+// manage both the project and that department for good. So does opening a
+// private project: the lasting roles it pauses, maybe the user's own, count again.
 //
 // TODO(TMS-22): refuse a new key once the project has tasks.
 func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in model.ProjectInput) (model.ProjectDetail, error) {
@@ -287,12 +293,27 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 			if department, err = s.department(ctx, org, user, *in.OwnerDepartmentUUID); err != nil {
 				return model.ProjectDetail{}, err
 			}
+			if err := s.managesUntil(ctx, org, user, object(p.ID), time.Time{}); err != nil {
+				return model.ProjectDetail{}, err
+			}
 		}
 	}
+	mayOpen := true
+	if in.Privacy != nil && *in.Privacy != private {
+		err := s.managesUntil(ctx, org, user, object(p.ID), time.Time{})
+		if err != nil && !errors.Is(err, model.ErrForbidden) {
+			return model.ProjectDetail{}, err
+		}
+		mayOpen = err == nil
+	}
 	err = s.change(ctx, org, user, p.ID, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
+		wasPrivate := cur.Privacy == private
 		changed, err := apply(&cur, in)
 		if err != nil {
 			return "", nil, err
+		}
+		if wasPrivate && cur.Privacy != private && !mayOpen {
+			return "", nil, model.ErrForbidden
 		}
 		// Roles that reach a private project from outside are paused (TMS-10), so
 		// without a direct manager nobody could manage it.
@@ -372,33 +393,44 @@ func (s *Projects) Members(ctx context.Context, org, user int64, id uuid.UUID, l
 	}
 	out := make([]model.ProjectMember, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.ProjectMember{UUID: r.Uuid, Email: r.Email, Name: r.Name, Surname: r.Surname, Status: r.Status, Role: r.Role, JoinedAt: r.CreatedAt.Time})
+		out = append(out, model.ProjectMember{UUID: r.Uuid, Email: r.Email, Name: r.Name, Surname: r.Surname, Status: r.Status, Role: r.Role, JoinedAt: r.CreatedAt.Time, StartsAt: timePtr(r.StartsAt), ExpiresAt: timePtr(r.ExpiresAt)})
 	}
 	return out, total, nil
 }
 
-// SetMember adds an organization member to the project or changes their role.
-// It reports whether anything changed.
-func (s *Projects) SetMember(ctx context.Context, org, user int64, id, member uuid.UUID, role string) (bool, error) {
-	if !slices.Contains(projectRoles, role) {
-		return false, invalid("role", "invalid", "one of "+strings.Join(projectRoles, ", "))
+// SetMember adds an organization member to the project or changes their role,
+// with an end when in.Temporary is set. It reports whether anything changed.
+// The caller must manage the project for at least as long.
+func (s *Projects) SetMember(ctx context.Context, org, user int64, id, member uuid.UUID, in model.MemberInput) (authz.Window, bool, error) {
+	if !slices.Contains(projectRoles, in.Role) {
+		return authz.Window{}, false, invalid("role", "invalid", "one of "+strings.Join(projectRoles, ", "))
 	}
-	return s.changeMember(ctx, org, user, id, member, role)
+	w, err := accessWindow(ctx, s.q, in.Temporary)
+	if err != nil {
+		return w, false, err
+	}
+	changed, err := s.changeMember(ctx, org, user, id, member, in.Role, w)
+	return w, changed, err
 }
 
 // RemoveMember ends a project membership.
 func (s *Projects) RemoveMember(ctx context.Context, org, user int64, id, member uuid.UUID) error {
-	changed, err := s.changeMember(ctx, org, user, id, member, "")
+	changed, err := s.changeMember(ctx, org, user, id, member, "", authz.Window{})
 	if err == nil && !changed {
 		return model.ErrMemberNotFound
 	}
 	return err
 }
 
-func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member uuid.UUID, role string) (bool, error) {
+func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member uuid.UUID, role string, w authz.Window) (bool, error) {
 	p, err := s.load(ctx, org, user, id, authz.CanManage)
 	if err != nil {
 		return false, err
+	}
+	if role != "" {
+		if err := s.managesUntil(ctx, org, user, object(p.ID), w.ExpiresAt); err != nil {
+			return false, err
+		}
 	}
 	memberID, err := s.q.GetOrganizationMemberUserID(ctx, db.GetOrganizationMemberUserIDParams{OrganizationID: org, UserUuid: member})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -409,14 +441,18 @@ func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member
 	}
 	done := false
 	err = s.change(ctx, org, user, p.ID, func(q *db.Queries, _ db.WorkProject) (string, []string, error) {
-		old, err := q.GetWorkProjectMemberRole(ctx, db.GetWorkProjectMemberRoleParams{OrganizationID: org, ProjectID: p.ID, UserID: memberID})
+		cur, err := q.GetWorkProjectMember(ctx, db.GetWorkProjectMemberParams{OrganizationID: org, ProjectID: p.ID, UserID: memberID})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return "", nil, err
 		}
-		if old == role {
+		old, permanent := cur.Role, cur.Role != "" && !cur.ExpiresAt.Valid
+		if role != "" && permanent && !w.Permanent() {
+			return "", nil, model.ErrPermanentAccess
+		}
+		if old == role && (role == "" || permanent) {
 			return "", nil, nil
 		}
-		if old == authz.Manager {
+		if old == authz.Manager && permanent {
 			n, err := q.CountOtherWorkProjectManagers(ctx, db.CountOtherWorkProjectManagersParams{OrganizationID: org, ProjectID: p.ID, UserID: memberID})
 			if err != nil {
 				return "", nil, err
@@ -426,7 +462,7 @@ func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member
 			}
 		}
 		done = true
-		if err := s.setRole(ctx, q, org, p.ID, memberID, user, old, role); err != nil {
+		if err := s.setRole(ctx, q, org, p.ID, memberID, user, old, role, w); err != nil {
 			return "", nil, err
 		}
 		if err := q.TouchWorkProject(ctx, db.TouchWorkProjectParams{OrganizationID: org, ID: p.ID}); err != nil {
@@ -442,25 +478,39 @@ func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member
 
 // setRole moves a member from the old to the new role ("" is no membership)
 // in the table and in the permission tuples.
-func (s *Projects) setRole(ctx context.Context, q *db.Queries, org, project, member, actor int64, old, role string) error {
-	tuple := func(relation string) []authz.Tuple {
-		if relation == "" {
+func (s *Projects) setRole(ctx context.Context, q *db.Queries, org, project, member, actor int64, old, role string, w authz.Window) error {
+	tuple := func(relation string) authz.Tuple {
+		return authz.Tuple{Object: object(project), Relation: relation, Subject: authz.User(member)}
+	}
+	// The table first: leaving the organization locks in the same order.
+	removeOld := func() error {
+		if old == "" || old == role {
 			return nil
 		}
-		return []authz.Tuple{{Object: object(project), Relation: relation, Subject: authz.User(member)}}
+		return s.tuples.Write(ctx, q, org, nil, []authz.Tuple{tuple(old)})
 	}
-	var err error
 	if role == "" {
-		_, err = q.RemoveWorkProjectMember(ctx, db.RemoveWorkProjectMemberParams{OrganizationID: org, ProjectID: project, UserID: member})
-	} else {
-		err = q.SetWorkProjectMember(ctx, db.SetWorkProjectMemberParams{
-			OrganizationID: org, ProjectID: project, UserID: member, Role: role, AddedBy: pgtype.Int8{Int64: actor, Valid: true},
-		})
+		_, err := q.RemoveWorkProjectMember(ctx, db.RemoveWorkProjectMemberParams{OrganizationID: org, ProjectID: project, UserID: member})
+		if err != nil {
+			return err
+		}
+		return removeOld()
 	}
-	if err != nil {
+	starts, expires := timestamps(w)
+	if err := q.SetWorkProjectMember(ctx, db.SetWorkProjectMemberParams{
+		OrganizationID: org, ProjectID: project, UserID: member, Role: role, AddedBy: pgtype.Int8{Int64: actor, Valid: true},
+		StartsAt: starts, ExpiresAt: expires,
+	}); err != nil {
 		return err
 	}
-	return s.tuples.Write(ctx, q, org, tuple(role), tuple(old))
+	if err := removeOld(); err != nil {
+		return err
+	}
+	given, err := s.tuples.Grant(ctx, q, org, tuple(role), w)
+	if err == nil && !given && !w.Permanent() {
+		err = model.ErrPermanentAccess
+	}
+	return err
 }
 
 // SetDepartments replaces the contributing departments. They get no access by

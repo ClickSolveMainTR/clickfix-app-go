@@ -4,6 +4,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
@@ -197,13 +198,13 @@ func (h *Projects) PutMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	org, user := caller(r)
-	changed, err := h.svc.SetMember(r.Context(), org, user, id, member, in.Role)
+	window, changed, err := h.svc.SetMember(r.Context(), org, user, id, member, in)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
 	if changed {
-		h.record(r, "member_set", id, map[string]any{"user_uuid": member.String(), "role": in.Role})
+		h.record(r, "member_set", id, withWindow(map[string]any{"user_uuid": member.String(), "role": in.Role}, window))
 	}
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": "member"})
 }
@@ -338,14 +339,34 @@ func pathPair(w http.ResponseWriter, r *http.Request, second string) (project, o
 }
 
 func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+	return decoded(w, r, decodeBody(w, r, dst))
+}
+
+// decodeOptional is decode for a route whose body may be missing.
+func decodeOptional(w http.ResponseWriter, r *http.Request, dst any) bool {
+	err := decodeBody(w, r, dst)
+	if errors.Is(err, io.EOF) {
+		err = nil
+	}
+	return decoded(w, r, err)
+}
+
+func decodeBody(w http.ResponseWriter, r *http.Request, dst any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
+	return dec.Decode(dst)
+}
+
+func decoded(w http.ResponseWriter, r *http.Request, err error) bool {
+	if err != nil {
 		response.BadRequest(w, r, response.CodeValidationError, "Invalid request body")
 		return false
 	}
 	return true
 }
+
+// codePermanent answers a request to make permanent access temporary.
+const codePermanent = "WORK_ACCESS_PERMANENT"
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	response.RecordFailure(w, err)
@@ -363,6 +384,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		taken(w, r, "name", err)
 	case errors.Is(err, model.ErrArchived):
 		response.Conflict(w, r, "PROJECT_ARCHIVED", err.Error())
+	case errors.Is(err, model.ErrPermanentAccess):
+		response.Conflict(w, r, codePermanent, err.Error())
 	case errors.Is(err, model.ErrLastManager):
 		response.Conflict(w, r, "PROJECT_LAST_MANAGER", err.Error())
 	default:

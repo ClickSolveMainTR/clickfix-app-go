@@ -18,16 +18,19 @@ WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id)
 RETURNING *;
 
 -- name: SetWorkProjectMember :exec
-INSERT INTO work_project_members (organization_id, project_id, user_id, role, added_by)
-VALUES (sqlc.arg(organization_id), sqlc.arg(project_id), sqlc.arg(user_id), sqlc.arg(role), sqlc.narg(added_by))
-ON CONFLICT (organization_id, project_id, user_id) DO UPDATE SET role = EXCLUDED.role;
+-- Without starts_at and expires_at the membership is permanent.
+INSERT INTO work_project_members (organization_id, project_id, user_id, role, added_by, starts_at, expires_at)
+VALUES (sqlc.arg(organization_id), sqlc.arg(project_id), sqlc.arg(user_id), sqlc.arg(role), sqlc.narg(added_by),
+        sqlc.narg(starts_at), sqlc.narg(expires_at))
+ON CONFLICT (organization_id, project_id, user_id) DO UPDATE
+    SET role = EXCLUDED.role, starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at;
 
 -- name: RemoveWorkProjectMember :execrows
 DELETE FROM work_project_members
 WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);
 
--- name: GetWorkProjectMemberRole :one
-SELECT role FROM work_project_members
+-- name: GetWorkProjectMember :one
+SELECT role, starts_at, expires_at FROM work_project_members
 WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);
 
 -- name: ListWorkProjects :many
@@ -70,23 +73,44 @@ UPDATE work_projects SET version = version + 1
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);
 
 -- name: ListWorkProjectMembers :many
-SELECT u.uuid, u.email, u.name, u.surname, u.status, m.role, m.created_at
+-- Temporary members are listed until they expire, also before they start.
+SELECT u.uuid, u.email, u.name, u.surname, u.status, m.role, m.created_at, m.starts_at, m.expires_at
 FROM work_project_members m
 JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
 WHERE m.organization_id = sqlc.arg(organization_id) AND m.project_id = sqlc.arg(project_id)
+  AND (m.expires_at IS NULL OR m.expires_at > now())
 ORDER BY lower(u.name), lower(u.surname), u.id
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 
 -- name: CountWorkProjectMembers :one
 SELECT COUNT(*)::bigint FROM work_project_members m
 JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
-WHERE m.organization_id = sqlc.arg(organization_id) AND m.project_id = sqlc.arg(project_id);
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.project_id = sqlc.arg(project_id)
+  AND (m.expires_at IS NULL OR m.expires_at > now());
 
 -- name: CountOtherWorkProjectManagers :one
+-- Permanent managers only: a temporary one leaves the project without any.
 SELECT COUNT(*)::bigint FROM work_project_members m
 JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
 WHERE m.organization_id = sqlc.arg(organization_id) AND m.project_id = sqlc.arg(project_id)
-  AND m.role = 'manager' AND m.user_id <> sqlc.arg(user_id);
+  AND m.role = 'manager' AND m.expires_at IS NULL AND m.user_id <> sqlc.arg(user_id);
+
+-- name: WorkProjectsWithExpiredMembers :many
+-- Platform-wide worker (TMS-12).
+SELECT DISTINCT organization_id, project_id FROM work_project_members
+WHERE expires_at <= now()
+ORDER BY organization_id, project_id;
+
+-- name: WorkExpireProjectMembers :many
+-- Lock the project first, as every other change of its members does.
+WITH gone AS (
+    DELETE FROM work_project_members m
+    WHERE m.organization_id = sqlc.arg(organization_id) AND m.project_id = sqlc.arg(project_id) AND m.expires_at <= now()
+    RETURNING m.user_id, m.role, m.expires_at
+)
+SELECT g.user_id, g.role, g.expires_at, u.uuid AS user_uuid
+FROM gone g JOIN users u ON u.id = g.user_id
+ORDER BY g.user_id;
 
 -- name: ListWorkProjectDepartments :many
 SELECT d.uuid, d.name, d.color

@@ -301,6 +301,7 @@
   "actions.work.projects.unarchived": "Proje arşivden çıkarıldı",
   "actions.work.projects.member_set": "Proje üyesi eklendi veya rolü değişti",
   "actions.work.projects.member_removed": "Üye projeden çıkarıldı",
+  "actions.work.projects.member_expired": "Süreli proje üyeliği sona erdi",
   "actions.work.projects.departments_set": "Projeye katkı veren departmanlar değişti",
   "actions.work.projects.environment_created": "Proje ortamı eklendi",
   "actions.work.projects.environment_updated": "Proje ortamı güncellendi",
@@ -308,5 +309,6 @@
   "resources.work.projects": "Projeler",
   "actions.work.roles.granted": "İş Yönetimi rolü verildi",
   "actions.work.roles.revoked": "İş Yönetimi rolü alındı",
+  "actions.work.roles.expired": "Süreli İş Yönetimi rolü sona erdi",
   "resources.work.roles": "İş Yönetimi rolleri"
 }

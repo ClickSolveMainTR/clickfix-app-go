@@ -13,22 +13,29 @@ import (
 )
 
 const workAddTuple = `-- name: WorkAddTuple :execrows
-INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation)
+INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, starts_at, expires_at)
 VALUES ($1, $2, $3, $4,
-        $5, $6, $7)
-ON CONFLICT DO NOTHING
+        $5, $6, $7,
+        $8, $9)
+ON CONFLICT ON CONSTRAINT uq_work_relation_tuples DO UPDATE
+    SET starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at, created_at = now()
+    WHERE work_relation_tuples.expires_at IS NOT NULL
 `
 
 type WorkAddTupleParams struct {
-	OrganizationID  int64  `json:"organization_id"`
-	ObjectType      string `json:"object_type"`
-	ObjectID        int64  `json:"object_id"`
-	Relation        string `json:"relation"`
-	SubjectType     string `json:"subject_type"`
-	SubjectID       int64  `json:"subject_id"`
-	SubjectRelation string `json:"subject_relation"`
+	OrganizationID  int64              `json:"organization_id"`
+	ObjectType      string             `json:"object_type"`
+	ObjectID        int64              `json:"object_id"`
+	Relation        string             `json:"relation"`
+	SubjectType     string             `json:"subject_type"`
+	SubjectID       int64              `json:"subject_id"`
+	SubjectRelation string             `json:"subject_relation"`
+	StartsAt        pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 }
 
+// A temporary tuple gets the new window, or becomes permanent without one. A
+// permanent tuple stays as it is (0 rows).
 func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, workAddTuple,
 		arg.OrganizationID,
@@ -38,6 +45,8 @@ func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int
 		arg.SubjectType,
 		arg.SubjectID,
 		arg.SubjectRelation,
+		arg.StartsAt,
+		arg.ExpiresAt,
 	)
 	if err != nil {
 		return 0, err
@@ -47,17 +56,29 @@ func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int
 
 const workAuthzVersion = `-- name: WorkAuthzVersion :one
 
-SELECT COALESCE(MAX(version), 0)::bigint FROM work_authz_versions
-WHERE organization_id = $1
+SELECT COALESCE((SELECT v.version FROM work_authz_versions v
+                 WHERE v.organization_id = $1), 0)::bigint AS version,
+       COALESCE((SELECT EXTRACT(EPOCH FROM GREATEST(
+                     MAX(w.starts_at) FILTER (WHERE w.starts_at <= now()),
+                     MAX(w.expires_at) FILTER (WHERE w.expires_at <= now()))) * 1000000
+                 FROM work_relation_tuples w
+                 WHERE w.organization_id = $1 AND w.expires_at IS NOT NULL), 0)::bigint AS boundary
 `
 
+type WorkAuthzVersionRow struct {
+	Version  int64 `json:"version"`
+	Boundary int64 `json:"boundary"`
+}
+
 // Work management access (TMS-7). Every query is scoped by organization_id.
-// 0 until the organization's access data changes for the first time.
-func (q *Queries) WorkAuthzVersion(ctx context.Context, organizationID int64) (int64, error) {
+// version is 0 until the organization's access data changes for the first time.
+// boundary is the last start or end of temporary access that has passed (in
+// microseconds, 0 = none): time changes the access data too (TMS-12).
+func (q *Queries) WorkAuthzVersion(ctx context.Context, organizationID int64) (WorkAuthzVersionRow, error) {
 	row := q.db.QueryRow(ctx, workAuthzVersion, organizationID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+	var i WorkAuthzVersionRow
+	err := row.Scan(&i.Version, &i.Boundary)
+	return i, err
 }
 
 const workBranchCarriesAccess = `-- name: WorkBranchCarriesAccess :one
@@ -72,6 +93,7 @@ SELECT EXISTS (
     SELECT 1 FROM work_relation_tuples w
     WHERE w.organization_id = $1 AND w.subject_type = 'team'
       AND w.subject_relation = 'member' AND w.subject_id IN (SELECT down.id FROM down)
+      AND (w.expires_at IS NULL OR w.expires_at > now())
 )::boolean
 `
 
@@ -92,6 +114,7 @@ const workCountRoles = `-- name: WorkCountRoles :one
 SELECT COUNT(*)::bigint FROM work_relation_tuples w
 WHERE w.organization_id = $1
   AND w.object_type = $2 AND w.object_id = $3
+  AND (w.expires_at IS NULL OR w.expires_at > now())
 `
 
 type WorkCountRolesParams struct {
@@ -126,8 +149,72 @@ func (q *Queries) WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObje
 	return err
 }
 
+const workExpireRoles = `-- name: WorkExpireRoles :many
+WITH due AS (
+    SELECT id FROM work_relation_tuples
+    WHERE expires_at <= now() AND object_type <> 'project'
+    ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
+), gone AS (
+    DELETE FROM work_relation_tuples w USING due WHERE w.id = due.id
+    RETURNING w.id, w.organization_id, w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.expires_at
+)
+SELECT g.organization_id, g.object_type, g.object_id, g.relation, g.subject_type, g.expires_at,
+       COALESCE(o.uuid, od.uuid, ot.uuid)::uuid AS object_uuid,
+       COALESCE(su.uuid, sd.uuid, st.uuid)::uuid AS subject_uuid
+FROM gone g
+LEFT JOIN organizations o ON g.object_type = 'organization' AND o.id = g.object_id
+LEFT JOIN departments od ON g.object_type = 'department' AND od.organization_id = g.organization_id AND od.id = g.object_id
+LEFT JOIN teams ot ON g.object_type = 'team' AND ot.organization_id = g.organization_id AND ot.id = g.object_id
+LEFT JOIN users su ON g.subject_type = 'user' AND su.id = g.subject_id
+LEFT JOIN departments sd ON g.subject_type = 'department' AND sd.organization_id = g.organization_id AND sd.id = g.subject_id
+LEFT JOIN teams st ON g.subject_type = 'team' AND st.organization_id = g.organization_id AND st.id = g.subject_id
+ORDER BY g.id
+`
+
+type WorkExpireRolesRow struct {
+	OrganizationID int64              `json:"organization_id"`
+	ObjectType     string             `json:"object_type"`
+	ObjectID       int64              `json:"object_id"`
+	Relation       string             `json:"relation"`
+	SubjectType    string             `json:"subject_type"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	ObjectUuid     uuid.UUID          `json:"object_uuid"`
+	SubjectUuid    uuid.UUID          `json:"subject_uuid"`
+}
+
+// Platform-wide worker: removes expired roles on organizations, departments and
+// teams. Project memberships end with WorkExpireProjectMembers.
+func (q *Queries) WorkExpireRoles(ctx context.Context, limitCount int32) ([]WorkExpireRolesRow, error) {
+	rows, err := q.db.Query(ctx, workExpireRoles, limitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkExpireRolesRow{}
+	for rows.Next() {
+		var i WorkExpireRolesRow
+		if err := rows.Scan(
+			&i.OrganizationID,
+			&i.ObjectType,
+			&i.ObjectID,
+			&i.Relation,
+			&i.SubjectType,
+			&i.ExpiresAt,
+			&i.ObjectUuid,
+			&i.SubjectUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const workListRoles = `-- name: WorkListRoles :many
-SELECT w.relation, w.subject_type, w.created_at,
+SELECT w.relation, w.subject_type, w.created_at, w.starts_at, w.expires_at,
        COALESCE(u.uuid, t.uuid, d.uuid)::uuid AS subject_uuid,
        COALESCE(TRIM(u.name || ' ' || u.surname), t.name, d.name, '')::text AS subject_name,
        (CASE w.subject_type
@@ -147,6 +234,7 @@ LEFT JOIN teams t ON w.subject_type = 'team' AND t.organization_id = w.organizat
 LEFT JOIN departments d ON w.subject_type = 'department' AND d.organization_id = w.organization_id AND d.id = w.subject_id
 WHERE w.organization_id = $1
   AND w.object_type = $2 AND w.object_id = $3
+  AND (w.expires_at IS NULL OR w.expires_at > now())
 ORDER BY w.id
 LIMIT $5 OFFSET $4
 `
@@ -163,6 +251,8 @@ type WorkListRolesRow struct {
 	Relation    string             `json:"relation"`
 	SubjectType string             `json:"subject_type"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	StartsAt    pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 	SubjectUuid uuid.UUID          `json:"subject_uuid"`
 	SubjectName string             `json:"subject_name"`
 	MemberCount int64              `json:"member_count"`
@@ -189,6 +279,8 @@ func (q *Queries) WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([
 			&i.Relation,
 			&i.SubjectType,
 			&i.CreatedAt,
+			&i.StartsAt,
+			&i.ExpiresAt,
 			&i.SubjectUuid,
 			&i.SubjectName,
 			&i.MemberCount,
@@ -308,6 +400,7 @@ WITH RECURSIVE up AS (
 )
 SELECT DISTINCT w.object_type, w.object_id FROM work_relation_tuples w
 WHERE w.organization_id = $1 AND w.subject_relation = 'member'
+  AND (w.expires_at IS NULL OR w.expires_at > now())
   AND ((w.subject_type = 'team' AND w.subject_id IN (SELECT up.id FROM up))
     OR (w.subject_type = 'department' AND (w.subject_id = $2::bigint
         OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))))
@@ -326,7 +419,8 @@ type WorkMemberRoleObjectsRow struct {
 
 // The objects on which a role is given to the members of the team, a team
 // above it or its department, or to the members of the department (0 = not
-// asked). Roles a private project pauses count too: they come back.
+// asked). Roles a private project pauses count too: they come back. So do
+// temporary roles that have not started yet.
 func (q *Queries) WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error) {
 	rows, err := q.db.Query(ctx, workMemberRoleObjects, arg.OrganizationID, arg.DepartmentID, arg.TeamID)
 	if err != nil {
@@ -345,6 +439,18 @@ func (q *Queries) WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleO
 		return nil, err
 	}
 	return items, nil
+}
+
+const workNow = `-- name: WorkNow :one
+SELECT now()::timestamptz
+`
+
+// Access windows are set and checked with the database clock.
+func (q *Queries) WorkNow(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, workNow)
+	var column_1 pgtype.Timestamptz
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const workRemoveTuple = `-- name: WorkRemoveTuple :execrows
@@ -385,6 +491,7 @@ SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = $1
   AND w.object_type = $2 AND w.object_id = $3
+  AND (w.expires_at IS NULL OR w.expires_at > now())
   AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 `
 
@@ -401,7 +508,7 @@ type WorkTuplesByObjectRow struct {
 	SubjectRelation string `json:"subject_relation"`
 }
 
-// The stored tuples that count on one object.
+// The stored tuples that count on one object, now or once they start.
 func (q *Queries) WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error) {
 	rows, err := q.db.Query(ctx, workTuplesByObject, arg.OrganizationID, arg.ObjectType, arg.ObjectID)
 	if err != nil {
@@ -432,6 +539,8 @@ SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.s
 FROM work_relation_tuples w
 WHERE w.organization_id = $1
   AND w.subject_type = $2::text AND w.subject_id = ANY($3::bigint[])
+  AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()
+       AND w.expires_at >= COALESCE($4::timestamptz, now())))
   AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
 UNION ALL
 SELECT 'team', tm.team_id, tm.role, 'user', tm.user_id, ''
@@ -471,9 +580,10 @@ WHERE t.organization_id = $1 AND t.department_id IS NULL
 `
 
 type WorkTuplesBySubjectsParams struct {
-	OrganizationID int64   `json:"organization_id"`
-	SubjectType    string  `json:"subject_type"`
-	SubjectIds     []int64 `json:"subject_ids"`
+	OrganizationID int64              `json:"organization_id"`
+	SubjectType    string             `json:"subject_type"`
+	SubjectIds     []int64            `json:"subject_ids"`
+	Until          pgtype.Timestamptz `json:"until"`
 }
 
 type WorkTuplesBySubjectsRow struct {
@@ -487,11 +597,18 @@ type WorkTuplesBySubjectsRow struct {
 
 // Tuples whose subject is one of the given records: stored ones, and the team
 // and department structure in the same form. Tuples a private project pauses
-// are left out (TMS-10).
+// are left out (TMS-10), and so is temporary access outside its window. With
+// until, only access that lasts at least until then counts; 'infinity' leaves
+// the permanent ones (TMS-12).
 // Sub-teams are in their parent's department, so these are whole branches
 // without a department.
 func (q *Queries) WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error) {
-	rows, err := q.db.Query(ctx, workTuplesBySubjects, arg.OrganizationID, arg.SubjectType, arg.SubjectIds)
+	rows, err := q.db.Query(ctx, workTuplesBySubjects,
+		arg.OrganizationID,
+		arg.SubjectType,
+		arg.SubjectIds,
+		arg.Until,
+	)
 	if err != nil {
 		return nil, err
 	}

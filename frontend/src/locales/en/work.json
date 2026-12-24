@@ -71,6 +71,8 @@
   "projects.members.member": "Member",
   "projects.members.role": "Role",
   "projects.members.role_of": "Role of {{name}}",
+  "projects.members.until": "Until {{date}}",
+  "projects.members.from_until": "From {{from}} until {{date}}",
   "projects.members.add": "Add",
   "projects.members.add_placeholder": "Select a person",
   "projects.members.add_search": "Search by name or email",

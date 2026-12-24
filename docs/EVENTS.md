@@ -84,3 +84,8 @@ names `departments` and `environments`.
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.
+
+When temporary access ends (TMS-12), the cleanup job writes `work.role.revoked`
+or `work.project.member_removed` without an actor. It runs every five minutes,
+so the event follows the end of the access; a start in the future has no event
+of its own.

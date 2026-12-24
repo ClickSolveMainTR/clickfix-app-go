@@ -33,7 +33,7 @@ import type {
   WorkProjectMember,
   WorkProjectRole,
 } from "@/features/work/types";
-import { date } from "@/lib/utils/format";
+import { date, datetime } from "@/lib/utils/format";
 import { useAuth } from "@/providers/auth-provider";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
@@ -130,6 +130,31 @@ export function ProjectMembersTab({
                 {row.original.email} ·{" "}
                 {date(row.original.joined_at, undefined, locale)}
               </p>
+              {row.original.expires_at ? (
+                <p className="text-muted-foreground truncate text-xs font-normal">
+                  {row.original.starts_at &&
+                  new Date(row.original.starts_at) > new Date()
+                    ? t("work.projects.members.from_until", {
+                        from: datetime(
+                          row.original.starts_at,
+                          undefined,
+                          locale,
+                        ),
+                        date: datetime(
+                          row.original.expires_at,
+                          undefined,
+                          locale,
+                        ),
+                      })
+                    : t("work.projects.members.until", {
+                        date: datetime(
+                          row.original.expires_at,
+                          undefined,
+                          locale,
+                        ),
+                      })}
+                </p>
+              ) : null}
             </div>
           ),
         }),
@@ -146,7 +171,17 @@ export function ProjectMembersTab({
                   name: personName(row.original),
                 })}
                 onChange={(next) =>
-                  setMember.mutate({ user: row.original.uuid, role: next })
+                  setMember.mutate({
+                    user: row.original.uuid,
+                    role: next,
+                    // Without its window the membership would become permanent.
+                    temporary: row.original.expires_at
+                      ? {
+                          starts_at: row.original.starts_at,
+                          expires_at: row.original.expires_at,
+                        }
+                      : undefined,
+                  })
                 }
               />
             ) : (

@@ -152,3 +152,6 @@ RemoteSupportSessionByJoinToken     public resolve by the hash of a 256-bit join
 RemoteSupportSessionByRoom          LiveKit webhook names the room by its unique rs_ name; org taken from the row
 RemoteSupportSessionByEgress        egress webhook names the recording by its unique egress id; org taken from the row
 RemoteSupportExpiredRecordings      platform retention worker over every organization; rows carry organization_id
+
+# Work management (TMS-12).
+WorkExpireRoles                     platform expiry worker over every organization; rows carry organization_id

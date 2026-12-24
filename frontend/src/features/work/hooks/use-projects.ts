@@ -15,6 +15,7 @@ import type {
   WorkProjectEnvironmentInput,
   WorkProjectInput,
   WorkProjectRole,
+  WorkTemporaryAccess,
 } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
@@ -157,8 +158,18 @@ export function useArchiveProject(uuid: string) {
 
 export function useSetProjectMember(uuid: string) {
   return useProjectMutation(
-    (slug, { user, role }: { user: string; role: WorkProjectRole }) =>
-      projectsService.setMember(slug, uuid, user, role),
+    (
+      slug,
+      {
+        user,
+        role,
+        temporary,
+      }: {
+        user: string;
+        role: WorkProjectRole;
+        temporary?: WorkTemporaryAccess;
+      },
+    ) => projectsService.setMember(slug, uuid, user, role, temporary),
     () => "work.projects.toast.member_saved",
   );
 }

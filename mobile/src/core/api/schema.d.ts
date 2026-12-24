@@ -212,7 +212,7 @@ export interface paths {
         get?: never;
         /**
          * Add a member or change their role
-         * @description Project managers only. The user must be a member of the organization. Answers `status: member`; `409 PROJECT_LAST_MANAGER` when the last manager would lose the role.
+         * @description Project managers only. The user must be a member of the organization. Answers `status: member`; `409 PROJECT_LAST_MANAGER` when the last permanent manager would lose the role. With `temporary` the membership has an end (seven days by default, at most 30), without it the membership is permanent; a permanent member is not made temporary (`409 WORK_ACCESS_PERMANENT`). A manager whose own access is temporary gives none that lasts longer (`403`).
          */
         put: operations["putWorkProjectMember"];
         post?: never;
@@ -324,7 +324,7 @@ export interface paths {
         };
         /**
          * List the work roles given on a scope
-         * @description Roles given directly on an organization, department or team; roles inherited from above are not repeated. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.
+         * @description Roles given directly on an organization, department or team; roles inherited from above are not repeated, expired ones are left out, and temporary ones that have not started are listed. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.
          */
         get: operations["listWorkRoles"];
         put?: never;
@@ -345,7 +345,7 @@ export interface paths {
         get?: never;
         /**
          * Give a work role on a scope
-         * @description The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a role twice changes nothing. Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.
+         * @description The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a permanent role twice changes nothing. With `temporary` in the body the role has an end: it starts now and lasts seven days by default, at most 30 days. Giving it again sets the new window, and without `temporary` makes it permanent; a permanent role is not made temporary (`409 WORK_ACCESS_PERMANENT`). Needs `tenant.work.access` and either `can_manage` on the scope (a manager there or on a scope above) for at least as long as the role lasts, or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.
          */
         put: operations["grantWorkRole"];
         post?: never;
@@ -32867,6 +32867,32 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description Null for a permanent role.
+             */
+            starts_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null for a permanent role.
+             */
+            expires_at: string | null;
+        };
+        /** @description Access with an end. An empty object starts now and lasts seven days. */
+        WorkTemporaryAccess: {
+            /**
+             * Format: date-time
+             * @description Now by default; a time in the past is now.
+             */
+            starts_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Seven days after the start by default, at most 30 days after it.
+             */
+            expires_at?: string | null;
+        };
+        WorkRoleInput: {
+            temporary?: components["schemas"]["WorkTemporaryAccess"];
         };
         EnvelopeWorkRolePage: {
             /** @constant */
@@ -32943,6 +32969,16 @@ export interface components {
             role: "viewer" | "editor" | "manager";
             /** Format: date-time */
             joined_at: string;
+            /**
+             * Format: date-time
+             * @description Null for a permanent member.
+             */
+            starts_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null for a permanent member.
+             */
+            expires_at: string | null;
         };
         WorkProjectEnvironment: {
             /** Format: uuid */
@@ -32978,6 +33014,7 @@ export interface components {
         WorkProjectMemberInput: {
             /** @enum {string} */
             role: "viewer" | "editor" | "manager";
+            temporary?: components["schemas"]["WorkTemporaryAccess"];
         };
         WorkProjectDepartmentsInput: {
             department_uuids: string[];
@@ -33745,7 +33782,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkRoleInput"];
+            };
+        };
         responses: {
             /** @description Success */
             200: {
@@ -33760,6 +33801,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     revokeWorkRole: {

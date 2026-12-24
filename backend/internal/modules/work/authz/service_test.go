@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
@@ -14,19 +15,26 @@ import (
 // memStore is a store over a list of tuples that counts snapshots.
 type memStore struct {
 	tuples    []Tuple
-	ver       int64
+	ver       version
 	snapshots int
 	err       error
 }
 
-func (s *memStore) version(context.Context, int64) (int64, error) { return s.ver, s.err }
+func (s *memStore) version(context.Context, int64) (version, error) { return s.ver, s.err }
 
-func (s *memStore) snapshot(_ context.Context, _ int64, fn func(int64, readTuples) error) error {
+func (s *memStore) snapshot(_ context.Context, _ int64, fn func(version, readTuples) error) error {
 	if s.err != nil {
 		return s.err
 	}
 	s.snapshots++
 	return fn(s.ver, s.read)
+}
+
+func (s *memStore) lasting(_ context.Context, _ int64, _ time.Time, fn func(readTuples) error) error {
+	if s.err != nil {
+		return s.err
+	}
+	return fn(s.read)
 }
 
 func (s *memStore) read(_ context.Context, typ string, ids []int64) ([]Tuple, error) {
@@ -289,7 +297,7 @@ func TestCache(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1})
 	t.Cleanup(func() { _ = rdb.Close() })
-	st := &memStore{ver: 1, tuples: tuples(t, "project:1 viewer user:1")}
+	st := &memStore{ver: version{change: 1}, tuples: tuples(t, "project:1 viewer user:1")}
 	s, err := newService(st, rdb, "test")
 	if err != nil {
 		t.Fatal(err)
@@ -312,8 +320,10 @@ func TestCache(t *testing.T) {
 		}
 	}
 
-	st.tuples, st.ver = nil, 2
+	st.tuples, st.ver = nil, version{change: 2}
 	check("revoked with a new version", 1, 1, false, 4)
+	st.ver.boundary = 7
+	check("a temporary role ended", 1, 1, false, 5)
 
 	st.err = errors.New("db down")
 	if ok, err := s.Check(ctx, 1, User(1), CanView, Object{TypeProject, 1}); ok || err == nil {
@@ -321,5 +331,5 @@ func TestCache(t *testing.T) {
 	}
 	st.err = nil
 	mr.Close()
-	check("redis down", 1, 1, false, 5)
+	check("redis down", 1, 1, false, 6)
 }

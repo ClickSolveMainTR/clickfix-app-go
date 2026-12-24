@@ -7,6 +7,7 @@ export type WorkProjectDetail = Schemas["WorkProjectDetail"];
 export type WorkProjectInput = Schemas["WorkProjectInput"];
 export type WorkProjectMember = Schemas["WorkProjectMember"];
 export type WorkProjectMemberPage = Schemas["WorkProjectMemberPage"];
+export type WorkTemporaryAccess = Schemas["WorkTemporaryAccess"];
 export type WorkProjectRole = WorkProjectMember["role"];
 export type WorkProjectEnvironment = Schemas["WorkProjectEnvironment"];
 export type WorkProjectEnvironmentInput =

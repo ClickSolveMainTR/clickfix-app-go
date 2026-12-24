@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -52,8 +53,12 @@ func (h *Roles) Put(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	changed, err := h.svc.Grant(r.Context(), orgctx.Must(r.Context()), authctx.MustPrincipal(r.Context()).UserInternal, ref)
-	h.finish(w, r, "work.roles.granted", "granted", ref, changed, err)
+	var in model.RoleInput
+	if !decodeOptional(w, r, &in) {
+		return
+	}
+	window, changed, err := h.svc.Grant(r.Context(), orgctx.Must(r.Context()), authctx.MustPrincipal(r.Context()).UserInternal, ref, in.Temporary)
+	h.finish(w, r, "work.roles.granted", "granted", ref, window, changed, err)
 }
 
 // Delete serves DELETE on the same path as Put.
@@ -63,22 +68,30 @@ func (h *Roles) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	changed, err := h.svc.Revoke(r.Context(), orgctx.Must(r.Context()), authctx.MustPrincipal(r.Context()).UserInternal, ref)
-	h.finish(w, r, "work.roles.revoked", "revoked", ref, changed, err)
+	h.finish(w, r, "work.roles.revoked", "revoked", ref, authz.Window{}, changed, err)
 }
 
 // finish answers a change and records it when something changed.
-func (h *Roles) finish(w http.ResponseWriter, r *http.Request, action, status string, ref model.RoleRef, changed bool, err error) {
+func (h *Roles) finish(w http.ResponseWriter, r *http.Request, action, status string, ref model.RoleRef, window authz.Window, changed bool, err error) {
 	if err != nil {
 		writeRoleError(w, r, err)
 		return
 	}
 	if changed {
 		p := authctx.MustPrincipal(r.Context())
-		h.activity.Record(r.Context(), &p.UserInternal, action, "work.roles", &ref.ScopeUUID, map[string]any{
+		h.activity.Record(r.Context(), &p.UserInternal, action, "work.roles", &ref.ScopeUUID, withWindow(map[string]any{
 			"scope": ref.Scope, "role": ref.Role, "subject": ref.Subject, "subject_uuid": ref.SubjectUUID.String(),
-		}, r)
+		}, window), r)
 	}
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": status})
+}
+
+// withWindow adds the start and end of temporary access to an audit payload.
+func withWindow(payload map[string]any, window authz.Window) map[string]any {
+	if !window.Permanent() {
+		payload["starts_at"], payload["expires_at"] = window.StartsAt, window.ExpiresAt
+	}
+	return payload
 }
 
 func roleRef(w http.ResponseWriter, r *http.Request) (model.RoleRef, bool) {
@@ -102,7 +115,12 @@ func roleUUID(w http.ResponseWriter, r *http.Request, name string) (uuid.UUID, b
 
 func writeRoleError(w http.ResponseWriter, r *http.Request, err error) {
 	response.RecordFailure(w, err)
+	var ve *usecase.ValidationError
 	switch {
+	case errors.As(err, &ve):
+		response.ValidationError(w, r, []response.Detail{{Field: ve.Field, Message: ve.Message, Code: ve.Code}})
+	case errors.Is(err, model.ErrPermanentAccess):
+		response.Conflict(w, r, codePermanent, err.Error())
 	case errors.Is(err, model.ErrScopeNotFound), errors.Is(err, model.ErrSubjectNotFound), errors.Is(err, model.ErrRoleNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrRolesForbidden):
