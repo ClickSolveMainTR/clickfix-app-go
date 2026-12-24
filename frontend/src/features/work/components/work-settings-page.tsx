@@ -72,6 +72,11 @@ export function WorkSettingsPage() {
             ? { type: "organization", uuid: active?.uuid ?? "" }
             : { type: "department", uuid: selected }
         }
+        parent={
+          selected === COMPANY
+            ? undefined
+            : { type: "organization", uuid: active?.uuid ?? "" }
+        }
       />
     </EntityPage>
   );

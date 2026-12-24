@@ -275,6 +275,7 @@ var domainDefinitions = func() map[string]Definition {
 		def[PresencePayload](AgentPresenceChanged, false),
 		def[WorkPayload](WorkTaskCreated, false),
 		def[WorkPayload](WorkTaskUpdated, false),
+		def[WorkPayload](WorkTaskDeleted, false),
 		def[WorkPayload](WorkRequestCreated, false),
 		def[WorkPayload](WorkTeamCreated, false),
 		def[WorkPayload](WorkTeamUpdated, false),

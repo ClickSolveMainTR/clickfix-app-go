@@ -3,9 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { unmatchedItems } from "@/features/work/lib/replacements";
 import { configService } from "@/features/work/services/config.service";
 import type {
   WorkConfigKind,
+  WorkConfigReplacement,
   WorkConfigScope,
   WorkConfigSetInput,
 } from "@/features/work/types";
@@ -33,7 +35,10 @@ export function useWorkConfig(scope: WorkConfigScope) {
   });
 }
 
-/** Saves a set, or without `body` lets the scope inherit it again. */
+/**
+ * Saves a set, or without `body` lets the scope inherit it again. The caller
+ * asks the user when tasks need a replacement (`unmatchedItems`).
+ */
 export function useSaveWorkConfig(
   scope: WorkConfigScope,
   kind: WorkConfigKind,
@@ -43,19 +48,27 @@ export function useSaveWorkConfig(
   const { t } = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: WorkConfigSetInput | null) =>
+    mutationFn: ({
+      body,
+      replacements = [],
+    }: {
+      body: Omit<WorkConfigSetInput, "replacements"> | null;
+      replacements?: WorkConfigReplacement[];
+    }) =>
       body
-        ? configService.save(slug, scope, kind, body)
-        : configService.reset(slug, scope, kind),
+        ? configService.save(slug, scope, kind, { ...body, replacements })
+        : configService.reset(slug, scope, kind, replacements),
     onSuccess: () => appToast.success(t("work.config.saved")),
-    onError: (error) =>
+    onError: (error) => {
+      if (unmatchedItems(error)) return;
       appToast.error(
         isApiError(error) && error.code === "WORK_CONFIG_CHANGED"
           ? t("work.config.changed_meanwhile")
           : error instanceof Error
             ? error.message
             : t("common.error_generic"),
-      ),
+      );
+    },
     // Every scope below may inherit the set. After a conflict this loads the
     // version of the other person.
     onSettled: () =>

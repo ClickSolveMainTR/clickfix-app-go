@@ -48,7 +48,6 @@ type Deps struct {
 	Notifications       *notifusecase.Service
 	NotificationsLookup notifmodule.Lookup
 	// NotificationsTasks resolves work task facts (TMS-18).
-	// TODO(TMS-22): wire the real TaskLookup in server and worker once the tasks table exists.
 	NotificationsTasks notifmodule.TaskLookup
 	// SLA keeps conversation SLA clocks in step with the inbox (CF-46).
 	SLA *slausecase.Service

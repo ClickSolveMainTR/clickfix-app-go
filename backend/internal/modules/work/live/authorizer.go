@@ -58,8 +58,7 @@ func (r DBProjectResolver) ProjectID(ctx context.Context, orgID int64, project u
 }
 
 // TaskResolver resolves a task UUID in an organization to its owning project's
-// internal ID.
-// TODO(TMS-22): implement once the tasks table exists.
+// internal ID. usecase.TaskFacts implements it (TMS-22).
 type TaskResolver interface {
 	TaskProjectID(ctx context.Context, orgID int64, task uuid.UUID) (int64, bool, error)
 }

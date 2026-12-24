@@ -376,3 +376,7 @@ work_config_items
 work_audit_events
 work_audit_heads
 work_break_glass
+
+# TMS-22 tasks
+work_tasks
+work_task_labels

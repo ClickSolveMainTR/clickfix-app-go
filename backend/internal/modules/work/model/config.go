@@ -36,6 +36,21 @@ var (
 	ErrConfigRequired = errors.New("the set of the organization cannot be removed")
 )
 
+// ReplacementError: tasks use items the set that will count does not have, and
+// nothing in it is an obvious match. The caller names one for each (TMS-22).
+type ReplacementError struct{ Items []ConfigItem }
+
+func (e *ReplacementError) Error() string {
+	return "choose where the tasks of the removed items go"
+}
+
+// Replacement moves the tasks of an item to the item with this name in the set
+// that will count. By name, since that item may not exist yet.
+type Replacement struct {
+	UUID uuid.UUID `json:"uuid"`
+	Name string    `json:"name"`
+}
+
 // ConfigItem is one status, label or priority.
 type ConfigItem struct {
 	UUID  uuid.UUID `json:"uuid"`
@@ -79,4 +94,11 @@ type ConfigItemInput struct {
 type ConfigSetInput struct {
 	Version int64             `json:"version"`
 	Items   []ConfigItemInput `json:"items"`
+	// Replacements answer a ReplacementError.
+	Replacements []Replacement `json:"replacements"`
+}
+
+// ConfigResetInput is the optional body of a reset.
+type ConfigResetInput struct {
+	Replacements []Replacement `json:"replacements"`
 }

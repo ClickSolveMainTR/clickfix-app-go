@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ReplacementDialog } from "@/features/work/components/replacement-dialog";
 import { useSaveWorkConfig } from "@/features/work/hooks/use-config";
 import {
   CONFIG_ITEMS_MAX,
@@ -45,9 +46,14 @@ import {
   toInput,
   toRows,
 } from "@/features/work/lib/config-draft";
+import {
+  type UnmatchedItem,
+  unmatchedItems,
+} from "@/features/work/lib/replacements";
 import type {
   WorkConfigItem,
   WorkConfigKind,
+  WorkConfigReplacement,
   WorkConfigScope,
   WorkConfigSet,
   WorkStatusCategory,
@@ -196,6 +202,7 @@ export function ConfigSetCard({
   set,
   canManage,
   departmentName,
+  parent,
 }: {
   scope: WorkConfigScope;
   kind: WorkConfigKind;
@@ -203,12 +210,19 @@ export function ConfigSetCard({
   canManage: boolean;
   /** Owner department of a project, named where its set is inherited. */
   departmentName?: string;
+  /** What the scope inherits from after a reset. */
+  parent?: WorkConfigScope;
 }) {
   const { t } = useLocale();
   const radioName = useId();
   const save = useSaveWorkConfig(scope, kind);
   const [draft, setDraft] = useState<ConfigRow[] | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  // A save or a reset that waits for the new places of some tasks.
+  const [asking, setAsking] = useState<{
+    reset: boolean;
+    items: UnmatchedItem[];
+  } | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -224,6 +238,21 @@ export function ConfigSetCard({
   const dirty = draft !== null && (inherited || !sameRows(draft, saved));
   const problem = dirty ? findProblem(kind, rows) : null;
 
+  const submit = (reset: boolean, replacements?: WorkConfigReplacement[]) =>
+    save.mutate(
+      {
+        body: reset ? null : { version: set.version, items: toInput(rows) },
+        replacements,
+      },
+      {
+        onError: (error) => {
+          const items = unmatchedItems(error);
+          setAsking(items && { reset, items });
+        },
+        onSuccess: () => setAsking(null),
+        onSettled: () => setConfirmReset(false),
+      },
+    );
   const change = (id: string, patch: Partial<ConfigRow>) =>
     setDraft(
       rows.map((row) =>
@@ -353,9 +382,7 @@ export function ConfigSetCard({
                 type="button"
                 size="sm"
                 disabled={Boolean(problem) || save.isPending}
-                onClick={() =>
-                  save.mutate({ version: set.version, items: toInput(rows) })
-                }
+                onClick={() => submit(false)}
               >
                 {t("work.projects.actions.save")}
               </Button>
@@ -371,10 +398,20 @@ export function ConfigSetCard({
         variant="destructive"
         isPending={save.isPending}
         onCancel={() => setConfirmReset(false)}
-        onConfirm={() =>
-          save.mutate(null, { onSettled: () => setConfirmReset(false) })
-        }
+        onConfirm={() => submit(true)}
       />
+      {asking ? (
+        <ReplacementDialog
+          items={asking.items}
+          names={
+            asking.reset ? undefined : toInput(rows).map((row) => row.name)
+          }
+          scope={asking.reset ? parent : undefined}
+          isPending={save.isPending}
+          onCancel={() => setAsking(null)}
+          onSubmit={(replacements) => submit(asking.reset, replacements)}
+        />
+      ) : null}
     </EntitySectionCard>
   );
 }

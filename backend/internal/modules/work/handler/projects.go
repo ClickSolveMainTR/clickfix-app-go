@@ -313,7 +313,7 @@ func listQuery(w http.ResponseWriter, r *http.Request) (apiquery.Query, bool) {
 	}
 	q := apiquery.Parse(values)
 	if len(q.Sort) > 0 {
-		response.ValidationError(w, r, []response.Detail{{Field: "sort", Message: "the list is sorted by name", Code: "forbidden"}})
+		response.ValidationError(w, r, []response.Detail{{Field: "sort", Message: "the order of the list is fixed", Code: "forbidden"}})
 		return q, false
 	}
 	return q, true
@@ -369,7 +369,15 @@ const codePermanent = "WORK_ACCESS_PERMANENT"
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	response.RecordFailure(w, err)
 	var ve *usecase.ValidationError
+	var re *model.ReplacementError
 	switch {
+	case errors.As(err, &re):
+		// field is the uuid of the item, message its name.
+		details := make([]response.Detail, 0, len(re.Items))
+		for _, it := range re.Items {
+			details = append(details, response.Detail{Field: it.UUID.String(), Message: it.Name, Code: "replacement_required"})
+		}
+		response.ErrorWithDetails(w, r, http.StatusConflict, "WORK_CONFIG_REPLACEMENT_REQUIRED", err.Error(), details)
 	case errors.As(err, &ve):
 		response.ValidationError(w, r, []response.Detail{{Field: ve.Field, Message: ve.Message, Code: ve.Code}})
 	case errors.Is(err, model.ErrProjectNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrEnvironmentNotFound):
@@ -382,6 +390,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		taken(w, r, "name", err)
 	case errors.Is(err, model.ErrArchived):
 		response.Conflict(w, r, "PROJECT_ARCHIVED", err.Error())
+	case errors.Is(err, model.ErrKeyLocked):
+		response.Conflict(w, r, "PROJECT_KEY_LOCKED", err.Error())
 	case errors.Is(err, model.ErrPermanentAccess):
 		response.Conflict(w, r, codePermanent, err.Error())
 	case errors.Is(err, model.ErrLastManager):

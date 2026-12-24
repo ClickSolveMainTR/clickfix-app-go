@@ -199,25 +199,31 @@ func main() {
 	reportsSvc := &reportsuc.Service{Repo: reportsrepo.New(pool, queries), Resolver: orguc.New(orgrepo.NewPostgres(pool, queries), nil), Notifier: notifSvc, BaseURL: cfg.Auth.FrontendURL, Secret: cfg.Encryption.Key}
 	// Channels is set once the inbox is composed below.
 	channelStatus := &channelsmodule.StatusNotifier{}
+	// Without a cache: the worker asks rarely.
+	workAccess, err := workauthz.New(pool, queries, nil, cfg.App.Env)
+	if err != nil {
+		log.Error("work_authz_init_failed", "error", err)
+		exit(1)
+	}
 	consumerReg, err := eventconsumers.New(eventconsumers.Deps{
 		Oncall: oncallSvc, Reports: reportsSvc,
 		ChannelStatus:       channelStatus,
 		Routing:             routingSvc,
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: queries},
-		// TODO(TMS-22): wire NotificationsTasks once the tasks table exists.
-		SLA:            slaSvc,
-		AutoReply:      autoReplySvc,
-		Knowledge:      aiCore.RAG,
-		Memory:         aiCore.Memory,
-		Agents:         agentSvc,
-		Analytics:      analyticsSvc,
-		Surveys:        surveysSvc,
-		Status:         statusSvc,
-		LiveActivities: mobileextmodule.NewService(cfg.APNs, pool, queries, log),
-		Categories:     categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
-		WorkLive:       publisher,
-		WorkLiveOrgs:   queries,
+		NotificationsTasks:  workusecase.TaskFacts{Queries: queries, Checker: workAccess},
+		SLA:                 slaSvc,
+		AutoReply:           autoReplySvc,
+		Knowledge:           aiCore.RAG,
+		Memory:              aiCore.Memory,
+		Agents:              agentSvc,
+		Analytics:           analyticsSvc,
+		Surveys:             surveysSvc,
+		Status:              statusSvc,
+		LiveActivities:      mobileextmodule.NewService(cfg.APNs, pool, queries, log),
+		Categories:          categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
+		WorkLive:            publisher,
+		WorkLiveOrgs:        queries,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)
@@ -333,11 +339,6 @@ func main() {
 	historySvc := historyusecase.New(pool, queries, store, aiCore.RAG.Embedder, historyusecase.EngineDrafter{Engine: aiCore.AI})
 	historySvc.Log = log
 	// Temporary work management access that has ended (TMS-12).
-	workAccess, err := workauthz.New(pool, queries, inboxRedis, cfg.App.Env)
-	if err != nil {
-		log.Error("work_authz_init_failed", "error", err)
-		exit(1)
-	}
 	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).

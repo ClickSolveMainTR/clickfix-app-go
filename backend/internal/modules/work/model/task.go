@@ -1,0 +1,111 @@
+package model
+
+import (
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// TaskResource is the activity resource of tasks (TMS-22).
+const TaskResource = "work.tasks"
+
+// Task errors. A task of a project the caller may not see is ErrTaskNotFound.
+var (
+	ErrTaskNotFound = errors.New("task not found")
+	// ErrTaskForbidden: the caller may see the project but not change its tasks.
+	ErrTaskForbidden = errors.New("not allowed to change tasks of this project")
+	// ErrTaskChanged: the task is not the version the caller has seen.
+	ErrTaskChanged = errors.New("the task was changed meanwhile; load it again")
+)
+
+// UserRef is a person shown on a task.
+type UserRef struct {
+	UUID    uuid.UUID `json:"uuid"`
+	Name    string    `json:"name"`
+	Surname string    `json:"surname"`
+}
+
+// TaskRef is a task shown on another task.
+type TaskRef struct {
+	UUID  uuid.UUID `json:"uuid"`
+	Code  string    `json:"code"`
+	Title string    `json:"title"`
+}
+
+// ProjectRef is the project of a task.
+type ProjectRef struct {
+	UUID uuid.UUID `json:"uuid"`
+	Key  string    `json:"key"`
+	Name string    `json:"name"`
+}
+
+// Task is a task in a list.
+type Task struct {
+	UUID uuid.UUID `json:"uuid"`
+	// Code is the project key and the number of the task: MOB-123.
+	Code     string       `json:"code"`
+	Title    string       `json:"title"`
+	Status   ConfigItem   `json:"status"`
+	Priority ConfigItem   `json:"priority"`
+	Labels   []ConfigItem `json:"labels"`
+	Assignee *UserRef     `json:"assignee"`
+	Parent   *TaskRef     `json:"parent"`
+	// StartDate and DueDate are calendar days (2026-12-24) or null.
+	StartDate *string `json:"start_date"`
+	DueDate   *string `json:"due_date"`
+	// Subtasks counts the tasks directly below this one.
+	Subtasks  int64     `json:"subtasks"`
+	Version   int64     `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TaskDetail is one task.
+type TaskDetail struct {
+	Task
+	// Description is Markdown.
+	Description string     `json:"description"`
+	Project     ProjectRef `json:"project"`
+	CanEdit     bool       `json:"can_edit"`
+}
+
+// Optional tells a field that was left out (Set is false) from one that is
+// null (Set without Value).
+type Optional[T any] struct {
+	Set   bool
+	Value *T
+}
+
+// UnmarshalJSON implements json.Unmarshaler; it only runs for given fields.
+func (o *Optional[T]) UnmarshalJSON(raw []byte) error {
+	o.Set = true
+	return json.Unmarshal(raw, &o.Value)
+}
+
+// TaskInput creates or changes a task; fields left out stay as they are, and
+// null clears the ones that may be empty.
+type TaskInput struct {
+	// Version is what the caller has seen. Changes only, and required there.
+	Version      *int64              `json:"version"`
+	Title        *string             `json:"title"`
+	Description  *string             `json:"description"`
+	StatusUUID   *uuid.UUID          `json:"status_uuid"`
+	PriorityUUID *uuid.UUID          `json:"priority_uuid"`
+	LabelUUIDs   *[]uuid.UUID        `json:"label_uuids"`
+	AssigneeUUID Optional[uuid.UUID] `json:"assignee_uuid"`
+	ParentUUID   Optional[uuid.UUID] `json:"parent_uuid"`
+	StartDate    Optional[string]    `json:"start_date"`
+	DueDate      Optional[string]    `json:"due_date"`
+}
+
+// TaskFilter narrows the task list of a project.
+type TaskFilter struct {
+	Limit, Offset int32
+	// Q is part of the title or a whole code.
+	Q                                         string
+	Status, Priority, Label, Assignee, Parent *uuid.UUID
+	// Root leaves subtasks out.
+	Root bool
+}

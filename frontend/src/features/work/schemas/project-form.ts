@@ -34,6 +34,7 @@ export function createProjectSchema(t: Translate, noDepartments = false) {
       .string()
       .trim()
       .max(10000, t("work.projects.validation.description_too_long")),
+    label_required: z.boolean(),
     /** Contributing departments; edit only. */
     department_uuids: z.array(z.string()),
   });
@@ -47,6 +48,7 @@ export const emptyProjectForm: ProjectFormValues = {
   owner_department_uuid: "",
   privacy: "internal",
   description: "",
+  label_required: false,
   department_uuids: [],
 };
 
@@ -58,6 +60,7 @@ export function projectToForm(project?: WorkProjectDetail): ProjectFormValues {
     owner_department_uuid: project.owner_department.uuid,
     privacy: project.privacy,
     description: project.description,
+    label_required: project.label_required,
     department_uuids: project.departments.map((d) => d.uuid),
   };
 }
@@ -66,6 +69,6 @@ export function projectToForm(project?: WorkProjectDetail): ProjectFormValues {
 export function formToProjectInput(
   values: ProjectFormValues,
 ): WorkProjectInput {
-  const { name, key, owner_department_uuid, privacy, description } = values;
-  return { name, key, owner_department_uuid, privacy, description };
+  const { department_uuids: _, ...input } = values;
+  return input;
 }
