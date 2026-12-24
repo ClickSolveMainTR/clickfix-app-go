@@ -58,7 +58,7 @@ export function ContactPage({ uuid }: { uuid: string }) {
     const notFound =
       isApiError(overview.error) && overview.error.status === 404;
     return (
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="flex flex-col gap-4">
         <BackLink />
         <EmptyState
           icon={<SearchX className="size-6" />}
@@ -179,7 +179,7 @@ function ContactPageBody({ data }: { data: ContactOverview }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <BackLink />
       <ContactHeader data={data} onAddNote={addNote} />
       <ContactStats data={data} />
@@ -263,10 +263,7 @@ function ContactPageBody({ data }: { data: ContactOverview }) {
 /** Loading skeleton in the page's shape. */
 export function ContactPageSkeleton() {
   return (
-    <div
-      className="mx-auto flex w-full max-w-7xl flex-col gap-4"
-      aria-busy="true"
-    >
+    <div className="flex flex-col gap-4" aria-busy="true">
       <Skeleton className="h-5 w-24" />
       <div className="bg-card flex gap-4 rounded-2xl border p-5">
         <Skeleton className="size-16 shrink-0 rounded-2xl" />

@@ -44,7 +44,7 @@ export function OverviewPage() {
   );
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
         title={t("layout.home")}
         description={t("dashboard.description")}
@@ -70,7 +70,7 @@ export function OverviewPage() {
           retryLabel={t("common.retry")}
         />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {hasAnyScope ? (
             <DashboardKpiGrid
               data={statsQuery.data}
@@ -80,6 +80,6 @@ export function OverviewPage() {
           <OverviewQuickLinks />
         </div>
       )}
-    </>
+    </div>
   );
 }

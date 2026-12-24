@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Building2,
   Pencil,
   CheckCircle2,
@@ -16,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,7 +74,7 @@ export function AccountPage({ uuid }: { uuid: string }) {
   }
   if (overview.isLoading) {
     return (
-      <div className="mx-auto grid w-full max-w-6xl gap-4">
+      <div className="grid gap-4">
         <Skeleton className="h-20 rounded-xl" />
         <Skeleton className="h-96 rounded-xl" />
       </div>
@@ -90,53 +90,52 @@ export function AccountPage({ uuid }: { uuid: string }) {
   const { company, stats } = overview.data;
   const revenue = company.revenue;
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      <Link
-        href="/companies"
-        className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="size-4" />
-        {t("contacts.companies.title")}
-      </Link>
-      <header className="flex flex-wrap items-center gap-3">
-        <span className="bg-muted flex size-11 items-center justify-center rounded-xl">
-          <Building2 className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold">{company.name}</h1>
-          <p className="text-muted-foreground truncate text-sm">
-            {[company.domain, company.tier].filter(Boolean).join(" · ") || "—"}
-          </p>
-          {company.external_id && (
-            <p className="text-muted-foreground truncate text-xs">
-              {t("contacts.external_id.company")}:{" "}
-              <span className="text-foreground font-mono">
-                {company.external_id}
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        icon={<Building2 className="size-6" />}
+        title={company.name}
+        description={
+          [
+            company.domain,
+            company.tier,
+            company.external_id
+              ? `${t("contacts.external_id.company")}: ${company.external_id}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "—"
+        }
+        breadcrumbs={[
+          { label: t("layout.breadcrumb_home"), href: routes.cms.home },
+          {
+            label: t("contacts.companies.title"),
+            href: routes.cms.companies.root,
+          },
+          { label: company.name },
+        ]}
+        actions={
+          <>
+            <CompanyVerifiedBadge verifiedAt={company.verified_at} />
+            <CompanyHealthBadge health={company.health} />
+            <span className="text-muted-foreground text-sm">
+              {t("contacts.account.owner")}:{" "}
+              <span className="text-foreground font-medium">
+                {company.account_owner?.name ?? t("contacts.account.no_owner")}
               </span>
-            </p>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <CompanyVerifiedBadge verifiedAt={company.verified_at} />
-          <CompanyHealthBadge health={company.health} />
-          <span className="text-muted-foreground text-sm">
-            {t("contacts.account.owner")}:{" "}
-            <span className="text-foreground font-medium">
-              {company.account_owner?.name ?? t("contacts.account.no_owner")}
             </span>
-          </span>
-          {scope.canWrite && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setEditing(true)}
-            >
-              <Pencil className="size-4" />
-              {t("contacts.account.edit")}
-            </Button>
-          )}
-        </div>
-      </header>
+            {scope.canWrite && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil className="size-4" />
+                {t("contacts.account.edit")}
+              </Button>
+            )}
+          </>
+        }
+      />
       {editing && (
         <CompanyDialog company={company} onClose={() => setEditing(false)} />
       )}

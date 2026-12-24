@@ -18,7 +18,7 @@ import { AssistantPanel, ThreadHistory } from "./assistant-panel";
 export function AssistantPage() {
   const { t } = useLocale();
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4" data-layout="fixed">
+    <div className="flex min-h-0 flex-1 flex-col gap-6" data-layout="fixed">
       <PageHeader
         icon={<AssistantAvatar size="md" />}
         title={t("assistant.title")}

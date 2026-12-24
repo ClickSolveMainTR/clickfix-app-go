@@ -58,7 +58,7 @@ export function RepliesPage() {
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("macros.title")}
         description={t("macros.description")}

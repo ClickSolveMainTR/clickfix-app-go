@@ -9,7 +9,7 @@ import { SettingsForm } from "@/features/io/components/settings-form";
 import { ioKeys } from "@/features/io/hooks/query-keys";
 import type { PatchSettingsRequest } from "@/features/io/services/settings.service";
 import { settingsService } from "@/features/io/services/settings.service";
-import { SettingsPageHeader } from "@/features/settings/components/settings-page-header";
+import { PageHeader } from "@/components/layout/page-header";
 import { useAppMutation } from "@/lib/query/mutation";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
@@ -67,7 +67,7 @@ export function GeneralSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
+      <PageHeader
         title={t("settings.subnav.general_branding")}
         description={t("settings.description")}
       />
