@@ -208,9 +208,9 @@ func TestTemporaryAccess(t *testing.T) {
 	call(200, "admin", "a/admin", put, role(ops, "manager", "agent"), nil)
 	call(200, "admin", "a/admin", patch, id, obj{"privacy": "private"})
 	call(200, "admin", "a/admin", put, member("agent"), in("manager", obj{}))
-	call(403, "agent", "a/member", patch, id, obj{"privacy": "internal"})
+	call(403, "agent", "a/member", patch, id, obj{"privacy": "restricted"})
 	call(200, "agent", "a/member", patch, id, obj{"name": "Gizli"})
-	call(200, "admin", "a/admin", patch, id, obj{"privacy": "internal"})
+	call(200, "admin", "a/admin", patch, id, obj{"privacy": "restricted"})
 	call(200, "admin", "a/admin", del, role(ops, "manager", "agent"), nil)
 
 	// The end: no access before the cleanup, and the cleanup takes only what is over.

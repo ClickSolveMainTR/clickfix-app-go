@@ -2751,6 +2751,9 @@ type Querier interface {
 	// Platform-wide worker: removes expired roles on organizations, departments and
 	// teams. Project memberships end with WorkExpireProjectMembers.
 	WorkExpireRoles(ctx context.Context, limitCount int32) ([]WorkExpireRolesRow, error)
+	// Whether the user is the only active permanent manager of an open project that
+	// has other active members. Temporary managers do not count: their access ends.
+	WorkLeavesProjectsUnmanaged(ctx context.Context, arg WorkLeavesProjectsUnmanagedParams) (bool, error)
 	// Roles given directly on one organization, department or team. member_count
 	// is how many people a team or department subject stands for.
 	WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error)
@@ -2769,7 +2772,8 @@ type Querier interface {
 	// Platform-wide worker (TMS-12).
 	WorkProjectsWithExpiredMembers(ctx context.Context) ([]WorkProjectsWithExpiredMembersRow, error)
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
-	// The stored tuples that count on one object, now or once they start.
+	// The tuples that count on one object, now or once they start: stored ones, and for a project what the
+	// organization's owners and members get (see WorkTuplesBySubjects).
 	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)
 	// Tuples whose subject is one of the given records: stored ones, and the team
 	// and department structure in the same form. Tuples a private project pauses
@@ -2778,6 +2782,8 @@ type Querier interface {
 	// the permanent ones (TMS-12).
 	// Sub-teams are in their parent's department, so these are whole branches
 	// without a department.
+	// Owners manage every project, private ones too.
+	// Every member sees internal projects.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)
 	WorkflowCount(ctx context.Context, organizationID int64) (int64, error)
 	WorkflowCreate(ctx context.Context, arg WorkflowCreateParams) (Workflow, error)

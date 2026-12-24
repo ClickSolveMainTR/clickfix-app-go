@@ -805,6 +805,34 @@ func (q *Queries) WorkExpireProjectMembers(ctx context.Context, arg WorkExpirePr
 	return items, nil
 }
 
+const workLeavesProjectsUnmanaged = `-- name: WorkLeavesProjectsUnmanaged :one
+SELECT EXISTS (
+    SELECT 1 FROM work_project_members m
+    JOIN work_projects p ON p.organization_id = m.organization_id AND p.id = m.project_id AND p.archived_at IS NULL
+    WHERE m.organization_id = $1 AND m.user_id = $2 AND m.role = 'manager'
+      AND m.expires_at IS NULL
+      AND (SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE o.role = 'manager' AND o.expires_at IS NULL) = 0
+           FROM work_project_members o
+           JOIN users u ON u.id = o.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND u.deactivated_at IS NULL
+           WHERE o.organization_id = m.organization_id AND o.project_id = m.project_id AND o.user_id <> m.user_id
+             AND (o.expires_at IS NULL OR o.expires_at > now()))
+)::boolean
+`
+
+type WorkLeavesProjectsUnmanagedParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+// Whether the user is the only active permanent manager of an open project that
+// has other active members. Temporary managers do not count: their access ends.
+func (q *Queries) WorkLeavesProjectsUnmanaged(ctx context.Context, arg WorkLeavesProjectsUnmanagedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, workLeavesProjectsUnmanaged, arg.OrganizationID, arg.UserID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const workProjectsWithExpiredMembers = `-- name: WorkProjectsWithExpiredMembers :many
 SELECT DISTINCT organization_id, project_id FROM work_project_members
 WHERE expires_at <= now()

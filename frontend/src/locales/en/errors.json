@@ -54,5 +54,6 @@
   "codes.CUSTOM_FIELD_LIMIT_REACHED": "The field or object limit for this record type has been reached.",
   "codes.PROJECT_ARCHIVED": "The project is archived. Unarchive it to make changes.",
   "codes.PROJECT_LAST_MANAGER": "A project needs at least one permanent manager. Make someone else a permanent manager first.",
+  "codes.PROJECT_MANAGER_REQUIRED": "This person is the only permanent manager of a project that has other members. Choose a new permanent manager for it first; the person or the company owner can do that.",
   "codes.WORK_ACCESS_PERMANENT": "This access is permanent. Remove it first to give temporary access."
 }

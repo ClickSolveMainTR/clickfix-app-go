@@ -264,7 +264,7 @@ func (s *Service) RemoveTenantMember(ctx context.Context, scope orgctx.Scope, us
 		if err != nil {
 			return mapRepoNotFound(err, ErrMemberNotFound)
 		}
-		return s.repo.DeleteOrganizationMember(ctx, q, scope.ID, member.UserID)
+		return s.endMembership(ctx, q, scope.ID, member.UserID)
 	})
 	if err != nil {
 		return mapRepoNotFound(err, ErrMemberNotFound)
@@ -334,7 +334,7 @@ func (s *Service) LeaveOrganization(ctx context.Context, scope orgctx.Scope, use
 				return err
 			}
 		}
-		return s.repo.DeleteOrganizationMember(ctx, q, scope.ID, userID)
+		return s.endMembership(ctx, q, scope.ID, userID)
 	})
 	if err != nil {
 		return err

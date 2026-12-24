@@ -65,16 +65,51 @@ UNION ALL
 SELECT 'team', t.id, 'parent', 'organization', t.organization_id, ''
 FROM teams t
 WHERE t.organization_id = sqlc.arg(organization_id) AND t.department_id IS NULL
-  AND sqlc.arg(subject_type)::text = 'organization' AND t.organization_id = ANY(sqlc.arg(subject_ids)::bigint[]);
+  AND sqlc.arg(subject_type)::text = 'organization' AND t.organization_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+SELECT 'organization', om.organization_id, 'member', 'user', om.user_id, ''
+FROM organization_members om
+WHERE om.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(subject_type)::text = 'user' AND om.user_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+SELECT 'organization', om.organization_id, 'owner', 'user', om.user_id, ''
+FROM organization_members om
+JOIN organization_member_roles mr ON mr.organization_id = om.organization_id AND mr.member_id = om.id
+JOIN roles r ON r.id = mr.role_id AND r.slug = 'owner' AND r.scope = 'tenant' AND r.organization_id IS NULL
+WHERE om.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(subject_type)::text = 'user' AND om.user_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+-- Owners manage every project, private ones too.
+SELECT 'project', p.id, 'manager', 'organization', p.organization_id, 'owner'
+FROM work_projects p
+WHERE p.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(subject_type)::text = 'organization' AND p.organization_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+-- Every member sees internal projects.
+SELECT 'project', p.id, 'viewer', 'organization', p.organization_id, 'member'
+FROM work_projects p
+WHERE p.organization_id = sqlc.arg(organization_id) AND p.privacy = 'internal'
+  AND sqlc.arg(subject_type)::text = 'organization' AND p.organization_id = ANY(sqlc.arg(subject_ids)::bigint[]);
 
 -- name: WorkTuplesByObject :many
--- The stored tuples that count on one object, now or once they start.
+-- The tuples that count on one object, now or once they start: stored ones, and for a project what the
+-- organization's owners and members get (see WorkTuplesBySubjects).
 SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id)
-  AND w.object_type = sqlc.arg(object_type) AND w.object_id = sqlc.arg(object_id)
+  AND w.object_type = sqlc.arg(object_type)::text AND w.object_id = sqlc.arg(object_id)::bigint
   AND (w.expires_at IS NULL OR w.expires_at > now())
-  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type);
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
+UNION ALL
+SELECT 'manager', 'organization', p.organization_id, 'owner'
+FROM work_projects p
+WHERE p.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(object_type)::text = 'project' AND p.id = sqlc.arg(object_id)::bigint
+UNION ALL
+SELECT 'viewer', 'organization', p.organization_id, 'member'
+FROM work_projects p
+WHERE p.organization_id = sqlc.arg(organization_id) AND p.privacy = 'internal'
+  AND sqlc.arg(object_type)::text = 'project' AND p.id = sqlc.arg(object_id)::bigint;
 
 -- name: WorkMemberRoleObjects :many
 -- The objects on which a role is given to the members of the team, a team

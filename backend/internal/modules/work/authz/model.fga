@@ -14,8 +14,12 @@ type user
 # manager relation there or on a scope above. The lead of a team is not one:
 # lead comes from team_members, which tenant.teams.write can change, and only
 # counts as a member here.
+#
+# owner and member come from the organization's own memberships.
 type organization
   relations
+    define owner: [user]
+    define member: [user]
     define viewer: [user, team#member, department#member]
     define editor: [user, team#member, department#member]
     define manager: [user, team#member, department#member]
@@ -49,13 +53,16 @@ type department
     define can_edit: editor or can_manage or can_edit from parent
     define can_view: viewer or can_edit or can_view from parent
 
-# parent is the owner department; the projects module writes it.
+# parent is the owner department; the projects module writes it. Every member
+# of the organization views an internal project, and its owners manage every
+# project, private ones too; both follow from work_projects and are never
+# written as tuples.
 type project
   relations
     define parent: [department]
-    define viewer: [user, team#member, department#member]
+    define viewer: [user, team#member, department#member, organization#member]
     define editor: [user, team#member, department#member]
-    define manager: [user, team#member, department#member]
+    define manager: [user, team#member, department#member, organization#owner]
     define can_manage: manager or can_manage from parent
     define can_edit: editor or can_manage or can_edit from parent
     define can_view: viewer or can_edit or can_view from parent

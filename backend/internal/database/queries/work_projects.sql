@@ -112,6 +112,21 @@ SELECT g.user_id, g.role, g.expires_at, u.uuid AS user_uuid
 FROM gone g JOIN users u ON u.id = g.user_id
 ORDER BY g.user_id;
 
+-- name: WorkLeavesProjectsUnmanaged :one
+-- Whether the user is the only active permanent manager of an open project that
+-- has other active members. Temporary managers do not count: their access ends.
+SELECT EXISTS (
+    SELECT 1 FROM work_project_members m
+    JOIN work_projects p ON p.organization_id = m.organization_id AND p.id = m.project_id AND p.archived_at IS NULL
+    WHERE m.organization_id = sqlc.arg(organization_id) AND m.user_id = sqlc.arg(user_id) AND m.role = 'manager'
+      AND m.expires_at IS NULL
+      AND (SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE o.role = 'manager' AND o.expires_at IS NULL) = 0
+           FROM work_project_members o
+           JOIN users u ON u.id = o.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND u.deactivated_at IS NULL
+           WHERE o.organization_id = m.organization_id AND o.project_id = m.project_id AND o.user_id <> m.user_id
+             AND (o.expires_at IS NULL OR o.expires_at > now()))
+)::boolean;
+
 -- name: ListWorkProjectDepartments :many
 SELECT d.uuid, d.name, d.color
 FROM work_project_departments pd

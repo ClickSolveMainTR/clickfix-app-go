@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	private        = "private" // only people named on the project (TMS-10)
+	private        = "private" // only people named on the project and the owner (TMS-10)
 	maxName        = 120
 	maxDescription = 10000
 	maxEnvName     = 80
@@ -316,7 +316,7 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 			return "", nil, model.ErrForbidden
 		}
 		// Roles that reach a private project from outside are paused (TMS-10), so
-		// without a direct manager nobody could manage it.
+		// without a direct manager only the organization owner could manage it.
 		if slices.Contains(changed, "privacy") && cur.Privacy == private {
 			n, err := q.CountOtherWorkProjectManagers(ctx, db.CountOtherWorkProjectManagersParams{OrganizationID: org, ProjectID: cur.ID})
 			if err != nil {

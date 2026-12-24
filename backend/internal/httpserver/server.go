@@ -588,6 +588,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	}), tokens, loader, tenantResolver)
 	// Work management module (TMS-1).
 	workSvc := workusecase.New(entitlementService)
+	orgSvc.SetDepartureGuard(workSvc)
+	repo.SetDepartureGuard(workSvc)
 	workmodule.RegisterRoutes(mux, workSvc, tokens, loader, tenantResolver)
 	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
 	if err != nil {

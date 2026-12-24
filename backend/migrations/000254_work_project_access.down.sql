@@ -1,0 +1,2 @@
+DROP TRIGGER IF EXISTS trg_work_projects_authz_version ON work_projects;
+DROP TRIGGER IF EXISTS trg_organization_member_roles_authz_version ON organization_member_roles;

@@ -189,7 +189,8 @@ func (s *Service) Grant(ctx context.Context, q *db.Queries, orgID int64, t Tuple
 func (s *Service) change(ctx context.Context, q *db.Queries, orgID int64, add, remove []Tuple, w Window) (int64, error) {
 	changed := int64(0)
 	for _, t := range slices.Concat(add, remove) {
-		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) || structural[ref{t.Object.Type, t.Relation}] {
+		if t.Object.ID <= 0 || t.Subject.ID <= 0 || !s.model.allows(t) ||
+			structural[ref{t.Object.Type, t.Relation}] || t.Subject.Type == TypeOrganization {
 			return 0, fmt.Errorf("%w: cannot store %+v", ErrInvalid, t)
 		}
 	}
