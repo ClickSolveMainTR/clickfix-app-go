@@ -1,25 +1,77 @@
 "use client";
 
-import { Briefcase } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 
-import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
-import { Loading } from "@/components/common/loading";
-import { EntityPage } from "@/components/entity";
+import {
+  EntityCreateButton,
+  EntityPage,
+  EntityTable,
+  EntityToolbar,
+  useServerListState,
+} from "@/components/entity";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
-import { useWorkOverview } from "@/features/work/hooks/use-work";
+import { useDepartmentOptions } from "@/features/departments";
+import { useProjectsColumns } from "@/features/work/components/projects-columns";
+import { useProjectsList } from "@/features/work/hooks/use-projects";
+import type { ListWorkProjectsParams } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 
+const ALL = "all";
+
+/** Home of the work module: the projects the caller may see (TMS-20). */
 export function WorkPage() {
   const { t } = useLocale();
-  const query = useWorkOverview();
+  const router = useRouter();
+  const listState = useServerListState({
+    initialSort: "",
+    initialPageSize: 20,
+  });
+  const [status, setStatus] = useState<"active" | "archived">("active");
+  const [department, setDepartment] = useState(ALL);
+  const { options: departments } = useDepartmentOptions();
+  const archived = status === "archived";
 
-  if (query.isError && isApiError(query.error) && query.error.isNotFound) {
+  const listParams = useMemo<ListWorkProjectsParams>(() => {
+    const { limit, offset, q } = listState.params;
+    return {
+      limit,
+      offset,
+      q,
+      department: department === ALL ? undefined : department,
+      archived: archived || undefined,
+    };
+  }, [archived, department, listState.params]);
+  const listQuery = useProjectsList(listParams);
+  const columns = useProjectsColumns();
+
+  // The API answers 404 when the organization has the module off.
+  if (
+    listQuery.isError &&
+    isApiError(listQuery.error) &&
+    listQuery.error.isNotFound
+  ) {
     notFound();
   }
+
+  const firstPage = () =>
+    listState.setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+  const empty =
+    listParams.q || listParams.department
+      ? "empty_filtered"
+      : archived
+        ? "empty_archived"
+        : "empty";
 
   return (
     <EntityPage
@@ -36,23 +88,90 @@ export function WorkPage() {
         { label: t("layout.breadcrumb_home"), href: routes.cms.home },
         { label: t("work.page_title") },
       ]}
+      actions={
+        <EntityCreateButton
+          onClick={() => router.push(routes.cms.workProjectCreate)}
+          label={t("work.projects.actions.create")}
+          permission={permissions.tenant.work.admin}
+        />
+      }
     >
-      {query.isLoading ? (
-        <Loading label={t("common.loading")} />
-      ) : query.isError ? (
-        <ErrorState
-          title={t("common.error_generic")}
-          description={t("work.unavailable")}
-          onRetry={() => void query.refetch()}
-          retryLabel={t("common.retry")}
-        />
-      ) : (
-        <EmptyState
-          icon={<Briefcase className="text-signal size-5" />}
-          title={t("work.empty_title")}
-          description={t("work.empty_description")}
-        />
-      )}
+      <EntityTable
+        columns={columns}
+        data={listQuery.data?.items ?? []}
+        getRowId={(row) => row.uuid}
+        onRowClick={(row) => router.push(routes.cms.workProject(row.uuid))}
+        isLoading={listQuery.isLoading}
+        isError={listQuery.isError}
+        errorDescription={t("work.projects.load_failed")}
+        onRetry={() => void listQuery.refetch()}
+        emptyTitle={t(`work.projects.${empty}_title`)}
+        emptyDescription={t(`work.projects.${empty}_description`)}
+        total={listQuery.data?.total ?? 0}
+        state={listState.tableState}
+        features={{
+          persistKey: "tenant-work-projects-v1",
+          viewMode: true,
+          columnFilters: false,
+          rowSelection: false,
+        }}
+        toolbarExtra={
+          <>
+            <Select
+              value={status}
+              onValueChange={(next) => {
+                setStatus(next as "active" | "archived");
+                firstPage();
+              }}
+            >
+              <SelectTrigger
+                className="h-8 w-auto"
+                aria-label={t("work.projects.filter.status")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">
+                  {t("work.projects.filter.active")}
+                </SelectItem>
+                <SelectItem value="archived">
+                  {t("work.projects.filter.archived")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            {departments.length ? (
+              <Select
+                value={department}
+                onValueChange={(next) => {
+                  setDepartment(next);
+                  firstPage();
+                }}
+              >
+                <SelectTrigger
+                  className="h-8 w-auto"
+                  aria-label={t("work.projects.columns.owner_department")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>
+                    {t("work.projects.filter.all_departments")}
+                  </SelectItem>
+                  {departments.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            <EntityToolbar
+              onRefresh={() => void listQuery.refetch()}
+              refreshDisabled={listQuery.isFetching}
+            />
+          </>
+        }
+      />
     </EntityPage>
   );
 }

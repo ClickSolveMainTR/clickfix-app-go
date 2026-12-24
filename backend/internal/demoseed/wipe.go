@@ -13,13 +13,14 @@ import (
 // keptTables survive a refresh: members, roles, the subscription and billing
 // history, SSO / API credentials and the event log. Knowledge articles keep
 // their immutable version history too (knowledge_* except suggestions); the
-// seeder updates them in place by slug.
+// seeder updates them in place by slug. The access version only grows: cached
+// answers of an old version would come back if it started again from 1.
 var keptTables = map[string]bool{
 	"organization_members": true, "organization_member_roles": true, "organization_onboarding": true,
 	"organization_sso": true, "organization_sso_domains": true, "roles": true, "sso_identities": true, "sso_login_states": true, "scim_groups": true,
 	"mcp_oauth_grants": true, "public_api_keys": true, "support_access_grants": true,
 	"outbox_events": true, "domain_event_log": true, "event_dead_letters": true,
-	"ai_credit_reservation_lots": true,
+	"ai_credit_reservation_lots": true, "work_authz_versions": true,
 }
 
 // wipe deletes the demo organization's content from every organization

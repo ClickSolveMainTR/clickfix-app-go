@@ -211,6 +211,7 @@ import (
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
 	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
@@ -593,6 +594,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		return nil, err
 	}
 	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workusecase.NewProjects(deps.DB, deps.Queries, authztemp.New(workAccess), workAccess), activityRec), tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{

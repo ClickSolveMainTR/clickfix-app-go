@@ -1,0 +1,193 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { permissions } from "@/config/permissions";
+import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { projectsService } from "@/features/work/services/projects.service";
+import {
+  formToProjectInput,
+  type ProjectFormValues,
+} from "@/features/work/schemas/project-form";
+import type {
+  ListWorkProjectsParams,
+  WorkProjectDetail,
+  WorkProjectEnvironmentInput,
+  WorkProjectInput,
+  WorkProjectRole,
+} from "@/features/work/types";
+import { isApiError } from "@/lib/api/client";
+import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
+import { appToast } from "@/providers/toast-provider";
+
+/** Query keys carry the organization slug. */
+export const projectsKeys = {
+  all: (slug: string) => ["tenant", slug, "work", "projects"] as const,
+  list: (slug: string, params: ListWorkProjectsParams) =>
+    [...projectsKeys.all(slug), "list", params] as const,
+  detail: (slug: string, uuid: string) =>
+    [...projectsKeys.all(slug), "detail", uuid] as const,
+  members: (slug: string, uuid: string) =>
+    [...projectsKeys.detail(slug, uuid), "members"] as const,
+};
+
+/** Asking again does not help when access is denied. */
+function retry(failureCount: number, error: unknown) {
+  if (isApiError(error) && (error.isNotFound || error.isForbidden)) {
+    return false;
+  }
+  return failureCount < 1;
+}
+
+/** Projects the caller may see, sorted by name. */
+export function useProjectsList(params: ListWorkProjectsParams) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const { can } = usePermission();
+
+  return useQuery({
+    queryKey: projectsKeys.list(slug, params),
+    queryFn: () => projectsService.list(slug, params, { silent: true }),
+    enabled: Boolean(slug) && can(permissions.tenant.work.access),
+    // Keep the rows while paging, but never those of another organization.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === slug ? previous : undefined,
+    retry,
+  });
+}
+
+/** Opens a project. Errors are left to the form, which shows them by field. */
+export function useCreateProject() {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkProjectInput) =>
+      projectsService.create(slug, body, { silent: true }),
+    onSuccess: () => {
+      appToast.success(t("work.projects.toast.created"));
+      void queryClient.invalidateQueries({ queryKey: projectsKeys.all(slug) });
+    },
+  });
+}
+
+export function useProject(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const { can } = usePermission();
+  return useQuery({
+    queryKey: projectsKeys.detail(slug, uuid),
+    queryFn: () => projectsService.get(slug, uuid, { silent: true }),
+    enabled: Boolean(slug && uuid) && can(permissions.tenant.work.access),
+    retry,
+  });
+}
+
+export function useProjectMembers(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: projectsKeys.members(slug, uuid),
+    queryFn: () => projectsService.members(slug, uuid, { silent: true }),
+    enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
+/** A change to one project: success toast, then its queries and lists reload. */
+function useProjectMutation<V>(
+  run: (slug: string, variables: V) => Promise<unknown>,
+  toastKey: (variables: V) => string,
+) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: V) => run(slug, variables),
+    onSuccess: (_, variables) => {
+      appToast.success(t(toastKey(variables)));
+    },
+    // Also after an error: the first of two steps may have been saved.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: projectsKeys.all(slug) }),
+  });
+}
+
+/** Saves the general tab. Errors are left to the form. */
+export function useUpdateProject(uuid: string) {
+  return useProjectMutation(
+    async (
+      slug,
+      {
+        project,
+        values,
+      }: { project: WorkProjectDetail; values: ProjectFormValues },
+    ) => {
+      const silent = { silent: true };
+      await projectsService.update(
+        slug,
+        uuid,
+        formToProjectInput(values),
+        silent,
+      );
+      const before = project.departments.map((d) => d.uuid).sort();
+      const after = values.department_uuids
+        .filter((d) => d !== values.owner_department_uuid)
+        .sort();
+      if (before.join() !== after.join())
+        await projectsService.setDepartments(slug, uuid, after, silent);
+    },
+    () => "work.projects.toast.updated",
+  );
+}
+
+export function useArchiveProject(uuid: string) {
+  return useProjectMutation(
+    (slug, archived: boolean) =>
+      projectsService.setArchived(slug, uuid, archived),
+    (archived) =>
+      archived
+        ? "work.projects.toast.archived"
+        : "work.projects.toast.unarchived",
+  );
+}
+
+export function useSetProjectMember(uuid: string) {
+  return useProjectMutation(
+    (slug, { user, role }: { user: string; role: WorkProjectRole }) =>
+      projectsService.setMember(slug, uuid, user, role),
+    () => "work.projects.toast.member_saved",
+  );
+}
+
+export function useRemoveProjectMember(uuid: string) {
+  return useProjectMutation(
+    (slug, user: string) => projectsService.removeMember(slug, uuid, user),
+    () => "work.projects.toast.member_removed",
+  );
+}
+
+/** Adds or changes an environment. Errors are left to the form. */
+export function useSaveEnvironment(project: string) {
+  return useProjectMutation(
+    (
+      slug,
+      { uuid, body }: { uuid?: string; body: WorkProjectEnvironmentInput },
+    ) =>
+      projectsService.saveEnvironment(slug, project, uuid, body, {
+        silent: true,
+      }),
+    () => "work.projects.toast.environment_saved",
+  );
+}
+
+export function useDeleteEnvironment(project: string) {
+  return useProjectMutation(
+    (slug, uuid: string) =>
+      projectsService.removeEnvironment(slug, project, uuid),
+    () => "work.projects.toast.environment_removed",
+  );
+}

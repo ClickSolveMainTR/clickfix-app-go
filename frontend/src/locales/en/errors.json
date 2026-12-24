@@ -51,5 +51,7 @@
   "continue": "Continue",
   "area_requires": "This area requires {{area}} access.",
   "codes.CUSTOM_FIELD_KEY_TAKEN": "This key is already used.",
-  "codes.CUSTOM_FIELD_LIMIT_REACHED": "The field or object limit for this record type has been reached."
+  "codes.CUSTOM_FIELD_LIMIT_REACHED": "The field or object limit for this record type has been reached.",
+  "codes.PROJECT_ARCHIVED": "The project is archived. Unarchive it to make changes.",
+  "codes.PROJECT_LAST_MANAGER": "A project needs at least one manager. Make someone else a manager first."
 }
