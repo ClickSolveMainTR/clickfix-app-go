@@ -1,0 +1,135 @@
+package content
+
+import (
+	"strings"
+	"time"
+)
+
+func workTaskAssigned(lang string, v Vars, _ time.Time) Message {
+	title := strings.TrimSpace(v["title"])
+	push := Push{
+		Title: t(lang, "Görev size atandı", "Task assigned"),
+		Body:  t(lang, "Size bir görev atandı.", "A task was assigned to you."),
+	}
+	if v["private"] == "1" {
+		return Message{
+			Title:   withSuffix(t(lang, "Görev size atandı", "Task assigned to you"), title),
+			Lead:    taskLead(title, t(lang, "Bir görev size atandı.", "A task was assigned to you."), t(lang, "“"+title+"” görevi size atandı.", "Task “"+title+"” was assigned to you.")),
+			Actions: workTaskActions(lang, v),
+			Push:    push,
+		}
+	}
+	actor := strings.TrimSpace(v["actor"])
+	lead := taskLead(title, t(lang, "Bir görev size atandı.", "A task was assigned to you."), t(lang, "“"+title+"” görevi size atandı.", "Task “"+title+"” was assigned to you."))
+	if actor != "" {
+		if title != "" {
+			lead = t(lang, actor+", “"+title+"” görevini size atadı.", actor+" assigned task “"+title+"” to you.")
+		} else {
+			lead = t(lang, actor+", bir görevi size atadı.", actor+" assigned a task to you.")
+		}
+	}
+	return Message{
+		Title:   withSuffix(t(lang, "Görev size atandı", "Task assigned to you"), title),
+		Lead:    lead,
+		Details: workTaskDetails(lang, v),
+		Actions: workTaskActions(lang, v),
+		Push:    push,
+	}
+}
+
+func workTaskMentioned(lang string, v Vars, _ time.Time) Message {
+	title := strings.TrimSpace(v["title"])
+	push := Push{
+		Title: t(lang, "Sizden bahsedildi", "You were mentioned"),
+		Body:  t(lang, "Bir görevde sizden bahsedildi.", "You were mentioned on a task."),
+	}
+	if v["private"] == "1" {
+		return Message{
+			Title:   withSuffix(t(lang, "Bir görevde sizden bahsedildi", "You were mentioned on a task"), title),
+			Lead:    taskLead(title, t(lang, "Bir görevde sizden bahsedildi.", "You were mentioned on a task."), t(lang, "“"+title+"” görevinde sizden bahsedildi.", "You were mentioned on task “"+title+"”.")),
+			Actions: workTaskActions(lang, v),
+			Push:    push,
+		}
+	}
+	actor := strings.TrimSpace(v["actor"])
+	lead := taskLead(title, t(lang, "Bir görevde sizden bahsedildi.", "You were mentioned on a task."), t(lang, "“"+title+"” görevinde sizden bahsedildi.", "You were mentioned on task “"+title+"”."))
+	if actor != "" {
+		if title != "" {
+			lead = t(lang, actor+", “"+title+"” görevinde sizden bahsetti.", actor+" mentioned you on task “"+title+"”.")
+		} else {
+			lead = t(lang, actor+" bir görevde sizden bahsetti.", actor+" mentioned you on a task.")
+		}
+	}
+	return Message{
+		Title:      withSuffix(t(lang, "Bir görevde sizden bahsedildi", "You were mentioned on a task"), title),
+		Lead:       lead,
+		Quote:      Preview(v["preview"], 280),
+		QuoteLabel: t(lang, "Yorum", "Comment"),
+		Details:    workTaskDetails(lang, v),
+		Actions:    workTaskActions(lang, v),
+		Push:       push,
+	}
+}
+
+func workTaskStatusChanged(lang string, v Vars, _ time.Time) Message {
+	title := strings.TrimSpace(v["title"])
+	push := Push{
+		Title: t(lang, "Görev durumu güncellendi", "Task status updated"),
+		Body:  t(lang, "Atandığınız bir görevin durumu değişti.", "A task assigned to you changed status."),
+	}
+	if v["private"] == "1" {
+		return Message{
+			Title:   withSuffix(t(lang, "Görev durumu güncellendi", "Task status updated"), title),
+			Lead:    taskLead(title, t(lang, "Atandığınız görevin durumu güncellendi.", "The status of your task was updated."), t(lang, "“"+title+"” görevinin durumu güncellendi.", "The status of task “"+title+"” was updated.")),
+			Actions: workTaskActions(lang, v),
+			Push:    push,
+		}
+	}
+	actor := strings.TrimSpace(v["actor"])
+	status := strings.TrimSpace(v["status"])
+	var lead string
+	switch {
+	case actor != "" && status != "" && title != "":
+		lead = t(lang, actor+", “"+title+"” görevinin durumunu "+status+" olarak güncelledi.", actor+" updated the status of task “"+title+"” to "+status+".")
+	case actor != "" && title != "":
+		lead = t(lang, actor+", “"+title+"” görevinin durumunu güncelledi.", actor+" updated the status of task “"+title+"”.")
+	case status != "" && title != "":
+		lead = t(lang, "“"+title+"” görevinin durumu "+status+" olarak güncellendi.", "The status of task “"+title+"” was updated to "+status+".")
+	case title != "":
+		lead = t(lang, "“"+title+"” görevinin durumu güncellendi.", "The status of task “"+title+"” was updated.")
+	default:
+		lead = t(lang, "Atandığınız görevin durumu güncellendi.", "The status of your task was updated.")
+	}
+	return Message{
+		Title:   withSuffix(t(lang, "Görev durumu güncellendi", "Task status updated"), title),
+		Lead:    lead,
+		Details: workTaskDetails(lang, v),
+		Actions: workTaskActions(lang, v),
+		Push:    push,
+	}
+}
+
+func taskLead(title, generic, withTitle string) string {
+	if title == "" {
+		return generic
+	}
+	return withTitle
+}
+
+func workTaskDetails(lang string, v Vars) []Detail {
+	var d []Detail
+	if project := strings.TrimSpace(v["project"]); project != "" {
+		d = append(d, Detail{Label: t(lang, "Proje", "Project"), Value: project})
+	}
+	if status := strings.TrimSpace(v["status"]); status != "" {
+		d = append(d, Detail{Label: t(lang, "Durum", "Status"), Value: status})
+	}
+	return d
+}
+
+func workTaskActions(lang string, v Vars) []Action {
+	if strings.TrimSpace(v["url"]) == "" {
+		return nil
+	}
+	return []Action{{ID: ActionOpen, Label: t(lang, "Görevi aç", "Open task"), URL: v["url"]}}
+}

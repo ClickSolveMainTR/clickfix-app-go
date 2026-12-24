@@ -54,6 +54,9 @@ var builders = map[string]builder{
 	"appointment.cancelled":     appointmentHost("cancelled"),
 	"appointment.reminder":      appointmentHost("reminder"),
 	"appointment.no_show":       appointmentHost("no_show"),
+	"work.task.assigned":        workTaskAssigned,
+	"work.task.mentioned":       workTaskMentioned,
+	"work.task.status_changed":  workTaskStatusChanged,
 }
 
 // Has reports whether event has a builder.

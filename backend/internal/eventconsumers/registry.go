@@ -45,6 +45,9 @@ type Deps struct {
 	// Notifications turns helpdesk events into user notifications (CF-9).
 	Notifications       *notifusecase.Service
 	NotificationsLookup notifmodule.Lookup
+	// NotificationsTasks resolves work task facts (TMS-18).
+	// TODO(TMS-22): wire the real TaskLookup in server and worker once the tasks table exists.
+	NotificationsTasks notifmodule.TaskLookup
 	// SLA keeps conversation SLA clocks in step with the inbox (CF-46).
 	SLA *slausecase.Service
 	// AutoReply acknowledges inbound messages and posts out-of-hours
@@ -91,7 +94,7 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 		consumers = append(consumers, analyticsmodule.EventConsumer(deps.Analytics))
 	}
 	if deps.Notifications != nil && deps.NotificationsLookup != nil {
-		consumers = append(consumers, notifmodule.EventConsumer(deps.Notifications, deps.NotificationsLookup))
+		consumers = append(consumers, notifmodule.EventConsumer(deps.Notifications, deps.NotificationsLookup, deps.NotificationsTasks))
 	}
 	if deps.SLA != nil {
 		consumers = append(consumers, slamodule.EventConsumer(deps.SLA))

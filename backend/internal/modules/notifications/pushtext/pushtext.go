@@ -163,6 +163,18 @@ var catalog = map[string]pair{
 		tr: Text{"Abonelik iptal edildi", "Aboneliğiniz iptal edildi."},
 		en: Text{"Subscription canceled", "Your subscription was canceled."},
 	},
+	"work.task.assigned": {
+		tr: Text{"Görev size atandı", "Size bir görev atandı."},
+		en: Text{"Task assigned", "A task was assigned to you."},
+	},
+	"work.task.mentioned": {
+		tr: Text{"Sizden bahsedildi", "Bir görevde sizden bahsedildi."},
+		en: Text{"You were mentioned", "You were mentioned on a task."},
+	},
+	"work.task.status_changed": {
+		tr: Text{"Görev durumu güncellendi", "Atandığınız bir görevin durumu değişti."},
+		en: Text{"Task status updated", "A task assigned to you changed status."},
+	},
 }
 
 var fallback = pair{
