@@ -35,7 +35,8 @@ import (
 // checkAudit compares, when the test ends, the append-only log of an
 // organization with activity_events, which the handlers write separately. Call
 // it after the test registered its own cleanup. direct are the actions the test
-// takes on the use case itself, which no handler sees.
+// takes on the use case itself, which no handler sees. Only the append-only log
+// names open break-glass access (TMS-13).
 func checkAudit(t *testing.T, org int64, direct ...string) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -58,7 +59,7 @@ func checkAudit(t *testing.T, org int64, direct ...string) {
 			return out
 		}
 		old := list(`SELECT concat_ws(' ', action, resource, resource_uuid, actor_user_id, payload) FROM activity_events WHERE organization_id = $1 AND action LIKE 'work.%'`)
-		got := list(`SELECT concat_ws(' ', action, resource, resource_uuid, CASE actor_type WHEN 'user' THEN actor_id END, payload) FROM work_audit_events WHERE organization_id = $1`)
+		got := list(`SELECT concat_ws(' ', action, resource, resource_uuid, CASE actor_type WHEN 'user' THEN actor_id END, payload - 'break_glass_uuid') FROM work_audit_events WHERE organization_id = $1`)
 		times := func(rows []string, row string) (n int) {
 			for _, r := range rows {
 				if r == row {

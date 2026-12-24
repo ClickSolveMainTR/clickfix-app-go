@@ -48,6 +48,10 @@ tags
 channel_instances
 channel_email_domains
 
+# Work chat channels (TMS-39)
+work_channels
+work_channel_reads
+
 # CRM
 contacts
 contact_identities
@@ -375,6 +379,7 @@ work_config_items
 # TMS-11 work management audit log
 work_audit_events
 work_audit_heads
+work_break_glass
 
 # TMS-22 tasks
 work_tasks

@@ -57,6 +57,7 @@ var builders = map[string]builder{
 	"work.task.assigned":        workTaskAssigned,
 	"work.task.mentioned":       workTaskMentioned,
 	"work.task.status_changed":  workTaskStatusChanged,
+	"work.break_glass.started":  workBreakGlassStarted,
 }
 
 // Has reports whether event has a builder.

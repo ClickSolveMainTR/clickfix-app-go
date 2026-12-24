@@ -6,11 +6,15 @@
 -- microseconds, 0 = none): time changes the access data too (TMS-12).
 SELECT COALESCE((SELECT v.version FROM work_authz_versions v
                  WHERE v.organization_id = sqlc.arg(organization_id)), 0)::bigint AS version,
-       COALESCE((SELECT EXTRACT(EPOCH FROM GREATEST(
+       COALESCE(EXTRACT(EPOCH FROM GREATEST(
+           (SELECT GREATEST(
                      MAX(w.starts_at) FILTER (WHERE w.starts_at <= now()),
-                     MAX(w.expires_at) FILTER (WHERE w.expires_at <= now()))) * 1000000
+                     MAX(w.expires_at) FILTER (WHERE w.expires_at <= now()))
                  FROM work_relation_tuples w
-                 WHERE w.organization_id = sqlc.arg(organization_id) AND w.expires_at IS NOT NULL), 0)::bigint AS boundary;
+                 WHERE w.organization_id = sqlc.arg(organization_id) AND w.expires_at IS NOT NULL),
+           (SELECT MAX(b.expires_at) FROM work_break_glass b
+                 WHERE b.organization_id = sqlc.arg(organization_id) AND b.revoked_at IS NULL AND b.expires_at <= now())
+       )) * 1000000, 0)::bigint AS boundary;
 
 -- name: WorkNow :one
 -- Access windows are set and checked with the database clock.
@@ -81,6 +85,15 @@ JOIN organization_member_roles mr ON mr.organization_id = om.organization_id AND
 JOIN roles r ON r.id = mr.role_id AND r.slug = 'owner' AND r.scope = 'tenant' AND r.organization_id IS NULL
 WHERE om.organization_id = sqlc.arg(organization_id)
   AND sqlc.arg(subject_type)::text = 'user' AND om.user_id = ANY(sqlc.arg(subject_ids)::bigint[])
+UNION ALL
+-- Break-glass access (TMS-13) is a temporary manager of the organization; the
+-- check of until is the one above.
+SELECT 'organization', b.organization_id, 'manager', 'user', b.user_id, ''
+FROM work_break_glass b
+WHERE b.organization_id = sqlc.arg(organization_id)
+  AND sqlc.arg(subject_type)::text = 'user' AND b.user_id = ANY(sqlc.arg(subject_ids)::bigint[])
+  AND b.revoked_at IS NULL AND b.expires_at > now()
+  AND b.expires_at >= COALESCE(sqlc.narg(until)::timestamptz, now())
 UNION ALL
 -- Owners manage every project, private ones too.
 SELECT 'project', p.id, 'manager', 'organization', p.organization_id, 'owner'

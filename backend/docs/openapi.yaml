@@ -344,6 +344,80 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/break-glass:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: getWorkBreakGlass
+      summary: History of break-glass access
+      description: "Newest first (TMS-13). `tenant.work.admin` sees everybody's; others with `tenant.work.access` see their own."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkBreakGlassPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Work]
+      operationId: startWorkBreakGlass
+      summary: Open break-glass access
+      description: "Makes the caller a temporary manager of the whole organization in work management; private projects stay closed. It ends by itself, cannot be extended, and a manager with an end gives nobody access that lasts longer. Needs `tenant.work.access`, `tenant.work.break_glass` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused. `409 WORK_BREAK_GLASS_ACTIVE` while the caller has open access. The other members with `tenant.work.admin` are notified, and every change made while it is open names it in the audit log (`break_glass_uuid`)."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkBreakGlassInput"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkBreakGlass"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/break-glass/{uuid}/revoke:
+    post:
+      tags: [Work]
+      operationId: revokeWorkBreakGlass
+      summary: End break-glass access early
+      description: "The caller's own access, or anybody's with `tenant.work.admin`; `404` otherwise (TMS-13). Access that has already ended is returned as it is."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkBreakGlass"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/work/projects:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -68334,6 +68408,56 @@ components:
         checked: { type: integer, format: int64 }
         head_seq: { type: integer, format: int64 }
         broken_seq: { type: ["integer", "null"], format: int64, description: First number where the chain does not hold }
+    WorkBreakGlassInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, description: Shown to the admins; not written to the audit log }
+        duration_minutes: { type: integer, minimum: 15, maximum: 240, default: 60 }
+    WorkBreakGlassPerson:
+      type: object
+      required: [uuid, name, surname]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        surname: { type: string }
+    WorkBreakGlass:
+      type: object
+      required: [uuid, user, reason, status, starts_at, expires_at, revoked_at, revoked_by]
+      properties:
+        uuid: { type: string, format: uuid }
+        user: { $ref: "#/components/schemas/WorkBreakGlassPerson" }
+        reason: { type: string }
+        status: { type: string, enum: [active, expired, revoked] }
+        starts_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        revoked_at: { type: ["string", "null"], format: date-time }
+        revoked_by:
+          oneOf:
+            - $ref: "#/components/schemas/WorkBreakGlassPerson"
+            - type: "null"
+    WorkBreakGlassPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkBreakGlass" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeWorkBreakGlass:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkBreakGlass" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkBreakGlassPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkBreakGlassPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkAuditPage:
       type: object
       required: [success, data, meta]

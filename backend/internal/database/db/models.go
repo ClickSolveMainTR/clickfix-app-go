@@ -4839,6 +4839,19 @@ type WorkAuthzVersion struct {
 	Version        int64 `json:"version"`
 }
 
+type WorkBreakGlass struct {
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	OrganizationID   int64              `json:"organization_id"`
+	UserID           int64              `json:"user_id"`
+	Reason           string             `json:"reason"`
+	StartsAt         pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+	RevokedBy        pgtype.Int8        `json:"revoked_by"`
+	ExpiryRecordedAt pgtype.Timestamptz `json:"expiry_recorded_at"`
+}
+
 type WorkChannel struct {
 	ID             int64              `json:"id"`
 	OrganizationID int64              `json:"organization_id"`

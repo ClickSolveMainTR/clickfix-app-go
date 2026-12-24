@@ -54,6 +54,14 @@ const (
 	WorkCustomRoleDeleted = "work.custom_role.deleted"
 )
 
+// Break-glass events (TMS-13): the entity is one use of the access. While it is
+// open the person manages everything but the private projects.
+const (
+	WorkBreakGlassStarted = "work.break_glass.started"
+	WorkBreakGlassRevoked = "work.break_glass.revoked"
+	WorkBreakGlassExpired = "work.break_glass.expired"
+)
+
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
 // priority). Everything below it that inherits the set is affected too.

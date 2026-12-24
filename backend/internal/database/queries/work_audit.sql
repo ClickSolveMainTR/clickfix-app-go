@@ -2,12 +2,19 @@
 -- seq, created_at and the hashes; the empty values here are placeholders.
 
 -- name: InsertWorkAuditEvent :exec
+-- What a person does with break-glass access open names it (TMS-13), except the
+-- records about that access itself.
 INSERT INTO work_audit_events (
     organization_id, seq, created_at, actor_type, actor_id, impersonator_user_uuid, via_support,
     client, request_id, action, resource, resource_uuid, payload, prev_hash, hash
 ) VALUES (
     sqlc.arg(organization_id), 0, now(), sqlc.arg(actor_type), sqlc.narg(actor_id), sqlc.narg(impersonator_user_uuid), sqlc.arg(via_support),
-    sqlc.arg(client), sqlc.arg(request_id), sqlc.arg(action), sqlc.arg(resource), sqlc.narg(resource_uuid), sqlc.arg(payload), '', ''
+    sqlc.arg(client), sqlc.arg(request_id), sqlc.arg(action), sqlc.arg(resource), sqlc.narg(resource_uuid),
+    sqlc.arg(payload)::jsonb || COALESCE((
+        SELECT jsonb_build_object('break_glass_uuid', b.uuid) FROM work_break_glass b
+        WHERE b.organization_id = sqlc.arg(organization_id) AND sqlc.arg(actor_type)::text = 'user' AND b.user_id = sqlc.narg(actor_id)::bigint
+          AND b.revoked_at IS NULL AND b.expires_at > now() AND b.uuid IS DISTINCT FROM sqlc.narg(resource_uuid)::uuid
+        LIMIT 1), '{}'), '', ''
 );
 
 -- name: ListWorkAuditEvents :many
