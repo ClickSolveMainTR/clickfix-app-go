@@ -796,6 +796,7 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
+	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CreateAutomationRule(ctx context.Context, arg CreateAutomationRuleParams) (AutomationRule, error)
@@ -853,6 +854,8 @@ type Querier interface {
 	// CF-201: mobile app keys (hash only; the key is shown once on creation).
 	CreateWidgetAppKey(ctx context.Context, arg CreateWidgetAppKeyParams) (WidgetAppKey, error)
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
+	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
+	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
 	// Projects of the work management module (TMS-20).
 	CreateWorkProject(ctx context.Context, arg CreateWorkProjectParams) (WorkProject, error)
 	CreateWorkProjectEnvironment(ctx context.Context, arg CreateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
@@ -893,6 +896,7 @@ type Querier interface {
 	DeleteDepartment(ctx context.Context, arg DeleteDepartmentParams) (int64, error)
 	DeleteDepartmentShare(ctx context.Context, arg DeleteDepartmentShareParams) (int64, error)
 	DeleteExpiredWidgetDiagnostic(ctx context.Context, arg DeleteExpiredWidgetDiagnosticParams) error
+	DeleteExpiredWorkPortalSessions(ctx context.Context, arg DeleteExpiredWorkPortalSessionsParams) error
 	DeleteLiveActivityToken(ctx context.Context, arg DeleteLiveActivityTokenParams) (int64, error)
 	DeleteLiveActivityTokensForUser(ctx context.Context, userID int64) (int64, error)
 	DeleteLogPurgeRule(ctx context.Context, argUuid uuid.UUID) (int64, error)
@@ -924,6 +928,10 @@ type Querier interface {
 	DeleteWebAuthnCredentialByUUID(ctx context.Context, arg DeleteWebAuthnCredentialByUUIDParams) error
 	DeleteWidgetDraft(ctx context.Context, arg DeleteWidgetDraftParams) error
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
+	DeleteWorkPortalAccount(ctx context.Context, arg DeleteWorkPortalAccountParams) (int64, error)
+	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
+	DeleteWorkPortalSession(ctx context.Context, arg DeleteWorkPortalSessionParams) error
+	DeleteWorkPortalSessions(ctx context.Context, arg DeleteWorkPortalSessionsParams) error
 	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
@@ -1298,6 +1306,10 @@ type Querier interface {
 	GetWidgetReplayChunk(ctx context.Context, arg GetWidgetReplayChunkParams) (WidgetReplayChunk, error)
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
+	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
+	// Read on every portal request, so a disabled account or a blocked contact is
+	// out at once.
+	GetWorkPortalSession(ctx context.Context, arg GetWorkPortalSessionParams) (GetWorkPortalSessionRow, error)
 	GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectByUUIDParams) (WorkProject, error)
 	GetWorkProjectMemberRole(ctx context.Context, arg GetWorkProjectMemberRoleParams) (string, error)
 	// Same columns as ListWorkProjects.
@@ -1900,6 +1912,8 @@ type Querier interface {
 	// Active members shown on the widget header (first names only).
 	ListWidgetTeam(ctx context.Context, arg ListWidgetTeamParams) ([]ListWidgetTeamRow, error)
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
+	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
+	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	ListWorkProjectDepartments(ctx context.Context, arg ListWorkProjectDepartmentsParams) ([]ListWorkProjectDepartmentsRow, error)
 	ListWorkProjectEnvironments(ctx context.Context, arg ListWorkProjectEnvironmentsParams) ([]WorkProjectEnvironment, error)
 	ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error)
@@ -1982,6 +1996,8 @@ type Querier interface {
 	MarkSideMessageSent(ctx context.Context, arg MarkSideMessageSentParams) (SideConversationMessage, error)
 	// OAuth sign-up stores a random hash; the user never chose a password.
 	MarkUserPasswordUnset(ctx context.Context, id int64) error
+	// Nothing changes when the account was disabled in the meantime.
+	MarkWorkPortalLogin(ctx context.Context, arg MarkWorkPortalLoginParams) (int64, error)
 	MarketingCopyOwnerAttribution(ctx context.Context, organizationID int64) error
 	MarketingOrganizationAttribution(ctx context.Context, organizationUuid uuid.UUID) (SignupAttribution, error)
 	MarketingOrganizationIDByUUID(ctx context.Context, argUuid uuid.UUID) (int64, error)
@@ -2029,6 +2045,9 @@ type Querier interface {
 	// into another conversation (split).
 	MoveMessagesFrom(ctx context.Context, arg MoveMessagesFromParams) (int64, error)
 	MoveSideConversations(ctx context.Context, arg MoveSideConversationsParams) error
+	// Contact merge: the account follows to the surviving contact unless that one
+	// has its own; the one left behind goes with the merged contact.
+	MoveWorkPortalAccount(ctx context.Context, arg MoveWorkPortalAccountParams) error
 	// CF-25: conversations, messages, tags, participants, mentions and reads.
 	NextConversationNumber(ctx context.Context, organizationID int64) (int64, error)
 	NextConversationStatusOrder(ctx context.Context, organizationID int64) (int32, error)
@@ -2458,6 +2477,7 @@ type Querier interface {
 	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
+	SetWorkPortalCode(ctx context.Context, arg SetWorkPortalCodeParams) error
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
 	SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error
 	ShiftCategoryDescendantDepth(ctx context.Context, arg ShiftCategoryDescendantDepthParams) error
@@ -2475,6 +2495,9 @@ type Querier interface {
 	SoftDeleteConversation(ctx context.Context, arg SoftDeleteConversationParams) (Conversation, error)
 	SoftDeleteMessage(ctx context.Context, arg SoftDeleteMessageParams) (Message, error)
 	SoftDeleteOrganization(ctx context.Context, argUuid uuid.UUID) (Organization, error)
+	// Counts the attempt before the code is compared, so parallel guesses cannot
+	// get more tries than the limit.
+	SpendWorkPortalCodeAttempt(ctx context.Context, arg SpendWorkPortalCodeAttemptParams) (string, error)
 	StatusAddUpdate(ctx context.Context, arg StatusAddUpdateParams) (uuid.UUID, error)
 	StatusComponents(ctx context.Context, organizationID int64) ([]byte, error)
 	StatusConfirmSubscription(ctx context.Context, arg StatusConfirmSubscriptionParams) (int64, error)
@@ -2623,6 +2646,7 @@ type Querier interface {
 	// one, docs/widget/05). Name always; e-mail and phone only fill empty ones.
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
+	UpdateWorkPortalAccount(ctx context.Context, arg UpdateWorkPortalAccountParams) error
 	UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error
 	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	UpsertAgentPresence(ctx context.Context, arg UpsertAgentPresenceParams) (AgentPresence, error)
@@ -2660,6 +2684,7 @@ type Querier interface {
 	UpsertWidgetDraft(ctx context.Context, arg UpsertWidgetDraftParams) (WidgetDraft, error)
 	// Marking the code used is the claim; an expired or used code returns no row.
 	UseMCPOAuthCode(ctx context.Context, arg UseMCPOAuthCodeParams) (McpOauthCode, error)
+	UseWorkPortalCode(ctx context.Context, arg UseWorkPortalCodeParams) (int64, error)
 	// True while the user has an active ClickFix Masaüstü session (CF-236);
 	// notification e-mails then carry a "Masaüstünde aç" link.
 	UserHasDesktopSession(ctx context.Context, userID int64) (bool, error)
@@ -2754,6 +2779,14 @@ type Querier interface {
 	// above it or its department, or to the members of the department (0 = not
 	// asked). Roles a private project pauses count too: they come back.
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
+	// Locked so the contact cannot be deleted while its account is created.
+	WorkPortalContact(ctx context.Context, arg WorkPortalContactParams) (WorkPortalContactRow, error)
+	// An account that may sign in: active, and the contact is not blocked.
+	WorkPortalLoginAccount(ctx context.Context, arg WorkPortalLoginAccountParams) (WorkPortalLoginAccountRow, error)
+	// TMS-44: portal accounts of customers.
+	// The organization of a portal address; suspended ones and those outside
+	// their access window have no portal.
+	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
 	// The tuples that count on one object: stored ones, and for a project what the
 	// organization's owners and members get (see WorkTuplesBySubjects).

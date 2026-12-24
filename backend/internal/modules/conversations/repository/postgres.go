@@ -290,6 +290,10 @@ func (t *Tx) MergeContacts(ctx context.Context, orgID, fromID, intoID int64) (Me
 			return MergeResult{}, fmt.Errorf("conversations: copy company: %w", err)
 		}
 	}
+	// Before the merged contact is deleted, which takes its portal account along.
+	if err := t.Q.MoveWorkPortalAccount(ctx, db.MoveWorkPortalAccountParams{IntoID: intoID, OrganizationID: orgID, FromID: fromID}); err != nil {
+		return MergeResult{}, fmt.Errorf("conversations: move portal account: %w", err)
+	}
 	if err := t.Q.MarkContactMerged(ctx, db.MarkContactMergedParams{IntoID: optInt8(intoID), OrganizationID: orgID, ID: fromID}); err != nil {
 		return MergeResult{}, fmt.Errorf("conversations: mark merged: %w", err)
 	}

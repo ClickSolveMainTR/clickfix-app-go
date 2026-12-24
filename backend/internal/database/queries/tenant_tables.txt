@@ -358,3 +358,8 @@ work_project_departments
 work_project_members
 work_project_environments
 work_private_projects
+
+# TMS-44 customer portal
+work_portal_accounts
+work_portal_codes
+work_portal_sessions

@@ -84,3 +84,7 @@ names `departments` and `environments`.
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.
+
+`work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
+accounts of customers. An account that goes with its deleted, merged or erased
+contact gets no event of its own.
