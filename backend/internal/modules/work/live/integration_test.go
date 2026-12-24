@@ -125,7 +125,7 @@ func TestAuthorizerProjectChannelIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := projUC.SetMember(adminCtx, orgA.ID, users["admin"].ID, proj.UUID, users["viewer"].Uuid, authz.Viewer); err != nil {
+	if _, _, err := projUC.SetMember(adminCtx, orgA.ID, users["admin"].ID, proj.UUID, users["viewer"].Uuid, model.MemberInput{Role: authz.Viewer}); err != nil {
 		t.Fatal(err)
 	}
 

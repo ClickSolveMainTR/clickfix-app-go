@@ -4864,6 +4864,22 @@ type WorkProject struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkProjectCustomer struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Email          string             `json:"email"`
+	Role           string             `json:"role"`
+	TokenHash      string             `json:"token_hash"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	AccountID      pgtype.Int8        `json:"account_id"`
+	AcceptedAt     pgtype.Timestamptz `json:"accepted_at"`
+	InvitedBy      pgtype.Int8        `json:"invited_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkProjectDepartment struct {
 	OrganizationID int64              `json:"organization_id"`
 	ProjectID      int64              `json:"project_id"`

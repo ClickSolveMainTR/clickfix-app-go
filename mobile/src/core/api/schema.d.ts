@@ -440,6 +440,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customers of a project
+         * @description Customers and open invitations by e-mail address. Project managers only.
+         */
+        get: operations["listWorkProjectCustomers"];
+        put?: never;
+        /**
+         * Invite a customer to a project
+         * @description Mails a link that is valid for 7 days. An address is on a project once (`409`). Permanent project managers only; at most 30 invitations per hour and organization.
+         */
+        post: operations["inviteWorkProjectCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/customers/{customerUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an invitation or remove a customer
+         * @description The customer's portal account and other projects stay. Answers `status: deleted`. Project managers only.
+         */
+        delete: operations["deleteWorkProjectCustomer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/customers/{customerUuid}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a new invitation link
+         * @description Valid for 7 days again; the old link stops working. `404` once the invitation is accepted. Permanent project managers only.
+         */
+        post: operations["resendWorkProjectInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the invitation of a link
+         * @description Does not use the link up. `404` for unknown, renewed and withdrawn links and for archived projects.
+         */
+        get: operations["getWorkPortalInvitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description Opens the portal account of the invited address when it has none, and gives it the project. It does not sign in: that takes a mailed code. `409` with `INVITATION_EXPIRED`, `INVITATION_USED` or `PORTAL_ACCOUNT_CLOSED`. Answers `status: accepted`.
+         */
+        post: operations["acceptWorkPortalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/scopes/{scope}/{uuid}/roles": {
         parameters: {
             query?: never;
@@ -33130,6 +33234,82 @@ export interface components {
             data: components["schemas"]["WorkPortalSession"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkProjectCustomer: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            /** @description Empty until the invitation is accepted. */
+            name: string;
+            /**
+             * @description In this project: own reaches the customer's own requests, all reaches all requests.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            /**
+             * @description pending and expired are invitations; disabled is a closed portal account.
+             * @enum {string}
+             */
+            status: "pending" | "expired" | "active" | "disabled";
+            /**
+             * Format: date-time
+             * @description End of the invitation link.
+             */
+            expires_at: string;
+            /** Format: date-time */
+            accepted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkProjectCustomerPage: {
+            items: components["schemas"]["WorkProjectCustomer"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkProjectCustomerInput: {
+            email: string;
+            /**
+             * @description In this project: own reaches the customer's own requests, all reaches all requests.
+             * @enum {string}
+             */
+            role?: "own" | "all";
+        };
+        WorkPortalInvitation: {
+            organization: {
+                slug: string;
+                name: string;
+            };
+            project: string;
+            email_masked: string;
+            /** @enum {string} */
+            status: "pending" | "expired" | "accepted";
+            /** Format: date-time */
+            expires_at: string;
+            /** @description The address already has a portal account; no name is needed. */
+            has_account: boolean;
+        };
+        WorkPortalInvitationAccept: {
+            /** @description Required when the address has no portal account yet. */
+            name?: string;
+        };
+        EnvelopeWorkProjectCustomer: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectCustomer"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectCustomerPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectCustomerPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalInvitation: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalInvitation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkOverview: {
             /** Format: uuid */
             organization_uuid: string;
@@ -34199,6 +34379,206 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkProjectCustomers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectCustomerPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    inviteWorkProjectCustomer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectCustomerInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectCustomer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteWorkProjectCustomer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                customerUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    resendWorkProjectInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                customerUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectCustomer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWorkPortalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalInvitation"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    acceptWorkPortalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listWorkRoles: {

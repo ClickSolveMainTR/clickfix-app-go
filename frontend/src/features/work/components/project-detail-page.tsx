@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
@@ -24,15 +25,14 @@ import {
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 
-const TABS = ["general", "members", "environments"] as const;
+const TABS = ["general", "members", "customers", "environments"] as const;
 
-/** `/work/projects/{uuid}`: Genel, Üyeler and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const param = useSearchParams().get("tab");
-  const tab = TABS.find((value) => value === param) ?? "general";
   const query = useProject(uuid);
   const update = useUpdateProject(uuid);
   const archive = useArchiveProject(uuid);
@@ -40,6 +40,11 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   // Access may end while the page is open: do not keep showing the project.
   const notFound = isApiError(query.error) && query.error.isNotFound;
   const project = notFound ? undefined : query.data;
+  // Customers are shown to project managers only, as in the API.
+  const tabs = TABS.filter(
+    (value) => value !== "customers" || project?.can_manage,
+  );
+  const tab = tabs.find((value) => value === param) ?? "general";
   const archived = Boolean(project?.archived_at);
   // Archived projects are read-only.
   const canManage = Boolean(project?.can_manage) && !archived;
@@ -124,7 +129,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             className="space-y-4"
           >
             <TabsList>
-              {TABS.map((value) => (
+              {tabs.map((value) => (
                 <TabsTrigger key={value} value={value}>
                   {t(`work.projects.tabs.${value}`)}
                 </TabsTrigger>
@@ -141,6 +146,11 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             <TabsContent value="members">
               <ProjectMembersTab project={project} canManage={canManage} />
             </TabsContent>
+            {project.can_manage ? (
+              <TabsContent value="customers">
+                <ProjectCustomersTab project={project} canManage={canManage} />
+              </TabsContent>
+            ) : null}
             <TabsContent value="environments">
               <ProjectEnvironmentsTab project={project} canManage={canManage} />
             </TabsContent>

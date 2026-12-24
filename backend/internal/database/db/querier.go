@@ -142,6 +142,7 @@ type Querier interface {
 	AIWalletFunded(ctx context.Context, arg AIWalletFundedParams) (bool, error)
 	AIWalletRelease(ctx context.Context, arg AIWalletReleaseParams) error
 	AIWalletReserve(ctx context.Context, arg AIWalletReserveParams) (bool, error)
+	AcceptWorkPortalInvitation(ctx context.Context, arg AcceptWorkPortalInvitationParams) error
 	AccountDeletionAnonymize(ctx context.Context, userID int64) error
 	AccountDeletionDue(ctx context.Context) ([]AccountDeletionDueRow, error)
 	AccountDeletionLock(ctx context.Context, id int64) (User, error)
@@ -798,6 +799,7 @@ type Querier interface {
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
+	CountWorkProjectCustomers(ctx context.Context, arg CountWorkProjectCustomersParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CreateAutomationRule(ctx context.Context, arg CreateAutomationRuleParams) (AutomationRule, error)
@@ -859,6 +861,8 @@ type Querier interface {
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
 	// Projects of the work management module (TMS-20).
 	CreateWorkProject(ctx context.Context, arg CreateWorkProjectParams) (WorkProject, error)
+	// TMS-45: customers of a project and their invitations.
+	CreateWorkProjectCustomer(ctx context.Context, arg CreateWorkProjectCustomerParams) (WorkProjectCustomer, error)
 	CreateWorkProjectEnvironment(ctx context.Context, arg CreateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	CustomFieldsOfCompany(ctx context.Context, arg CustomFieldsOfCompanyParams) (CustomFieldsOfCompanyRow, error)
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
@@ -907,6 +911,8 @@ type Querier interface {
 	DeleteMemberRoles(ctx context.Context, arg DeleteMemberRolesParams) error
 	DeleteOAuthAccountByProviderAccount(ctx context.Context, arg DeleteOAuthAccountByProviderAccountParams) error
 	DeleteOAuthAccountByUserProvider(ctx context.Context, arg DeleteOAuthAccountByUserProviderParams) error
+	// Personal data erasure; accepted ones go with the account.
+	DeleteOpenWorkPortalInvitations(ctx context.Context, arg DeleteOpenWorkPortalInvitationsParams) error
 	DeleteOrganizationMember(ctx context.Context, arg DeleteOrganizationMemberParams) (int64, error)
 	DeleteOutboundWebhook(ctx context.Context, arg DeleteOutboundWebhookParams) (int64, error)
 	DeletePushDeviceForUser(ctx context.Context, arg DeletePushDeviceForUserParams) (int64, error)
@@ -933,6 +939,7 @@ type Querier interface {
 	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
 	DeleteWorkPortalSession(ctx context.Context, arg DeleteWorkPortalSessionParams) error
 	DeleteWorkPortalSessions(ctx context.Context, arg DeleteWorkPortalSessionsParams) error
+	DeleteWorkProjectCustomer(ctx context.Context, arg DeleteWorkProjectCustomerParams) (int64, error)
 	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
@@ -1308,6 +1315,8 @@ type Querier interface {
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
+	// The invitation of a link. Archived projects take no customers.
+	GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortalInvitationParams) (GetWorkPortalInvitationRow, error)
 	// Read on every portal request, so a disabled account or a blocked contact is
 	// out at once.
 	GetWorkPortalSession(ctx context.Context, arg GetWorkPortalSessionParams) (GetWorkPortalSessionRow, error)
@@ -1915,6 +1924,9 @@ type Querier interface {
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
+	// The name is the contact's, known once the invitation is accepted.
+	ListWorkProjectCustomers(ctx context.Context, arg ListWorkProjectCustomersParams) ([]ListWorkProjectCustomersRow, error)
+	ListWorkProjectCustomersForExport(ctx context.Context, arg ListWorkProjectCustomersForExportParams) ([]ListWorkProjectCustomersForExportRow, error)
 	ListWorkProjectDepartments(ctx context.Context, arg ListWorkProjectDepartmentsParams) ([]ListWorkProjectDepartmentsRow, error)
 	ListWorkProjectEnvironments(ctx context.Context, arg ListWorkProjectEnvironmentsParams) ([]WorkProjectEnvironment, error)
 	// Temporary members are listed until they expire, also before they start.
@@ -1935,6 +1947,9 @@ type Querier interface {
 	LockTeamTree(ctx context.Context, organizationID int64) error
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
+	// Read again under the project's lock: the link may have been used, renewed or
+	// withdrawn in the meantime.
+	LockWorkPortalInvitation(ctx context.Context, arg LockWorkPortalInvitationParams) (WorkProjectCustomer, error)
 	// Serializes changes of one project until the transaction ends.
 	LockWorkProject(ctx context.Context, arg LockWorkProjectParams) (WorkProject, error)
 	MarkAllNotificationsReadForUser(ctx context.Context, userID pgtype.Int8) (int64, error)
@@ -2270,6 +2285,8 @@ type Querier interface {
 	RemoveDepartmentMember(ctx context.Context, arg RemoveDepartmentMemberParams) (int64, error)
 	RemoveUserRoleBySlug(ctx context.Context, arg RemoveUserRoleBySlugParams) error
 	RemoveWorkProjectMember(ctx context.Context, arg RemoveWorkProjectMemberParams) (int64, error)
+	// A new link; the old one stops working. No row when it was accepted.
+	RenewWorkProjectInvitation(ctx context.Context, arg RenewWorkProjectInvitationParams) (WorkProjectCustomer, error)
 	// Re-classification replaces a machine decision, never a human one.
 	ReplaceAutoCategoryAssignment(ctx context.Context, arg ReplaceAutoCategoryAssignmentParams) (int64, error)
 	ReplaceUserRoles(ctx context.Context, userID int64) error
@@ -2794,8 +2811,14 @@ type Querier interface {
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
 	// Access windows are set and checked with the database clock.
 	WorkNow(ctx context.Context) (pgtype.Timestamptz, error)
+	WorkPortalAccountByEmail(ctx context.Context, arg WorkPortalAccountByEmailParams) (WorkPortalAccountByEmailRow, error)
 	// Locked so the contact cannot be deleted while its account is created.
 	WorkPortalContact(ctx context.Context, arg WorkPortalContactParams) (WorkPortalContactRow, error)
+	WorkPortalContactBlocked(ctx context.Context, arg WorkPortalContactBlockedParams) (bool, error)
+	// The contact a new account goes to. Whoever chats in the widget may type any
+	// address, so an unverified contact with a widget identity is not taken: its
+	// visitor would share the customer's requests.
+	WorkPortalContactByEmail(ctx context.Context, arg WorkPortalContactByEmailParams) (int64, error)
 	// An account that may sign in: active, and the contact is not blocked.
 	WorkPortalLoginAccount(ctx context.Context, arg WorkPortalLoginAccountParams) (WorkPortalLoginAccountRow, error)
 	// TMS-44: portal accounts of customers.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
@@ -108,6 +109,10 @@ func (t fakeTasks) TaskProjectID(_ context.Context, orgID int64, task uuid.UUID)
 type errChecker struct{ err error }
 
 func (c errChecker) Check(context.Context, int64, authz.Subject, string, authz.Object) (bool, error) {
+	return false, c.err
+}
+
+func (c errChecker) CheckUntil(context.Context, int64, authz.Subject, string, authz.Object, time.Time) (bool, error) {
 	return false, c.err
 }
 

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { permissions } from "@/config/permissions";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { customersService } from "@/features/work/services/customers.service";
 import { projectsService } from "@/features/work/services/projects.service";
 import {
   formToProjectInput,
@@ -11,6 +12,7 @@ import {
 } from "@/features/work/schemas/project-form";
 import type {
   ListWorkProjectsParams,
+  WorkProjectCustomerInput,
   WorkProjectDetail,
   WorkProjectEnvironmentInput,
   WorkProjectInput,
@@ -31,6 +33,8 @@ export const projectsKeys = {
     [...projectsKeys.all(slug), "detail", uuid] as const,
   members: (slug: string, uuid: string) =>
     [...projectsKeys.detail(slug, uuid), "members"] as const,
+  customers: (slug: string, uuid: string) =>
+    [...projectsKeys.detail(slug, uuid), "customers"] as const,
 };
 
 /** Asking again does not help when access is denied. */
@@ -200,5 +204,40 @@ export function useDeleteEnvironment(project: string) {
     (slug, uuid: string) =>
       projectsService.removeEnvironment(slug, project, uuid),
     () => "work.projects.toast.environment_removed",
+  );
+}
+
+/** Customers and open invitations; the API gives them to managers only. */
+export function useProjectCustomers(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: projectsKeys.customers(slug, uuid),
+    queryFn: () => customersService.list(slug, uuid),
+    enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
+/** Invites a customer by e-mail. Errors are left to the form. */
+export function useInviteCustomer(uuid: string) {
+  return useProjectMutation(
+    (slug, body: WorkProjectCustomerInput) =>
+      customersService.invite(slug, uuid, body),
+    () => "work.projects.toast.customer_invited",
+  );
+}
+
+export function useResendCustomerInvitation(uuid: string) {
+  return useProjectMutation(
+    (slug, customer: string) => customersService.resend(slug, uuid, customer),
+    () => "work.projects.toast.customer_resent",
+  );
+}
+
+export function useRemoveCustomer(uuid: string) {
+  return useProjectMutation(
+    (slug, customer: string) => customersService.remove(slug, uuid, customer),
+    () => "work.projects.toast.customer_removed",
   );
 }

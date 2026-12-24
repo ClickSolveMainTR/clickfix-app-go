@@ -71,7 +71,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		appointments, appointmentTypes, appointmentMonths               int
 		departments, directMembers, teamDepth                           int
 		projects, archivedProjects, projectMembers, projectTuples       int
-		environments, portalAccounts                                    int
+		environments, portalAccounts, projectCustomers                  int
 	}
 	read := func() counts {
 		var c counts
@@ -104,8 +104,9 @@ func TestRunIsIdempotent(t *testing.T) {
 			          AND w.object_type = 'project' AND w.object_id = m.project_id AND w.relation = m.role
 			          AND w.subject_type = 'user' AND w.subject_id = m.user_id WHERE m.organization_id = o.id),
 			       (SELECT count(*) FROM work_project_environments WHERE organization_id = o.id),
-			       (SELECT count(*) FROM work_portal_accounts WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts)
+			       (SELECT count(*) FROM work_portal_accounts WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_project_customers WHERE organization_id = o.id)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,7 +140,7 @@ func TestRunIsIdempotent(t *testing.T) {
 	if a.projects != len(demoProjects) || a.archivedProjects != 1 || a.environments == 0 || a.projectMembers == 0 || a.projectTuples != a.projectMembers {
 		t.Fatalf("unexpected projects: %+v", a)
 	}
-	if a.portalAccounts != 4 {
+	if a.portalAccounts != 4 || a.projectCustomers != 6 {
 		t.Fatalf("unexpected portal accounts: %+v", a)
 	}
 	version := accessVersion()
