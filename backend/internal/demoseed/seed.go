@@ -477,6 +477,21 @@ func (s *seeder) seedDepartments(ctx context.Context) error {
 			return err
 		}
 	}
+	// A custom role (TMS-9): looks after the people on the projects of support.
+	role, err := s.q.CreateWorkRole(ctx, db.CreateWorkRoleParams{
+		OrganizationID: s.org.ID, DepartmentID: ids["Destek"].Int64, Name: "Proje koordinatörü",
+		Description: "Projelerin üyelerini ve ayarlarını yönetir.",
+		Permissions: []string{authz.PermissionView, authz.PermissionEdit, authz.PermissionEditProjectSettings, authz.PermissionManageMembers},
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+		OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids["Destek"].Int64, Relation: authz.Custom,
+		RoleID: pgtype.Int8{Int64: role.ID, Valid: true}, SubjectType: authz.TypeUser, SubjectID: s.users["zeynep.aydin"].ID,
+	}); err != nil {
+		return err
+	}
 	// A temporary role (TMS-12): the finance manager looks into support for a while.
 	starts, expires, err := s.temporaryWindow(ctx)
 	if err != nil {

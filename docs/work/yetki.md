@@ -27,7 +27,7 @@ ids, err := access.ListObjects(ctx, orgID, authz.User(userID), authz.CanView, au
 | `can_edit` | `editor`, `manager` |
 | `can_manage` | `manager` |
 
-Üçü de organizasyon, departman, ekip ve proje için sorulabilir; rol o kapsamda ya da üst kapsamda verilmiş olabilir.
+Üçü de organizasyon, departman, ekip ve proje için sorulabilir; rol o kapsamda ya da üst kapsamda verilmiş olabilir. `can_manage`'ın özel rolle tek tek verilebilen parçaları aşağıdaki "Özel roller" bölümündedir.
 
 ## Roller ve kapsamlar
 
@@ -44,7 +44,32 @@ Roller birleşir: alttaki düşük rol, üstten geleni azaltmaz. Projeye katkı 
 
 ### Rol vermek
 
-`/v1/work/scopes/{organization|department|team}/{uuid}/roles` uçları listeler, verir ve geri alır. Bunun için `tenant.work.access` ile birlikte kapsamda `can_manage` veya `tenant.work.admin` gerekir. `tenant.work.admin` rol verdirir ama projeleri kendiliğinden göstermez; sahibi kendine rol verirse bu denetim kaydına düşer. Proje rolleri proje uçlarındadır (TMS-20).
+`/v1/work/scopes/{organization|department|team}/{uuid}/roles` uçları listeler, verir ve geri alır. Bunun için `tenant.work.access` ile birlikte kapsamda `can_manage_roles` ve verilen (ya da geri alınan) rolün içerdiği her yetki, veya `tenant.work.admin` gerekir. `can_manage` hepsini kapsar. `tenant.work.admin` rol verdirir ama projeleri kendiliğinden göstermez; sahibi kendine rol verirse bu denetim kaydına düşer. Proje rolleri proje uçlarındadır (TMS-20).
+
+### Özel roller
+
+Departmanın kendi rolleri olabilir (TMS-9). Özel rol bir izin listesidir; yalnız ait olduğu departmanda ve o departmanın ekiplerinde verilir. Projeye ancak departmandan miras yoluyla ulaşır, proje üyeliği sistem rolleriyle kalır.
+
+| İzin | Sorulan ilişki | Ne açar |
+| --- | --- | --- |
+| `view` | `can_view` | Görme; her özel rolde vardır |
+| `edit` | `can_edit` | İçerik düzenleme |
+| `create_projects` | `can_create_projects` | Departmanda proje açma; açan, yalnız o projenin yöneticisi olur |
+| `edit_project_settings` | `can_edit_settings` | Proje adı, açıklaması, ortamları, katkı veren departmanlar |
+| `manage_members` | `can_manage_members` | Proje üyeleri |
+| `manage_roles` | `can_manage_roles` | Özel rol oluşturma, rol verme ve geri alma |
+
+`can_manage` hepsini kapsar. Gizlilik, arşiv, proje kodu, sahip departman ve müşteriler yalnız `can_manage` iledir. Ekip lideri özel rol oluşturamaz; gerekiyorsa ona `manage_roles` izinli bir rol verilir.
+
+**Kimse kendisinde olmayan yetkiyi role ekleyemez, veremez ve geri alamaz** (`tenant.work.admin` hariç):
+
+- Rol oluşturmak: `can_manage_roles` ve roldeki her izin, departmanda **kalıcı** olarak. Eksik izin `permissions.<sıra>` alanında `forbidden` koduyla döner.
+- Rol değiştirmek ve silmek: ayrıca rolün eski izinleri ve rolün verilmiş olduğu her kapsam. Ekip başka departmana taşınmış olabilir; rol orada kalır ama artık yalnız geri alınabilir.
+- Proje üyesi: `manage_members` sahibi en çok kendi seviyesinde rol verir; daha yüksek roldeki üyeyi değiştiremez ve çıkaramaz.
+
+Kural geriye dönük değildir: rolü oluşturan yetkisini kaybederse rol kalır. Verilmiş rol silinmez (`409 WORK_ROLE_IN_USE`).
+
+Uçlar `/v1/work/departments/{uuid}/roles` ve `/v1/work/roles/{uuid}`'dir. Rol vermek için `/v1/work/scopes/...` ucunda rol adı yerine özel rolün uuid'si yazılır. Yeni izin eklerken `authz/permissions.go`, `authz/model.fga` ve `work_roles` tablosundaki `CHECK` birlikte değişir.
 
 ### Süreli yetki
 
@@ -57,7 +82,7 @@ Kapsam rolü ve proje üyeliği süreli verilebilir (TMS-12). `PUT` gövdesine `
 - İki alan da isteğe bağlıdır. `{ "temporary": {} }` şimdi başlar ve 7 gün sürer. En uzun süre başlangıçtan itibaren 30 gündür.
 - Yetki tam zamanında başlar ve biter: her soru veritabanı saatine bakar. `app:work:access-expiry` işi beş dakikada bir süresi dolan kayıtları siler, denetim kaydını (`work.roles.expired`, `work.projects.member_expired`) ve olayı yazar.
 - Süreli yetki yeniden verilince yeni süreyi alır; `temporary` olmadan verilince kalıcı olur. Kalıcı yetki süreliye çevrilmez: `409 WORK_ACCESS_PERMANENT`. Proje üyeliği kişi başına tek kayıt olduğu için bu, rol farklı olsa da geçerlidir.
-- **Kimse kendi süresinden uzun yetki veremez.** Süreli yönetici, bitişi kendisininkini aşmayan süreli yetki verebilir ve yetki geri alabilir. Kalıcı sonuç doğuran işleri yapamaz: kalıcı rol vermek, üyelerine rol verilmiş ekibe üye eklemek, böyle bir ekibi taşımak, proje açmak, projenin sahip departmanını değiştirmek, gizli projeyi açmak (duran kalıcı roller geri gelir), projeye müşteri davet etmek veya daveti yenilemek.
+- **Kimse kendi süresinden uzun yetki veremez.** Süreli yönetici, bitişi kendisininkini aşmayan süreli yetki verebilir ve yetki geri alabilir. Kalıcı sonuç doğuran işleri yapamaz: kalıcı rol vermek, özel rol oluşturmak veya değiştirmek, üyelerine rol verilmiş ekibe üye eklemek, böyle bir ekibi taşımak, proje açmak, projenin sahip departmanını değiştirmek, gizli projeyi açmak (duran kalıcı roller geri gelir), projeye müşteri davet etmek veya daveti yenilemek.
 - Projenin son yöneticisi hesabına yalnız kalıcı yöneticiler girer.
 
 Yetki veren yeni kod `Check` yerine `CheckUntil` sorar ve `Grant` ile yazar:

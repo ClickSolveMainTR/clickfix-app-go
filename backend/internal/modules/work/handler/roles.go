@@ -123,6 +123,10 @@ func writeRoleError(w http.ResponseWriter, r *http.Request, err error) {
 		response.Conflict(w, r, codePermanent, err.Error())
 	case errors.Is(err, model.ErrScopeNotFound), errors.Is(err, model.ErrSubjectNotFound), errors.Is(err, model.ErrRoleNotFound):
 		response.NotFound(w, r, err.Error())
+	case errors.Is(err, model.ErrRoleNameTaken):
+		taken(w, r, "name", err)
+	case errors.Is(err, model.ErrRoleInUse):
+		response.Conflict(w, r, "WORK_ROLE_IN_USE", err.Error())
 	case errors.Is(err, model.ErrRolesForbidden):
 		response.Forbidden(w, r, err.Error())
 	default:

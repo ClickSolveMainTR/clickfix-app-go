@@ -13,10 +13,10 @@ import (
 )
 
 const workAddTuple = `-- name: WorkAddTuple :execrows
-INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, starts_at, expires_at)
+INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, role_id, starts_at, expires_at)
 VALUES ($1, $2, $3, $4,
-        $5, $6, $7,
-        $8, $9)
+        $5, $6, $7, $8,
+        $9, $10)
 ON CONFLICT ON CONSTRAINT uq_work_relation_tuples DO UPDATE
     SET starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at, created_at = now()
     WHERE work_relation_tuples.expires_at IS NOT NULL
@@ -30,6 +30,7 @@ type WorkAddTupleParams struct {
 	SubjectType     string             `json:"subject_type"`
 	SubjectID       int64              `json:"subject_id"`
 	SubjectRelation string             `json:"subject_relation"`
+	RoleID          pgtype.Int8        `json:"role_id"`
 	StartsAt        pgtype.Timestamptz `json:"starts_at"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 }
@@ -45,6 +46,7 @@ func (q *Queries) WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int
 		arg.SubjectType,
 		arg.SubjectID,
 		arg.SubjectRelation,
+		arg.RoleID,
 		arg.StartsAt,
 		arg.ExpiresAt,
 	)
@@ -156,12 +158,13 @@ WITH due AS (
     ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
 ), gone AS (
     DELETE FROM work_relation_tuples w USING due WHERE w.id = due.id
-    RETURNING w.id, w.organization_id, w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.expires_at
+    RETURNING w.id, w.organization_id, w.object_type, w.object_id, w.relation, w.role_id, w.subject_type, w.subject_id, w.expires_at
 )
-SELECT g.organization_id, g.object_type, g.object_id, g.relation, g.subject_type, g.expires_at,
+SELECT g.organization_id, g.object_type, g.object_id, COALESCE(r.uuid::text, g.relation)::text AS role, g.subject_type, g.expires_at,
        COALESCE(o.uuid, od.uuid, ot.uuid)::uuid AS object_uuid,
        COALESCE(su.uuid, sd.uuid, st.uuid)::uuid AS subject_uuid
 FROM gone g
+LEFT JOIN work_roles r ON r.organization_id = g.organization_id AND r.id = g.role_id
 LEFT JOIN organizations o ON g.object_type = 'organization' AND o.id = g.object_id
 LEFT JOIN departments od ON g.object_type = 'department' AND od.organization_id = g.organization_id AND od.id = g.object_id
 LEFT JOIN teams ot ON g.object_type = 'team' AND ot.organization_id = g.organization_id AND ot.id = g.object_id
@@ -175,7 +178,7 @@ type WorkExpireRolesRow struct {
 	OrganizationID int64              `json:"organization_id"`
 	ObjectType     string             `json:"object_type"`
 	ObjectID       int64              `json:"object_id"`
-	Relation       string             `json:"relation"`
+	Role           string             `json:"role"`
 	SubjectType    string             `json:"subject_type"`
 	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 	ObjectUuid     uuid.UUID          `json:"object_uuid"`
@@ -183,7 +186,8 @@ type WorkExpireRolesRow struct {
 }
 
 // Platform-wide worker: removes expired roles on organizations, departments and
-// teams. Project memberships end with WorkExpireProjectMembers.
+// teams. Project memberships end with WorkExpireProjectMembers. role is the name
+// of a system role or the uuid of a custom one.
 func (q *Queries) WorkExpireRoles(ctx context.Context, limitCount int32) ([]WorkExpireRolesRow, error) {
 	rows, err := q.db.Query(ctx, workExpireRoles, limitCount)
 	if err != nil {
@@ -197,7 +201,7 @@ func (q *Queries) WorkExpireRoles(ctx context.Context, limitCount int32) ([]Work
 			&i.OrganizationID,
 			&i.ObjectType,
 			&i.ObjectID,
-			&i.Relation,
+			&i.Role,
 			&i.SubjectType,
 			&i.ExpiresAt,
 			&i.ObjectUuid,
@@ -214,7 +218,7 @@ func (q *Queries) WorkExpireRoles(ctx context.Context, limitCount int32) ([]Work
 }
 
 const workListRoles = `-- name: WorkListRoles :many
-SELECT w.relation, w.subject_type, w.created_at, w.starts_at, w.expires_at,
+SELECT w.relation, r.uuid AS role_uuid, r.name AS role_name, w.subject_type, w.created_at, w.starts_at, w.expires_at,
        COALESCE(u.uuid, t.uuid, d.uuid)::uuid AS subject_uuid,
        COALESCE(TRIM(u.name || ' ' || u.surname), t.name, d.name, '')::text AS subject_name,
        (CASE w.subject_type
@@ -232,6 +236,7 @@ FROM work_relation_tuples w
 LEFT JOIN users u ON w.subject_type = 'user' AND u.id = w.subject_id
 LEFT JOIN teams t ON w.subject_type = 'team' AND t.organization_id = w.organization_id AND t.id = w.subject_id
 LEFT JOIN departments d ON w.subject_type = 'department' AND d.organization_id = w.organization_id AND d.id = w.subject_id
+LEFT JOIN work_roles r ON r.organization_id = w.organization_id AND r.id = w.role_id
 WHERE w.organization_id = $1
   AND w.object_type = $2 AND w.object_id = $3
   AND (w.expires_at IS NULL OR w.expires_at > now())
@@ -249,6 +254,8 @@ type WorkListRolesParams struct {
 
 type WorkListRolesRow struct {
 	Relation    string             `json:"relation"`
+	RoleUuid    pgtype.UUID        `json:"role_uuid"`
+	RoleName    pgtype.Text        `json:"role_name"`
 	SubjectType string             `json:"subject_type"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	StartsAt    pgtype.Timestamptz `json:"starts_at"`
@@ -277,6 +284,8 @@ func (q *Queries) WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([
 		var i WorkListRolesRow
 		if err := rows.Scan(
 			&i.Relation,
+			&i.RoleUuid,
+			&i.RoleName,
 			&i.SubjectType,
 			&i.CreatedAt,
 			&i.StartsAt,
@@ -458,16 +467,18 @@ DELETE FROM work_relation_tuples
 WHERE organization_id = $1
   AND object_type = $2 AND object_id = $3 AND relation = $4
   AND subject_type = $5 AND subject_id = $6 AND subject_relation = $7
+  AND role_id IS NOT DISTINCT FROM $8::bigint
 `
 
 type WorkRemoveTupleParams struct {
-	OrganizationID  int64  `json:"organization_id"`
-	ObjectType      string `json:"object_type"`
-	ObjectID        int64  `json:"object_id"`
-	Relation        string `json:"relation"`
-	SubjectType     string `json:"subject_type"`
-	SubjectID       int64  `json:"subject_id"`
-	SubjectRelation string `json:"subject_relation"`
+	OrganizationID  int64       `json:"organization_id"`
+	ObjectType      string      `json:"object_type"`
+	ObjectID        int64       `json:"object_id"`
+	Relation        string      `json:"relation"`
+	SubjectType     string      `json:"subject_type"`
+	SubjectID       int64       `json:"subject_id"`
+	SubjectRelation string      `json:"subject_relation"`
+	RoleID          pgtype.Int8 `json:"role_id"`
 }
 
 func (q *Queries) WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error) {
@@ -479,6 +490,7 @@ func (q *Queries) WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams
 		arg.SubjectType,
 		arg.SubjectID,
 		arg.SubjectRelation,
+		arg.RoleID,
 	)
 	if err != nil {
 		return 0, err
@@ -546,8 +558,10 @@ func (q *Queries) WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObject
 }
 
 const workTuplesBySubjects = `-- name: WorkTuplesBySubjects :many
-SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.subject_relation
+SELECT w.object_type, w.object_id, COALESCE(p.permission, w.relation)::text AS relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
+LEFT JOIN work_roles r ON r.organization_id = w.organization_id AND r.id = w.role_id
+LEFT JOIN LATERAL unnest(r.permissions) AS p(permission) ON true
 WHERE w.organization_id = $1
   AND w.subject_type = $2::text AND w.subject_id = ANY($3::bigint[])
   AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()
@@ -632,7 +646,8 @@ type WorkTuplesBySubjectsRow struct {
 // and department structure in the same form. Tuples a private project pauses
 // are left out (TMS-10), and so is temporary access outside its window. With
 // until, only access that lasts at least until then counts; 'infinity' leaves
-// the permanent ones (TMS-12).
+// the permanent ones (TMS-12). A custom role is one row per permission, with the
+// name of the permission as relation (TMS-9).
 // Sub-teams are in their parent's department, so these are whole branches
 // without a department.
 // Owners manage every project, private ones too.

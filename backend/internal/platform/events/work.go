@@ -41,6 +41,14 @@ const (
 	WorkRoleRevoked = "work.role.revoked"
 )
 
+// Custom role events (TMS-9): the entity is the role itself. An update that
+// names "permissions" changes what everybody with the role can do.
+const (
+	WorkCustomRoleCreated = "work.custom_role.created"
+	WorkCustomRoleUpdated = "work.custom_role.updated"
+	WorkCustomRoleDeleted = "work.custom_role.deleted"
+)
+
 // Portal account events (TMS-44). An account that goes with its deleted or
 // erased contact gets no event of its own.
 const (

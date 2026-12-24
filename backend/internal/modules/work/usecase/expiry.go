@@ -87,7 +87,7 @@ func (s *Expiry) roles(ctx context.Context) (int, error) {
 	}
 	for _, r := range rows {
 		s.record(ctx, r.OrganizationID, "work.roles.expired", "work.roles", r.ObjectUuid, map[string]any{
-			"scope": r.ObjectType, "role": r.Relation, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
+			"scope": r.ObjectType, "role": r.Role, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
 		})
 	}
 	return len(rows), nil

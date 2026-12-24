@@ -377,7 +377,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, model.ErrProjectNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrEnvironmentNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrForbidden):
-		response.Forbidden(w, r, "You do not manage this project or department")
+		response.Forbidden(w, r, "You do not have the access this needs on the project or department")
 	case errors.Is(err, model.ErrKeyTaken):
 		taken(w, r, "key", err)
 	case errors.Is(err, model.ErrEnvironmentTaken):
