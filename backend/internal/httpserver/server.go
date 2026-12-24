@@ -213,6 +213,7 @@ import (
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
+	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -859,7 +860,18 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 			Presence: http.HandlerFunc(presenceH.SetStatus),
 			Counts:   convH.WithViewer(http.HandlerFunc(convH.Counts)),
 		})
-	rtAuthz := presencemodule.Authorizer{Next: inbox.Authorizer{Next: uc, Resolver: tenantResolver, Queries: deps.Queries}, Resolver: tenantResolver, Queries: deps.Queries}
+	rtAuthz := worklive.Authorizer{
+		Next: presencemodule.Authorizer{
+			Next:     inbox.Authorizer{Next: uc, Resolver: tenantResolver, Queries: deps.Queries},
+			Resolver: tenantResolver,
+			Queries:  deps.Queries,
+		},
+		Resolver: tenantResolver,
+		Queries:  deps.Queries,
+		Work:     workSvc,
+		Checker:  workAccess,
+		Projects: worklive.DBProjectResolver{Queries: deps.Queries},
+	}
 	rtHandler := realtime.NewHandler(rtIssuer, remotesupport.Authorizer{Next: rtAuthz, Resolver: tenantResolver, Queries: deps.Queries}).
 		WithConnInfo(func(ctx context.Context, userID int64) map[string]any {
 			u, err := deps.Queries.GetUserByID(ctx, userID)
