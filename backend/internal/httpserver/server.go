@@ -1046,6 +1046,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		ChannelStatus:       &channelsmodule.StatusNotifier{Channels: inboxCore.Channels},
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: deps.Queries},
+		// TODO(TMS-22): wire NotificationsTasks once the tasks table exists.
 		SLA:                 slaSvc,
 		Analytics:           analyticsSvc,
 		Surveys:             surveysSvc,

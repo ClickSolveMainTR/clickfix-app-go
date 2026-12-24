@@ -91,16 +91,31 @@ var eventCatalog = []model.EventType{
 	{Key: "bulk.failed", Group: "jobs", Priority: model.PriorityNormal, Defaults: on(true, false, true)},
 	{Key: EventReportReady, Group: "jobs", Priority: model.PriorityLow, Defaults: on(true, true, false)},
 	{Key: EventVideoBalanceLow, Group: "billing", Priority: model.PriorityHigh, Defaults: on(true, true, false)},
+	{
+		Key: EventWorkTaskAssigned, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{
+		Key: EventWorkTaskMentioned, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{
+		Key: EventWorkTaskStatusChanged, Group: "work", Priority: model.PriorityNormal,
+		Defaults: on(true, false, true),
+	},
 }
 
 // Catalog keys of events that have no constant in platform/events.
 const (
-	EventCallMissed        = "calls.missed"
-	EventReminderDue       = "conversation.reminder_due"
-	EventTeamchatMentioned = "teamchat.mentioned"
-	EventOncallPage        = "oncall.page"
-	EventReportReady       = "reports.ready"
-	EventVideoBalanceLow   = "video.balance_low"
+	EventCallMissed            = "calls.missed"
+	EventReminderDue           = "conversation.reminder_due"
+	EventTeamchatMentioned     = "teamchat.mentioned"
+	EventOncallPage            = "oncall.page"
+	EventReportReady           = "reports.ready"
+	EventVideoBalanceLow       = "video.balance_low"
+	EventWorkTaskAssigned      = "work.task.assigned"
+	EventWorkTaskMentioned     = "work.task.mentioned"
+	EventWorkTaskStatusChanged = "work.task.status_changed"
 )
 
 // on is a defaults row: in-app, e-mail, push.

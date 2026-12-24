@@ -29,7 +29,7 @@ func TestNotifyInputMapsEvents(t *testing.T) {
 	ev, _ := events.NewDomain(events.MessageReceived, 1, events.MessagePayload{
 		ConversationRef: events.ConversationRef{ConversationID: 9}, Direction: "inbound", SenderType: "contact", Preview: "Selam",
 	})
-	in, err := notifyInput(ctx, lookup, ev)
+	in, err := notifyInput(ctx, lookup, nil, ev)
 	if err != nil || in == nil || len(in.UserIDs) != 1 || in.UserIDs[0] != 7 || in.Vars["number"] != "42" || in.Vars["preview"] != "Selam" {
 		t.Fatalf("message.received -> %+v %v", in, err)
 	}
@@ -38,27 +38,27 @@ func TestNotifyInputMapsEvents(t *testing.T) {
 	}
 
 	private, _ := events.NewDomain(events.MessageReceived, 1, events.MessagePayload{ConversationRef: events.ConversationRef{ConversationID: 9}, Private: true})
-	if in, _ := notifyInput(ctx, lookup, private); in != nil {
+	if in, _ := notifyInput(ctx, lookup, nil, private); in != nil {
 		t.Fatal("private notes do not notify as messages")
 	}
 
 	mention, _ := events.NewDomain(events.ConversationMentioned, 1, events.MentionPayload{
 		ConversationRef: events.ConversationRef{ConversationID: 9}, AuthorUserID: 3, MentionedUserIDs: []int64{3, 4, 5},
 	})
-	in, err = notifyInput(ctx, lookup, mention)
+	in, err = notifyInput(ctx, lookup, nil, mention)
 	if err != nil || len(in.UserIDs) != 2 || in.Vars["actor"] != "Ali Veli" {
 		t.Fatalf("mention -> %+v %v", in, err)
 	}
 
 	unassigned := fakeLookup{}
 	ev2, _ := events.NewDomain(events.SLABreached, 1, events.SLAPayload{TargetType: "conversation", TargetID: 9, Metric: "first_response"})
-	in, err = notifyInput(ctx, unassigned, ev2)
+	in, err = notifyInput(ctx, unassigned, nil, ev2)
 	if err != nil || in == nil || len(in.UserIDs) != 0 || in.Vars["target"] != "#42" {
 		t.Fatalf("sla without assignee -> %+v %v", in, err)
 	}
 
 	noOrg := events.New(events.MessageReceived)
-	if in, _ := notifyInput(ctx, lookup, noOrg); in != nil {
+	if in, _ := notifyInput(ctx, lookup, nil, noOrg); in != nil {
 		t.Fatal("platform events without organization are ignored")
 	}
 }
@@ -75,7 +75,7 @@ func TestInboxEventsNotify(t *testing.T) {
 
 	msg := events.New(events.MessagesReceived).WithTenant(1).WithEntity("conversation", &convID, nil).WithPayload(map[string]any{"channel_type": "whatsapp"})
 	msg.OccurredAt = at
-	in, err := notifyInput(ctx, lookup, msg)
+	in, err := notifyInput(ctx, lookup, nil, msg)
 	if err != nil || in == nil || in.Event != events.MessageReceived || len(in.UserIDs) != 1 || in.UserIDs[0] != 7 {
 		t.Fatalf("messages.received -> %+v %v", in, err)
 	}
@@ -85,36 +85,36 @@ func TestInboxEventsNotify(t *testing.T) {
 	// A burst of messages in the same window shares one dedupe key.
 	later := msg
 	later.OccurredAt = at.Add(time.Minute)
-	in2, _ := notifyInput(ctx, lookup, later)
+	in2, _ := notifyInput(ctx, lookup, nil, later)
 	if in.DedupeKey == "" || in.DedupeKey != in2.DedupeKey {
 		t.Fatalf("dedupe keys %q %q", in.DedupeKey, in2.DedupeKey)
 	}
 	next := msg
 	next.OccurredAt = at.Add(10 * time.Minute)
-	if in3, _ := notifyInput(ctx, lookup, next); in3.DedupeKey == in.DedupeKey {
+	if in3, _ := notifyInput(ctx, lookup, nil, next); in3.DedupeKey == in.DedupeKey {
 		t.Fatal("a later window notifies again")
 	}
 
 	survey := events.New(events.SurveyResponded).WithTenant(1).WithEntity("conversation", &convID, nil).WithPayload(map[string]any{"kind": "csat", "score": float64(2)})
-	in, err = notifyInput(ctx, lookup, survey)
+	in, err = notifyInput(ctx, lookup, nil, survey)
 	if err != nil || in == nil || in.Event != events.CSATSubmitted || in.Vars["rating"] != "2" || in.UserIDs[0] != 7 {
 		t.Fatalf("surveys.responded -> %+v %v", in, err)
 	}
 	nps := events.New(events.SurveyResponded).WithTenant(1).WithEntity("conversation", &convID, nil).WithPayload(map[string]any{"kind": "nps", "score": float64(9)})
-	if in, _ := notifyInput(ctx, lookup, nps); in != nil {
+	if in, _ := notifyInput(ctx, lookup, nil, nps); in != nil {
 		t.Fatal("only CSAT notifies")
 	}
 
 	due := at.Add(30 * time.Minute)
 	sla, _ := events.NewDomain(events.SLAWarning, 1, events.SLAPayload{TargetType: "conversation", TargetID: 9, Metric: "first_response", DueAt: due})
-	in, _ = notifyInput(ctx, lookup, sla)
+	in, _ = notifyInput(ctx, lookup, nil, sla)
 	if in.Vars["due"] != due.Format(time.RFC3339) || in.Vars["customer"] != "Deniz Kaya" || in.Vars["metric"] != "first_response" {
 		t.Fatalf("sla vars %v", in.Vars)
 	}
 }
 
 func TestConsumerListensToInboxNames(t *testing.T) {
-	c := EventConsumer(nil, fakeLookup{})
+	c := EventConsumer(nil, fakeLookup{}, nil)
 	for _, name := range []string{events.MessagesReceived, events.SurveyResponded, events.SLAWarning} {
 		found := false
 		for _, e := range c.Events {
@@ -148,5 +148,161 @@ func TestNearestDue(t *testing.T) {
 func TestWithoutDropsActor(t *testing.T) {
 	if got := without([]int64{1, 2, 1, 3}, 1); len(got) != 2 || got[0] != 2 || got[1] != 3 {
 		t.Fatalf("without = %v", got)
+	}
+}
+
+type fakeTaskLookup struct {
+	tasks   map[uuid.UUID]TaskInfo
+	canView map[int64]bool
+}
+
+func (f fakeTaskLookup) Task(_ context.Context, _ int64, task uuid.UUID) (TaskInfo, bool, error) {
+	info, ok := f.tasks[task]
+	return info, ok, nil
+}
+
+func (f fakeTaskLookup) CanView(_ context.Context, _ int64, userID int64, _ uuid.UUID) (bool, error) {
+	if f.canView == nil {
+		return true, nil
+	}
+	return f.canView[userID], nil
+}
+
+func TestWorkTaskNotifications(t *testing.T) {
+	ctx := context.Background()
+	taskID := uuid.MustParse("11111111-2222-3333-4444-555555555555")
+	unknownID := uuid.MustParse("99999999-9999-9999-9999-999999999999")
+	assignee := int64(7)
+	actor := int64(3)
+
+	makeEvent := func(name string, id uuid.UUID, actorID *int64, changed ...string) events.Event {
+		ev, err := events.NewDomain(name, 1, events.WorkPayload{
+			EntityUUID:    id,
+			ChangedFields: changed,
+		})
+		if err != nil {
+			t.Fatalf("NewDomain: %v", err)
+		}
+		ev.ActorUserID = actorID
+		return ev
+	}
+
+	cases := []struct {
+		name       string
+		lookup     TaskLookup
+		ev         events.Event
+		wantEvent  string
+		wantUserID int64
+		wantVars   map[string]string
+		wantNil    bool
+	}{
+		{
+			name: "created with assignee notifies assigned",
+			lookup: fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{
+				taskID: {Title: "API hatasını düzelt", ProjectName: "Çekirdek", Status: "todo", AssigneeUserID: &assignee},
+			}},
+			ev:         makeEvent(events.WorkTaskCreated, taskID, &actor),
+			wantEvent:  "work.task.assigned",
+			wantUserID: assignee,
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "todo", "actor": "Ali Veli", "url": "/work"},
+		},
+		{
+			name: "updated with assignee notifies assigned",
+			lookup: fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{
+				taskID: {Title: "API hatasını düzelt", ProjectName: "Çekirdek", Status: "in_progress", AssigneeUserID: &assignee},
+			}},
+			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "assignee", "status"),
+			wantEvent:  "work.task.assigned",
+			wantUserID: assignee,
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "in_progress", "actor": "Ali Veli", "url": "/work"},
+		},
+		{
+			name: "updated with status only notifies status_changed",
+			lookup: fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{
+				taskID: {Title: "API hatasını düzelt", ProjectName: "Çekirdek", Status: "done", AssigneeUserID: &assignee},
+			}},
+			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
+			wantEvent:  "work.task.status_changed",
+			wantUserID: assignee,
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "done", "actor": "Ali Veli", "url": "/work"},
+		},
+		{
+			name: "actor excluded",
+			lookup: fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{
+				taskID: {Title: "API hatasını düzelt", AssigneeUserID: &actor},
+			}},
+			ev:      makeEvent(events.WorkTaskCreated, taskID, &actor),
+			wantNil: true,
+		},
+		{
+			name: "user without view access excluded",
+			lookup: fakeTaskLookup{
+				tasks: map[uuid.UUID]TaskInfo{
+					taskID: {Title: "API hatasını düzelt", AssigneeUserID: &assignee},
+				},
+				canView: map[int64]bool{assignee: false},
+			},
+			ev:      makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
+			wantNil: true,
+		},
+		{
+			name: "private project carries only title",
+			lookup: fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{
+				taskID: {Title: "Gizli görev", ProjectName: "Gizli Proje", Status: "in_progress", AssigneeUserID: &assignee, Private: true},
+			}},
+			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
+			wantEvent:  "work.task.status_changed",
+			wantUserID: assignee,
+			wantVars:   map[string]string{"title": "Gizli görev", "private": "1", "url": "/work"},
+		},
+		{
+			name:    "nil lookup notifies nobody",
+			lookup:  nil,
+			ev:      makeEvent(events.WorkTaskCreated, taskID, &actor),
+			wantNil: true,
+		},
+		{
+			name: "unknown task notifies nobody",
+			lookup: fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{
+				taskID: {Title: "API hatasını düzelt", AssigneeUserID: &assignee},
+			}},
+			ev:      makeEvent(events.WorkTaskCreated, unknownID, &actor),
+			wantNil: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in, err := notifyInput(ctx, fakeLookup{}, tc.lookup, tc.ev)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if tc.wantNil {
+				if in != nil {
+					t.Fatalf("expected nil input, got %+v", in)
+				}
+				return
+			}
+			if in == nil {
+				t.Fatal("expected non-nil input")
+			}
+			if in.Event != tc.wantEvent {
+				t.Fatalf("event = %q, want %q", in.Event, tc.wantEvent)
+			}
+			if len(in.UserIDs) != 1 || in.UserIDs[0] != tc.wantUserID {
+				t.Fatalf("UserIDs = %v, want [%d]", in.UserIDs, tc.wantUserID)
+			}
+			if in.ActionURL != "/work" {
+				t.Fatalf("ActionURL = %q, want /work", in.ActionURL)
+			}
+			if len(in.Vars) != len(tc.wantVars) {
+				t.Fatalf("Vars = %v, want %v", in.Vars, tc.wantVars)
+			}
+			for k, want := range tc.wantVars {
+				if in.Vars[k] != want {
+					t.Fatalf("Vars[%q] = %q, want %q", k, in.Vars[k], want)
+				}
+			}
+		})
 	}
 }
