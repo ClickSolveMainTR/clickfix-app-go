@@ -49,6 +49,33 @@ func checkDeletionOwnership(ctx context.Context, q *db.Queries, userID int64) er
 	return nil
 }
 
+// DepartureGuard refuses to let a person leave an organization while something
+// still depends on them.
+type DepartureGuard interface {
+	MayLeave(ctx context.Context, q *db.Queries, orgID, userID int64) error
+}
+
+// SetDepartureGuard sets the check for closing an account.
+func (r *Postgres) SetDepartureGuard(g DepartureGuard) { r.departure = g }
+
+// checkDepartures asks for every organization of an account that is being
+// closed. Accounts that are already closed are erased without asking again.
+func (r *Postgres) checkDepartures(ctx context.Context, q *db.Queries, userID int64) error {
+	if r.departure == nil {
+		return nil
+	}
+	orgs, err := q.AccountDeletionOrganizations(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, org := range orgs {
+		if err := r.departure.MayLeave(ctx, q, org, userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // PurgeDueAccounts adapts takwim's transactional account purge. Keeping an
 // anonymous tombstone preserves organization messages and notes and their author.
 func (r *Postgres) PurgeDueAccounts(ctx context.Context) error {

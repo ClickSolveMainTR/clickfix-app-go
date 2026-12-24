@@ -152,14 +152,14 @@ func TestProjects(t *testing.T) {
 
 	// Create.
 	in := func(key string) obj {
-		return obj{"key": key, "name": "Mobil " + key, "owner_department_uuid": software}
+		return obj{"key": key, "name": "Mobil " + key, "owner_department_uuid": software, "privacy": "restricted"}
 	}
 	call("ali", "a", post, "", in("MOB"), 403) // does not manage the department
 	call("admin", "a", post, "", in("mob"), 400)
 	call("admin", "a", post, "", obj{"key": "MOB", "name": "x"}, 400)
 	call("admin", "a", post, "", obj{"key": "MOB", "name": "x", "owner_department_uuid": foreign}, 400)
 	p := call("admin", "a", post, "", in("MOB"), 201)
-	if p["can_manage"] != true || p["privacy"] != "internal" {
+	if p["can_manage"] != true || p["privacy"] != "restricted" {
 		t.Fatalf("created = %v", p)
 	}
 	id := "/" + p["uuid"].(string)
@@ -308,7 +308,24 @@ func TestProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	call("ali", "a", patch, id, obj{"privacy": "private"}, 409)
+
+	// Every member of the organization sees an internal project, read-only.
+	call("outsider", "a", get, id, nil, 404)
 	call("ali", "a", patch, id, obj{"privacy": "internal"}, 200)
+	if d := call("outsider", "a", get, id, nil, 200); d["can_edit"] != false || d["can_manage"] != false {
+		t.Fatalf("internal project = %v", d)
+	}
+	total("outsider", "a", "", 1)
+	call("outsider", "a", patch, id, obj{"name": "x"}, 403)
+
+	// The organization owner (admin) manages a private project without being on it.
+	call("ali", "a", put, ali, obj{"role": "manager"}, 200)
+	call("ali", "a", patch, id, obj{"privacy": "private"}, 200)
+	call("outsider", "a", get, id, nil, 404)
+	if d := call("admin", "a", get, id, nil, 200); d["can_manage"] != true {
+		t.Fatalf("owner on a private project = %v", d)
+	}
+	call("admin", "a", put, id+"/members/"+users["outsider"].Uuid.String(), obj{"role": "manager"}, 200)
 
 	// Module off: 404 on every project route.
 	enabled[orgs["a"]] = false

@@ -26,6 +26,7 @@ type Postgres struct {
 	q              *db.Queries
 	deletionGrace  time.Duration
 	deletionSearch AccountSearchDeleter
+	departure      DepartureGuard
 }
 
 // NewPostgres creates a repository.
@@ -693,6 +694,9 @@ func (r *Postgres) DeactivateUser(ctx context.Context, userID int64) (model.User
 			return err
 		}
 		if err := checkDeletionOwnership(ctx, q, userID); err != nil {
+			return err
+		}
+		if err := r.checkDepartures(ctx, q, userID); err != nil {
 			return err
 		}
 		var err error

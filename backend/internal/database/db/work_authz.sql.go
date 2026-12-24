@@ -384,8 +384,18 @@ const workTuplesByObject = `-- name: WorkTuplesByObject :many
 SELECT w.relation, w.subject_type, w.subject_id, w.subject_relation
 FROM work_relation_tuples w
 WHERE w.organization_id = $1
-  AND w.object_type = $2 AND w.object_id = $3
+  AND w.object_type = $2::text AND w.object_id = $3::bigint
   AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
+UNION ALL
+SELECT 'manager', 'organization', p.organization_id, 'owner'
+FROM work_projects p
+WHERE p.organization_id = $1
+  AND $2::text = 'project' AND p.id = $3::bigint
+UNION ALL
+SELECT 'viewer', 'organization', p.organization_id, 'member'
+FROM work_projects p
+WHERE p.organization_id = $1 AND p.privacy = 'internal'
+  AND $2::text = 'project' AND p.id = $3::bigint
 `
 
 type WorkTuplesByObjectParams struct {
@@ -401,7 +411,8 @@ type WorkTuplesByObjectRow struct {
 	SubjectRelation string `json:"subject_relation"`
 }
 
-// The stored tuples that count on one object.
+// The tuples that count on one object: stored ones, and for a project what the
+// organization's owners and members get (see WorkTuplesBySubjects).
 func (q *Queries) WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error) {
 	rows, err := q.db.Query(ctx, workTuplesByObject, arg.OrganizationID, arg.ObjectType, arg.ObjectID)
 	if err != nil {
@@ -468,6 +479,28 @@ SELECT 'team', t.id, 'parent', 'organization', t.organization_id, ''
 FROM teams t
 WHERE t.organization_id = $1 AND t.department_id IS NULL
   AND $2::text = 'organization' AND t.organization_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'organization', om.organization_id, 'member', 'user', om.user_id, ''
+FROM organization_members om
+WHERE om.organization_id = $1
+  AND $2::text = 'user' AND om.user_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'organization', om.organization_id, 'owner', 'user', om.user_id, ''
+FROM organization_members om
+JOIN organization_member_roles mr ON mr.organization_id = om.organization_id AND mr.member_id = om.id
+JOIN roles r ON r.id = mr.role_id AND r.slug = 'owner' AND r.scope = 'tenant' AND r.organization_id IS NULL
+WHERE om.organization_id = $1
+  AND $2::text = 'user' AND om.user_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'project', p.id, 'manager', 'organization', p.organization_id, 'owner'
+FROM work_projects p
+WHERE p.organization_id = $1
+  AND $2::text = 'organization' AND p.organization_id = ANY($3::bigint[])
+UNION ALL
+SELECT 'project', p.id, 'viewer', 'organization', p.organization_id, 'member'
+FROM work_projects p
+WHERE p.organization_id = $1 AND p.privacy = 'internal'
+  AND $2::text = 'organization' AND p.organization_id = ANY($3::bigint[])
 `
 
 type WorkTuplesBySubjectsParams struct {
@@ -490,6 +523,8 @@ type WorkTuplesBySubjectsRow struct {
 // are left out (TMS-10).
 // Sub-teams are in their parent's department, so these are whole branches
 // without a department.
+// Owners manage every project, private ones too.
+// Every member sees internal projects.
 func (q *Queries) WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error) {
 	rows, err := q.db.Query(ctx, workTuplesBySubjects, arg.OrganizationID, arg.SubjectType, arg.SubjectIds)
 	if err != nil {

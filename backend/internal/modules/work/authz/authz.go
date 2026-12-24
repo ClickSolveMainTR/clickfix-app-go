@@ -39,6 +39,9 @@ const (
 // department: Subject{Type: TypeTeam, ID: id, Relation: Member}.
 const Member = "member"
 
+// owner is the relation of the organization's owners to it.
+const owner = "owner"
+
 // Parent links a project to its owner department, whose roles reach the
 // project: {Object: project, Relation: Parent, Subject: {Type: TypeDepartment, ID: id}}.
 // Write it with the project and replace it when the owner changes.
@@ -55,7 +58,9 @@ type Object struct {
 }
 
 // Subject is who a tuple gives access to: a user (Relation empty) or the
-// members of a team or department (Relation Member).
+// members of a team or department (Relation Member). What owners and members
+// of the organization get on projects is derived, so Write refuses the
+// organization as subject.
 type Subject struct {
 	Type     string
 	ID       int64

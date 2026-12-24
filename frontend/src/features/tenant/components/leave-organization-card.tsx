@@ -19,7 +19,8 @@ import { appToast } from "@/providers/toast-provider";
 
 /**
  * "Leave organization" for any member (`POST /v1/tenant/leave`). The last
- * owner gets `409 LAST_ORGANIZATION_OWNER`.
+ * owner gets `409 LAST_ORGANIZATION_OWNER`, the only manager of a work project
+ * with other members `409 PROJECT_MANAGER_REQUIRED`.
  */
 export function LeaveOrganizationCard() {
   const { t } = useLocale();
@@ -42,7 +43,9 @@ export function LeaveOrganizationCard() {
       appToast.error(
         isApiError(error) && error.code === "LAST_ORGANIZATION_OWNER"
           ? t("tenant.home.leave_last_owner")
-          : t("common.error_generic"),
+          : isApiError(error) && error.code === "PROJECT_MANAGER_REQUIRED"
+            ? t("errors.codes.PROJECT_MANAGER_REQUIRED")
+            : t("common.error_generic"),
       );
     },
     onSettled: () => setConfirm(false),

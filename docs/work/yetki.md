@@ -72,10 +72,15 @@ Roller birleşir: alttaki düşük rol, üstten geleni azaltmaz. Projeye katkı 
 
 | Seviye | Kim erişir |
 | --- | --- |
-| `internal`, `restricted` | Projede rolü olanlar ve rolü departman ya da organizasyondan miras geçenler |
+| `internal` | Organizasyonun bütün üyeleri görür (`can_view`); değiştirmek için `restricted` satırındaki roller gerekir |
+| `restricted` | Projede rolü olanlar ve rolü departman ya da organizasyondan miras geçenler |
 | `private` | Yalnız projeye kişi olarak eklenenler |
 
-Gizli (`private`) projede miras ve ekip/departman üyelerine verilen proje rolleri durur (TMS-10). Kayıtlar silinmez; proje gizlilikten çıkınca yeniden geçerli olur. Bu yüzden üyelerine gizli projede rol verilmiş ekibe üye eklemek yine o projede `can_manage` ister. Owner ve `tenant.work.admin` de gizli projeye kendiliğinden giremez. `internal` ile `restricted` arasında şimdilik erişim farkı yoktur.
+Organizasyon sahibi (owner) her seviyede bütün projeleri görür ve yönetir. Böylece yöneticisi kalmayan gizli projeye yeni yönetici atayabilir.
+
+Bu iki kural kayıt olarak yazılmaz; yetki sorguları `organization_members`, `organization_member_roles` ve `work_projects` tablolarından okur. "Bütün üyeler", dış kapı `tenant.work.access` olduğu için İş Yönetimi kullanıcıları demektir; `Check`'i uç dışında kullanan kod (bildirim, arama) bu izni ayrıca kontrol eder.
+
+Gizli (`private`) projede miras ve ekip/departman üyelerine verilen proje rolleri durur (TMS-10). Kayıtlar silinmez; proje gizlilikten çıkınca yeniden geçerli olur. Bu yüzden üyelerine gizli projede rol verilmiş ekibe üye eklemek yine o projede `can_manage` ister. `tenant.work.admin` sahibi, owner değilse gizli projeye kendiliğinden giremez.
 
 Yetki sorguları gizli projeleri `work_private_projects` tablosundan okur (migration 000252). Bu tabloya elle yazılmaz; `work_projects` üzerindeki trigger (migration 000253, TMS-20) günceller:
 
@@ -85,8 +90,12 @@ CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF pri
 ```
 
 - `authz.Parent` gizli projede de yazılır; yoksa gizlilik kalkınca departman rolleri geri gelmez.
-- Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi kimse yönetemez. Proje modülü bunu `409 PROJECT_LAST_MANAGER` ile reddeder.
+- Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi yalnız owner yönetebilir. Proje modülü bunu `409 PROJECT_LAST_MANAGER` ile reddeder.
 - `tenant.work.admin` sahibi, rol ekranları (TMS-14) gelene kadar departman yöneticisi olmadan da proje açabilir (`authztemp`).
+
+### Yönetici şirketten ayrılırken
+
+Başka üyesi olan ve arşivde olmayan bir projenin tek yöneticisi, yerine biri seçilmeden organizasyondan ayrılamaz, çıkarılamaz ve hesabını kapatamaz (`409 PROJECT_MANAGER_REQUIRED`). Yanıt projenin adını vermez, çünkü çıkaran kişi projeyi göremiyor olabilir. SCIM ile çıkarma engellenmez; yeni yöneticiyi owner atar. Proje hiçbir durumda silinmez. Kontrol `usecase.Service.MayLeave`'dedir.
 
 ## Görünürlük etiketleri
 
@@ -97,7 +106,7 @@ labels, err := access.ObjectLabels(ctx, orgID, project)              // belgeye 
 mine, err := access.SubjectLabels(ctx, orgID, authz.User(userID))    // sorgunun filtresi
 ```
 
-İki listenin ortak etiketi varsa kişi projeyi görür; cevap `Check(can_view)` ile aynıdır. Etiketler `user:5`, `team:3#member`, `department:2#member` ve `department:2#can_view` biçimindedir; gizli projede yalnız `user:` etiketi olur. Görev, projesinin etiketlerini taşır.
+İki listenin ortak etiketi varsa kişi projeyi görür; cevap `Check(can_view)` ile aynıdır. Etiketler `user:5`, `team:3#member`, `department:2#member` ve `department:2#can_view` biçimindedir; `internal` projede ayrıca `organization:1#member`, her projede `organization:1#owner` vardır. Gizli projede yalnız `user:` ve owner etiketi olur. Görev, projesinin etiketlerini taşır.
 
 - Belge; projenin rolleri, sahip departmanı veya gizliliği değişince yeniden indekslenir. Ekip ve departman üyeliği değişince gerekmez.
 - İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden `ListObjects` ile de süzülür.

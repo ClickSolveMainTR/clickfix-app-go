@@ -2739,6 +2739,9 @@ type Querier interface {
 	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
 	// Every tuple that names the record, as object or as subject.
 	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	// Whether the user is the only active manager of an open project that has
+	// other active members.
+	WorkLeavesProjectsUnmanaged(ctx context.Context, arg WorkLeavesProjectsUnmanagedParams) (bool, error)
 	// Roles given directly on one organization, department or team. member_count
 	// is how many people a team or department subject stands for.
 	WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error)
@@ -2752,13 +2755,16 @@ type Querier interface {
 	// asked). Roles a private project pauses count too: they come back.
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
-	// The stored tuples that count on one object.
+	// The tuples that count on one object: stored ones, and for a project what the
+	// organization's owners and members get (see WorkTuplesBySubjects).
 	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)
 	// Tuples whose subject is one of the given records: stored ones, and the team
 	// and department structure in the same form. Tuples a private project pauses
 	// are left out (TMS-10).
 	// Sub-teams are in their parent's department, so these are whole branches
 	// without a department.
+	// Owners manage every project, private ones too.
+	// Every member sees internal projects.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)
 	WorkflowCount(ctx context.Context, organizationID int64) (int64, error)
 	WorkflowCreate(ctx context.Context, arg WorkflowCreateParams) (Workflow, error)
