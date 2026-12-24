@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
@@ -11,8 +11,10 @@ import {
   EntityToolbar,
   useServerListState,
 } from "@/components/entity";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { DepartmentTreeView } from "@/features/departments/components/department-tree";
 import {
   useDepartmentsColumns,
   type DepartmentRowActionHandlers,
@@ -24,14 +26,21 @@ import type {
   ListDepartmentsParams,
 } from "@/features/departments/types";
 import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
 
 /**
  * Departments of the active organization (CF-215): business units such as
  * technical support or sales, with their teams, leads, SLA and AI settings.
+ * `?tab=tree` shows them with their nested teams (TMS-6).
  */
 export function DepartmentsPage() {
   const { t } = useLocale();
+  const { can } = usePermission();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const canTree = can(permissions.tenant.teams.read);
+  const tab = canTree && searchParams.get("tab") === "tree" ? "tree" : "list";
   const listState = useServerListState({ initialPageSize: 20 });
   const [deleteTarget, setDeleteTarget] = useState<Department | null>(null);
   const listParams = useMemo<ListDepartmentsParams>(() => {
@@ -74,35 +83,56 @@ export function DepartmentsPage() {
         />
       }
     >
-      <EntityTable
-        columns={columns}
-        data={listQuery.data?.items ?? []}
-        getRowId={(row) => row.uuid}
-        onRowClick={open}
-        isLoading={listQuery.isLoading}
-        isError={listQuery.isError}
-        errorDescription={t("departments.load_failed")}
-        onRetry={() => void listQuery.refetch()}
-        emptyTitle={
-          hasFilters
-            ? t("departments.empty_filtered_title")
-            : t("departments.empty_title")
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          router.replace(next === "tree" ? `${pathname}?tab=tree` : pathname, {
+            scroll: false,
+          })
         }
-        emptyDescription={
-          hasFilters
-            ? t("departments.empty_filtered_description")
-            : t("departments.empty_description")
-        }
-        total={listQuery.data?.total ?? 0}
-        state={listState.tableState}
-        features={{ persistKey: "tenant-departments-v1", viewMode: true }}
-        toolbarExtra={
-          <EntityToolbar
-            onRefresh={() => void listQuery.refetch()}
-            refreshDisabled={listQuery.isFetching}
+        className="space-y-4"
+      >
+        {canTree ? (
+          <TabsList>
+            <TabsTrigger value="list">{t("departments.tabs.list")}</TabsTrigger>
+            <TabsTrigger value="tree">{t("departments.tabs.tree")}</TabsTrigger>
+          </TabsList>
+        ) : null}
+        <TabsContent value="list">
+          <EntityTable
+            columns={columns}
+            data={listQuery.data?.items ?? []}
+            getRowId={(row) => row.uuid}
+            onRowClick={open}
+            isLoading={listQuery.isLoading}
+            isError={listQuery.isError}
+            errorDescription={t("departments.load_failed")}
+            onRetry={() => void listQuery.refetch()}
+            emptyTitle={
+              hasFilters
+                ? t("departments.empty_filtered_title")
+                : t("departments.empty_title")
+            }
+            emptyDescription={
+              hasFilters
+                ? t("departments.empty_filtered_description")
+                : t("departments.empty_description")
+            }
+            total={listQuery.data?.total ?? 0}
+            state={listState.tableState}
+            features={{ persistKey: "tenant-departments-v1", viewMode: true }}
+            toolbarExtra={
+              <EntityToolbar
+                onRefresh={() => void listQuery.refetch()}
+                refreshDisabled={listQuery.isFetching}
+              />
+            }
           />
-        }
-      />
+        </TabsContent>
+        <TabsContent value="tree">
+          <DepartmentTreeView />
+        </TabsContent>
+      </Tabs>
       <DeleteDepartmentDialog
         department={deleteTarget}
         onClose={() => setDeleteTarget(null)}

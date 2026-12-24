@@ -65,7 +65,13 @@ function SkillsField({ disabled }: { disabled?: boolean }) {
 }
 
 /** Department of the team (CF-215); hidden without departments.read. */
-function DepartmentField({ disabled }: { disabled?: boolean }) {
+function DepartmentField({
+  team,
+  disabled,
+}: {
+  team?: Team;
+  disabled?: boolean;
+}) {
   const { t } = useLocale();
   const { can } = usePermission();
   const { options } = useDepartmentOptions();
@@ -74,17 +80,24 @@ function DepartmentField({ disabled }: { disabled?: boolean }) {
     <AppSelect
       name="department_uuid"
       label={t("teams.fields.department")}
-      description={t("teams.fields.department_hint")}
+      description={
+        team?.parent
+          ? t("teams.fields.department_from_parent", { name: team.parent.name })
+          : t("teams.fields.department_hint")
+      }
       options={[
         { value: "none", label: t("teams.fields.no_department") },
         ...options,
       ]}
-      disabled={disabled}
+      // Another department would take a sub-team out of its parent; it moves
+      // in the department tree instead (TMS-6).
+      disabled={disabled || Boolean(team?.parent)}
     />
   );
 }
 
-function ColorField({ disabled }: { disabled?: boolean }) {
+/** Color picker with its #RRGGBB field (`color`). */
+export function ColorField({ disabled }: { disabled?: boolean }) {
   const { t } = useLocale();
   const { setValue } = useFormContext<TeamFormValues>();
   const color = useWatch<TeamFormValues, "color">({ name: "color" });
@@ -198,7 +211,7 @@ export function TeamForm({
               disabled={disabled}
             />
             <ColorField disabled={disabled} />
-            <DepartmentField disabled={disabled} />
+            <DepartmentField team={team} disabled={disabled} />
             <AppTextarea
               name="description"
               label={t("teams.fields.description")}
