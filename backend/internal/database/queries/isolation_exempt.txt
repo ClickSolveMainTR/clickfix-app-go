@@ -154,3 +154,4 @@ RemoteSupportExpiredRecordings      platform retention worker over every organiz
 
 # Work management (TMS-12).
 WorkExpireRoles                     platform expiry worker over every organization; rows carry organization_id
+WorkExpireBreakGlass                platform expiry worker over every organization; rows carry organization_id

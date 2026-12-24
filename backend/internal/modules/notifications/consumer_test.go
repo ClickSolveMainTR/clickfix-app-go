@@ -2,9 +2,12 @@ package notifications
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/content"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,6 +23,38 @@ func (f fakeLookup) Conversation(context.Context, int64, int64) (ConversationInf
 }
 
 func (fakeLookup) UserName(context.Context, int64) string { return "Ali Veli" }
+
+func (fakeLookup) BreakGlass(context.Context, int64, uuid.UUID) (BreakGlassInfo, error) {
+	return BreakGlassInfo{
+		UserID: 3, UserName: "Ali Veli", Reason: "Proje yöneticisine ulaşılamıyor", Timezone: "Europe/Istanbul",
+		ExpiresAt: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC), AdminIDs: []int64{3, 4, 5},
+	}, nil
+}
+
+// The other admins hear who opened break-glass access, until when and why; the
+// push says neither who nor why (TMS-13).
+func TestBreakGlassNotice(t *testing.T) {
+	ev, err := events.NewDomain(events.WorkBreakGlassStarted, 1, events.WorkPayload{EntityUUID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+	if err != nil || in == nil || !slices.Equal(in.UserIDs, []int64{4, 5}) {
+		t.Fatalf("input = %+v, %v", in, err)
+	}
+	for _, lang := range []string{"tr", "en"} {
+		m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+		if !ok || !strings.Contains(m.Lead, "Ali Veli") || m.Quote != "Proje yöneticisine ulaşılamıyor" || len(m.Details) != 1 || !strings.Contains(m.Details[0].Value, map[string]string{"tr": "13:00", "en": "1:00 PM"}[lang]) {
+			t.Errorf("%s: message = %+v", lang, m)
+		}
+		if push := m.Push.Title + m.Push.Body; push == "" || strings.Contains(push, "Ali Veli") || strings.Contains(push, "ulaşılamıyor") {
+			t.Errorf("%s: push = %+v", lang, m.Push)
+		}
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkBreakGlassStarted) {
+		t.Error("the consumer does not listen")
+	}
+}
 
 func TestNotifyInputMapsEvents(t *testing.T) {
 	assignee := int64(7)

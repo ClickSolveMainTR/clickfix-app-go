@@ -109,6 +109,32 @@ func workTaskStatusChanged(lang string, v Vars, _ time.Time) Message {
 	}
 }
 
+// workBreakGlassStarted tells the admins who opened break-glass access and why
+// (TMS-13). The push names neither.
+func workBreakGlassStarted(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Acil durum erişimi açıldı", "Break-glass access opened")
+	actor := strings.TrimSpace(v["actor"])
+	if actor == "" {
+		actor = t(lang, "Bir üye", "A member")
+	}
+	var d []Detail
+	if end, ok := parseTime(v["end"]); ok {
+		d = append(d, Detail{Label: t(lang, "Bitiş", "Ends"), Value: When(end, v["timezone"], lang)})
+	}
+	var actions []Action
+	if v["url"] != "" {
+		actions = []Action{{ID: ActionOpen, Label: t(lang, "İş Yönetimi'ni aç", "Open work management"), URL: v["url"]}}
+	}
+	return Message{
+		Title: withSuffix(title, actor),
+		Lead: t(lang, actor+", İş Yönetimi'nde kendini süreli olarak yönetici yaptı. Gizli projeler kapalı kalır.",
+			actor+" made themselves a temporary manager in work management. Private projects stay closed."),
+		Quote: Preview(v["preview"], 500), QuoteLabel: t(lang, "Gerekçe", "Reason"),
+		Details: d, Actions: actions,
+		Push: Push{Title: title, Body: t(lang, "Bir üye kendini süreli olarak yönetici yaptı.", "A member made themselves a temporary manager.")},
+	}
+}
+
 func taskLead(title, generic, withTitle string) string {
 	if title == "" {
 		return generic

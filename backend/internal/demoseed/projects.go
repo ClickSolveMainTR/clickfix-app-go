@@ -11,6 +11,8 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 )
 
 type demoProjectMember struct{ user, role string }
@@ -161,6 +163,28 @@ func (s *seeder) seedProjects(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// demoBreakGlass is a use of break-glass access that ended (TMS-13).
+var demoBreakGlass = struct{ user, reason string }{
+	"mert.demir", "Müşteri Portalı projesinin yöneticilerine ulaşılamıyordu, canlı ortam adresi düzeltildi.",
+}
+
+// seedBreakGlass adds one ended use of break-glass access with its audit log.
+func (s *seeder) seedBreakGlass(ctx context.Context) error {
+	user := s.users[demoBreakGlass.user]
+	row, err := s.q.StartWorkBreakGlass(ctx, db.StartWorkBreakGlassParams{OrganizationID: s.org.ID, UserID: user.ID, Reason: demoBreakGlass.reason, Minutes: 60})
+	if err != nil {
+		return err
+	}
+	if _, err := s.q.RevokeWorkBreakGlass(ctx, db.RevokeWorkBreakGlassParams{OrganizationID: s.org.ID, Uuid: row.Uuid, RevokedBy: user.ID}); err != nil {
+		return err
+	}
+	record := func(action string, payload map[string]any) audit.Entry {
+		return audit.Entry{Actor: audit.User(user.ID), Action: action, Resource: model.BreakGlassResource, ResourceUUID: row.Uuid, Payload: payload}
+	}
+	return audit.Append(ctx, s.q, s.org.ID,
+		record(events.WorkBreakGlassStarted, usecase.StartedBreakGlass(row.ExpiresAt.Time)), record(events.WorkBreakGlassRevoked, nil))
 }
 
 // projectAudit is a record of the audit log (TMS-11) by the creator.

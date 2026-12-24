@@ -48,6 +48,17 @@ func TestTemporaryAccessStartsAndEndsOnTime(t *testing.T) {
 			t.Fatalf("grant %+v = %v, %v", tuple, given, err)
 		}
 	}
+	// The expiry job is platform-wide, and tests of other packages run it on this
+	// database at the same time. It skips locked rows,
+	// and these are gone before the lock is.
+	lock, err := f.pool.Begin(f.ctx)
+	f.must(err)
+	defer func() {
+		_, _ = lock.Exec(f.ctx, "DELETE FROM work_relation_tuples WHERE organization_id = $1", f.orgA)
+		_ = lock.Commit(f.ctx)
+	}()
+	_, err = lock.Exec(f.ctx, "SELECT id FROM work_relation_tuples WHERE organization_id = $1 FOR UPDATE", f.orgA)
+	f.must(err)
 	before, err := f.q.WorkAuthzVersion(f.ctx, f.orgA)
 	f.must(err)
 	f.sees("through the team, in time", f.orgA, member, 101)

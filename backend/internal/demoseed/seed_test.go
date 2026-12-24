@@ -73,7 +73,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		projects, archivedProjects, projectMembers, projectTuples       int
 		environments, portalAccounts, projectCustomers                  int
 		labels, projectStatuses, workDefaults, auditEvents              int
-		tasks, subtasks, taskLabels                                     int
+		tasks, subtasks, taskLabels, breakGlass                         int
 	}
 	read := func() counts {
 		var c counts
@@ -114,8 +114,9 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_audit_events WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_tasks WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_tasks WHERE organization_id = o.id AND parent_id IS NOT NULL),
-			       (SELECT count(*) FROM work_task_labels WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels)
+			       (SELECT count(*) FROM work_task_labels WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_break_glass WHERE organization_id = o.id AND revoked_at IS NOT NULL)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.breakGlass)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,6 +149,9 @@ func TestRunIsIdempotent(t *testing.T) {
 
 	if a.projects != len(demoProjects) || a.archivedProjects != 1 || a.environments == 0 || a.projectMembers == 0 || a.projectTuples != a.projectMembers {
 		t.Fatalf("unexpected projects: %+v", a)
+	}
+	if a.breakGlass != 1 {
+		t.Errorf("%d uses of break-glass access, want 1", a.breakGlass)
 	}
 	if a.auditEvents == 0 {
 		t.Error("no audit events")

@@ -25,6 +25,18 @@ const ConsumerName = "notifications"
 type Lookup interface {
 	Conversation(ctx context.Context, organizationID, conversationID int64) (ConversationInfo, error)
 	UserName(ctx context.Context, userID int64) string
+	BreakGlass(ctx context.Context, organizationID int64, id uuid.UUID) (BreakGlassInfo, error)
+}
+
+// BreakGlassInfo is what the notification about break-glass access needs.
+type BreakGlassInfo struct {
+	UserID    int64
+	UserName  string
+	Reason    string
+	ExpiresAt time.Time
+	Timezone  string
+	// AdminIDs are the active members with tenant.work.admin.
+	AdminIDs []int64
 }
 
 // TaskLookup resolves work task facts and view access for notifications. The
@@ -124,6 +136,16 @@ func (l DBLookup) UserName(ctx context.Context, userID int64) string {
 	return u.Name
 }
 
+// BreakGlass loads one use of break-glass access and who hears about it.
+func (l DBLookup) BreakGlass(ctx context.Context, organizationID int64, id uuid.UUID) (BreakGlassInfo, error) {
+	b, err := l.Q.WorkBreakGlassNotice(ctx, db.WorkBreakGlassNoticeParams{OrganizationID: organizationID, Uuid: id})
+	if err != nil {
+		return BreakGlassInfo{}, err
+	}
+	admins, err := l.Q.WorkAdminUserIDs(ctx, organizationID)
+	return BreakGlassInfo{UserID: b.UserID, UserName: b.UserName, Reason: b.Reason, ExpiresAt: b.ExpiresAt.Time, Timezone: b.Timezone, AdminIDs: admins}, err
+}
+
 func conversationURL(id uuid.UUID) string {
 	return "/inbox?c=" + id.String()
 }
@@ -137,6 +159,7 @@ var consumedEvents = []string{
 	events.CompanyHealthDropped, events.CSATSubmitted,
 	events.MessagesReceived, events.SurveyResponded,
 	events.WorkTaskCreated, events.WorkTaskUpdated,
+	events.WorkBreakGlassStarted,
 }
 
 // messageWindow coalesces new-message notifications: one per conversation
@@ -304,6 +327,18 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 			}
 		}
 		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: recipients, Vars: vars, ActionURL: action}, nil
+	case events.WorkBreakGlassStarted:
+		p, err := events.DecodePayload[events.WorkPayload](ev)
+		if err != nil {
+			return nil, err
+		}
+		b, err := lookup.BreakGlass(ctx, org, p.EntityUUID)
+		if err != nil {
+			return nil, err
+		}
+		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: without(b.AdminIDs, b.UserID), ActionURL: workActionURL, Vars: map[string]string{
+			"actor": b.UserName, "preview": b.Reason, "end": b.ExpiresAt.UTC().Format(time.RFC3339), "timezone": b.Timezone, "url": workActionURL,
+		}}, nil
 	case events.CompanyHealthDropped:
 		p, err := events.DecodePayload[events.CompanyHealthPayload](ev)
 		if err != nil {

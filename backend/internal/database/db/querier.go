@@ -804,6 +804,7 @@ type Querier interface {
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
 	CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error)
+	CountWorkBreakGlass(ctx context.Context, arg CountWorkBreakGlassParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkProjectCustomers(ctx context.Context, arg CountWorkProjectCustomersParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
@@ -1513,6 +1514,8 @@ type Querier interface {
 	InsertWidgetVersion(ctx context.Context, arg InsertWidgetVersionParams) (WidgetVersion, error)
 	// Append-only audit log of work management (TMS-11). The insert trigger sets
 	// seq, created_at and the hashes; the empty values here are placeholders.
+	// What a person does with break-glass access open names it (TMS-13), except the
+	// records about that access itself.
 	InsertWorkAuditEvent(ctx context.Context, arg InsertWorkAuditEventParams) error
 	IntegrationActionByKey(ctx context.Context, arg IntegrationActionByKeyParams) (IntegrationActionByKeyRow, error)
 	IntegrationActions(ctx context.Context, organizationID int64) ([]IntegrationActionsRow, error)
@@ -1949,6 +1952,8 @@ type Querier interface {
 	ListWidgetTeam(ctx context.Context, arg ListWidgetTeamParams) ([]ListWidgetTeamRow, error)
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
+	// Newest first; user_id and uuid narrow the list.
+	ListWorkBreakGlass(ctx context.Context, arg ListWorkBreakGlassParams) ([]ListWorkBreakGlassRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The name is the contact's, known once the invitation is accepted.
@@ -2394,6 +2399,8 @@ type Querier interface {
 	RevokeWidgetAppKey(ctx context.Context, arg RevokeWidgetAppKeyParams) (WidgetAppKey, error)
 	// CF-152: widget tokens, Live Activity push tokens and the Live Activity switch.
 	RevokeWidgetTokensForDevice(ctx context.Context, arg RevokeWidgetTokensForDeviceParams) (int64, error)
+	// user_id limits it to the person's own access. No row: unknown, or ended.
+	RevokeWorkBreakGlass(ctx context.Context, arg RevokeWorkBreakGlassParams) (WorkBreakGlass, error)
 	RoadmapCount(ctx context.Context, arg RoadmapCountParams) (int64, error)
 	RoadmapCreate(ctx context.Context, arg RoadmapCreateParams) (RoadmapEntry, error)
 	RoadmapList(ctx context.Context, arg RoadmapListParams) ([]RoadmapListRow, error)
@@ -2566,6 +2573,7 @@ type Querier interface {
 	// Counts the attempt before the code is compared, so parallel guesses cannot
 	// get more tries than the limit.
 	SpendWorkPortalCodeAttempt(ctx context.Context, arg SpendWorkPortalCodeAttemptParams) (string, error)
+	StartWorkBreakGlass(ctx context.Context, arg StartWorkBreakGlassParams) (WorkBreakGlass, error)
 	StatusAddUpdate(ctx context.Context, arg StatusAddUpdateParams) (uuid.UUID, error)
 	StatusComponents(ctx context.Context, organizationID int64) ([]byte, error)
 	StatusConfirmSubscription(ctx context.Context, arg StatusConfirmSubscriptionParams) (int64, error)
@@ -2834,6 +2842,8 @@ type Querier interface {
 	// A temporary tuple gets the new window, or becomes permanent without one. A
 	// permanent tuple stays as it is (0 rows).
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
+	// The active members with tenant.work.admin.
+	WorkAdminUserIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	// Work management access (TMS-7). Every query is scoped by organization_id.
 	// version is 0 until the organization's access data changes for the first time.
 	// boundary is the last start or end of temporary access that has passed (in
@@ -2841,6 +2851,9 @@ type Querier interface {
 	WorkAuthzVersion(ctx context.Context, organizationID int64) (WorkAuthzVersionRow, error)
 	// Whether a role is given to the members of the team or of a team below it.
 	WorkBranchCarriesAccess(ctx context.Context, arg WorkBranchCarriesAccessParams) (bool, error)
+	// What the notification about it says.
+	WorkBreakGlassNotice(ctx context.Context, arg WorkBreakGlassNoticeParams) (WorkBreakGlassNoticeRow, error)
+	WorkBreakGlassOpen(ctx context.Context, arg WorkBreakGlassOpenParams) (bool, error)
 	WorkConfigItems(ctx context.Context, arg WorkConfigItemsParams) ([]WorkConfigItem, error)
 	// Status, label and priority sets of the work management module (TMS-21).
 	// The set of each kind that counts for a project (with its owner department),
@@ -2849,6 +2862,8 @@ type Querier interface {
 	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
 	// Every tuple that names the record, as object or as subject.
 	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	// Platform-wide worker: marks what has expired, so it is reported once.
+	WorkExpireBreakGlass(ctx context.Context, limitCount int32) ([]WorkExpireBreakGlassRow, error)
 	// Lock the project first, as every other change of its members does.
 	WorkExpireProjectMembers(ctx context.Context, arg WorkExpireProjectMembersParams) ([]WorkExpireProjectMembersRow, error)
 	// Platform-wide worker: removes expired roles on organizations, departments and
@@ -2862,6 +2877,10 @@ type Querier interface {
 	// is how many people a team or department subject stands for.
 	WorkListRoles(ctx context.Context, arg WorkListRolesParams) ([]WorkListRolesRow, error)
 	WorkLockDepartments(ctx context.Context, arg WorkLockDepartmentsParams) ([]int64, error)
+	// Break-glass access of work management (TMS-13). Open means not revoked and
+	// not expired, on the database clock.
+	// Puts two requests of the same person in order. No row: not a member.
+	WorkLockMemberForBreakGlass(ctx context.Context, arg WorkLockMemberForBreakGlassParams) (int64, error)
 	// FOR KEY SHARE on these three: a member, team or department that is being
 	// deleted waits for the tuple, and its trigger then removes it.
 	WorkLockMembers(ctx context.Context, arg WorkLockMembersParams) ([]int64, error)
@@ -2914,6 +2933,8 @@ type Querier interface {
 	// name of the permission as relation (TMS-9).
 	// Sub-teams are in their parent's department, so these are whole branches
 	// without a department.
+	// Break-glass access (TMS-13) is a temporary manager of the organization; the
+	// check of until is the one above.
 	// Owners manage every project, private ones too.
 	// Every member sees internal projects.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)

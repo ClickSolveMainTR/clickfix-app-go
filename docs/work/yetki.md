@@ -93,6 +93,19 @@ ok, err := access.CheckUntil(ctx, orgID, authz.User(userID), authz.CanManage, ob
 given, err := access.Grant(ctx, q, orgID, tuple, window)                                             // sıfır Window: kalıcı
 ```
 
+### Acil durum erişimi
+
+`tenant.work.break_glass` izni olan kişi, acil bir durumda kendini kısa süreli olarak organizasyonun İş Yönetimi yöneticisi yapabilir (TMS-13). İzin başlangıçta owner ve admin rollerindedir; özel bir role de verilebilir.
+
+- `POST /v1/work/break-glass` açar. Gerekçe (10–500 karakter) ve geçerli bir step-up doğrulaması gerekir (süresi platformun step-up ayarındadır). 60 dakika sürer; 15–240 dakika seçilebilir. Uzatılamaz, bitince yeni gerekçeyle yeniden açılır.
+- Gizli projeler kapalı kalır. Süreli yönetici için geçerli sınırlar burada da geçerlidir: kişi kendi süresini aşan yetki veremez.
+- `POST /v1/work/break-glass/{uuid}/revoke` erken kapatır. Kişi kendininkini, `tenant.work.admin` sahibi herkesinkini kapatabilir ve listeleyebilir.
+- Açılınca diğer `tenant.work.admin` sahiplerine bildirim gider. Açma, kapatma ve bitiş denetim kaydına düşer; arada yapılan değişiklikler işaretlenir ([denetim.md](denetim.md)).
+- Hesap kapanınca veya kişi organizasyondan çıkınca o anda biter. Yalnız izin geri alınırsa açık erişim süresi dolana kadar sürer; gerekiyorsa kapatılmalıdır.
+- ClickFix destek personeli ve başkası adına açılmış oturum kullanamaz.
+
+Erişim yetki kaydı (tuple) olarak yazılmaz; yetki sorguları açık kaydı `work_break_glass` tablosundan okur. Bu yüzden rol listesinde görünmez ve kişinin mevcut rolünü değiştirmez.
+
 ### Ekip ve departman üyeliği
 
 Üyelerine rol verilmiş bir ekibe girmek o rolü almak demektir. Bu yüzden üyelere rol verilmişse, uçların kendi izinlerine (`tenant.teams.write`, `tenant.departments.write`) ek olarak şu aranır; yoksa 403 döner:

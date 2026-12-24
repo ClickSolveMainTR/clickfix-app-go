@@ -51,6 +51,16 @@ func (s *Expiry) Sweep(ctx context.Context) (int, error) {
 			break
 		}
 	}
+	for {
+		n, err := s.breakGlass(ctx)
+		count += n
+		if err != nil {
+			return count, err
+		}
+		if n < expireBatch {
+			break
+		}
+	}
 	projects, err := s.q.WorkProjectsWithExpiredMembers(ctx)
 	if err != nil {
 		return count, err
@@ -97,6 +107,44 @@ func (s *Expiry) roles(ctx context.Context) (int, error) {
 	}
 	for _, r := range rows {
 		s.record(ctx, r.OrganizationID, expiredRole(r))
+	}
+	return len(rows), nil
+}
+
+// breakGlass reports one batch of break-glass access that has ended (TMS-13);
+// the rows stay as history.
+func (s *Expiry) breakGlass(ctx context.Context) (int, error) {
+	var rows []db.WorkExpireBreakGlassRow
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if rows, err = q.WorkExpireBreakGlass(ctx, expireBatch); err != nil {
+			return err
+		}
+		slices.SortFunc(rows, func(a, b db.WorkExpireBreakGlassRow) int {
+			return cmp.Or(cmp.Compare(a.OrganizationID, b.OrganizationID), cmp.Compare(a.ID, b.ID))
+		})
+		for _, r := range rows {
+			ev, err := events.NewDomain(events.WorkBreakGlassExpired, r.OrganizationID, events.WorkPayload{EntityUUID: r.Uuid})
+			if err != nil {
+				return err
+			}
+			if err := outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_break_glass", &r.ID, &r.Uuid)); err != nil {
+				return err
+			}
+		}
+		for _, r := range rows {
+			if err := audit.Append(ctx, q, r.OrganizationID, expiredBreakGlass(r)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range rows {
+		s.record(ctx, r.OrganizationID, expiredBreakGlass(r))
 	}
 	return len(rows), nil
 }
@@ -153,6 +201,12 @@ func (s *Expiry) members(ctx context.Context, org, id int64) (int, error) {
 func expiredRole(r db.WorkExpireRolesRow) audit.Entry {
 	return audit.Entry{Actor: audit.System(), Action: "work.roles.expired", Resource: "work.roles", ResourceUUID: r.ObjectUuid, Payload: map[string]any{
 		"scope": r.ObjectType, "role": r.Role, "subject": r.SubjectType, "subject_uuid": r.SubjectUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
+	}}
+}
+
+func expiredBreakGlass(r db.WorkExpireBreakGlassRow) audit.Entry {
+	return audit.Entry{Actor: audit.System(), Action: events.WorkBreakGlassExpired, Resource: model.BreakGlassResource, ResourceUUID: r.Uuid, Payload: map[string]any{
+		"user_uuid": r.UserUuid.String(), "expires_at": r.ExpiresAt.Time.UTC(),
 	}}
 }
 
