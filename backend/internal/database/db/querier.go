@@ -160,6 +160,7 @@ type Querier interface {
 	AddMemberRole(ctx context.Context, arg AddMemberRoleParams) error
 	AddOrganizationMember(ctx context.Context, arg AddOrganizationMemberParams) (OrganizationMember, error)
 	AddOrganizationOnboardingStep(ctx context.Context, arg AddOrganizationOnboardingStepParams) (int64, error)
+	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
 	AnalyticsDashboard(ctx context.Context, arg AnalyticsDashboardParams) ([]byte, error)
 	AnalyticsTimezone(ctx context.Context, id int64) (string, error)
@@ -650,6 +651,7 @@ type Querier interface {
 	ClearConversationStatusMismatch(ctx context.Context, arg ClearConversationStatusMismatchParams) (int64, error)
 	ClearDefaultBusinessHours(ctx context.Context, organizationID int64) error
 	ClearWidgetIdentityRejection(ctx context.Context, arg ClearWidgetIdentityRejectionParams) error
+	ClearWorkProjectDepartments(ctx context.Context, arg ClearWorkProjectDepartmentsParams) error
 	CoachingComplete(ctx context.Context, arg CoachingCompleteParams) (int64, error)
 	CoachingCount(ctx context.Context, arg CoachingCountParams) (int64, error)
 	CoachingCreate(ctx context.Context, arg CoachingCreateParams) (CoachingCreateRow, error)
@@ -774,6 +776,7 @@ type Querier interface {
 	// every member of the organization.
 	CountOrganizationSeats(ctx context.Context, organizationID int64) (CountOrganizationSeatsRow, error)
 	CountOrganizationsWithStats(ctx context.Context, arg CountOrganizationsWithStatsParams) (int64, error)
+	CountOtherWorkProjectManagers(ctx context.Context, arg CountOtherWorkProjectManagersParams) (int64, error)
 	CountOutboundDeliveries(ctx context.Context, organizationID int64) (int64, error)
 	CountOutboundWebhooks(ctx context.Context, organizationID int64) (int64, error)
 	CountOutboxByStatus(ctx context.Context, status string) (int64, error)
@@ -793,6 +796,8 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
+	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
+	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CreateAutomationRule(ctx context.Context, arg CreateAutomationRuleParams) (AutomationRule, error)
 	CreateBrand(ctx context.Context, arg CreateBrandParams) (Brand, error)
 	CreateBulkJob(ctx context.Context, arg CreateBulkJobParams) (BulkJob, error)
@@ -848,6 +853,9 @@ type Querier interface {
 	// CF-201: mobile app keys (hash only; the key is shown once on creation).
 	CreateWidgetAppKey(ctx context.Context, arg CreateWidgetAppKeyParams) (WidgetAppKey, error)
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
+	// Projects of the work management module (TMS-20).
+	CreateWorkProject(ctx context.Context, arg CreateWorkProjectParams) (WorkProject, error)
+	CreateWorkProjectEnvironment(ctx context.Context, arg CreateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	CustomFieldsOfCompany(ctx context.Context, arg CustomFieldsOfCompanyParams) (CustomFieldsOfCompanyRow, error)
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
 	// Self-service account deletion: keep every row, mark the user disabled.
@@ -916,6 +924,7 @@ type Querier interface {
 	DeleteWebAuthnCredentialByUUID(ctx context.Context, arg DeleteWebAuthnCredentialByUUIDParams) error
 	DeleteWidgetDraft(ctx context.Context, arg DeleteWidgetDraftParams) error
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
+	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
 	DepartmentUsage(ctx context.Context, arg DepartmentUsageParams) (DepartmentUsageRow, error)
@@ -1289,6 +1298,10 @@ type Querier interface {
 	GetWidgetReplayChunk(ctx context.Context, arg GetWidgetReplayChunkParams) (WidgetReplayChunk, error)
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
+	GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectByUUIDParams) (WorkProject, error)
+	GetWorkProjectMemberRole(ctx context.Context, arg GetWorkProjectMemberRoleParams) (string, error)
+	// Same columns as ListWorkProjects.
+	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
 	GuideByKey(ctx context.Context, arg GuideByKeyParams) (Guide, error)
 	GuideByUUID(ctx context.Context, argUuid uuid.UUID) (Guide, error)
@@ -1887,6 +1900,11 @@ type Querier interface {
 	// Active members shown on the widget header (first names only).
 	ListWidgetTeam(ctx context.Context, arg ListWidgetTeamParams) ([]ListWidgetTeamRow, error)
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
+	ListWorkProjectDepartments(ctx context.Context, arg ListWorkProjectDepartmentsParams) ([]ListWorkProjectDepartmentsRow, error)
+	ListWorkProjectEnvironments(ctx context.Context, arg ListWorkProjectEnvironmentsParams) ([]WorkProjectEnvironment, error)
+	ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error)
+	// ids are the projects the caller may see (authz ListObjects).
+	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	LockAgentPresence(ctx context.Context, arg LockAgentPresenceParams) (AgentPresence, error)
 	LockAnalyticsConversation(ctx context.Context, arg LockAnalyticsConversationParams) error
 	LockAttachmentQuota(ctx context.Context, lockKey int64) error
@@ -1901,6 +1919,8 @@ type Querier interface {
 	LockTeamTree(ctx context.Context, organizationID int64) error
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
+	// Serializes changes of one project until the transaction ends.
+	LockWorkProject(ctx context.Context, arg LockWorkProjectParams) (WorkProject, error)
 	MarkAllNotificationsReadForUser(ctx context.Context, userID pgtype.Int8) (int64, error)
 	MarkBulkJobCompleted(ctx context.Context, arg MarkBulkJobCompletedParams) (BulkJob, error)
 	MarkBulkJobFailed(ctx context.Context, arg MarkBulkJobFailedParams) (BulkJob, error)
@@ -2228,6 +2248,7 @@ type Querier interface {
 	RemoveConversationTag(ctx context.Context, arg RemoveConversationTagParams) (int64, error)
 	RemoveDepartmentMember(ctx context.Context, arg RemoveDepartmentMemberParams) (int64, error)
 	RemoveUserRoleBySlug(ctx context.Context, arg RemoveUserRoleBySlugParams) error
+	RemoveWorkProjectMember(ctx context.Context, arg RemoveWorkProjectMemberParams) (int64, error)
 	// Re-classification replaces a machine decision, never a human one.
 	ReplaceAutoCategoryAssignment(ctx context.Context, arg ReplaceAutoCategoryAssignmentParams) (int64, error)
 	ReplaceUserRoles(ctx context.Context, userID int64) error
@@ -2437,6 +2458,8 @@ type Querier interface {
 	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
+	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
+	SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error
 	ShiftCategoryDescendantDepth(ctx context.Context, arg ShiftCategoryDescendantDepthParams) error
 	SidebarAppCount(ctx context.Context, organizationID int64) (int64, error)
 	SidebarAppCreate(ctx context.Context, arg SidebarAppCreateParams) (SidebarApp, error)
@@ -2516,6 +2539,8 @@ type Querier interface {
 	// five minutes so busy sites do not turn every page view into a write.
 	TouchWidgetInstall(ctx context.Context, arg TouchWidgetInstallParams) error
 	TouchWidgetToken(ctx context.Context, id int64) error
+	// A change of members, departments or environments is a new project version.
+	TouchWorkProject(ctx context.Context, arg TouchWorkProjectParams) error
 	TranscriptByVideo(ctx context.Context, arg TranscriptByVideoParams) (uuid.UUID, error)
 	TranscriptClaim(ctx context.Context, arg TranscriptClaimParams) (RecordingTranscript, error)
 	TranscriptConversation(ctx context.Context, arg TranscriptConversationParams) ([]RecordingTranscript, error)
@@ -2598,6 +2623,8 @@ type Querier interface {
 	// one, docs/widget/05). Name always; e-mail and phone only fill empty ones.
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
+	UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error
+	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	UpsertAgentPresence(ctx context.Context, arg UpsertAgentPresenceParams) (AgentPresence, error)
 	UpsertAutoReplySettings(ctx context.Context, arg UpsertAutoReplySettingsParams) error
 	UpsertCategoryAssignment(ctx context.Context, arg UpsertCategoryAssignmentParams) (CategoryAssignment, error)

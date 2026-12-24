@@ -77,7 +77,7 @@ Roller birleşir: alttaki düşük rol, üstten geleni azaltmaz. Projeye katkı 
 
 Gizli (`private`) projede miras ve ekip/departman üyelerine verilen proje rolleri durur (TMS-10). Kayıtlar silinmez; proje gizlilikten çıkınca yeniden geçerli olur. Bu yüzden üyelerine gizli projede rol verilmiş ekibe üye eklemek yine o projede `can_manage` ister. Owner ve `tenant.work.admin` de gizli projeye kendiliğinden giremez. `internal` ile `restricted` arasında şimdilik erişim farkı yoktur.
 
-Yetki sorguları gizli projeleri `work_private_projects` tablosundan okur (migration 000252). Bu tabloya elle yazılmaz; proje tablosunu ekleyen migration (TMS-20) şu trigger'ı kurar:
+Yetki sorguları gizli projeleri `work_private_projects` tablosundan okur (migration 000252). Bu tabloya elle yazılmaz; `work_projects` üzerindeki trigger (migration 000253, TMS-20) günceller:
 
 ```sql
 CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF privacy ON work_projects
@@ -85,7 +85,8 @@ CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF pri
 ```
 
 - `authz.Parent` gizli projede de yazılır; yoksa gizlilik kalkınca departman rolleri geri gelmez.
-- Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi kimse yönetemez. Bunu proje modülü kontrol eder.
+- Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi kimse yönetemez. Proje modülü bunu `409 PROJECT_LAST_MANAGER` ile reddeder.
+- `tenant.work.admin` sahibi, rol ekranları (TMS-14) gelene kadar departman yöneticisi olmadan da proje açabilir (`authztemp`).
 
 ## Görünürlük etiketleri
 

@@ -1,0 +1,158 @@
+import type {
+  ListWorkProjectsParams,
+  WorkProjectDetail,
+  WorkProjectEnvironment,
+  WorkProjectEnvironmentInput,
+  WorkProjectInput,
+  WorkProjectMember,
+  WorkProjectMemberPage,
+  WorkProjectPage,
+  WorkProjectRole,
+} from "@/features/work/types";
+import { apiClient, unwrap } from "@/lib/api/client";
+
+type Options = { silent?: boolean };
+
+/** Largest page the API gives. */
+const PAGE = 100;
+
+const header = (slug: string) => ({ "X-Organization": slug });
+
+/** Projects of one organization (`X-Organization`, TMS-20). */
+export const projectsService = {
+  list: async (
+    slug: string,
+    query: ListWorkProjectsParams,
+    options?: { silent?: boolean },
+  ) => {
+    const result = await apiClient.GET("/v1/work/projects", {
+      params: { header: { "X-Organization": slug }, query },
+    });
+    return unwrap<WorkProjectPage>(result, options);
+  },
+
+  create: async (
+    slug: string,
+    body: WorkProjectInput,
+    options?: { silent?: boolean },
+  ) => {
+    const result = await apiClient.POST("/v1/work/projects", {
+      params: { header: { "X-Organization": slug } },
+      body,
+    });
+    return unwrap<WorkProjectDetail>(result, options);
+  },
+
+  get: async (slug: string, uuid: string, options?: Options) => {
+    const result = await apiClient.GET("/v1/work/projects/{uuid}", {
+      params: { header: header(slug), path: { uuid } },
+    });
+    return unwrap<WorkProjectDetail>(result, options);
+  },
+
+  update: async (
+    slug: string,
+    uuid: string,
+    body: WorkProjectInput,
+    options?: Options,
+  ) => {
+    const result = await apiClient.PATCH("/v1/work/projects/{uuid}", {
+      params: { header: header(slug), path: { uuid } },
+      body,
+    });
+    return unwrap<WorkProjectDetail>(result, options);
+  },
+
+  setDepartments: async (
+    slug: string,
+    uuid: string,
+    department_uuids: string[],
+    options?: Options,
+  ) => {
+    const result = await apiClient.PUT("/v1/work/projects/{uuid}/departments", {
+      params: { header: header(slug), path: { uuid } },
+      body: { department_uuids },
+    });
+    return unwrap<WorkProjectDetail>(result, options);
+  },
+
+  setArchived: async (slug: string, uuid: string, archived: boolean) => {
+    const init = { params: { header: header(slug), path: { uuid } } };
+    const result = archived
+      ? await apiClient.POST("/v1/work/projects/{uuid}/archive", init)
+      : await apiClient.POST("/v1/work/projects/{uuid}/unarchive", init);
+    return unwrap<WorkProjectDetail>(result);
+  },
+
+  /** Every direct member; the API gives them in pages. */
+  members: async (slug: string, uuid: string, options?: Options) => {
+    const members: WorkProjectMember[] = [];
+    for (;;) {
+      const result = await apiClient.GET("/v1/work/projects/{uuid}/members", {
+        params: {
+          header: header(slug),
+          path: { uuid },
+          query: { limit: PAGE, offset: members.length },
+        },
+      });
+      const page = await unwrap<WorkProjectMemberPage>(result, options);
+      members.push(...page.items);
+      if (!page.items.length || members.length >= page.total) return members;
+    }
+  },
+
+  setMember: async (
+    slug: string,
+    uuid: string,
+    userUuid: string,
+    role: WorkProjectRole,
+  ) => {
+    const result = await apiClient.PUT(
+      "/v1/work/projects/{uuid}/members/{userUuid}",
+      {
+        params: { header: header(slug), path: { uuid, userUuid } },
+        body: { role },
+      },
+    );
+    return unwrap(result);
+  },
+
+  removeMember: async (slug: string, uuid: string, userUuid: string) => {
+    const result = await apiClient.DELETE(
+      "/v1/work/projects/{uuid}/members/{userUuid}",
+      { params: { header: header(slug), path: { uuid, userUuid } } },
+    );
+    return unwrap(result);
+  },
+
+  /** Adds an environment, or changes the one with `envUuid`. */
+  saveEnvironment: async (
+    slug: string,
+    uuid: string,
+    envUuid: string | undefined,
+    body: WorkProjectEnvironmentInput,
+    options?: Options,
+  ) => {
+    const result = envUuid
+      ? await apiClient.PATCH(
+          "/v1/work/projects/{uuid}/environments/{envUuid}",
+          {
+            params: { header: header(slug), path: { uuid, envUuid } },
+            body,
+          },
+        )
+      : await apiClient.POST("/v1/work/projects/{uuid}/environments", {
+          params: { header: header(slug), path: { uuid } },
+          body,
+        });
+    return unwrap<WorkProjectEnvironment>(result, options);
+  },
+
+  removeEnvironment: async (slug: string, uuid: string, envUuid: string) => {
+    const result = await apiClient.DELETE(
+      "/v1/work/projects/{uuid}/environments/{envUuid}",
+      { params: { header: header(slug), path: { uuid, envUuid } } },
+    );
+    return unwrap(result);
+  },
+};

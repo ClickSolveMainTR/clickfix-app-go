@@ -51,5 +51,7 @@
   "continue": "Devam et",
   "area_requires": "Bu alan için {{area}} erişimi gerekir.",
   "codes.CUSTOM_FIELD_KEY_TAKEN": "Bu anahtar zaten kullanılıyor.",
-  "codes.CUSTOM_FIELD_LIMIT_REACHED": "Bu kayıt türü için alan ya da nesne sınırına ulaşıldı."
+  "codes.CUSTOM_FIELD_LIMIT_REACHED": "Bu kayıt türü için alan ya da nesne sınırına ulaşıldı.",
+  "codes.PROJECT_ARCHIVED": "Proje arşivde. Değiştirmek için önce arşivden çıkarın.",
+  "codes.PROJECT_LAST_MANAGER": "Projede en az bir yönetici kalmalı. Önce başka birini yönetici yapın."
 }

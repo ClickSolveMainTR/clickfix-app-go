@@ -351,4 +351,10 @@ remote_support_sessions
 # TMS-7 work management access
 work_relation_tuples
 work_authz_versions
+
+# TMS-20 work projects
+work_projects
+work_project_departments
+work_project_members
+work_project_environments
 work_private_projects

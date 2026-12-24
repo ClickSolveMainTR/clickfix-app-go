@@ -23,6 +23,17 @@ const (
 	WorkDepartmentMemberRemoved = "work.department.member_removed"
 )
 
+// Project events (TMS-20). changed_fields of work.project.updated also names
+// "departments" and "environments".
+const (
+	WorkProjectCreated       = "work.project.created"
+	WorkProjectUpdated       = "work.project.updated"
+	WorkProjectArchived      = "work.project.archived"
+	WorkProjectUnarchived    = "work.project.unarchived"
+	WorkProjectMemberSet     = "work.project.member_set"
+	WorkProjectMemberRemoved = "work.project.member_removed"
+)
+
 // Role events (TMS-8): the entity is the organization, department or team the
 // role is on. Everything below it is affected too.
 const (

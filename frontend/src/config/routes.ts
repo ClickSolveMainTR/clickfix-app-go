@@ -145,6 +145,8 @@ export const routes = {
     },
     /** Work management (TMS-1). */
     work: "/work",
+    workProjectCreate: "/work/projects/create",
+    workProject: (uuid: string) => `/work/projects/${uuid}`,
     teams: {
       root: "/teams",
       create: "/teams/create",

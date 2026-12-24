@@ -284,6 +284,12 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkPayload](WorkDepartmentDeleted, false),
 		def[WorkPayload](WorkDepartmentMemberAdded, false),
 		def[WorkPayload](WorkDepartmentMemberRemoved, false),
+		def[WorkPayload](WorkProjectCreated, false),
+		def[WorkPayload](WorkProjectUpdated, false),
+		def[WorkPayload](WorkProjectArchived, false),
+		def[WorkPayload](WorkProjectUnarchived, false),
+		def[WorkPayload](WorkProjectMemberSet, false),
+		def[WorkPayload](WorkProjectMemberRemoved, false),
 		def[WorkPayload](WorkRoleGranted, false),
 		def[WorkPayload](WorkRoleRevoked, false),
 	}
