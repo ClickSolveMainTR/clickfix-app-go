@@ -4806,6 +4806,32 @@ type WidgetVersion struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkAuditEvent struct {
+	ID                   int64              `json:"id"`
+	Uuid                 uuid.UUID          `json:"uuid"`
+	OrganizationID       int64              `json:"organization_id"`
+	Seq                  int64              `json:"seq"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	ActorType            string             `json:"actor_type"`
+	ActorID              pgtype.Int8        `json:"actor_id"`
+	ImpersonatorUserUuid pgtype.UUID        `json:"impersonator_user_uuid"`
+	ViaSupport           bool               `json:"via_support"`
+	Client               string             `json:"client"`
+	RequestID            string             `json:"request_id"`
+	Action               string             `json:"action"`
+	Resource             string             `json:"resource"`
+	ResourceUuid         pgtype.UUID        `json:"resource_uuid"`
+	Payload              []byte             `json:"payload"`
+	PrevHash             []byte             `json:"prev_hash"`
+	Hash                 []byte             `json:"hash"`
+}
+
+type WorkAuditHead struct {
+	OrganizationID int64  `json:"organization_id"`
+	Seq            int64  `json:"seq"`
+	Hash           []byte `json:"hash"`
+}
+
 type WorkAuthzVersion struct {
 	OrganizationID int64 `json:"organization_id"`
 	Version        int64 `json:"version"`
@@ -4946,6 +4972,21 @@ type WorkRelationTuple struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	StartsAt        pgtype.Timestamptz `json:"starts_at"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	RoleID          pgtype.Int8        `json:"role_id"`
+}
+
+type WorkRole struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   int64              `json:"department_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	Permissions    []string           `json:"permissions"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Workflow struct {

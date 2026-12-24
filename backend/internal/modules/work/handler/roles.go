@@ -79,19 +79,11 @@ func (h *Roles) finish(w http.ResponseWriter, r *http.Request, action, status st
 	}
 	if changed {
 		p := authctx.MustPrincipal(r.Context())
-		h.activity.Record(r.Context(), &p.UserInternal, action, "work.roles", &ref.ScopeUUID, withWindow(map[string]any{
+		h.activity.Record(r.Context(), &p.UserInternal, action, "work.roles", &ref.ScopeUUID, usecase.WithWindow(map[string]any{
 			"scope": ref.Scope, "role": ref.Role, "subject": ref.Subject, "subject_uuid": ref.SubjectUUID.String(),
 		}, window), r)
 	}
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": status})
-}
-
-// withWindow adds the start and end of temporary access to an audit payload.
-func withWindow(payload map[string]any, window authz.Window) map[string]any {
-	if !window.Permanent() {
-		payload["starts_at"], payload["expires_at"] = window.StartsAt, window.ExpiresAt
-	}
-	return payload
 }
 
 func roleRef(w http.ResponseWriter, r *http.Request) (model.RoleRef, bool) {
@@ -123,6 +115,10 @@ func writeRoleError(w http.ResponseWriter, r *http.Request, err error) {
 		response.Conflict(w, r, codePermanent, err.Error())
 	case errors.Is(err, model.ErrScopeNotFound), errors.Is(err, model.ErrSubjectNotFound), errors.Is(err, model.ErrRoleNotFound):
 		response.NotFound(w, r, err.Error())
+	case errors.Is(err, model.ErrRoleNameTaken):
+		taken(w, r, "name", err)
+	case errors.Is(err, model.ErrRoleInUse):
+		response.Conflict(w, r, "WORK_ROLE_IN_USE", err.Error())
 	case errors.Is(err, model.ErrRolesForbidden):
 		response.Forbidden(w, r, err.Error())
 	default:

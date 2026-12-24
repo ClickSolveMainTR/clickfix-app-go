@@ -92,6 +92,7 @@ func TestConfig(t *testing.T) {
 		}
 		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", userIDs)
 	})
+	checkAudit(t, orgs["a"], "work.projects.created", "work.projects.member_set", "work.projects.archived")
 	department := func(org, name string) db.Department {
 		t.Helper()
 		d, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: orgs[org], Name: name, AiEnabled: true})

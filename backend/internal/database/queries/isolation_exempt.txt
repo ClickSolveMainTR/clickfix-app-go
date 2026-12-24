@@ -81,7 +81,6 @@ OncallPurgeResults  age-only retention worker removes check history older than 3
 # CF-2: subject is authenticated with app-specific HMAC before global discovery; follow-up writes use each returned organization_id.
 # MetaSubjectContacts authenticated Meta subject lookup; returns organization scope
 # MetaSubjectInstances authenticated Meta subject lookup; returns organization scope
-AccountDeletionRevokeDelegatedSessions immediate self-service sign-out revokes only subject user's delegated sessions across organizations
 # AccountDeletionSearchMessages account purge discovers only the deleted subject's authored message documents; each row projects organization_id and no message content is exposed
 # MetaDeletionRequests capability receipt worker discovers only its linked CF-127 requests; each returned organization_id scopes Process
 

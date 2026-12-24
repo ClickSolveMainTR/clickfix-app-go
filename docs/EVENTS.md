@@ -86,6 +86,10 @@ no actor when the customer accepted the invitation).
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.
 
+`work.custom_role.*` (`created`, `updated`, `deleted`) names the custom role of a
+department (TMS-9). An update with `permissions` in `changed_fields` changes what
+everybody who has the role can do; it never takes away viewing.
+
 When temporary access ends (TMS-12), the cleanup job writes `work.role.revoked`
 or `work.project.member_removed` without an actor. It runs every five minutes,
 so the event follows the end of the access; a start in the future has no event

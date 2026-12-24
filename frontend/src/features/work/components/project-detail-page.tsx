@@ -95,6 +95,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const archived = Boolean(project?.archived_at);
   // Archived projects are read-only.
   const canManage = Boolean(project?.can_manage) && !archived;
+  // A custom role can give these two without can_manage (TMS-9).
+  const canEditSettings = Boolean(project?.can_edit_settings) && !archived;
+  const canManageMembers = Boolean(project?.can_manage_members) && !archived;
   const title = project?.name ?? t("work.projects.detail_title");
 
   return (
@@ -185,13 +188,16 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             <TabsContent value="general">
               <ProjectForm
                 project={project}
-                disabled={!canManage}
+                disabled={!canEditSettings}
                 onDirtyChange={setFormDirty}
                 onSubmit={(values) => update.mutateAsync({ project, values })}
               />
             </TabsContent>
             <TabsContent value="members">
-              <ProjectMembersTab project={project} canManage={canManage} />
+              <ProjectMembersTab
+                project={project}
+                canManage={canManageMembers}
+              />
             </TabsContent>
             {project.can_manage ? (
               <TabsContent value="customers">
@@ -206,7 +212,10 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
               />
             </TabsContent>
             <TabsContent value="environments">
-              <ProjectEnvironmentsTab project={project} canManage={canManage} />
+              <ProjectEnvironmentsTab
+                project={project}
+                canManage={canEditSettings}
+              />
             </TabsContent>
           </Tabs>
         </>

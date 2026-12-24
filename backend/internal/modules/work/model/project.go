@@ -54,6 +54,9 @@ type ProjectDetail struct {
 	Environments []Environment   `json:"environments"`
 	CanEdit      bool            `json:"can_edit"`
 	CanManage    bool            `json:"can_manage"`
+	// Parts of CanManage that a custom role can give alone (TMS-9).
+	CanEditSettings  bool `json:"can_edit_settings"`
+	CanManageMembers bool `json:"can_manage_members"`
 }
 
 // ProjectInput creates or changes a project; nil fields stay as they are.

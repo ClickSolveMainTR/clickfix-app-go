@@ -16,7 +16,7 @@ import (
 )
 
 // Checker is the real check plus one rule: a work admin of the organization in
-// the request manages its departments. The caller vouches that the department
+// the request manages its departments, so may open projects there. The caller vouches that the department
 // belongs to the organization. The rule holds only for the signed-in user and
 // is not part of ListObjects.
 type Checker struct {
@@ -42,7 +42,7 @@ func (c Checker) CheckUntil(ctx context.Context, orgID int64, subject authz.Subj
 
 // workAdmin is the extra rule.
 func workAdmin(ctx context.Context, orgID int64, subject authz.Subject, relation string, object authz.Object) bool {
-	if relation != authz.CanManage || object.Type != authz.TypeDepartment {
+	if (relation != authz.CanManage && relation != authz.CanCreateProjects) || object.Type != authz.TypeDepartment {
 		return false
 	}
 	scope, inOrg := orgctx.From(ctx)

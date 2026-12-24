@@ -592,6 +592,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	orgSvc.SetDepartureGuard(workSvc)
 	repo.SetDepartureGuard(workSvc)
 	workmodule.RegisterRoutes(mux, workSvc, tokens, loader, tenantResolver)
+	workmodule.RegisterAuditRoutes(mux, workSvc, workhandler.NewAudit(workusecase.NewAudit(deps.DB, deps.Queries)), tokens, loader, tenantResolver)
 	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
 	if err != nil {
 		return nil, err

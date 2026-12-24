@@ -33,7 +33,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: GetWorkPortalInvitation :one
 -- The invitation of a link. Archived projects take no customers.
-SELECT pc.id, pc.uuid, pc.project_id, pc.email, pc.role, pc.expires_at, pc.accepted_at, p.name AS project_name
+SELECT pc.id, pc.uuid, pc.project_id, pc.email, pc.role, pc.expires_at, pc.accepted_at, p.uuid AS project_uuid, p.name AS project_name
 FROM work_project_customers pc
 JOIN work_projects p ON p.organization_id = pc.organization_id AND p.id = pc.project_id AND p.archived_at IS NULL
 WHERE pc.organization_id = sqlc.arg(organization_id) AND pc.token_hash = sqlc.arg(token_hash);

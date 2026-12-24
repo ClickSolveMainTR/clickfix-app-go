@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
@@ -75,16 +76,12 @@ func requireManager(ctx context.Context, q *db.Queries, orgID int64, objects ...
 	if !ok || !scope.Has(rbac.PermTenantWorkAccess) {
 		return ErrMembersForbidden
 	}
-	m, err := parsedModel()
-	if err != nil {
-		return err
-	}
-	all, err := m.reach(ctx, User(p.UserInternal), tupleReader(q, orgID, forGood))
+	held, err := HoldingUntil(ctx, q, orgID, p.UserInternal, time.Time{})
 	if err != nil {
 		return err
 	}
 	for _, o := range objects {
-		if o.Type == TypeOrganization || !slices.Contains(all[reachKey(o.Type, CanManage)], o.ID) {
+		if o.Type == TypeOrganization || !held.Has(CanManage, o) {
 			return ErrMembersForbidden
 		}
 	}

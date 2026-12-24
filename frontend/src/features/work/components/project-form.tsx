@@ -59,6 +59,9 @@ export function ProjectForm({
     for (const { value, label } of departments.options) names.set(value, label);
     return Array.from(names, ([value, label]) => ({ value, label }));
   }, [departments.options, project]);
+  // Only a manager changes these; the API refuses them from a custom role that
+  // edits settings (TMS-9).
+  const managerOnly = disabled || (project && !project.can_manage);
   const noDepartments =
     !departments.isFetching && departmentOptions.length === 0;
   const schema = useMemo(
@@ -145,7 +148,7 @@ export function ProjectForm({
             label={t("work.projects.fields.key")}
             description={t("work.projects.fields.key_hint")}
             autoComplete="off"
-            disabled={disabled}
+            disabled={managerOnly}
             onChange={(event) => {
               const key = normalizeProjectKey(event.target.value);
               // Uncontrolled input: write the cleaned value back.
@@ -180,7 +183,7 @@ export function ProjectForm({
             }
             placeholder={t("work.projects.fields.owner_department_placeholder")}
             options={departmentOptions}
-            disabled={disabled || departmentOptions.length === 0}
+            disabled={managerOnly || departmentOptions.length === 0}
           />
           <AppSelect
             name="privacy"
@@ -190,7 +193,7 @@ export function ProjectForm({
               value,
               label: t(`work.projects.privacy.${value}`),
             }))}
-            disabled={disabled}
+            disabled={managerOnly}
           />
           {project ? (
             <AppMultiCombobox

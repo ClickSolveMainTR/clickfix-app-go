@@ -41,6 +41,14 @@ const (
 	WorkRoleRevoked = "work.role.revoked"
 )
 
+// Custom role events (TMS-9): the entity is the role itself. An update that
+// names "permissions" changes what everybody with the role can do.
+const (
+	WorkCustomRoleCreated = "work.custom_role.created"
+	WorkCustomRoleUpdated = "work.custom_role.updated"
+	WorkCustomRoleDeleted = "work.custom_role.deleted"
+)
+
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
 // priority). Everything below it that inherits the set is affected too.

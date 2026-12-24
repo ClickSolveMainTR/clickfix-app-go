@@ -74,6 +74,7 @@ func TestTemporaryAccess(t *testing.T) {
 			_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", u.ID)
 		}
 	})
+	checkAudit(t, a.ID)
 	dept := func(org int64, name string) string {
 		t.Helper()
 		d, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: org, Name: name, AiEnabled: true})

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/middleware"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
@@ -48,7 +49,8 @@ func RegisterRoutes(
 	))
 }
 
-// moduleGate answers 404 when the organization has the work module off.
+// moduleGate answers 404 when the organization has the work module off. Every
+// work route passes here, so it also notes the client for the audit log.
 func moduleGate(svc *usecase.Service) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +62,7 @@ func moduleGate(svc *usecase.Service) func(http.Handler) http.Handler {
 				response.InternalErr(w, r, err, "")
 				return
 			}
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, audit.WithClient(r))
 		})
 	}
 }

@@ -351,6 +351,7 @@ remote_support_sessions
 # TMS-7 work management access
 work_relation_tuples
 work_authz_versions
+work_roles
 
 # TMS-20 work projects
 work_projects
@@ -370,3 +371,7 @@ work_project_customers
 # TMS-21 statuses, labels and priorities
 work_config_sets
 work_config_items
+
+# TMS-11 work management audit log
+work_audit_events
+work_audit_heads

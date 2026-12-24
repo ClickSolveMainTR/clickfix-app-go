@@ -297,6 +297,7 @@ func (s *Service) enrichMembers(ctx context.Context, orgID int64, rows []db.List
 			ID: row.ID,
 			User: orgmodel.TenantMemberUser{
 				UUID: row.UserUuid, Email: row.Email, Name: row.Name, Surname: row.Surname, Status: row.Status,
+				DeactivatedAt: timePtr(row.DeactivatedAt),
 			},
 			Roles:       rolesBy[row.ID],
 			Skills:      row.Skills,
