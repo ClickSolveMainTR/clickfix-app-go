@@ -3,6 +3,14 @@ import type { components } from "@/generated/api";
 type Schemas = components["schemas"];
 
 export type WorkProject = Schemas["WorkProject"];
+export type WorkProjectDetail = Schemas["WorkProjectDetail"];
+export type WorkProjectInput = Schemas["WorkProjectInput"];
+export type WorkProjectMember = Schemas["WorkProjectMember"];
+export type WorkProjectMemberPage = Schemas["WorkProjectMemberPage"];
+export type WorkProjectRole = WorkProjectMember["role"];
+export type WorkProjectEnvironment = Schemas["WorkProjectEnvironment"];
+export type WorkProjectEnvironmentInput =
+  Schemas["WorkProjectEnvironmentInput"];
 export type WorkProjectPage = Schemas["WorkProjectPage"];
 
 /** List query of `GET /v1/work/projects`. */

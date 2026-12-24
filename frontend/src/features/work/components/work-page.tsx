@@ -1,10 +1,11 @@
 "use client";
 
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import {
+  EntityCreateButton,
   EntityPage,
   EntityTable,
   EntityToolbar,
@@ -31,6 +32,7 @@ const ALL = "all";
 /** Home of the work module: the projects the caller may see (TMS-20). */
 export function WorkPage() {
   const { t } = useLocale();
+  const router = useRouter();
   const listState = useServerListState({
     initialSort: "",
     initialPageSize: 20,
@@ -86,11 +88,19 @@ export function WorkPage() {
         { label: t("layout.breadcrumb_home"), href: routes.cms.home },
         { label: t("work.page_title") },
       ]}
+      actions={
+        <EntityCreateButton
+          onClick={() => router.push(routes.cms.workProjectCreate)}
+          label={t("work.projects.actions.create")}
+          permission={permissions.tenant.work.admin}
+        />
+      }
     >
       <EntityTable
         columns={columns}
         data={listQuery.data?.items ?? []}
         getRowId={(row) => row.uuid}
+        onRowClick={(row) => router.push(routes.cms.workProject(row.uuid))}
         isLoading={listQuery.isLoading}
         isError={listQuery.isError}
         errorDescription={t("work.projects.load_failed")}

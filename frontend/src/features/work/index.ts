@@ -1,3 +1,5 @@
+export { ProjectCreatePage } from "./components/project-create-page";
+export { ProjectDetailPage } from "./components/project-detail-page";
 export { WorkPage } from "./components/work-page";
 export { useWorkOverview } from "./hooks/use-work";
 export { workService, type WorkOverview } from "./services/work.service";
