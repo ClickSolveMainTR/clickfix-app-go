@@ -495,5 +495,10 @@
   "portal.return.dismiss": "Dismiss",
   "portal.usage.load_failed": "Usage could not be loaded.",
   "portal.cards.load_failed": "Saved cards could not be loaded.",
-  "portal.pay.copy_failed": "Could not copy; select the value and copy it by hand."
+  "portal.pay.copy_failed": "Could not copy; select the value and copy it by hand.",
+  "portal.overview.load_failed": "The subscription could not be loaded",
+  "portal.overview.load_failed_hint": "Your plan and payments are not affected. Check your connection and try again.",
+  "portal.invoices.empty_hint": "Issued invoices are listed here; you can pay open ones from this page.",
+  "portal.change.catalog_failed": "The plans could not be loaded.",
+  "portal.change.preview_failed": "The price preview could not be fetched. Change the selection to try again."
 }

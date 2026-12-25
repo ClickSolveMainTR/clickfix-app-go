@@ -46,6 +46,12 @@ export function TenantRoleRowActions({
           permission: write,
           variant: "destructive",
           disabled: role.member_count > 0,
+          disabledReason:
+            role.member_count > 0
+              ? t("tenant_roles.actions.delete_blocked", {
+                  count: role.member_count,
+                })
+              : undefined,
           onSelect: () => handlers.onDelete(role),
         },
       ];

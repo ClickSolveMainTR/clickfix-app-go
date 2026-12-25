@@ -310,5 +310,11 @@
   "setup.chat.website_placeholder": "örn. sirketiniz.com.tr",
   "setup.chat.website_invalid": "Geçerli bir web sitesi adresi yazın (örn. sirketiniz.com) ya da boş bırakıp geçin.",
   "setup.chat.edit_website": "Adresi değiştir",
-  "setup.chat.save_website": "Adresi kaydet"
+  "setup.chat.save_website": "Adresi kaydet",
+  "setup.team.email_invalid": "Geçerli bir e-posta adresi yazın.",
+  "wizard.skip_confirm_title": "Bu adım atlansın mı?",
+  "wizard.skip_confirm_body": "Adım kurulum listesinde kalır; istediğiniz zaman geri dönüp tamamlayabilirsiniz.",
+  "wizard.checked": "Durum güncellendi.",
+  "wizard.check_failed": "Durum alınamadı. Tekrar deneyin.",
+  "setup.team.invalid_skipped": "Geçersiz adres: {{count}}. Düzeltilene kadar gönderilmez."
 }

@@ -258,9 +258,9 @@ function OverviewCard({
   if (sub.isError)
     return (
       <ErrorState
-        title={t("common.error_generic")}
+        title={t("billing.portal.overview.load_failed")}
+        description={t("billing.portal.overview.load_failed_hint")}
         onRetry={() => void sub.refetch()}
-        retryLabel={t("common.retry")}
       />
     );
   if (!s)
@@ -603,7 +603,7 @@ function InvoicesCard({
         isError={invoices.isError}
         onRetry={() => void invoices.refetch()}
         emptyTitle={t("billing.portal.invoices.empty")}
-        emptyDescription=""
+        emptyDescription={t("billing.portal.invoices.empty_hint")}
         total={invoices.data?.total ?? 0}
         state={listState.tableState}
         pageSizeOptions={[10, 20, 50]}

@@ -310,5 +310,11 @@
   "setup.chat.website_placeholder": "e.g. yourcompany.com",
   "setup.chat.website_invalid": "Enter a valid website address (e.g. yourcompany.com) or leave it empty to skip.",
   "setup.chat.edit_website": "Change address",
-  "setup.chat.save_website": "Save address"
+  "setup.chat.save_website": "Save address",
+  "setup.team.email_invalid": "Enter a valid e-mail address.",
+  "wizard.skip_confirm_title": "Skip this step?",
+  "wizard.skip_confirm_body": "The step stays on the setup list; you can come back and finish it any time.",
+  "wizard.checked": "Status updated.",
+  "wizard.check_failed": "The status could not be fetched. Try again.",
+  "setup.team.invalid_skipped": "Invalid addresses: {{count}}. They are not sent until fixed."
 }

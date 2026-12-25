@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Shield, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
@@ -26,6 +27,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { isApiError } from "@/lib/api";
 import {
   useCreateTenantRole,
   useTenantPermissionCatalog,
@@ -303,12 +305,24 @@ export function TenantRoleDetailPage({ uuid }: { uuid: string }) {
     >
       {query.isLoading ? (
         <Loading label={t("common.loading")} />
+      ) : query.isError &&
+        !(isApiError(query.error) && query.error.status === 404) ? (
+        <ErrorState
+          title={t("tenant_roles.detail_load_failed_title")}
+          description={t("tenant_roles.detail_load_failed_description")}
+          onRetry={() => void query.refetch()}
+        />
       ) : query.isError || !role ? (
         <ErrorState
           title={t("tenant_roles.not_found_title")}
           description={t("tenant_roles.not_found_description")}
-          onRetry={() => void query.refetch()}
-          retryLabel={t("common.retry")}
+          action={
+            <Button variant="outline" asChild>
+              <Link href={routes.cms.settings.roles.root}>
+                {t("tenant_roles.title")}
+              </Link>
+            </Button>
+          }
         />
       ) : (
         <div className="space-y-4">

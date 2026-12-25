@@ -41,5 +41,7 @@
   "toggle_sidebar": "Toggle sidebar",
   "opens_in_new_tab": "(opens in a new tab)",
   "completed": "completed",
-  "skipped": "skipped"
+  "skipped": "skipped",
+  "roles_loading": "Loading roles…",
+  "roles_failed": "The roles could not be loaded."
 }

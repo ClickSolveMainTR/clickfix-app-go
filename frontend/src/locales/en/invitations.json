@@ -72,5 +72,7 @@
   "accept.account_exists": "An account with this email already exists. Sign in instead.",
   "accept.rate_limited": "Too many attempts. Try again in a moment.",
   "accept.failed": "The invitation could not be accepted. Try again.",
-  "accept.go_home": "Back to home"
+  "accept.go_home": "Back to home",
+  "accept.load_failed_title": "The invitation could not be opened",
+  "accept.load_failed_body": "The invitation could not be fetched right now. Check your connection and try again."
 }

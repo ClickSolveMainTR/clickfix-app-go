@@ -101,6 +101,11 @@ export function TeamStep({
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   const valid = rows.filter((r) => EMAIL.test(r.email.trim()));
+  // Typed but malformed: say so instead of silently leaving them out.
+  const isInvalid = (r: Row) =>
+    r.email.trim() !== "" && !EMAIL.test(r.email.trim());
+  const invalidCount = rows.filter(isInvalid).length;
+  const [touched, setTouched] = useState<Set<number>>(() => new Set());
 
   const send = async () => {
     setSending(true);
@@ -181,15 +186,35 @@ export function TeamStep({
                 transition={{ duration: 0.25, ease: BRAND_EASE }}
                 className="flex flex-col gap-2 sm:flex-row"
               >
-                <Input
-                  type="email"
-                  autoComplete="off"
-                  aria-label={t("onboarding.setup.team.email")}
-                  placeholder={t("onboarding.setup.team.email_placeholder")}
-                  value={row.email}
-                  onChange={(e) => update(row.id, { email: e.target.value })}
-                  className="flex-1"
-                />
+                <div className="flex flex-1 flex-col gap-1">
+                  <Input
+                    type="email"
+                    autoComplete="off"
+                    aria-label={t("onboarding.setup.team.email")}
+                    placeholder={t("onboarding.setup.team.email_placeholder")}
+                    value={row.email}
+                    aria-invalid={
+                      (touched.has(row.id) && isInvalid(row)) || undefined
+                    }
+                    aria-describedby={
+                      touched.has(row.id) && isInvalid(row)
+                        ? `team-email-${row.id}-error`
+                        : undefined
+                    }
+                    onChange={(e) => update(row.id, { email: e.target.value })}
+                    onBlur={() =>
+                      setTouched((prev) => new Set(prev).add(row.id))
+                    }
+                  />
+                  {touched.has(row.id) && isInvalid(row) ? (
+                    <p
+                      id={`team-email-${row.id}-error`}
+                      className="text-destructive text-xs"
+                    >
+                      {t("onboarding.setup.team.email_invalid")}
+                    </p>
+                  ) : null}
+                </div>
                 <div className="flex gap-2">
                   <Select
                     value={row.role || defaultRole}
@@ -242,6 +267,16 @@ export function TeamStep({
             <Plus />
             {t("onboarding.setup.team.add")}
           </Button>
+          {invalidCount > 0 ? (
+            <p
+              className="text-destructive text-xs sm:ms-auto"
+              aria-live="polite"
+            >
+              {t("onboarding.setup.team.invalid_skipped", {
+                count: invalidCount,
+              })}
+            </p>
+          ) : null}
           <Button
             disabled={valid.length === 0 || sending || !defaultRole}
             onClick={() => void send()}

@@ -41,5 +41,7 @@
   "toggle_sidebar": "Kenar çubuğunu aç/kapat",
   "opens_in_new_tab": "(yeni sekmede açılır)",
   "completed": "tamamlandı",
-  "skipped": "atlandı"
+  "skipped": "atlandı",
+  "roles_loading": "Roller yükleniyor…",
+  "roles_failed": "Roller yüklenemedi."
 }
