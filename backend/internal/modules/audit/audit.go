@@ -255,15 +255,15 @@ func (h *Handler) Export(w http.ResponseWriter, r *http.Request) {
 		}
 		payload, _ := json.Marshal(e.Payload)
 		_ = cw.Write([]string{
-			e.CreatedAt.Format(time.RFC3339), actorUUID, csvSafe(email), csvSafe(actorName),
-			e.Action, e.Resource, resUUID, ip, csvSafe(string(payload)),
+			e.CreatedAt.Format(time.RFC3339), actorUUID, CSVSafe(email), CSVSafe(actorName),
+			e.Action, e.Resource, resUUID, ip, CSVSafe(string(payload)),
 		})
 	}
 	cw.Flush()
 }
 
-// csvSafe neutralises spreadsheet formula injection.
-func csvSafe(v string) string {
+// CSVSafe neutralises spreadsheet formula injection.
+func CSVSafe(v string) string {
 	if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
 		return "'" + v
 	}
@@ -303,7 +303,7 @@ func parseFilter(w http.ResponseWriter, r *http.Request) (Filter, apiquery.Query
 		if raw == "" {
 			continue
 		}
-		t, err := parseTime(raw, p.end)
+		t, err := ParseTime(raw, p.end)
 		if err != nil {
 			response.ValidationError(w, r, []response.Detail{{Field: p.key, Message: p.key + " must be RFC 3339 or YYYY-MM-DD", Code: "invalid"}})
 			return Filter{}, q, false
@@ -317,9 +317,9 @@ func parseFilter(w http.ResponseWriter, r *http.Request) (Filter, apiquery.Query
 	return f, q, true
 }
 
-// parseTime accepts RFC 3339 or a date; a date `to` is exclusive end of that
+// ParseTime accepts RFC 3339 or a date; a date `to` is exclusive end of that
 // day (UTC).
-func parseTime(raw string, end bool) (time.Time, error) {
+func ParseTime(raw string, end bool) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339, raw); err == nil {
 		return t.UTC(), nil
 	}
