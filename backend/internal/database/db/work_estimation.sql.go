@@ -7,6 +7,9 @@ package db
 
 import (
 	"context"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countUnestimatedWorkTasks = `-- name: CountUnestimatedWorkTasks :one
@@ -75,6 +78,66 @@ func (q *Queries) GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDe
 	var estimation_measure string
 	err := row.Scan(&estimation_measure)
 	return estimation_measure, err
+}
+
+const listWorkEstimationHistory = `-- name: ListWorkEstimationHistory :many
+SELECT t.uuid, t.number, t.title, left(t.description, 300)::text AS description, t.story_points,
+       COALESCE(e.seconds, 0)::bigint AS seconds
+FROM work_tasks t
+JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id AND s.category = 'done'
+LEFT JOIN LATERAL (
+    SELECT SUM(floor(EXTRACT(EPOCH FROM w.ended_at - w.started_at)))::bigint AS seconds
+    FROM work_time_entries w
+    WHERE w.organization_id = t.organization_id AND w.project_id = t.project_id AND w.task_id = t.id AND w.ended_at IS NOT NULL
+) e ON true
+WHERE t.organization_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
+  AND CASE WHEN $3::boolean THEN e.seconds > 0 ELSE t.story_points IS NOT NULL END
+ORDER BY t.number DESC
+LIMIT 100
+`
+
+type ListWorkEstimationHistoryParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+	ByTime         bool  `json:"by_time"`
+}
+
+type ListWorkEstimationHistoryRow struct {
+	Uuid        uuid.UUID   `json:"uuid"`
+	Number      int64       `json:"number"`
+	Title       string      `json:"title"`
+	Description string      `json:"description"`
+	StoryPoints pgtype.Int2 `json:"story_points"`
+	Seconds     int64       `json:"seconds"`
+}
+
+// Finished tasks of a project that have points or, with by_time, recorded
+// time; newest first (TMS-75). Cancelled tasks say nothing about size.
+func (q *Queries) ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error) {
+	rows, err := q.db.Query(ctx, listWorkEstimationHistory, arg.OrganizationID, arg.ProjectID, arg.ByTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkEstimationHistoryRow{}
+	for rows.Next() {
+		var i ListWorkEstimationHistoryRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Number,
+			&i.Title,
+			&i.Description,
+			&i.StoryPoints,
+			&i.Seconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setWorkDepartmentEstimation = `-- name: SetWorkDepartmentEstimation :exec

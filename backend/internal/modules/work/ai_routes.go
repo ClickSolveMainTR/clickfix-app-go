@@ -29,4 +29,5 @@ func RegisterAIRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.AI, t
 	route("GET /v1/work/ai/settings", h.GetSettings)
 	route("PUT /v1/work/ai/settings", h.PutSettings)
 	route("GET /v1/work/projects/{uuid}/ai", h.GetProject)
+	route("POST /v1/work/projects/{uuid}/estimate-suggestion", h.SuggestEstimate)
 }

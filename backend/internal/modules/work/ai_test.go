@@ -36,15 +36,17 @@ type fakeEngine struct {
 	off     string
 	calls   int
 	options aiusecase.AgentOptions
+	input   aimodel.RunInput
+	text    string // the answer
 }
 
-func (f *fakeEngine) RunAgent(_ context.Context, _, _ int64, _ aimodel.RunInput, o aiusecase.AgentOptions) (aiusecase.RunResult, error) {
+func (f *fakeEngine) RunAgent(_ context.Context, _, _ int64, in aimodel.RunInput, o aiusecase.AgentOptions) (aiusecase.RunResult, error) {
 	if !f.Approved("", o.Providers) {
 		return aiusecase.RunResult{}, ai.ErrProviderNotApproved
 	}
 	f.calls++
-	f.options = o
-	return aiusecase.RunResult{}, nil
+	f.options, f.input = o, in
+	return aiusecase.RunResult{Result: ai.Result{Text: f.text}}, nil
 }
 
 func (f *fakeEngine) Availability(context.Context, int64) (aiusecase.Availability, error) {
