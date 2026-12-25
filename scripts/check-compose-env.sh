@@ -8,9 +8,7 @@ set -euo pipefail
 # DEMO_PASSWORD is given inline to the one-off seed-demo command (CI / E2E) and
 # must never live in the Dokploy environment. ASSISTANT_E2E_FAKE_AI turns on the
 # scripted assistant of the E2E suite and is refused outside development/test.
-# CLAMD_ADDR (TMS-25) is local until the team turns the virus scanner on in
-# production; whoever does adds it to compose.prod.yml and drops it here.
-allow='^(STORAGE_LOCAL_PATH|SMTP_FROM|APP_HTTP_ADDR|REDIS_DB|DEMO_PASSWORD|ASSISTANT_E2E_FAKE_AI|CLAMD_ADDR)$'
+allow='^(STORAGE_LOCAL_PATH|SMTP_FROM|APP_HTTP_ADDR|REDIS_DB|DEMO_PASSWORD|ASSISTANT_E2E_FAKE_AI)$'
 
 read_vars=$(find backend -name '*.go' ! -name '*_test.go' -print0 |
   xargs -0 grep -hoE '(os\.Getenv|os\.LookupEnv|price|get(Env|Int|Int64|Bool|Duration|Float|CSV|List)[A-Za-z]*)\("[A-Z][A-Z0-9_]+"' |
