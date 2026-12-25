@@ -1074,6 +1074,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get what work management may send to AI */
+        get: operations["getWorkAISettings"];
+        /**
+         * Set what work management may send to AI
+         * @description Needs tenant.work.admin. The settings are replaced as a whole.
+         */
+        put: operations["setWorkAISettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell whether AI works on a project
+         * @description `reason` is the code a `reply` call would get (other tasks may use another provider): an `AI_*` code of the organization or a `WORK_AI_*` code. `404` when the caller may not see the project.
+         */
+        get: operations["getWorkProjectAI"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/config": {
         parameters: {
             query?: never;
@@ -34210,6 +34251,44 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** @enum {string} */
+        WorkAIProvider: "anthropic" | "openai";
+        WorkAISettings: {
+            enabled: boolean;
+            /** @description Text written by customers may be sent. Personal data is masked in any case. */
+            customer_data: boolean;
+            /** @description Approved providers. Nothing is sent while it is empty. */
+            providers: components["schemas"]["WorkAIProvider"][];
+            known_providers: components["schemas"]["WorkAIProvider"][];
+            can_manage: boolean;
+        };
+        WorkAISettingsInput: {
+            enabled: boolean;
+            customer_data: boolean;
+            providers: components["schemas"]["WorkAIProvider"][];
+        };
+        WorkAIAvailability: {
+            available: boolean;
+            /**
+             * @description Only when not available.
+             * @enum {string}
+             */
+            reason?: "AI_NOT_CONFIGURED" | "AI_DISABLED" | "AI_NOT_ENTITLED" | "WORK_AI_DISABLED" | "WORK_AI_PROJECT_DISABLED" | "WORK_AI_PROVIDER_NOT_APPROVED";
+            /** @description Text written by customers may be sent as well. */
+            customer_data: boolean;
+        };
+        EnvelopeWorkAISettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAISettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAIAvailability: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAIAvailability"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkEstimation: {
             /** @enum {string|null} */
             measure: "none" | "story_points" | "time_tracking" | null;
@@ -34871,6 +34950,10 @@ export interface components {
             estimation_measure: "none" | "story_points" | "time_tracking" | null;
             /** @enum {string} */
             effective_estimation_measure: "none" | "story_points" | "time_tracking";
+            /** @description Own setting, null follows the privacy: closed when private. */
+            ai_enabled: boolean | null;
+            /** @description The project allows AI. The settings of the organization still count. */
+            effective_ai_enabled: boolean;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -34898,6 +34981,10 @@ export interface components {
             estimation_measure: "none" | "story_points" | "time_tracking" | null;
             /** @enum {string} */
             effective_estimation_measure: "none" | "story_points" | "time_tracking";
+            /** @description Own setting, null follows the privacy: closed when private. */
+            ai_enabled: boolean | null;
+            /** @description The project allows AI. The settings of the organization still count. */
+            effective_ai_enabled: boolean;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -34976,6 +35063,8 @@ export interface components {
              * @enum {string|null}
              */
             estimation_measure?: "none" | "story_points" | "time_tracking" | null;
+            /** @description Needs can_manage. null follows the privacy. Making a project private resets `true` unless it is sent along. */
+            ai_enabled?: boolean | null;
             /** @description Only with a new owner department whose statuses do not match. */
             replacements?: components["schemas"]["WorkConfigReplacement"][];
         };
@@ -37390,6 +37479,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkEstimation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAISettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAISettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkAISettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAISettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAISettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjectAI: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAIAvailability"];
                 };
             };
             400: components["responses"]["BadRequest"];

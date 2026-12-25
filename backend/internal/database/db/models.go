@@ -4842,6 +4842,15 @@ type WidgetVersion struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkAiSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	CustomerData   bool               `json:"customer_data"`
+	Providers      []string           `json:"providers"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkAuditEvent struct {
 	ID                   int64              `json:"id"`
 	Uuid                 uuid.UUID          `json:"uuid"`
@@ -5013,6 +5022,7 @@ type WorkProject struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	LabelRequired     bool               `json:"label_required"`
 	EstimationMeasure pgtype.Text        `json:"estimation_measure"`
+	AiEnabled         pgtype.Bool        `json:"ai_enabled"`
 }
 
 type WorkProjectCustomer struct {

@@ -1377,6 +1377,8 @@ type Querier interface {
 	GetWidgetReplayChunk(ctx context.Context, arg GetWidgetReplayChunkParams) (WidgetReplayChunk, error)
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
+	// AI governance of work management (TMS-72).
+	GetWorkAISettings(ctx context.Context, organizationID int64) (WorkAiSetting, error)
 	GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error)
 	GetWorkChannelByProject(ctx context.Context, arg GetWorkChannelByProjectParams) (GetWorkChannelByProjectRow, error)
 	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
@@ -2549,6 +2551,7 @@ type Querier interface {
 	SaveBrandEmailTemplate(ctx context.Context, arg SaveBrandEmailTemplateParams) (BrandEmailTemplate, error)
 	SaveEmailIMAPCursor(ctx context.Context, arg SaveEmailIMAPCursorParams) error
 	SaveKnowledgeArticleAudience(ctx context.Context, arg SaveKnowledgeArticleAudienceParams) error
+	SaveWorkAISettings(ctx context.Context, arg SaveWorkAISettingsParams) (WorkAiSetting, error)
 	ScheduleAvailable(ctx context.Context, arg ScheduleAvailableParams) (bool, error)
 	ScheduleCancelLeave(ctx context.Context, arg ScheduleCancelLeaveParams) (int64, error)
 	ScheduleCreateShift(ctx context.Context, arg ScheduleCreateShiftParams) (AgentShift, error)
@@ -3017,6 +3020,8 @@ type Querier interface {
 	// their access window have no portal.
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
 	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
+	// The setting of the project, or its privacy when it has none.
+	WorkProjectAIEnabled(ctx context.Context, arg WorkProjectAIEnabledParams) (bool, error)
 	WorkProjectEstimationMeasure(ctx context.Context, arg WorkProjectEstimationMeasureParams) (string, error)
 	// Deleted tasks count: their codes may still be written somewhere.
 	WorkProjectHasTasks(ctx context.Context, arg WorkProjectHasTasksParams) (bool, error)

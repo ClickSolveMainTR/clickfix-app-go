@@ -395,3 +395,6 @@ work_comments
 work_comment_mentions
 work_comment_edits
 work_task_dispatches
+
+# TMS-72 AI governance
+work_ai_settings
