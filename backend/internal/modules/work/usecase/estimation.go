@@ -19,17 +19,13 @@ import (
 // estimationKind is the changed field of a department default (TMS-30).
 const estimationKind = "estimation"
 
-var measures = []string{model.MeasureNone, model.MeasureStoryPoints}
+var measures = []string{model.MeasureNone, model.MeasureStoryPoints, model.MeasureTimeTracking}
 
 func checkMeasure(field string, v *string) error {
 	if v != nil && !slices.Contains(measures, *v) {
-		return invalid(field, "invalid", "none or story_points")
+		return invalid(field, "invalid", "none, story_points or time_tracking")
 	}
 	return nil
-}
-
-func errStoryPointsRequired() error {
-	return invalid("story_points", "required", "this task cannot be closed without story points")
 }
 
 // Estimation returns the default a department gives its projects.

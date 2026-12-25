@@ -1,10 +1,11 @@
 package model
 
 // Estimation measures (TMS-30): what a task needs before it can be closed.
-// Time tracking joins them with TMS-31.
+// Time tracking asks for at least one finished time entry (TMS-31).
 const (
-	MeasureNone        = "none"
-	MeasureStoryPoints = "story_points"
+	MeasureNone         = "none"
+	MeasureStoryPoints  = "story_points"
+	MeasureTimeTracking = "time_tracking"
 )
 
 // Estimation is the default of a department; Measure is null when unset.

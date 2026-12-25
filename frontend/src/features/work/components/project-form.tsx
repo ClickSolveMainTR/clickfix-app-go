@@ -208,11 +208,11 @@ export function ProjectForm({
             <AppSelect
               name="estimation_measure"
               label={t("work.estimation.title")}
-              description={t("work.estimation.effective", {
+              description={`${t("work.estimation.effective", {
                 measure: t(
                   `work.estimation.${project.effective_estimation_measure}`,
                 ),
-              })}
+              })}. ${t("work.estimation.options_hint")}`}
               options={PROJECT_ESTIMATIONS.map((value) => ({
                 value,
                 label: t(`work.estimation.${value}`),

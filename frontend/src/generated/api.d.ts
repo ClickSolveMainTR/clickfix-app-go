@@ -899,6 +899,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time totals of a project
+         * @description Finished time by person and by task. Running timers and deleted tasks are not counted.
+         */
+        get: operations["getWorkProjectTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time of a task
+         * @description The newest 200 entries and the totals of all of them.
+         */
+        get: operations["getWorkTaskTime"];
+        put?: never;
+        /**
+         * Add time by hand
+         * @description At most 24 hours, not in the future. `409 WORK_TIME_OVERLAP` when the person has another entry in that time. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["addWorkTimeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a timer on a task
+         * @description A person has one running timer per organization: `409 WORK_TIMER_RUNNING`. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["startWorkTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My running timer
+         * @description `timer` is null when none runs.
+         */
+        get: operations["getWorkTimer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop my running timer
+         * @description Works on an archived project and after access to it ended. `404` when none runs.
+         */
+        post: operations["stopWorkTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/time-entries/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a time entry
+         * @description Who may correct it may delete it. `422 WORK_TIME_REQUIRED` for the last finished entry of a done task in a project that asks for time.
+         */
+        delete: operations["deleteWorkTimeEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct a time entry
+         * @description The person with the right to edit the project, or a manager of it. Setting `ended_at` on a running timer stops it. `409 WORK_TIME_OVERLAP`, `409 PROJECT_ARCHIVED`.
+         */
+        patch: operations["patchWorkTimeEntry"];
+        trace?: never;
+    };
     "/v1/work/departments/{uuid}/estimation": {
         parameters: {
             query?: never;
@@ -33796,7 +33924,7 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
-            /** @description When the project measures in story points, a task cannot be closed without. */
+            /** @description When the project measures in story points, a task cannot be closed without (`422 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`422 WORK_TIME_REQUIRED`). */
             story_points?: number | null;
         };
         WorkTaskPatch: {
@@ -33821,7 +33949,7 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
-            /** @description When the project measures in story points, a task cannot be closed without. */
+            /** @description When the project measures in story points, a task cannot be closed without (`422 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`422 WORK_TIME_REQUIRED`). */
             story_points?: number | null;
             /** @description Answers `409 WORK_TASK_BLOCKED`. */
             ignore_blockers?: boolean;
@@ -33846,12 +33974,105 @@ export interface components {
         };
         WorkEstimation: {
             /** @enum {string|null} */
-            measure: "none" | "story_points" | null;
+            measure: "none" | "story_points" | "time_tracking" | null;
             can_manage: boolean;
         };
         WorkEstimationInput: {
             /** @enum {string|null} */
-            measure: "none" | "story_points" | null;
+            measure: "none" | "story_points" | "time_tracking" | null;
+        };
+        WorkTimeEntry: {
+            /** Format: uuid */
+            uuid: string;
+            user: components["schemas"]["WorkTaskPerson"];
+            /** @description Null when the caller may no longer see the project. */
+            task: components["schemas"]["WorkTaskRef"] | null;
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                key: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Null while the timer runs.
+             */
+            ended_at: string | null;
+            /** Format: int64 */
+            seconds: number | null;
+            note: string;
+            /** @description Typed in, not timed. */
+            manual: boolean;
+            can_edit: boolean;
+        };
+        WorkTimer: {
+            timer: components["schemas"]["WorkTimeEntry"] | null;
+        };
+        WorkUserTime: {
+            user: components["schemas"]["WorkTaskPerson"];
+            /** Format: int64 */
+            seconds: number;
+        };
+        WorkTaskTimeTotal: {
+            task: components["schemas"]["WorkTaskRef"];
+            /** Format: int64 */
+            seconds: number;
+        };
+        WorkTaskTime: {
+            /** Format: int64 */
+            total_seconds: number;
+            by_user: components["schemas"]["WorkUserTime"][];
+            entries: components["schemas"]["WorkTimeEntry"][];
+            can_log: boolean;
+        };
+        WorkProjectTime: {
+            /** Format: int64 */
+            total_seconds: number;
+            by_user: components["schemas"]["WorkUserTime"][];
+            by_task: components["schemas"]["WorkTaskTimeTotal"][];
+        };
+        WorkTimeEntryCreate: {
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            note?: string;
+        };
+        WorkTimeEntryPatch: {
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+            note?: string;
+        };
+        WorkTimerStart: {
+            note?: string;
+        };
+        EnvelopeWorkTimeEntry: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTimeEntry"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTimer: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTimer"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskTime: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskTime"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectTime: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectTime"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkEstimation: {
             /** @enum {boolean} */
@@ -34259,9 +34480,9 @@ export interface components {
              * @description Own setting, null follows the owner department.
              * @enum {string|null}
              */
-            estimation_measure: "none" | "story_points" | null;
+            estimation_measure: "none" | "story_points" | "time_tracking" | null;
             /** @enum {string} */
-            effective_estimation_measure: "none" | "story_points";
+            effective_estimation_measure: "none" | "story_points" | "time_tracking";
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -34286,9 +34507,9 @@ export interface components {
              * @description Own setting, null follows the owner department.
              * @enum {string|null}
              */
-            estimation_measure: "none" | "story_points" | null;
+            estimation_measure: "none" | "story_points" | "time_tracking" | null;
             /** @enum {string} */
-            effective_estimation_measure: "none" | "story_points";
+            effective_estimation_measure: "none" | "story_points" | "time_tracking";
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -34366,7 +34587,7 @@ export interface components {
              * @description Needs can_manage. null follows the owner department.
              * @enum {string|null}
              */
-            estimation_measure?: "none" | "story_points" | null;
+            estimation_measure?: "none" | "story_points" | "time_tracking" | null;
             /** @description Only with a new owner department whose statuses do not match. */
             replacements?: components["schemas"]["WorkConfigReplacement"][];
         };
@@ -36418,6 +36639,272 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjectTime: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectTime"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkTaskTime: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskTime"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addWorkTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTimeEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    startWorkTimer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkTimerStart"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getWorkTimer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimer"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    stopWorkTimer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    patchWorkTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTimeEntryPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
         };
     };
     getWorkDepartmentEstimation: {

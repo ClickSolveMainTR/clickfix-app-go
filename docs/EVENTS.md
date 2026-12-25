@@ -88,6 +88,10 @@ Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
 tasks, with `blocked_by` for the one that waits and `blocks` for the other
 (TMS-23).
 
+Time tracking writes `work.time_entry.*` (`created`, `updated`, `deleted`) with
+the entity `work_time_entry`. Deleting a task stops its running timers and
+writes `updated` for each (TMS-31).
+
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.

@@ -19,6 +19,18 @@ func itemsOf(sets []db.WorkConfigSet, rows []db.WorkConfigItem, kind string) []d
 	return slices.DeleteFunc(slices.Clone(rows), func(r db.WorkConfigItem) bool { return r.SetID != sets[i].ID })
 }
 
+// closingError names what the tasks of the project miss to be closed.
+func closingError(ctx context.Context, q *db.Queries, org, project int64) error {
+	measure, err := q.WorkProjectEstimationMeasure(ctx, db.WorkProjectEstimationMeasureParams{OrganizationID: org, ID: project})
+	if err != nil {
+		return err
+	}
+	if measure == model.MeasureTimeTracking {
+		return model.ErrTimeRequired
+	}
+	return model.ErrStoryPointsRequired
+}
+
 // moveProjectTasks gives the tasks of a project the items of its new owner
 // department. Kinds the project has its own set of stay as they are.
 func moveProjectTasks(ctx context.Context, q *db.Queries, p db.WorkProject, replacements []model.Replacement) error {
@@ -72,7 +84,7 @@ func moveTasks(ctx context.Context, q *db.Queries, org int64, kind string, proje
 				return err
 			}
 			if n > 0 {
-				return errStoryPointsRequired()
+				return closingError(ctx, q, org, projects[0])
 			}
 		}
 		switch {
