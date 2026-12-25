@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +24,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import type { Copilot, CopilotEntry } from "../hooks/use-copilot";
 import {
@@ -336,8 +336,8 @@ function Result({
   const copy = () =>
     navigator.clipboard
       .writeText(clean)
-      .then(() => toast.success(t("inbox.copilot.copied")))
-      .catch(() => toast.error(t("inbox.copilot.copy_failed")));
+      .then(() => appToast.success(t("inbox.copilot.copied")))
+      .catch(() => appToast.error(t("inbox.copilot.copy_failed")));
 
   return (
     <div className="space-y-3">

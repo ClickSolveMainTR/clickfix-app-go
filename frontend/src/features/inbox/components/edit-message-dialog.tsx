@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { AlertTriangle, Pencil } from "lucide-react";
-import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,6 +16,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { isApiError } from "@/lib/api";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { useEditMessage } from "../hooks/use-inbox";
 import { deliveredToContact } from "../lib/message-edit";
@@ -53,7 +53,7 @@ export function EditMessageDialog({
       { message: m.uuid, content: text },
       {
         onSuccess: (out) => {
-          toast.success(t(`inbox.edit.done.${out.channel_edit}`));
+          appToast.success(t(`inbox.edit.done.${out.channel_edit}`));
           onClose();
         },
         onError: (err) => {

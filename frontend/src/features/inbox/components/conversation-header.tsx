@@ -1,6 +1,5 @@
 "use client";
 
-import { toast } from "sonner";
 import { CallButton } from "@/features/softphone/softphone";
 import {
   forwardRef,
@@ -48,6 +47,7 @@ import { StartVideoButton } from "@/features/video/components/start-video-button
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import {
   useConversationTag,
@@ -134,7 +134,7 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
         {
           // One keypress (E) changes the status: confirm it and offer undo.
           onSuccess: () => {
-            toast.success(
+            appToast.success(
               t(
                 wasResolved
                   ? "inbox.header.reopened_toast"

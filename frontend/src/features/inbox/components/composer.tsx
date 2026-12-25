@@ -21,11 +21,11 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn, fileSize } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import {
   ClosingTextPicker,
@@ -197,7 +197,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     copilot.close();
     pendingCaret.current = next.length;
     if (previous.trim() && how === "replace") {
-      toast(t("inbox.copilot.replaced"), {
+      appToast.message(t("inbox.copilot.replaced"), {
         action: {
           label: t("inbox.copilot.undo"),
           onClick: () => {
@@ -454,7 +454,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           setUploads((u) =>
             u.map((x) => (x.id === id ? { ...x, failed: true } : x)),
           );
-          toast.error(t("inbox.composer.upload_failed", { name: file.name }));
+          appToast.error(
+            t("inbox.composer.upload_failed", { name: file.name }),
+          );
         });
     }
   };

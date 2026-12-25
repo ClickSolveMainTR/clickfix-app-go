@@ -19,6 +19,7 @@ import {
   TextSearch,
 } from "lucide-react";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -236,15 +237,14 @@ export function ConversationList({
                     />
                   )}
                   {onToggle && (
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={t("inbox.bulk.select", {
                         name: contactLabel(c),
                       })}
                       checked={selected?.has(c.uuid) ?? false}
-                      onChange={() => onToggle(c.uuid)}
+                      onCheckedChange={() => onToggle(c.uuid)}
                       className={cn(
-                        "accent-foreground absolute top-[18px] left-[18px] size-4 cursor-pointer transition-opacity",
+                        "bg-background absolute top-[18px] left-[18px] size-4 cursor-pointer transition-opacity",
                         selected && selected.size > 0
                           ? "opacity-100"
                           : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
