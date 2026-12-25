@@ -21,6 +21,7 @@ import { ProjectCustomersTab } from "@/features/work/components/project-customer
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
+import { ProjectRequestsTab } from "@/features/work/components/project-requests-tab";
 import { ProjectSprintsTab } from "@/features/work/components/project-sprints-tab";
 import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
 import { ProjectTimeTab } from "@/features/work/components/project-time-tab";
@@ -39,9 +40,11 @@ import { isApiError } from "@/lib/api/client";
 import { RealtimeChannels } from "@/lib/realtime";
 import { useAuth } from "@/providers/auth-provider";
 import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
 
 const TABS = [
   "tasks",
+  "requests",
   "general",
   "members",
   "sprints",
@@ -53,7 +56,7 @@ const TABS = [
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** `/work/projects/{uuid}`: Görevler, Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Görevler, Talepler, Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -74,6 +77,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const notFound = isApiError(query.error) && query.error.isNotFound;
   const project = notFound ? undefined : query.data;
   const { user } = useAuth();
+  const { can } = usePermission();
   const overview = useWorkOverview();
   const members = useProjectMembers(project ? uuid : "");
   const own = members.data?.find((member) => member.uuid === user?.uuid);
@@ -127,9 +131,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
       });
     }
   }, [formDirty, queryClient, slug, uuid]);
-  // Customers are shown to project managers only, as in the API.
+  // As in the API: customers are for project managers, requests for people
+  // with an inbox.
+  const canSeeRequests = can(permissions.tenant.conversations.read);
   const tabs = TABS.filter(
-    (value) => value !== "customers" || project?.can_manage,
+    (value) =>
+      (value !== "customers" || project?.can_manage) &&
+      (value !== "requests" || canSeeRequests),
   );
   const tab = tabs.find((value) => value === param) ?? "tasks";
   const archived = Boolean(project?.archived_at);
@@ -247,6 +255,11 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 canShare={canEditSettings}
               />
             </TabsContent>
+            {canSeeRequests ? (
+              <TabsContent value="requests">
+                <ProjectRequestsTab project={project} canEdit={canEdit} />
+              </TabsContent>
+            ) : null}
             <TabsContent value="general">
               <ProjectForm
                 project={project}

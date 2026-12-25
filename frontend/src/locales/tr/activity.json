@@ -373,5 +373,10 @@
   "actions.work.subject_requests.completed": "Çalışan başvurusu tamamlandı",
   "actions.work.subject_requests.cancelled": "Çalışan başvurusu iptal edildi",
   "actions.work.subject_requests.downloaded": "Çalışan verisi indirildi",
-  "resources.work.subject_requests": "Çalışan başvuruları"
+  "resources.work.subject_requests": "Çalışan başvuruları",
+  "actions.work.requests.created": "Müşteri adına talep açıldı",
+  "actions.work.requests.linked": "Konuşma projeye bağlandı",
+  "actions.work.requests.updated": "Talep güncellendi",
+  "actions.work.requests.unlinked": "Konuşma projeden ayrıldı",
+  "resources.work.requests": "Talepler"
 }

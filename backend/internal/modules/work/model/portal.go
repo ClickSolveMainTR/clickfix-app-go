@@ -10,8 +10,8 @@ import (
 // PortalResource is the activity resource of portal accounts (TMS-44).
 const PortalResource = "work.portal_accounts"
 
-// Portal roles: own reaches the customer's own requests, all reaches all
-// requests. TMS-46 applies them to requests.
+// Portal roles: own reaches the customer's own requests, all those of
+// their company as well (TMS-46).
 const (
 	PortalRoleOwn = "own"
 	PortalRoleAll = "all"

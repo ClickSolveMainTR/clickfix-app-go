@@ -48,4 +48,14 @@ test("the rules of a set", () => {
   assert.equal(findProblem("label", rows(item("a"), item("A"))), "name_taken");
   assert.equal(findProblem("priority", rows(item("A"))), "default_required");
   assert.equal(findProblem("priority", rows(item("A", null, true))), null);
+  const states = [
+    item("A", "open"),
+    item("B", "pending"),
+    item("C", "resolved"),
+  ];
+  assert.equal(findProblem("request_status", rows(...states)), null);
+  assert.equal(
+    findProblem("request_status", rows(states[0], states[2])),
+    "request_states_required",
+  );
 });

@@ -10,10 +10,19 @@ import "github.com/google/uuid"
 // that move to other items with work.config.updated or a new owner department
 // (work.project.updated) get none of their own.
 const (
-	WorkTaskCreated    = "work.task.created"
-	WorkTaskUpdated    = "work.task.updated"
-	WorkTaskDeleted    = "work.task.deleted"
+	WorkTaskCreated = "work.task.created"
+	WorkTaskUpdated = "work.task.updated"
+	WorkTaskDeleted = "work.task.deleted"
+)
+
+// Request events (TMS-46): the entity is the conversation that became a request
+// of a project. changed_fields of an update names project, status and category.
+// A status that only follows the conversation has no event here, nor has a
+// merge or split that takes the project along: see conversations.*.
+const (
 	WorkRequestCreated = "work.request.created"
+	WorkRequestUpdated = "work.request.updated"
+	WorkRequestRemoved = "work.request.removed"
 )
 
 // Comment events (TMS-24): the entity is the comment.
@@ -107,7 +116,7 @@ const (
 
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
-// priority). Everything below it that inherits the set is affected too.
+// priority, request_status, request_category). Everything below it that inherits the set is affected too.
 const WorkConfigUpdated = "work.config.updated"
 
 // Portal account events (TMS-44). An account that goes with its deleted or
