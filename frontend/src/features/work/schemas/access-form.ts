@@ -42,3 +42,47 @@ export function createBreakGlassSchema(t: Translate) {
 export type BreakGlassFormValues = z.infer<
   ReturnType<typeof createBreakGlassSchema>
 >;
+
+const roleAndDays = (t: Translate) => ({
+  role: z.enum(["viewer", "editor"]),
+  duration_days: z
+    .string()
+    .regex(/^([1-9]|[12]\d|30)$/, t("work.approvals.days_invalid")),
+});
+
+const accessReason = (t: Translate, minimum: number, tooShort: string) =>
+  z
+    .string()
+    .trim()
+    .min(minimum, t(tooShort))
+    .max(500, t("work.approvals.reason_too_long"));
+
+/** Client checks mirror `POST /v1/work/projects/{uuid}/access-requests` (TMS-62). */
+export function createAccessRequestSchema(t: Translate) {
+  return z.object({
+    ...roleAndDays(t),
+    reason: accessReason(t, 10, "work.approvals.reason_too_short"),
+  });
+}
+
+export type AccessRequestFormValues = z.infer<
+  ReturnType<typeof createAccessRequestSchema>
+>;
+
+export function createAccessApprovalSchema(t: Translate) {
+  return z.object(roleAndDays(t));
+}
+
+export type AccessApprovalFormValues = z.infer<
+  ReturnType<typeof createAccessApprovalSchema>
+>;
+
+export function createAccessRejectionSchema(t: Translate) {
+  return z.object({
+    reason: accessReason(t, 1, "work.approvals.reason_required"),
+  });
+}
+
+export type AccessRejectionFormValues = z.infer<
+  ReturnType<typeof createAccessRejectionSchema>
+>;

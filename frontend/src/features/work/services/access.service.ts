@@ -1,4 +1,10 @@
 import type {
+  ListWorkAccessRequestsParams,
+  WorkAccessApproval,
+  WorkAccessRejection,
+  WorkAccessRequest,
+  WorkAccessRequestInput,
+  WorkAccessRequestPage,
   WorkBreakGlass,
   WorkBreakGlassInput,
   WorkBreakGlassPage,
@@ -42,7 +48,7 @@ const rolePath = (ref: WorkRoleRef) => ({
   subjectUuid: ref.subject.uuid,
 });
 
-/** Roles, reasons and break-glass access of work management (TMS-14). */
+/** Roles, reasons, break-glass access and access requests of work management (TMS-14, TMS-62). */
 export const accessService = {
   member: async (
     slug: string,
@@ -173,5 +179,63 @@ export const accessService = {
       params: { header: header(slug), path: { uuid } },
     });
     return unwrap<WorkBreakGlass>(result);
+  },
+
+  accessRequests: async (
+    slug: string,
+    query: ListWorkAccessRequestsParams,
+    options?: Options,
+  ) => {
+    const result = await apiClient.GET("/v1/work/access-requests", {
+      params: { header: header(slug), query },
+    });
+    return unwrap<WorkAccessRequestPage>(result, options);
+  },
+
+  requestAccess: async (
+    slug: string,
+    project: string,
+    body: WorkAccessRequestInput,
+    options?: Options,
+  ) => {
+    const result = await apiClient.POST(
+      "/v1/work/projects/{uuid}/access-requests",
+      { params: { header: header(slug), path: { uuid: project } }, body },
+    );
+    return unwrap<WorkAccessRequest>(result, options);
+  },
+
+  approveRequest: async (
+    slug: string,
+    uuid: string,
+    body: WorkAccessApproval,
+    options?: Options,
+  ) => {
+    const result = await apiClient.POST(
+      "/v1/work/access-requests/{uuid}/approve",
+      { params: { header: header(slug), path: { uuid } }, body },
+    );
+    return unwrap<WorkAccessRequest>(result, options);
+  },
+
+  rejectRequest: async (
+    slug: string,
+    uuid: string,
+    body: WorkAccessRejection,
+    options?: Options,
+  ) => {
+    const result = await apiClient.POST(
+      "/v1/work/access-requests/{uuid}/reject",
+      { params: { header: header(slug), path: { uuid } }, body },
+    );
+    return unwrap<WorkAccessRequest>(result, options);
+  },
+
+  cancelRequest: async (slug: string, uuid: string) => {
+    const result = await apiClient.POST(
+      "/v1/work/access-requests/{uuid}/cancel",
+      { params: { header: header(slug), path: { uuid } } },
+    );
+    return unwrap<WorkAccessRequest>(result);
   },
 };

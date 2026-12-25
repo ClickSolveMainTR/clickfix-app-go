@@ -113,7 +113,11 @@ Erişimi olmayan kişi, bağlantısını (uuid) bildiği projeye süreli erişim
 - Kişi organizasyondan çıkınca talepleri silinir. Hesabı kapalıyken talepleri listelenmez ve onaylanamaz.
 - Gerekçeler olaylara ve denetim kaydına yazılmaz. Talep edene kimin karar verdiği söylenmez.
 
-Ekranı TMS-63'tedir.
+Ekranlar (TMS-63):
+
+- `/work/approvals` **Onaylar** sayfasıdır; `/work` üstündeki düğmeyle açılır. "Karar bekleyenler" sekmesinde onaylanır veya reddedilir, "Taleplerim" (`?tab=mine`) kendi taleplerini gösterir ve geri çektirir. Bildirimler bu sekmeleri açar.
+- Talep, projenin "bulunamadı" ekranından veya proje sayfasındaki "Erişim iste" / "Erişimi uzat" düğmesinden açılır. "Bulunamadı" ekranı projenin var olup olmadığını söylemez.
+- Yeni bir onay türü (sohbet incelemesi, MCP onayları) kendi uçlarını ve kartını ekler; kart `work-approvals-page.tsx` içinde aynı sekmelere konur. Ortak bir onay tablosu yoktur.
 
 ### Acil durum erişimi
 

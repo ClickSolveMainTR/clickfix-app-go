@@ -66,5 +66,8 @@
   "codes.FILE_QUARANTINED": "Dosya karantinada, açılamaz.",
   "codes.SCAN_UNAVAILABLE": "Dosya taraması şu an çalışmıyor. Biraz sonra yeniden deneyin.",
   "codes.WORK_TASK_CLOSED": "Kapalı görev sevk edilemez.",
-  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez."
+  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez.",
+  "codes.WORK_ACCESS_REQUEST_PENDING": "Bu proje için zaten bekleyen bir talebiniz var.",
+  "codes.WORK_ACCESS_REQUEST_DECIDED": "Bu talep artık beklemiyor. Listeyi yenileyin.",
+  "codes.WORK_ACCESS_ALREADY_HELD": "Bu erişiminiz zaten var."
 }
