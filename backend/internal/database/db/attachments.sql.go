@@ -16,6 +16,7 @@ const countAttachments = `-- name: CountAttachments :one
 SELECT COUNT(*)::bigint FROM attachments
 WHERE organization_id = $1
   AND deleted_at IS NULL
+  AND owner_type IS DISTINCT FROM 'work_task' -- served by /v1/work only
   AND ($2::text IS NULL OR owner_type = $2)
   AND ($3::uuid IS NULL OR owner_id = $3)
   AND ($4::text IS NULL OR filename ILIKE '%' || $4 || '%')
@@ -153,6 +154,7 @@ const listAttachments = `-- name: ListAttachments :many
 SELECT id, uuid, organization_id, uploaded_by, owner_type, owner_id, filename, content_type, size_bytes, sha256, object_key, thumb_key, scan_status, scan_detail, scanned_at, created_at, deleted_at, expires_at FROM attachments
 WHERE organization_id = $1
   AND deleted_at IS NULL
+  AND owner_type IS DISTINCT FROM 'work_task' -- served by /v1/work only
   AND ($2::text IS NULL OR owner_type = $2)
   AND ($3::uuid IS NULL OR owner_id = $3)
   AND ($4::text IS NULL OR filename ILIKE '%' || $4 || '%')

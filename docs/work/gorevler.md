@@ -39,6 +39,18 @@ TMS-24. Kod: `usecase/task_comments.go`; tablolar: `work_comments`, `work_commen
 - Bildirim bahsedilenlere gider, yazana gitmez. Düzenlemede yalnız yeni eklenen kişiler bildirim alır. Gizli projede bildirim yorum metnini taşımaz.
 - Yorum, görevin `version` değerini değiştirmez. Arşivli projede yorumlar salt okunurdur.
 
+## Ekler
+
+TMS-25. Kod: `usecase/task_attachments.go`. Ayrı tablo yoktur: dosyalar ortak `attachments` tablosunda `owner_type = 'work_task'` ile durur; tür, boyut, kota ve virüs kontrolünü `modules/attachments` yapar.
+
+- Dosyayı projede `can_edit` sahibi ekler, görevi görebilen herkes indirir. Yükleyen veya projede `can_manage` sahibi siler. Görevin sevk edildiği departman ekleri indirir, ekleyemez.
+- İndirme `signed-url` ile alınan kısa ömürlü bağlantıyla olur (`ATTACHMENT_SIGNED_URL_TTL`, 5 dakika). Bağlantı oturum istemez; süresi dolunca veya dosya silinince çalışmaz.
+- Virüslü dosyada yükleyen `422 FILE_REJECTED` alır. Dosya karantinada kalır: listede `quarantined` ile görünür, bağlantısı alınamaz (`409 FILE_QUARANTINED`), silinene kadar kotadan yer.
+- Tarayıcı `CLAMD_ADDR` ile açılır. Boşsa dosya taranmadan kabul edilir; doluysa ve tarayıcıya ulaşılamazsa yükleme `503 SCAN_UNAVAILABLE` ile reddedilir. Tarayıcı ortaktır, mesaj ekleri de taranır; orada virüslü dosya saklanmaz.
+- `/v1/tenant/attachments` uçları görev eklerini göstermez, çünkü o izin proje gizliliğine bakmaz.
+- Görev silinince alt görevleriyle birlikte ekleri de silinir. Arşivli projede ekler salt okunurdur.
+- Organizasyonun ek saklama süresi (`attachment_days`) açıksa görev ekleri de o süreyle silinir.
+
 ## Sevk
 
 TMS-61. Kod: `usecase/task_dispatches.go`; tablo: `work_task_dispatches` (migration 000271).
@@ -72,6 +84,10 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 | `PATCH /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan |
 | `DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan veya projede `can_manage` |
 | `GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits` | Görevi görebilen |
+| `GET /v1/work/tasks/{uuid}/attachments` | Görevi görebilen |
+| `POST /v1/work/tasks/{uuid}/attachments` | Projede `can_edit` |
+| `POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url` | Görevi görebilen |
+| `DELETE /v1/work/tasks/{uuid}/attachments/{attachment_uuid}` | Yükleyen veya projede `can_manage` |
 
 `PATCH` okunan `version`'ı ister; araya başka değişiklik girdiyse `409 WORK_TASK_CHANGED` döner. `null`, atananı, üst görevi ve tarihleri boşaltır.
 
@@ -81,7 +97,9 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 
 Yorumlar `work.comment.created`, `work.comment.updated` ve `work.comment.deleted` yazar; varlık `work_comment`. `changed_fields`: `body`, `mentions`.
 
-Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.dispatched`, `work.tasks.dispatch_withdrawn`, `work.tasks.comment_added`, `work.tasks.comment_edited` ve `work.tasks.comment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama ve yorum metni yazılmaz.
+Ekler `work.attachment.created`, `work.attachment.quarantined` ve `work.attachment.deleted` yazar; varlık `work_attachment`. Dosya adı taşınmaz.
+
+Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.dispatched`, `work.tasks.dispatch_withdrawn`, `work.tasks.comment_added`, `work.tasks.comment_edited`, `work.tasks.comment_deleted`, `work.tasks.attachment_added`, `work.tasks.attachment_quarantined` ve `work.tasks.attachment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama, yorum metni ve dosya adı yazılmaz.
 
 ## Kilit sırası
 
@@ -89,7 +107,31 @@ Görev yazan işlem önce `LockWorkConfigShared`, sonra proje kilidini alır. Li
 
 ## Tahmin ölçüsü (TMS-30)
 
-- Ölçü `none` veya `story_points` olur. Projede boşsa sahip departmanın varsayılanı geçerlidir, o da yoksa hiçbir şey istenmez. Zaman takibi TMS-31 ile eklenir.
+- Ölçü `none`, `story_points` veya `time_tracking` olur. Projede boşsa sahip departmanın varsayılanı geçerlidir, o da yoksa hiçbir şey istenmez.
+- `time_tracking` isteyen projede görev, bitmiş en az bir zaman kaydı olmadan `done` kategorisine geçemez, orada açılamaz ve oradayken son kaydı silinemez. Statü listesi değişikliği de kayıtsız görevi `done`a taşıyamaz. `cancelled` serbesttir.
+- Bu iki kural `400 WORK_STORY_POINTS_REQUIRED` ve `400 WORK_TIME_REQUIRED` döner.
 - `story_points` isteyen projede görev, `story_points` (0-999) girilmeden `done` kategorisine geçemez, orada açılamaz ve oradayken puanı silinemez. Statü listesi değişikliği de puansız görevi `done`a taşıyamaz. `cancelled` serbesttir.
 - Ayar açılmadan önce kapanmış görevler düzenlenebilir.
 - Proje ayarı `PATCH /v1/work/projects/{uuid}` içindeki `estimation_measure` alanıdır ve `can_manage` ister. Departman varsayılanı `GET`, `PUT /v1/work/departments/{uuid}/estimation` uçlarındadır. Yazmak için departmanda `can_manage` veya `tenant.work.admin` gerekir.
+
+## Zaman takibi (TMS-31)
+
+Kod: `usecase/time.go`; tablo: `work_time_entries` (migration 000272). Zaman takibi her projede açıktır. Tahmin ölçüsü yalnız görev kapatmak için zorunlu olup olmadığını belirler.
+
+- Kayıt zamanlayıcıdan ya da elle girilir. `ended_at` boşsa zamanlayıcı çalışıyordur.
+- Bir kişinin organizasyonda en çok bir çalışan zamanlayıcısı olur (`409 WORK_TIMER_RUNNING`).
+- Aynı kişinin kayıtları çakışamaz (`409 WORK_TIME_OVERLAP`). Bitişi diğerinin başlangıcına eşit olan kayıt çakışmaz.
+- Elle girilen veya saati düzeltilen kayıt en çok 24 saattir ve gelecekte olamaz. Unutulan zamanlayıcı durdurulunca daha uzun olabilir, sonradan düzeltilir.
+- Kişi kendi kaydını projede `can_edit` ile, başkasının kaydını `can_manage` ile düzeltir ve siler. Silinen kayıt veritabanından da silinir, izi denetim defterinde kalır.
+- Arşivli projede kayıt eklenmez, düzeltilmez, silinmez. Çalışan zamanlayıcı her durumda durdurulabilir.
+- Görev silinince zamanlayıcıları durur ve süresi toplamlardan çıkar.
+- Toplamlar yalnız bitmiş kayıtların saniyeleridir.
+
+| Uç | Kim |
+| --- | --- |
+| `GET /v1/work/projects/{uuid}/time`, `GET /v1/work/tasks/{uuid}/time` | Projeyi görebilen |
+| `POST /v1/work/tasks/{uuid}/time`, `POST /v1/work/tasks/{uuid}/timer` | Projede `can_edit` |
+| `GET /v1/work/timer`, `POST /v1/work/timer/stop` | Zamanlayıcının sahibi |
+| `PATCH`, `DELETE /v1/work/time-entries/{uuid}` | Kaydın sahibi (`can_edit`) veya `can_manage` |
+
+Olaylar `work.time_entry.created`, `work.time_entry.updated`, `work.time_entry.deleted`; varlık `work_time_entry`. Denetim defterine `work.time_entries.created`, `.updated`, `.deleted` yazılır. Not alanı olaya ve deftere yazılmaz.

@@ -86,3 +86,10 @@ export type WorkRoleRef = {
 
 /** The estimation default of a department (TMS-30). */
 export type WorkEstimation = components["schemas"]["WorkEstimation"];
+
+/** Time tracking (TMS-31). */
+export type WorkTimeEntry = components["schemas"]["WorkTimeEntry"];
+export type WorkTimer = components["schemas"]["WorkTimer"];
+export type WorkTaskTime = components["schemas"]["WorkTaskTime"];
+export type WorkProjectTime = components["schemas"]["WorkProjectTime"];
+export type WorkTimeInput = components["schemas"]["WorkTimeEntryPatch"];

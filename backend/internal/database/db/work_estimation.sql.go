@@ -16,8 +16,14 @@ JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.proje
 LEFT JOIN work_department_settings ds
        ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE t.organization_id = $1 AND t.project_id = ANY($2::bigint[])
-  AND t.status_id = $3 AND t.deleted_at IS NULL AND t.story_points IS NULL
-  AND COALESCE(p.estimation_measure, ds.estimation_measure, 'none') = 'story_points'
+  AND t.status_id = $3 AND t.deleted_at IS NULL
+  AND CASE COALESCE(p.estimation_measure, ds.estimation_measure, 'none')
+          WHEN 'story_points' THEN t.story_points IS NULL
+          WHEN 'time_tracking' THEN NOT EXISTS (
+              SELECT 1 FROM work_time_entries e
+              WHERE e.organization_id = t.organization_id AND e.task_id = t.id AND e.ended_at IS NOT NULL)
+          ELSE false
+      END
 `
 
 type CountUnestimatedWorkTasksParams struct {
@@ -89,22 +95,22 @@ func (q *Queries) SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDe
 	return err
 }
 
-const workProjectRequiresStoryPoints = `-- name: WorkProjectRequiresStoryPoints :one
-SELECT (COALESCE(p.estimation_measure, ds.estimation_measure, 'none') = 'story_points')::boolean
+const workProjectEstimationMeasure = `-- name: WorkProjectEstimationMeasure :one
+SELECT COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text
 FROM work_projects p
 LEFT JOIN work_department_settings ds
        ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE p.organization_id = $1 AND p.id = $2
 `
 
-type WorkProjectRequiresStoryPointsParams struct {
+type WorkProjectEstimationMeasureParams struct {
 	OrganizationID int64 `json:"organization_id"`
 	ID             int64 `json:"id"`
 }
 
-func (q *Queries) WorkProjectRequiresStoryPoints(ctx context.Context, arg WorkProjectRequiresStoryPointsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, workProjectRequiresStoryPoints, arg.OrganizationID, arg.ID)
-	var column_1 bool
+func (q *Queries) WorkProjectEstimationMeasure(ctx context.Context, arg WorkProjectEstimationMeasureParams) (string, error) {
+	row := q.db.QueryRow(ctx, workProjectEstimationMeasure, arg.OrganizationID, arg.ID)
+	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
 }

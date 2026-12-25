@@ -5140,6 +5140,21 @@ type WorkTaskLabel struct {
 	LabelKind      string `json:"label_kind"`
 }
 
+type WorkTimeEntry struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	TaskID         int64              `json:"task_id"`
+	UserID         int64              `json:"user_id"`
+	StartedAt      pgtype.Timestamptz `json:"started_at"`
+	EndedAt        pgtype.Timestamptz `json:"ended_at"`
+	Note           string             `json:"note"`
+	Manual         bool               `json:"manual"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Workflow struct {
 	ID               int64              `json:"id"`
 	Uuid             uuid.UUID          `json:"uuid"`

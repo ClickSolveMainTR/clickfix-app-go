@@ -43,6 +43,9 @@ import type {
 } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
 
+/** The API takes 0-999; people pick from this scale. */
+const STORY_POINTS = ["1", "2", "3", "5", "8", "13", "21"];
+
 const toOptions = (items: WorkConfigItem[]) =>
   items.map(({ uuid, name }) => ({ value: uuid, label: name }));
 
@@ -150,12 +153,18 @@ function TaskForm({
             label={t("work.tasks.fields.due_date")}
           />
           {project.effective_estimation_measure === "story_points" ? (
-            <AppInput
+            <AppSelect
               name="story_points"
-              label={t("work.estimation.story_points")}
+              label={t("work.tasks.fields.story_points")}
               description={t("work.tasks.fields.story_points_hint")}
-              inputMode="numeric"
-              maxLength={3}
+              placeholder={t("work.tasks.fields.story_points_placeholder")}
+              options={[
+                {
+                  value: "none",
+                  label: t("work.tasks.fields.story_points_placeholder"),
+                },
+                ...STORY_POINTS.map((value) => ({ value, label: value })),
+              ]}
             />
           ) : null}
           <AppMultiCombobox

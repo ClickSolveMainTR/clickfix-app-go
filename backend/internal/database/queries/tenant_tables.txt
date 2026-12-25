@@ -388,6 +388,7 @@ work_task_labels
 
 # TMS-23 task dependencies
 work_task_dependencies
+work_time_entries
 
 # TMS-24 comments on tasks
 work_comments

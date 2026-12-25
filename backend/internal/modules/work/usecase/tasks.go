@@ -32,6 +32,7 @@ const (
 // dispatched to works on that task alone (TMS-61).
 type Tasks struct {
 	projects *Projects
+	files    Files
 }
 
 // NewTasks builds the use case.
@@ -308,6 +309,7 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		return 0, err
 	}
 	n := 0
+	var files []db.Attachment
 	err = s.write(ctx, org, t.ProjectID, func(q *db.Queries, _ db.WorkProject) error {
 		rows, err := q.DeleteWorkTaskTree(ctx, db.DeleteWorkTaskTreeParams{OrganizationID: org, ProjectID: t.ProjectID, ID: t.ID})
 		if err != nil {
@@ -316,9 +318,21 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		if n = len(rows); n == 0 {
 			return model.ErrTaskNotFound
 		}
-		ids := make([]int64, 0, n)
+		ids, uuids := make([]int64, 0, n), make([]uuid.UUID, 0, n)
 		for _, r := range rows {
-			ids = append(ids, r.ID)
+			ids, uuids = append(ids, r.ID), append(uuids, r.Uuid)
+		}
+		if files, err = q.DeleteWorkTaskAttachments(ctx, db.DeleteWorkTaskAttachmentsParams{OrganizationID: org, TaskUuids: uuids}); err != nil {
+			return err
+		}
+		timers, err := q.StopWorkTaskTimers(ctx, db.StopWorkTaskTimersParams{OrganizationID: org, TaskIds: ids})
+		if err != nil {
+			return err
+		}
+		for _, e := range timers {
+			if err := enqueueTime(ctx, q, events.WorkTimeEntryUpdated, org, user, e.ID, e.Uuid); err != nil {
+				return err
+			}
 		}
 		if err := q.DropWorkTaskDependencies(ctx, db.DropWorkTaskDependenciesParams{OrganizationID: org, ProjectID: t.ProjectID, TaskIds: ids}); err != nil {
 			return err
@@ -330,7 +344,13 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "deleted", id, map[string]any{"tasks": n}))
 	})
-	return n, err
+	if err != nil {
+		return 0, err
+	}
+	if len(files) > 0 {
+		s.files.RemoveBytes(context.WithoutCancel(ctx), files...)
+	}
+	return n, nil
 }
 
 // write runs fn with the project locked and its sets held still, so that
@@ -522,14 +542,11 @@ func applyItems(ctx context.Context, q *db.Queries, p db.WorkProject, t *db.Work
 }
 
 // checkClosing keeps a task from getting into the done category, or losing its
-// estimate there, without the story points the project asks for (TMS-30).
-// Tasks that were already done before the setting stay editable. old is nil
-// for a new task.
+// estimate there, without what the project asks for (TMS-30, TMS-31). Tasks
+// that were already done before the setting stay editable. old is nil for a
+// new task.
 func checkClosing(ctx context.Context, q *db.Queries, p db.WorkProject, old *db.WorkTask, next db.WorkTask) error {
-	if next.StoryPoints.Valid {
-		return nil
-	}
-	if old != nil && old.StatusID == next.StatusID && !old.StoryPoints.Valid {
+	if old != nil && old.StatusID == next.StatusID && old.StoryPoints == next.StoryPoints {
 		return nil
 	}
 	sets, rows, err := effectiveSets(ctx, q, p.OrganizationID, int8Of(p.OwnerDepartmentID), int8Of(p.ID))
@@ -542,15 +559,33 @@ func checkClosing(ctx context.Context, q *db.Queries, p db.WorkProject, old *db.
 			return it.ID == id && it.Category.String == model.CategoryDone
 		})
 	}
-	if !done(next.StatusID) || (old != nil && done(old.StatusID) && !old.StoryPoints.Valid) {
+	if !done(next.StatusID) {
 		return nil
 	}
-	required, err := q.WorkProjectRequiresStoryPoints(ctx, db.WorkProjectRequiresStoryPointsParams{OrganizationID: p.OrganizationID, ID: p.ID})
+	measure, err := q.WorkProjectEstimationMeasure(ctx, db.WorkProjectEstimationMeasureParams{OrganizationID: p.OrganizationID, ID: p.ID})
 	if err != nil {
 		return err
 	}
-	if required {
-		return errStoryPointsRequired()
+	wasDone := old != nil && done(old.StatusID)
+	switch measure {
+	case model.MeasureStoryPoints:
+		if !next.StoryPoints.Valid && (!wasDone || old.StoryPoints.Valid) {
+			return model.ErrStoryPointsRequired
+		}
+	case model.MeasureTimeTracking:
+		if wasDone {
+			return nil
+		}
+		var n int64
+		if old != nil {
+			n, err = q.CountFinishedWorkTimeEntries(ctx, db.CountFinishedWorkTimeEntriesParams{OrganizationID: p.OrganizationID, TaskID: old.ID})
+			if err != nil {
+				return err
+			}
+		}
+		if n == 0 {
+			return model.ErrTimeRequired
+		}
 	}
 	return nil
 }

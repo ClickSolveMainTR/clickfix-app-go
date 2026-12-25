@@ -779,6 +779,7 @@ type Querier interface {
 	CountDepartments(ctx context.Context, arg CountDepartmentsParams) (int64, error)
 	CountDesktopReleases(ctx context.Context, arg CountDesktopReleasesParams) (int64, error)
 	CountExportJobsForActor(ctx context.Context, actorID int64) (int64, error)
+	CountFinishedWorkTimeEntries(ctx context.Context, arg CountFinishedWorkTimeEntriesParams) (int64, error)
 	CountImportJobsForActor(ctx context.Context, actorID int64) (int64, error)
 	CountIntegrationCompanies(ctx context.Context, arg CountIntegrationCompaniesParams) (int64, error)
 	CountIntegrationContacts(ctx context.Context, arg CountIntegrationContactsParams) (int64, error)
@@ -830,6 +831,7 @@ type Querier interface {
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CountWorkRoles(ctx context.Context, arg CountWorkRolesParams) (int64, error)
+	CountWorkTaskAttachments(ctx context.Context, arg CountWorkTaskAttachmentsParams) (int64, error)
 	// Same filters as ListWorkTasks.
 	CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) (int64, error)
 	CreateAutomationRule(ctx context.Context, arg CreateAutomationRuleParams) (AutomationRule, error)
@@ -902,6 +904,7 @@ type Querier interface {
 	// The caller holds the lock of the project, so the next number is free.
 	// Deleted tasks count: their numbers are not given again.
 	CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) (WorkTask, error)
+	CreateWorkTimeEntry(ctx context.Context, arg CreateWorkTimeEntryParams) (WorkTimeEntry, error)
 	CustomFieldsOfCompany(ctx context.Context, arg CustomFieldsOfCompanyParams) (CustomFieldsOfCompanyRow, error)
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
 	// Self-service account deletion: keep every row, mark the user disabled.
@@ -986,8 +989,11 @@ type Querier interface {
 	DeleteWorkProjectCustomer(ctx context.Context, arg DeleteWorkProjectCustomerParams) (int64, error)
 	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DeleteWorkRole(ctx context.Context, arg DeleteWorkRoleParams) error
+	// The files of deleted tasks; the caller removes the bytes after the commit.
+	DeleteWorkTaskAttachments(ctx context.Context, arg DeleteWorkTaskAttachmentsParams) ([]Attachment, error)
 	// The task and everything below it.
 	DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTreeParams) ([]DeleteWorkTaskTreeRow, error)
+	DeleteWorkTimeEntry(ctx context.Context, arg DeleteWorkTimeEntryParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
 	DepartmentUsage(ctx context.Context, arg DepartmentUsageParams) (DepartmentUsageRow, error)
@@ -1321,6 +1327,7 @@ type Querier interface {
 	GetRoutingCursor(ctx context.Context, arg GetRoutingCursorParams) (int64, error)
 	GetRoutingRuleByUUID(ctx context.Context, arg GetRoutingRuleByUUIDParams) (RoutingRule, error)
 	GetRoutingSettings(ctx context.Context, organizationID int64) (RoutingSetting, error)
+	GetRunningWorkTimeEntry(ctx context.Context, arg GetRunningWorkTimeEntryParams) (WorkTimeEntry, error)
 	GetSLAPolicyByID(ctx context.Context, arg GetSLAPolicyByIDParams) (SlaPolicy, error)
 	GetSLAPolicyByUUID(ctx context.Context, arg GetSLAPolicyByUUIDParams) (SlaPolicy, error)
 	GetSideConversationByUUID(ctx context.Context, arg GetSideConversationByUUIDParams) (SideConversation, error)
@@ -1391,6 +1398,7 @@ type Querier interface {
 	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GetWorkRole(ctx context.Context, arg GetWorkRoleParams) (WorkRole, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
+	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
 	GuideByKey(ctx context.Context, arg GuideByKeyParams) (Guide, error)
 	GuideByUUID(ctx context.Context, argUuid uuid.UUID) (Guide, error)
@@ -2022,6 +2030,10 @@ type Querier interface {
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	// Files of tasks (TMS-25): attachments whose owner_type is work_task. The
+	// attachments module writes the rows and keeps the bytes.
+	// Newest first. With uuid only that file.
+	ListWorkTaskAttachments(ctx context.Context, arg ListWorkTaskAttachmentsParams) ([]ListWorkTaskAttachmentsRow, error)
 	// Dependencies between tasks (TMS-23).
 	// The tasks on the other end of each dependency of the task. blocks tells
 	// that the task blocks the other one; otherwise it waits for it.
@@ -2031,6 +2043,8 @@ type Querier interface {
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
 	// Newest first. With ids only those tasks; root leaves subtasks out.
 	ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error)
+	// Entries of one task, newest first; with id only that entry.
+	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
 	LockAgentPresence(ctx context.Context, arg LockAgentPresenceParams) (AgentPresence, error)
 	LockAnalyticsConversation(ctx context.Context, arg LockAnalyticsConversationParams) error
 	LockAttachmentQuota(ctx context.Context, lockKey int64) error
@@ -2060,6 +2074,11 @@ type Querier interface {
 	LockWorkProject(ctx context.Context, arg LockWorkProjectParams) (WorkProject, error)
 	// Waits for grants of the role that are being written, see ShareWorkRole.
 	LockWorkRole(ctx context.Context, arg LockWorkRoleParams) (WorkRole, error)
+	// Time tracking of work management (TMS-31). Seconds are whole seconds per
+	// entry; running timers do not count in totals.
+	// Held while the entries of one person are written, so that they cannot
+	// overlap. Take it after the lock of a project.
+	LockWorkTimeUser(ctx context.Context, arg LockWorkTimeUserParams) error
 	MarkAllNotificationsReadForUser(ctx context.Context, userID pgtype.Int8) (int64, error)
 	MarkBulkJobCompleted(ctx context.Context, arg MarkBulkJobCompletedParams) (BulkJob, error)
 	MarkBulkJobFailed(ctx context.Context, arg MarkBulkJobFailedParams) (BulkJob, error)
@@ -2670,8 +2689,12 @@ type Querier interface {
 	StatusUpdateComponent(ctx context.Context, arg StatusUpdateComponentParams) (StatusComponent, error)
 	// Calendar-day UTC availability; union outage ranges prevents double counting overlapping incidents.
 	StatusUptime(ctx context.Context, arg StatusUptimeParams) ([]byte, error)
+	StopWorkTaskTimers(ctx context.Context, arg StopWorkTaskTimersParams) ([]StopWorkTaskTimersRow, error)
 	StoreContactUnknownField(ctx context.Context, arg StoreContactUnknownFieldParams) error
 	SumAttachmentUsage(ctx context.Context, organizationID int64) (SumAttachmentUsageRow, error)
+	SumWorkTimeByTask(ctx context.Context, arg SumWorkTimeByTaskParams) ([]SumWorkTimeByTaskRow, error)
+	// Totals per person of a project; with task_id only of that task.
+	SumWorkTimeByUser(ctx context.Context, arg SumWorkTimeByUserParams) ([]SumWorkTimeByUserRow, error)
 	SurveyAnswer(ctx context.Context, arg SurveyAnswerParams) (SurveyAnswerRow, error)
 	SurveyCreateTemplate(ctx context.Context, arg SurveyCreateTemplateParams) (SurveyTemplate, error)
 	SurveyInvitation(ctx context.Context, arg SurveyInvitationParams) (SurveyInvitation, error)
@@ -2802,6 +2825,7 @@ type Querier interface {
 	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	UpdateWorkRole(ctx context.Context, arg UpdateWorkRoleParams) (WorkRole, error)
 	UpdateWorkTask(ctx context.Context, arg UpdateWorkTaskParams) error
+	UpdateWorkTimeEntry(ctx context.Context, arg UpdateWorkTimeEntryParams) error
 	UpsertAgentPresence(ctx context.Context, arg UpsertAgentPresenceParams) (AgentPresence, error)
 	UpsertAutoReplySettings(ctx context.Context, arg UpsertAutoReplySettingsParams) error
 	UpsertCategoryAssignment(ctx context.Context, arg UpsertCategoryAssignmentParams) (CategoryAssignment, error)
@@ -2993,9 +3017,9 @@ type Querier interface {
 	// their access window have no portal.
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
 	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
+	WorkProjectEstimationMeasure(ctx context.Context, arg WorkProjectEstimationMeasureParams) (string, error)
 	// Deleted tasks count: their codes may still be written somewhere.
 	WorkProjectHasTasks(ctx context.Context, arg WorkProjectHasTasksParams) (bool, error)
-	WorkProjectRequiresStoryPoints(ctx context.Context, arg WorkProjectRequiresStoryPointsParams) (bool, error)
 	// The projects that follow the set of a department or, without one, the
 	// organization: neither they nor their owner department have their own.
 	WorkProjectsUsingSet(ctx context.Context, arg WorkProjectsUsingSetParams) ([]int64, error)
@@ -3007,12 +3031,16 @@ type Querier interface {
 	WorkStatusCategory(ctx context.Context, arg WorkStatusCategoryParams) (pgtype.Text, error)
 	// Whether the task is ancestor or somewhere below it.
 	WorkTaskIsBelow(ctx context.Context, arg WorkTaskIsBelowParams) (bool, error)
+	WorkTaskIsDone(ctx context.Context, arg WorkTaskIsDoneParams) (bool, error)
 	// The items tasks of the projects still use although they are not in the set
 	// that counts now. Deleted tasks use them too, but are not in tasks.
 	WorkTaskItemsLeft(ctx context.Context, arg WorkTaskItemsLeftParams) ([]WorkTaskItemsLeftRow, error)
 	// Whether the task is other or waits for it, directly or through others.
 	WorkTaskWaitsFor(ctx context.Context, arg WorkTaskWaitsForParams) (bool, error)
 	WorkTeamInDepartment(ctx context.Context, arg WorkTeamInDepartmentParams) (bool, error)
+	// Whether another entry of the person covers part of the range. A running
+	// timer reaches up to now.
+	WorkTimeOverlaps(ctx context.Context, arg WorkTimeOverlapsParams) (bool, error)
 	// The tuples that count on one object, now or once they start: stored ones, and for a project what the
 	// organization's owners and members get (see WorkTuplesBySubjects).
 	WorkTuplesByObject(ctx context.Context, arg WorkTuplesByObjectParams) ([]WorkTuplesByObjectRow, error)

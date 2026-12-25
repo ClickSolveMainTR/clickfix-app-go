@@ -25,9 +25,8 @@ export function createTaskSchema(t: Translate, labelRequired: boolean) {
       parent_uuid: z.string(),
       start_date: z.string(),
       due_date: z.string(),
-      story_points: z
-        .string()
-        .regex(/^\d{0,3}$/, t("work.tasks.validation.story_points")),
+      // "" or "none" leave the task without points.
+      story_points: z.string(),
     })
     .refine(
       // Days like 2026-12-24 sort as text.
@@ -72,6 +71,9 @@ export function formToTaskInput(values: TaskFormValues): WorkTaskInput {
     parent_uuid: values.parent_uuid || null,
     start_date: values.start_date || null,
     due_date: values.due_date || null,
-    story_points: values.story_points ? Number(values.story_points) : null,
+    story_points:
+      values.story_points && values.story_points !== "none"
+        ? Number(values.story_points)
+        : null,
   };
 }

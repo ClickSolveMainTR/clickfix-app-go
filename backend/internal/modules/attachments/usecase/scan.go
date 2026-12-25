@@ -23,8 +23,8 @@ type ScanResult struct {
 	Detail string
 }
 
-// Scanner is the virus-scan hook point. An implementation (ClamAV over
-// clamd, a cloud scanner) is injected with Service.WithScanner. A returned
+// Scanner is the virus-scan hook point. New picks ClamAVScanner when
+// CLAMD_ADDR is set; another one is injected with Service.WithScanner. A returned
 // error fails the upload closed: nothing is stored when the verdict is
 // unknown.
 type Scanner interface {
@@ -32,7 +32,7 @@ type Scanner interface {
 }
 
 // NoopScanner accepts every file and records that no scan happened. It is the
-// default until a real scanner is wired (CF-11 leaves ClamAV as a follow-up).
+// default while CLAMD_ADDR is empty; ClamAVScanner takes its place.
 type NoopScanner struct{}
 
 // Scan reports the file as skipped.

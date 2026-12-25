@@ -29,6 +29,9 @@ const (
 	OwnerConversation = "conversation"
 	OwnerMessage      = "message"
 	OwnerTicket       = "ticket"
+	// OwnerWorkTask files are served by /v1/work only: whoever may read the
+	// attachments of the organization need not see the project (TMS-25).
+	OwnerWorkTask = "work_task"
 )
 
 // Attachment is the API representation of a stored file. URLs are API-owned
@@ -59,8 +62,14 @@ type UploadInput struct {
 	DeclaredType     string
 	OwnerType        string
 	OwnerID          *uuid.UUID
-	Body             io.Reader
+	// Quarantine keeps an infected file as evidence that cannot be read,
+	// instead of storing nothing. The upload fails either way.
+	Quarantine bool
+	Body       io.Reader
 }
+
+// Readable reports whether a file with the scan status may leave the server.
+func Readable(scanStatus string) bool { return scanStatus == ScanClean || scanStatus == ScanSkipped }
 
 // ListFilter narrows an attachment listing. OwnerType and OwnerID are
 // optional but OwnerID requires OwnerType.
