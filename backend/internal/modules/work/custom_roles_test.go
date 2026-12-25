@@ -8,13 +8,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -109,7 +109,7 @@ func newCustomRoles(t *testing.T) *customRoles {
 	svc := usecase.New(stubEntitlements{enabled: map[int64]bool{c.a.ID: true, c.b.ID: true}})
 	c.rec = activity.NewRecorder(c.q, nil)
 	work.RegisterRoleRoutes(c.mux, svc, handler.NewRoles(usecase.NewRoles(c.pool, c.q, c.access), c.rec), c.token, ids, scopes)
-	work.RegisterProjectRoutes(c.mux, svc, handler.NewProjects(usecase.NewProjects(c.pool, c.q, authztemp.New(c.access), c.access), c.rec), c.token, ids, scopes)
+	work.RegisterProjectRoutes(c.mux, svc, handler.NewProjects(usecase.NewProjects(c.pool, c.q, c.access, c.access), c.rec), c.token, ids, scopes)
 	c.call(200, "admin", "a/admin", "PUT", c.role("department", c.ops, "manager", "boss"), nil)
 	c.call(200, "admin", "a/admin", "PUT", c.role("department", c.sales, "manager", "sales"), nil)
 	return c
@@ -139,7 +139,7 @@ func (c *customRoles) call(want int, as, org, method, path string, body any) obj
 	if body != nil {
 		raw, _ = json.Marshal(body)
 	}
-	req := httptest.NewRequest(method, "/v1/work/"+path, bytes.NewReader(raw))
+	req := httptest.NewRequest(method, strings.TrimSuffix("/v1/work/"+path, "/"), bytes.NewReader(raw))
 	token, _, _ := c.token.IssueAccess(jwt.AccessInput{UserID: c.users[as].Uuid})
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set(orgctx.HeaderName, org)

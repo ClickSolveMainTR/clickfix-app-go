@@ -72,12 +72,12 @@ export function useDepartment(uuid: string) {
 }
 
 /** Departments with their nested teams (TMS-6). */
-export function useDepartmentTree() {
+export function useDepartmentTree(enabled = true) {
   const { slug } = useTenant();
   return useQuery({
     queryKey: departmentsKeys.tree(slug),
     queryFn: () => departmentsService.tree(slug),
-    enabled: Boolean(slug),
+    enabled: enabled && Boolean(slug),
   });
 }
 

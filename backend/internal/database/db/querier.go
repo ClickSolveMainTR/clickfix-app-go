@@ -2872,6 +2872,14 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
+	// What is given now to one person, or to the members of their teams and
+	// departments, with the names a screen shows (TMS-14). Which rows count is the
+	// rule of WorkTuplesBySubjects. Roles on teams reach no project and are left
+	// out. Open break-glass access has the relation break_glass.
+	WorkAccessGrants(ctx context.Context, arg WorkAccessGrantsParams) ([]WorkAccessGrantsRow, error)
+	// A member and whether they may open the work module at all: without
+	// tenant.work.access their work roles give nothing.
+	WorkAccessMember(ctx context.Context, arg WorkAccessMemberParams) (WorkAccessMemberRow, error)
 	// A temporary tuple gets the new window, or becomes permanent without one. A
 	// permanent tuple stays as it is (0 rows).
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
@@ -2939,6 +2947,7 @@ type Querier interface {
 	// The organization of a portal address; suspended ones and those outside
 	// their access window have no portal.
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
+	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
 	// Deleted tasks count: their codes may still be written somewhere.
 	WorkProjectHasTasks(ctx context.Context, arg WorkProjectHasTasksParams) (bool, error)
 	// The projects that follow the set of a department or, without one, the

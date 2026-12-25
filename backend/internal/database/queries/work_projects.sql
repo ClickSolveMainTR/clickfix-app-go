@@ -35,7 +35,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: ListWorkProjects :many
 -- ids are the projects the caller may see (authz ListObjects).
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
@@ -165,7 +165,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: GetWorkProjectView :one
 -- Same columns as ListWorkProjects.
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id

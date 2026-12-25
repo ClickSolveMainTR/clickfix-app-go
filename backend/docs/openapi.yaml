@@ -418,6 +418,33 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/members/{userUuid}/access:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: getWorkMemberAccess
+      summary: Projects a member can view, and why
+      description: "By project name (TMS-14). Every reason is listed: a role on the project, its owner department or the organization, given to the person or to a team or department they are in; membership on an `internal` project; being an owner; open break-glass access. Roles outside their time and roles a private project pauses are no reason. Everybody with `tenant.work.access` may ask about themselves, `tenant.work.admin` about anybody (`403` otherwise). A private project the caller cannot view is left out, of `total` too. Unknown people and those of another organization are `404`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: userUuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: q, in: query, description: "Part of the project name or key.", schema: { type: string } }
+        - { name: archived, in: query, description: "Only archived projects; otherwise only active ones.", schema: { type: boolean } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkMemberAccess"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/work/projects:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -68371,12 +68398,68 @@ components:
     EnvelopeWorkPortalInvitation: {"type": "object", "required": ["success", "data", "meta"], "properties": {"success": {"type": "boolean", "enum": [true]}, "data": {"$ref": "#/components/schemas/WorkPortalInvitation"}, "meta": {"$ref": "#/components/schemas/ResponseMeta"}}}
     WorkOverview:
       type: object
-      required: [organization_uuid, organization_slug, module, enabled]
+      required: [organization_uuid, organization_slug, module, enabled, can_create_projects, can_manage_roles]
       properties:
         organization_uuid: { type: string, format: uuid }
         organization_slug: { type: string }
         module: { type: string }
         enabled: { type: boolean }
+        can_create_projects: { type: boolean, description: "The caller may open a project in some department." }
+        can_manage_roles: { type: boolean, description: "The caller manages the roles of some scope." }
+    WorkAccessRef:
+      type: object
+      required: [type, uuid, name]
+      properties:
+        type: { type: string, enum: [user, team, department, organization, project] }
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+    WorkAccessReason:
+      type: object
+      required: [kind, role, custom_role, scope, subject, expires_at]
+      properties:
+        kind: { type: string, enum: [role, internal, owner, break_glass] }
+        role: { type: string, enum: [viewer, editor, manager, custom] }
+        custom_role:
+          type: [object, "null"]
+          description: "Set when role is custom."
+          required: [uuid, name]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+        scope:
+          description: "Where the role is given; null when kind is not role."
+          oneOf:
+            - $ref: "#/components/schemas/WorkAccessRef"
+            - type: "null"
+        subject:
+          description: "Who the role is given to: the person, or a team or department they are in; null when kind is not role."
+          oneOf:
+            - $ref: "#/components/schemas/WorkAccessRef"
+            - type: "null"
+        expires_at: { type: [string, "null"], format: date-time, description: "Null for access without an end." }
+    WorkProjectAccess:
+      type: object
+      required: [project, level, reasons]
+      properties:
+        project: { $ref: "#/components/schemas/WorkProject" }
+        level: { type: string, enum: [view, edit, manage] }
+        reasons: { type: array, items: { $ref: "#/components/schemas/WorkAccessReason" } }
+    WorkMemberAccess:
+      type: object
+      required: [items, total, limit, offset, has_module_access]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkProjectAccess" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+        has_module_access: { type: boolean, description: "Without `tenant.work.access` the person cannot open the module, whatever their roles are." }
+    EnvelopeWorkMemberAccess:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkMemberAccess" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkDepartmentRef:
       type: object
       required: [uuid, name, color]

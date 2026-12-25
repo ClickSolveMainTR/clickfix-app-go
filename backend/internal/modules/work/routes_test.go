@@ -96,7 +96,7 @@ func TestWorkRouteOrganizationIsolation(t *testing.T) {
 
 	mux := http.NewServeMux()
 	svc := usecase.New(stubEntitlements{enabled: map[int64]bool{1: true}})
-	work.RegisterRoutes(mux, svc, tokens, stubLoader{}, resolver)
+	work.RegisterRoutes(mux, svc, nil, tokens, stubLoader{}, resolver)
 
 	do := func(org string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/v1/work", nil)
@@ -155,7 +155,7 @@ func TestWorkRouteNilEngineFailsClosed(t *testing.T) {
 		MemberRole: orgctx.RoleOwner, Permissions: []string{rbac.PermTenantWorkAccess},
 	}
 	mux := http.NewServeMux()
-	work.RegisterRoutes(mux, usecase.New(nil), tokens, stubLoader{}, stubResolver{scopes: map[string]orgctx.Scope{"alpha": scope}})
+	work.RegisterRoutes(mux, usecase.New(nil), nil, tokens, stubLoader{}, stubResolver{scopes: map[string]orgctx.Scope{"alpha": scope}})
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/work", nil)
 	req.Header.Set("Authorization", "Bearer "+access)
@@ -170,7 +170,7 @@ func TestWorkRouteNilEngineFailsClosed(t *testing.T) {
 func TestWorkRouteNilResolverRegistersNothing(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
-	work.RegisterRoutes(mux, usecase.New(nil), nil, nil, nil)
+	work.RegisterRoutes(mux, usecase.New(nil), nil, nil, nil, nil)
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/v1/work", nil))
 	if rr.Code != http.StatusNotFound {

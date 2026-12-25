@@ -260,6 +260,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/members/{userUuid}/access": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projects a member can view, and why
+         * @description By project name (TMS-14). Every reason is listed: a role on the project, its owner department or the organization, given to the person or to a team or department they are in; membership on an `internal` project; being an owner; open break-glass access. Roles outside their time and roles a private project pauses are no reason. Everybody with `tenant.work.access` may ask about themselves, `tenant.work.admin` about anybody (`403` otherwise). A private project the caller cannot view is left out, of `total` too. Unknown people and those of another organization are `404`.
+         */
+        get: operations["getWorkMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects": {
         parameters: {
             query?: never;
@@ -34080,6 +34106,59 @@ export interface components {
             organization_slug: string;
             module: string;
             enabled: boolean;
+            /** @description The caller may open a project in some department. */
+            can_create_projects: boolean;
+            /** @description The caller manages the roles of some scope. */
+            can_manage_roles: boolean;
+        };
+        WorkAccessRef: {
+            /** @enum {string} */
+            type: "user" | "team" | "department" | "organization" | "project";
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkAccessReason: {
+            /** @enum {string} */
+            kind: "role" | "internal" | "owner" | "break_glass";
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
+            /** @description Where the role is given; null when kind is not role. */
+            scope: components["schemas"]["WorkAccessRef"] | null;
+            /** @description Who the role is given to: the person, or a team or department they are in; null when kind is not role. */
+            subject: components["schemas"]["WorkAccessRef"] | null;
+            /**
+             * Format: date-time
+             * @description Null for access without an end.
+             */
+            expires_at: string | null;
+        };
+        WorkProjectAccess: {
+            project: components["schemas"]["WorkProject"];
+            /** @enum {string} */
+            level: "view" | "edit" | "manage";
+            reasons: components["schemas"]["WorkAccessReason"][];
+        };
+        WorkMemberAccess: {
+            items: components["schemas"]["WorkProjectAccess"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+            /** @description Without `tenant.work.access` the person cannot open the module, whatever their roles are. */
+            has_module_access: boolean;
+        };
+        EnvelopeWorkMemberAccess: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMemberAccess"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         WorkDepartmentRef: {
             /** Format: uuid */
@@ -35093,6 +35172,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkBreakGlass"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMemberAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the project name or key. */
+                q?: string;
+                /** @description Only archived projects; otherwise only active ones. */
+                archived?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMemberAccess"];
                 };
             };
             400: components["responses"]["BadRequest"];

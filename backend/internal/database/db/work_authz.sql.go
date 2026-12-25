@@ -12,6 +12,132 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const workAccessGrants = `-- name: WorkAccessGrants :many
+SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.expires_at,
+       r.uuid AS role_uuid, COALESCE(r.name, '')::text AS role_name,
+       COALESCE(p.uuid, od.uuid, o.uuid)::uuid AS object_uuid, COALESCE(p.name, od.name, o.name, '')::text AS object_name,
+       COALESCE(u.uuid, st.uuid, sd.uuid)::uuid AS subject_uuid,
+       COALESCE(TRIM(u.name || ' ' || u.surname), st.name, sd.name, '')::text AS subject_name
+FROM work_relation_tuples w
+LEFT JOIN work_roles r ON r.organization_id = w.organization_id AND r.id = w.role_id
+LEFT JOIN work_projects p ON w.object_type = 'project' AND p.organization_id = w.organization_id AND p.id = w.object_id
+LEFT JOIN departments od ON w.object_type = 'department' AND od.organization_id = w.organization_id AND od.id = w.object_id
+LEFT JOIN organizations o ON w.object_type = 'organization' AND o.id = w.object_id
+LEFT JOIN users u ON w.subject_type = 'user' AND u.id = w.subject_id
+LEFT JOIN teams st ON w.subject_type = 'team' AND st.organization_id = w.organization_id AND st.id = w.subject_id
+LEFT JOIN departments sd ON w.subject_type = 'department' AND sd.organization_id = w.organization_id AND sd.id = w.subject_id
+WHERE w.organization_id = $1 AND w.object_type <> 'team' AND w.relation <> 'parent'
+  AND ((w.subject_type = 'user' AND w.subject_id = $2::bigint)
+    OR (w.subject_type = 'team' AND w.subject_id = ANY($3::bigint[]))
+    OR (w.subject_type = 'department' AND w.subject_id = ANY($4::bigint[])))
+  AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()))
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
+UNION ALL
+SELECT 'organization', b.organization_id, 'break_glass', 'user', b.user_id, b.expires_at, NULL::uuid, '', o.uuid, o.name, u.uuid,
+       TRIM(u.name || ' ' || u.surname)
+FROM work_break_glass b
+JOIN organizations o ON o.id = b.organization_id
+JOIN users u ON u.id = b.user_id
+WHERE b.organization_id = $1 AND b.user_id = $2::bigint
+  AND b.revoked_at IS NULL AND b.expires_at > now()
+`
+
+type WorkAccessGrantsParams struct {
+	OrganizationID int64   `json:"organization_id"`
+	UserID         int64   `json:"user_id"`
+	TeamIds        []int64 `json:"team_ids"`
+	DepartmentIds  []int64 `json:"department_ids"`
+}
+
+type WorkAccessGrantsRow struct {
+	ObjectType  string             `json:"object_type"`
+	ObjectID    int64              `json:"object_id"`
+	Relation    string             `json:"relation"`
+	SubjectType string             `json:"subject_type"`
+	SubjectID   int64              `json:"subject_id"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	RoleUuid    pgtype.UUID        `json:"role_uuid"`
+	RoleName    string             `json:"role_name"`
+	ObjectUuid  uuid.UUID          `json:"object_uuid"`
+	ObjectName  string             `json:"object_name"`
+	SubjectUuid uuid.UUID          `json:"subject_uuid"`
+	SubjectName string             `json:"subject_name"`
+}
+
+// What is given now to one person, or to the members of their teams and
+// departments, with the names a screen shows (TMS-14). Which rows count is the
+// rule of WorkTuplesBySubjects. Roles on teams reach no project and are left
+// out. Open break-glass access has the relation break_glass.
+func (q *Queries) WorkAccessGrants(ctx context.Context, arg WorkAccessGrantsParams) ([]WorkAccessGrantsRow, error) {
+	rows, err := q.db.Query(ctx, workAccessGrants,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.TeamIds,
+		arg.DepartmentIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkAccessGrantsRow{}
+	for rows.Next() {
+		var i WorkAccessGrantsRow
+		if err := rows.Scan(
+			&i.ObjectType,
+			&i.ObjectID,
+			&i.Relation,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.ExpiresAt,
+			&i.RoleUuid,
+			&i.RoleName,
+			&i.ObjectUuid,
+			&i.ObjectName,
+			&i.SubjectUuid,
+			&i.SubjectName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const workAccessMember = `-- name: WorkAccessMember :one
+SELECT om.user_id, EXISTS (
+    SELECT 1 FROM organization_member_roles mr
+    JOIN roles r ON r.id = mr.role_id AND r.scope = 'tenant'
+    JOIN role_permissions rp ON rp.role_id = mr.role_id
+    JOIN permissions p ON p.id = rp.permission_id
+    WHERE mr.organization_id = om.organization_id AND mr.member_id = om.id AND p.slug = 'tenant.work.access'
+)::boolean AS has_module_access
+FROM organization_members om
+JOIN users u ON u.id = om.user_id AND u.deleted_at IS NULL
+WHERE om.organization_id = $1 AND u.uuid = $2
+`
+
+type WorkAccessMemberParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	UserUuid       uuid.UUID `json:"user_uuid"`
+}
+
+type WorkAccessMemberRow struct {
+	UserID          int64 `json:"user_id"`
+	HasModuleAccess bool  `json:"has_module_access"`
+}
+
+// A member and whether they may open the work module at all: without
+// tenant.work.access their work roles give nothing.
+func (q *Queries) WorkAccessMember(ctx context.Context, arg WorkAccessMemberParams) (WorkAccessMemberRow, error) {
+	row := q.db.QueryRow(ctx, workAccessMember, arg.OrganizationID, arg.UserUuid)
+	var i WorkAccessMemberRow
+	err := row.Scan(&i.UserID, &i.HasModuleAccess)
+	return i, err
+}
+
 const workAddTuple = `-- name: WorkAddTuple :execrows
 INSERT INTO work_relation_tuples (organization_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, role_id, starts_at, expires_at)
 VALUES ($1, $2, $3, $4,
@@ -464,6 +590,36 @@ func (q *Queries) WorkNow(ctx context.Context) (pgtype.Timestamptz, error) {
 	var column_1 pgtype.Timestamptz
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const workPrivateProjectIDs = `-- name: WorkPrivateProjectIDs :many
+SELECT project_id FROM work_private_projects
+WHERE organization_id = $1 AND project_id = ANY($2::bigint[])
+`
+
+type WorkPrivateProjectIDsParams struct {
+	OrganizationID int64   `json:"organization_id"`
+	Ids            []int64 `json:"ids"`
+}
+
+func (q *Queries) WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, workPrivateProjectIDs, arg.OrganizationID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var project_id int64
+		if err := rows.Scan(&project_id); err != nil {
+			return nil, err
+		}
+		items = append(items, project_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const workRemoveTuple = `-- name: WorkRemoveTuple :execrows

@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings2 } from "lucide-react";
+import { KeyRound, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -25,8 +25,10 @@ import {
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useDepartmentOptions } from "@/features/departments";
+import { BreakGlassBanner } from "@/features/work/components/break-glass-banner";
 import { useProjectsColumns } from "@/features/work/components/projects-columns";
 import { useProjectsList } from "@/features/work/hooks/use-projects";
+import { useWorkOverview } from "@/features/work/hooks/use-work";
 import type { ListWorkProjectsParams } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
@@ -58,6 +60,7 @@ export function WorkPage() {
   }, [archived, department, listState.params]);
   const listQuery = useProjectsList(listParams);
   const columns = useProjectsColumns();
+  const overview = useWorkOverview();
 
   // The API answers 404 when the organization has the module off.
   if (
@@ -100,14 +103,22 @@ export function WorkPage() {
               {t("work.config.page_title")}
             </Link>
           </Button>
-          <EntityCreateButton
-            onClick={() => router.push(routes.cms.workProjectCreate)}
-            label={t("work.projects.actions.create")}
-            permission={permissions.tenant.work.admin}
-          />
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workAccess}>
+              <KeyRound className="size-4" />
+              {t("work.access.page_title")}
+            </Link>
+          </Button>
+          {overview.data?.can_create_projects ? (
+            <EntityCreateButton
+              onClick={() => router.push(routes.cms.workProjectCreate)}
+              label={t("work.projects.actions.create")}
+            />
+          ) : null}
         </EntityActions>
       }
     >
+      <BreakGlassBanner />
       <EntityTable
         columns={columns}
         data={listQuery.data?.items ?? []}

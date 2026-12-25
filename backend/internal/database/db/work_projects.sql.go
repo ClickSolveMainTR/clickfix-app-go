@@ -282,7 +282,7 @@ func (q *Queries) GetWorkProjectMember(ctx context.Context, arg GetWorkProjectMe
 }
 
 const getWorkProjectView = `-- name: GetWorkProjectView :one
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
@@ -295,6 +295,7 @@ type GetWorkProjectViewParams struct {
 }
 
 type GetWorkProjectViewRow struct {
+	ID              int64              `json:"id"`
 	Uuid            uuid.UUID          `json:"uuid"`
 	Key             string             `json:"key"`
 	Name            string             `json:"name"`
@@ -315,6 +316,7 @@ func (q *Queries) GetWorkProjectView(ctx context.Context, arg GetWorkProjectView
 	row := q.db.QueryRow(ctx, getWorkProjectView, arg.OrganizationID, arg.ID)
 	var i GetWorkProjectViewRow
 	err := row.Scan(
+		&i.ID,
 		&i.Uuid,
 		&i.Key,
 		&i.Name,
@@ -478,7 +480,7 @@ func (q *Queries) ListWorkProjectMembers(ctx context.Context, arg ListWorkProjec
 }
 
 const listWorkProjects = `-- name: ListWorkProjects :many
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
@@ -501,6 +503,7 @@ type ListWorkProjectsParams struct {
 }
 
 type ListWorkProjectsRow struct {
+	ID              int64              `json:"id"`
 	Uuid            uuid.UUID          `json:"uuid"`
 	Key             string             `json:"key"`
 	Name            string             `json:"name"`
@@ -535,6 +538,7 @@ func (q *Queries) ListWorkProjects(ctx context.Context, arg ListWorkProjectsPara
 	for rows.Next() {
 		var i ListWorkProjectsRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.Uuid,
 			&i.Key,
 			&i.Name,
