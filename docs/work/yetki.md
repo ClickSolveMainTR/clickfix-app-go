@@ -93,6 +93,28 @@ ok, err := access.CheckUntil(ctx, orgID, authz.User(userID), authz.CanManage, ob
 given, err := access.Grant(ctx, q, orgID, tuple, window)                                             // sıfır Window: kalıcı
 ```
 
+### Erişim talebi
+
+Erişimi olmayan kişi, bağlantısını (uuid) bildiği projeye süreli erişim isteyebilir (TMS-62). Onay, sıradan bir süreli proje üyeliği açar; bitişi ve temizliği yukarıdaki gibidir. Talep tek başına yetki vermez, yetki sorguları `work_access_requests` tablosunu okumaz.
+
+| Uç | Kim |
+| --- | --- |
+| `POST /v1/work/projects/{uuid}/access-requests` | `tenant.work.access` sahibi herkes; `viewer` veya `editor`, 1–30 gün (varsayılan 7), gerekçe |
+| `GET /v1/work/access-requests?box=mine\|to_decide` | Kendi talepleri veya karar verebilecekleri |
+| `POST /v1/work/access-requests/{uuid}/approve`, `/reject` | Projede `can_manage_members` olan; talep edenin kendisi olamaz |
+| `POST /v1/work/access-requests/{uuid}/cancel` | Yalnız talep eden |
+
+- **Varlık bilgisi sızmaz.** Kişinin göremediği proje kısıtlı, gizli, arşivde, başka organizasyonda veya hiç yok olsa da cevap aynıdır. Bu yüzden bulunamayan projeye açılan talep de saklanır (`project_id` boş); kimseye bildirim gitmez ve kimse karar veremez, talep eden geri çekene kadar bekler.
+- **Süre onay anından başlar.** Onaylayan rolü düşürebilir, süreyi değiştirebilir; kendi rolünü ve süresini aşan yetki veremez.
+- **Yenileme** aynı projeye yeni taleptir ve erişim sürerken de açılır; eldeki erişim istenen süreyi zaten karşılıyorsa `409 WORK_ACCESS_ALREADY_HELD` döner. Departmandan gelen süreli erişim de projede böyle uzatılır. Onay, var olan süreli erişimi kısaltamaz ve rolünü düşüremez.
+- Kalıcı üye süreli rol isteyemez (`409 WORK_ACCESS_PERMANENT`), çünkü üyelik kişi başına tek kayıttır; rolünü yönetici değiştirir.
+- Aynı projeye tek bekleyen talep olur. Talep açmak kişi başına saatte 20 ile sınırlıdır.
+- Bildirim en yakın karar verenlere gider: proje yöneticileri, yoksa departman yöneticileri, o da yoksa owner. Bildirim gitmeyen yetkililer de karar verebilir.
+- Kişi organizasyondan çıkınca talepleri silinir. Hesabı kapalıyken talepleri listelenmez ve onaylanamaz.
+- Gerekçeler olaylara ve denetim kaydına yazılmaz. Talep edene kimin karar verdiği söylenmez.
+
+Ekranı TMS-63'tedir.
+
 ### Acil durum erişimi
 
 `tenant.work.break_glass` izni olan kişi, acil bir durumda kendini kısa süreli olarak organizasyonun İş Yönetimi yöneticisi yapabilir (TMS-13). İzin başlangıçta owner ve admin rollerindedir; özel bir role de verilebilir.

@@ -104,6 +104,13 @@ var eventCatalog = []model.EventType{
 		Defaults: on(true, false, true),
 	},
 	{
+		// The person waits until somebody decides.
+		Key: events.WorkAccessRequestCreated, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{Key: events.WorkAccessRequestApproved, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{Key: events.WorkAccessRequestRejected, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{
 		// Somebody made themselves a manager; the others must hear of it.
 		Key: events.WorkBreakGlassStarted, Group: "work", Priority: model.PriorityCritical,
 		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
