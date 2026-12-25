@@ -27,6 +27,7 @@ import { TaskSubtasksCard } from "@/features/work/components/task-subtasks-card"
 import { TaskTextCard } from "@/features/work/components/task-text-card";
 import { TaskTimePanel } from "@/features/work/components/task-time-panel";
 import { useProject } from "@/features/work/hooks/use-projects";
+import { useTaskLive } from "@/features/work/hooks/use-task-live";
 import { useTask, useTaskMutation } from "@/features/work/hooks/use-tasks";
 import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkTaskDetail } from "@/features/work/types";
@@ -104,6 +105,7 @@ export function TaskDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
   const query = useTask(uuid);
+  useTaskLive(uuid);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const remove = useTaskMutation((slug, id: string) =>
     tasksService.remove(slug, id),

@@ -60,7 +60,7 @@ TMS-29. Ekran: `/work/tasks/{uuid}` (`features/work/components/task-detail-page.
 - Sevk edilen departman alt görevleri, bağımlılıkları, üst görevi ve zaman panelini görmez.
 - `GET /v1/work/tasks/{uuid}/activity` denetim defterinden okur, görevi görebilen herkese açıktır. Yalnız işlemi, değişen alan adlarını, kişiyi ve zamanı verir; eski ve yeni değerler defterde yoktur. Projeyi göremeyen departmana bağımlılık ve üst görev kayıtları dönmez.
 - Görev bildirimleri bu sayfaya götürür.
-- Başkasının değişikliği sayfa yenilenince görünür. Görev kanalına canlı yayın TMS-17'de tamamlanacaktır.
+- Başkasının değişikliği yenilemeden görünür (TMS-17). `work.task_live` tüketicisi görev, yorum ve dosya olaylarında görevin ve üst görevin kanalına `work.task.changed`, proje kanalına `work.tasks.changed` gönderir. Mesaj yalnız kimlik taşır, ekran veriyi kendi yetkisiyle yeniden okur. Kopan bağlantı kurulunca da yeniden okunur. Zaman kayıtları canlı yenilenmez.
 
 ## Görev listesi
 
