@@ -33,6 +33,7 @@ import {
   createTaskSchema,
   emptyTaskForm,
   formToTaskInput,
+  STORY_POINTS,
   type TaskFormValues,
 } from "@/features/work/schemas/task-form";
 import { tasksService } from "@/features/work/services/tasks.service";
@@ -40,11 +41,9 @@ import type {
   WorkConfig,
   WorkConfigItem,
   WorkProjectDetail,
+  WorkTaskDetail,
 } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
-
-/** The API takes 0-999; people pick from this scale. */
-const STORY_POINTS = ["1", "2", "3", "5", "8", "13", "21"];
 
 const toOptions = (items: WorkConfigItem[]) =>
   items.map(({ uuid, name }) => ({ value: uuid, label: name }));
@@ -52,11 +51,15 @@ const toOptions = (items: WorkConfigItem[]) =>
 function TaskForm({
   project,
   config,
+  parent,
   onClose,
+  onCreated,
 }: {
   project: WorkProjectDetail;
   config: WorkConfig;
+  parent?: { uuid: string };
   onClose: () => void;
+  onCreated?: (task: WorkTaskDetail) => void;
 }) {
   const { t } = useLocale();
   const { active } = useActiveOrganization();
@@ -67,7 +70,10 @@ function TaskForm({
     () => createTaskSchema(t, project.label_required),
     [project.label_required, t],
   );
-  const defaultValues = useMemo(() => emptyTaskForm(config), [config]);
+  const defaultValues = useMemo(
+    () => emptyTaskForm(config, parent?.uuid),
+    [config, parent?.uuid],
+  );
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(schema),
     defaultValues,
@@ -87,8 +93,9 @@ function TaskForm({
   );
   const submit = form.handleSubmit(async (values) => {
     try {
-      await create.mutateAsync(formToTaskInput(values));
+      const task = await create.mutateAsync(formToTaskInput(values));
       onClose();
+      onCreated?.(task);
     } catch (error) {
       showFormError(
         error,
@@ -136,14 +143,16 @@ function TaskForm({
             }))}
             clearable
           />
-          <AppCombobox
-            name="parent_uuid"
-            label={t("work.tasks.fields.parent")}
-            description={t("work.tasks.fields.parent_hint")}
-            placeholder={t("work.tasks.fields.parent_placeholder")}
-            loadOptions={searchTasks}
-            clearable
-          />
+          {parent ? null : (
+            <AppCombobox
+              name="parent_uuid"
+              label={t("work.tasks.fields.parent")}
+              description={t("work.tasks.fields.parent_hint")}
+              placeholder={t("work.tasks.fields.parent_placeholder")}
+              loadOptions={searchTasks}
+              clearable
+            />
+          )}
           <AppDatePicker
             name="start_date"
             label={t("work.tasks.fields.start_date")}
@@ -197,10 +206,14 @@ function TaskForm({
 /** "Görev oluştur" of a project; with a parent it is a subtask (TMS-22). */
 export function TaskCreateDialog({
   project,
+  parent,
   onClose,
+  onCreated,
 }: {
   project: WorkProjectDetail;
+  parent?: { uuid: string; code: string; title: string };
   onClose: () => void;
+  onCreated?: (task: WorkTaskDetail) => void;
 }) {
   const { t } = useLocale();
   const config = useWorkConfig({ type: "project", uuid: project.uuid });
@@ -213,13 +226,25 @@ export function TaskCreateDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t("work.tasks.create_title")}</DialogTitle>
+          <DialogTitle>
+            {t(parent ? "work.tasks.subtask_title" : "work.tasks.create_title")}
+          </DialogTitle>
           <DialogDescription>
-            {t("work.tasks.create_description", { name: project.name })}
+            {parent
+              ? t("work.tasks.subtask_description", {
+                  name: `${parent.code} ${parent.title}`,
+                })
+              : t("work.tasks.create_description", { name: project.name })}
           </DialogDescription>
         </DialogHeader>
         {config.data ? (
-          <TaskForm project={project} config={config.data} onClose={onClose} />
+          <TaskForm
+            project={project}
+            config={config.data}
+            parent={parent}
+            onClose={onClose}
+            onCreated={onCreated}
+          />
         ) : config.isError ? (
           <ErrorState
             title={t("common.error_generic")}

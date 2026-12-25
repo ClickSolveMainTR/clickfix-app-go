@@ -437,6 +437,9 @@ func csat(conv func(int64) (ConversationInfo, map[string]string, error), convers
 
 const workActionURL = "/work"
 
+// workTaskURL is the page of a task (TMS-29).
+func workTaskURL(task uuid.UUID) string { return workActionURL + "/tasks/" + task.String() }
+
 func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
 	if taskLookup == nil {
 		return nil, nil
@@ -479,8 +482,8 @@ func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup T
 	return &notifusecase.NotifyInput{
 		Event:     kind,
 		UserIDs:   []int64{assignee},
-		Vars:      taskVars(ctx, lookup, info, ev),
-		ActionURL: workActionURL,
+		Vars:      taskVars(ctx, lookup, info, p.EntityUUID, ev),
+		ActionURL: workTaskURL(p.EntityUUID),
 	}, nil
 }
 
@@ -518,11 +521,46 @@ func notifyCommentInput(ctx context.Context, org int64, lookup Lookup, taskLooku
 	if len(people) == 0 {
 		return nil, nil
 	}
-	vars := taskVars(ctx, lookup, info, ev)
+	vars := taskVars(ctx, lookup, info, p.TaskUUID, ev)
 	if !info.Private {
 		vars["preview"] = text
 	}
-	return &notifusecase.NotifyInput{Event: notifusecase.EventWorkTaskMentioned, UserIDs: people, Vars: vars, ActionURL: workActionURL}, nil
+	return &notifusecase.NotifyInput{Event: notifusecase.EventWorkTaskMentioned, UserIDs: people, Vars: vars, ActionURL: workTaskURL(p.TaskUUID)}, nil
+}
+
+// notifyAccessRequestInput tells the deciders about a new request and the
+// person about the decision (TMS-62). The reasons stay out on a private
+// project, and a rejection does not name the project.
+func notifyAccessRequestInput(ctx context.Context, org int64, lookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+	if lookup == nil {
+		return nil, nil
+	}
+	p, err := events.DecodePayload[events.WorkPayload](ev)
+	if err != nil {
+		return nil, err
+	}
+	r, ok, err := lookup.AccessRequest(ctx, org, p.EntityUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	in := &notifusecase.NotifyInput{Event: ev.Name, UserIDs: []int64{r.UserID}, ActionURL: workActionURL, Vars: map[string]string{
+		"url": workActionURL, "timezone": r.Timezone,
+	}}
+	reason := r.DecisionReason
+	switch ev.Name {
+	case events.WorkAccessRequestCreated:
+		if r.Status != "pending" {
+			return nil, nil // taken back or decided by now
+		}
+		in.UserIDs, reason = r.DeciderIDs, r.Reason
+		in.Vars["actor"], in.Vars["project"], in.Vars["role"], in.Vars["count"] = r.UserName, r.ProjectName, r.Role, strconv.Itoa(r.Days)
+	case events.WorkAccessRequestApproved:
+		in.Vars["project"], in.Vars["role"], in.Vars["end"] = r.ProjectName, r.Role, r.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	if !r.Private {
+		in.Vars["preview"] = reason
+	}
+	return in, nil
 }
 
 // notifyAccessRequestInput tells the deciders about a new request and the
@@ -562,10 +600,10 @@ func notifyAccessRequestInput(ctx context.Context, org int64, lookup TaskLookup,
 
 // taskVars are the content facts of a task. A private project gives only the
 // title away.
-func taskVars(ctx context.Context, lookup Lookup, info TaskInfo, ev events.Event) map[string]string {
+func taskVars(ctx context.Context, lookup Lookup, info TaskInfo, task uuid.UUID, ev events.Event) map[string]string {
 	vars := map[string]string{
 		"title": info.Title,
-		"url":   workActionURL,
+		"url":   workTaskURL(task),
 	}
 	if info.Private {
 		vars["private"] = "1"

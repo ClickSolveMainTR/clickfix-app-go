@@ -41,3 +41,24 @@ WHERE e.organization_id = sqlc.arg(organization_id)
 SELECT (SELECT count(*) FROM work_audit_events e WHERE e.organization_id = sqlc.arg(organization_id))::bigint AS checked,
        COALESCE((SELECT h.seq FROM work_audit_heads h WHERE h.organization_id = sqlc.arg(organization_id)), 0)::bigint AS head_seq,
        COALESCE(work_audit_broken_seq(sqlc.arg(organization_id)), 0)::bigint AS broken_seq;
+
+-- name: ListWorkTaskActivity :many
+-- What happened to one task (TMS-29), newest first. Without show_project,
+-- records that tell about other tasks of the project are left out.
+SELECT e.uuid, e.created_at, e.action, COALESCE(e.payload -> 'changed_fields', '[]')::jsonb AS changed_fields,
+       u.uuid AS actor_uuid, u.name AS actor_name, u.surname AS actor_surname
+FROM work_audit_events e
+LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
+WHERE e.organization_id = sqlc.arg(organization_id) AND e.resource = 'work.tasks' AND e.resource_uuid = sqlc.arg(task_uuid)::uuid
+  AND (sqlc.arg(show_project)::boolean OR (
+      e.action NOT IN ('work.tasks.dependency_added', 'work.tasks.dependency_removed')
+      AND COALESCE(e.payload -> 'changed_fields', '[]') <> '["parent"]'))
+ORDER BY e.seq DESC
+LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: CountWorkTaskActivity :one
+SELECT count(*)::bigint FROM work_audit_events e
+WHERE e.organization_id = sqlc.arg(organization_id) AND e.resource = 'work.tasks' AND e.resource_uuid = sqlc.arg(task_uuid)::uuid
+  AND (sqlc.arg(show_project)::boolean OR (
+      e.action NOT IN ('work.tasks.dependency_added', 'work.tasks.dependency_removed')
+      AND COALESCE(e.payload -> 'changed_fields', '[]') <> '["parent"]'));

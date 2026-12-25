@@ -61,5 +61,10 @@
   "codes.WORK_STORY_POINTS_REQUIRED": "This task cannot be completed without story points.",
   "codes.WORK_TIME_REQUIRED": "This task cannot be completed without a time entry.",
   "codes.WORK_TIMER_RUNNING": "You already have a running timer. Stop it first.",
-  "codes.WORK_TIME_OVERLAP": "The time overlaps another entry."
+  "codes.WORK_TIME_OVERLAP": "The time overlaps another entry.",
+  "codes.FILE_REJECTED": "The file was refused for security reasons.",
+  "codes.FILE_QUARANTINED": "The file is quarantined and cannot be opened.",
+  "codes.SCAN_UNAVAILABLE": "File scanning is not available right now. Try again shortly.",
+  "codes.WORK_TASK_CLOSED": "A closed task cannot be dispatched.",
+  "codes.WORK_PROJECT_PRIVATE": "Tasks of a private project cannot be dispatched."
 }

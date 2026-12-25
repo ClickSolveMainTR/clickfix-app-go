@@ -1344,6 +1344,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/tasks/{uuid}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what happened to a task
+         * @description Newest first (TMS-29). For whoever sees the task; `404` for others. Only the names of the changed fields are told, not their values. A department the task is dispatched to does not see changes of the parent and the dependencies.
+         */
+        get: operations["listWorkTaskActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/tasks/{uuid}/comments": {
         parameters: {
             query?: never;
@@ -34442,6 +34462,30 @@ export interface components {
             can_edit: boolean;
             can_delete: boolean;
         };
+        WorkTaskActivity: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            action: "created" | "updated" | "deleted" | "dependency_added" | "dependency_removed" | "dispatched" | "dispatch_withdrawn" | "comment_added" | "comment_edited" | "comment_deleted" | "attachment_added" | "attachment_quarantined" | "attachment_deleted";
+            /** @description Of `updated`: `title`, `status`, `assignee` and so on. */
+            changed_fields: string[];
+            /** @description Null for the system and when the account is gone. */
+            actor: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        EnvelopeWorkTaskActivityPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskActivity"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkCommentEdit: {
             /** @description The text before this edit. */
             previous_body: string;
@@ -38231,6 +38275,41 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
+        };
+    };
+    listWorkTaskActivity: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskActivityPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkTaskComments: {

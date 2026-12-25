@@ -832,6 +832,7 @@ type Querier interface {
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CountWorkRoles(ctx context.Context, arg CountWorkRolesParams) (int64, error)
+	CountWorkTaskActivity(ctx context.Context, arg CountWorkTaskActivityParams) (int64, error)
 	CountWorkTaskAttachments(ctx context.Context, arg CountWorkTaskAttachmentsParams) (int64, error)
 	// Same filters as ListWorkTasks.
 	CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) (int64, error)
@@ -2040,6 +2041,9 @@ type Querier interface {
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	// What happened to one task (TMS-29), newest first. Without show_project,
+	// records that tell about other tasks of the project are left out.
+	ListWorkTaskActivity(ctx context.Context, arg ListWorkTaskActivityParams) ([]ListWorkTaskActivityRow, error)
 	// Files of tasks (TMS-25): attachments whose owner_type is work_task. The
 	// attachments module writes the rows and keeps the bytes.
 	// Newest first. With uuid only that file.
