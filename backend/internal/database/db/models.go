@@ -4904,6 +4904,31 @@ type WorkChannelRead struct {
 	LastReadAt     pgtype.Timestamptz `json:"last_read_at"`
 }
 
+type WorkComment struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	AuthorUserID   pgtype.Int8        `json:"author_user_id"`
+	Body           string             `json:"body"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+}
+
+type WorkCommentEdit struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	CommentID      int64              `json:"comment_id"`
+	PreviousBody   string             `json:"previous_body"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkCommentMention struct {
+	OrganizationID int64 `json:"organization_id"`
+	CommentID      int64 `json:"comment_id"`
+	UserID         int64 `json:"user_id"`
+}
+
 type WorkConfigItem struct {
 	ID             int64       `json:"id"`
 	Uuid           uuid.UUID   `json:"uuid"`

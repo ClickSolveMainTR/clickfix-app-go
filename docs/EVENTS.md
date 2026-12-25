@@ -88,6 +88,12 @@ Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
 tasks, with `blocked_by` for the one that waits and `blocks` for the other
 (TMS-23).
 
+Comments write `work.comment.*` (`created`, `updated`, `deleted`) with the entity
+`work_comment` (TMS-24). Their payload, `WorkCommentPayload`, also carries
+`task_uuid` and, in `mentioned_user_ids`, who has to be told: on an update only
+the people who were not mentioned before. Comments of a deleted task get no
+event of their own.
+
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.

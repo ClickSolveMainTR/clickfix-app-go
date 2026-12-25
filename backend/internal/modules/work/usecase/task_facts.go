@@ -64,5 +64,14 @@ func (f TaskFacts) CanView(ctx context.Context, org, user int64, task uuid.UUID)
 	if err != nil || !ok {
 		return false, err
 	}
-	return f.Checker.Check(ctx, org, authz.User(user), authz.CanView, object(t.ProjectID))
+	return canView(ctx, f.Queries, f.Checker, org, user, t.ProjectID)
+}
+
+// Comment implements notifications.TaskLookup.
+func (f TaskFacts) Comment(ctx context.Context, org int64, comment uuid.UUID) (string, bool, error) {
+	c, err := f.Queries.GetWorkCommentByUUID(ctx, db.GetWorkCommentByUUIDParams{OrganizationID: org, Uuid: comment})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return c.Body, err == nil, err
 }

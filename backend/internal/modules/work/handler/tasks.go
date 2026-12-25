@@ -199,10 +199,12 @@ func writeTaskError(w http.ResponseWriter, r *http.Request, err error) {
 			details = append(details, response.Detail{Field: t.UUID.String(), Message: t.Code + " " + t.Title, Code: "open_blocker"})
 		}
 		response.ErrorWithDetails(w, r, http.StatusConflict, "WORK_TASK_BLOCKED", err.Error(), details)
-	case errors.Is(err, model.ErrTaskNotFound):
+	case errors.Is(err, model.ErrTaskNotFound), errors.Is(err, model.ErrCommentNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrTaskForbidden):
 		response.Forbidden(w, r, "You cannot change tasks of this project")
+	case errors.Is(err, model.ErrCommentForbidden):
+		response.Forbidden(w, r, "You cannot change this comment")
 	case errors.Is(err, model.ErrTaskChanged):
 		response.Conflict(w, r, "WORK_TASK_CHANGED", err.Error())
 	default:

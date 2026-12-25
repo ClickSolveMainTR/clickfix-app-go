@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/content"
+	notifusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -189,6 +190,8 @@ func TestWithoutDropsActor(t *testing.T) {
 type fakeTaskLookup struct {
 	tasks   map[uuid.UUID]TaskInfo
 	canView map[int64]bool
+	// comments are the texts by uuid.
+	comments map[uuid.UUID]string
 }
 
 func (f fakeTaskLookup) Task(_ context.Context, _ int64, task uuid.UUID) (TaskInfo, bool, error) {
@@ -201,6 +204,53 @@ func (f fakeTaskLookup) CanView(_ context.Context, _ int64, userID int64, _ uuid
 		return true, nil
 	}
 	return f.canView[userID], nil
+}
+
+func (f fakeTaskLookup) Comment(_ context.Context, _ int64, comment uuid.UUID) (string, bool, error) {
+	text, ok := f.comments[comment]
+	return text, ok, nil
+}
+
+// TestWorkCommentNotifications: everybody a comment mentions is told, except
+// the author and who cannot see the task (TMS-24).
+func TestWorkCommentNotifications(t *testing.T) {
+	ctx, task, comment, author := context.Background(), uuid.New(), uuid.New(), int64(3)
+	lookup := fakeTaskLookup{
+		tasks:    map[uuid.UUID]TaskInfo{task: {Title: "Giriş", ProjectName: "Çekirdek", Status: "todo"}},
+		comments: map[uuid.UUID]string{comment: "bakar mısın?"},
+		canView:  map[int64]bool{author: true, 7: true, 8: true},
+	}
+	run := func(l fakeTaskLookup, name string, id uuid.UUID, people ...int64) *notifusecase.NotifyInput {
+		t.Helper()
+		ev, err := events.NewDomain(name, 1, events.WorkCommentPayload{EntityUUID: id, TaskUUID: task, MentionedUserIDs: people})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(ctx, fakeLookup{}, l, ev.WithActor(author))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return in
+	}
+	for _, name := range []string{events.WorkCommentCreated, events.WorkCommentUpdated} {
+		in := run(lookup, name, comment, author, 7, 8, 9)
+		if in == nil || in.Event != "work.task.mentioned" || !slices.Equal(in.UserIDs, []int64{7, 8}) || in.Vars["preview"] != "bakar mısın?" || in.Vars["title"] != "Giriş" || in.Vars["actor"] == "" {
+			t.Fatalf("%s -> %+v", name, in)
+		}
+	}
+	if in := run(lookup, events.WorkCommentCreated, comment); in != nil {
+		t.Fatalf("without mentions -> %+v", in)
+	}
+	if in := run(lookup, events.WorkCommentCreated, comment, author, 9); in != nil {
+		t.Fatalf("only the author and a stranger -> %+v", in)
+	}
+	if in := run(lookup, events.WorkCommentCreated, uuid.New(), 7); in != nil {
+		t.Fatalf("a deleted comment -> %+v", in)
+	}
+	lookup.tasks = map[uuid.UUID]TaskInfo{task: {Title: "Gizli", ProjectName: "P", Private: true}}
+	if in := run(lookup, events.WorkCommentCreated, comment, 7); in == nil || in.Vars["private"] != "1" || in.Vars["preview"] != "" || in.Vars["actor"] != "" || in.Vars["project"] != "" {
+		t.Fatalf("private project -> %+v", in)
+	}
 }
 
 func TestWorkTaskNotifications(t *testing.T) {

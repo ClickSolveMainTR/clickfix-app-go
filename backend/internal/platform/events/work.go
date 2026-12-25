@@ -15,6 +15,13 @@ const (
 	WorkRequestCreated = "work.request.created"
 )
 
+// Comment events (TMS-24): the entity is the comment.
+const (
+	WorkCommentCreated = "work.comment.created"
+	WorkCommentUpdated = "work.comment.updated"
+	WorkCommentDeleted = "work.comment.deleted"
+)
+
 // Team and department structure events (TMS-4). work.team.updated with
 // "department" or "parent" in changed_fields covers the team's whole branch:
 // its sub-teams move with it and get no event of their own.
@@ -84,6 +91,16 @@ const (
 	WorkChannelMessageUpdated = "work.channel.message_updated"
 	WorkChannelMessageDeleted = "work.channel.message_deleted"
 )
+
+// WorkCommentPayload: work.comment.*. ChangedFields names body and mentions.
+// MentionedUserIDs are the people to tell: on an update only those who were
+// not mentioned before. The text is never in it.
+type WorkCommentPayload struct {
+	EntityUUID       uuid.UUID `json:"entity_uuid"`
+	TaskUUID         uuid.UUID `json:"task_uuid"`
+	ChangedFields    []string  `json:"changed_fields,omitempty"`
+	MentionedUserIDs []int64   `json:"mentioned_user_ids,omitempty"`
+}
 
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only
 // field names, never values.
