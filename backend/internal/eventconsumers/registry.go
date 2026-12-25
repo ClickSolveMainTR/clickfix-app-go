@@ -67,7 +67,7 @@ type Deps struct {
 	Categories *categoriesusecase.Service
 	// WorkLive publishes work management updates to Centrifugo (TMS-17).
 	WorkLive     realtime.Publisher
-	WorkLiveOrgs worklive.OrgLookup
+	WorkLiveOrgs worklive.Lookup
 }
 
 // New builds the consumer registry.
@@ -125,6 +125,7 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 		consumers = append(consumers,
 			worklive.EventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
 			worklive.ChannelEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
+			worklive.TaskEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
 		)
 	}
 	return eventdispatch.NewRegistry(consumers...)

@@ -286,6 +286,32 @@ func (q *Queries) GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDPa
 	return i, err
 }
 
+const getWorkTaskLive = `-- name: GetWorkTaskLive :one
+SELECT p.uuid AS project_uuid, parent.uuid AS parent_uuid
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+LEFT JOIN work_tasks parent ON parent.organization_id = t.organization_id AND parent.id = t.parent_id
+WHERE t.organization_id = $1 AND t.uuid = $2
+`
+
+type GetWorkTaskLiveParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+type GetWorkTaskLiveRow struct {
+	ProjectUuid uuid.UUID   `json:"project_uuid"`
+	ParentUuid  pgtype.UUID `json:"parent_uuid"`
+}
+
+// Where a change of a task shows (TMS-17). Deleted tasks are included.
+func (q *Queries) GetWorkTaskLive(ctx context.Context, arg GetWorkTaskLiveParams) (GetWorkTaskLiveRow, error) {
+	row := q.db.QueryRow(ctx, getWorkTaskLive, arg.OrganizationID, arg.Uuid)
+	var i GetWorkTaskLiveRow
+	err := row.Scan(&i.ProjectUuid, &i.ParentUuid)
+	return i, err
+}
+
 const listWorkTaskLabels = `-- name: ListWorkTaskLabels :many
 SELECT tl.task_id, i.id, i.uuid, i.name, i.color
 FROM work_task_labels tl

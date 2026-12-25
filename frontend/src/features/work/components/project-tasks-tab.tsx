@@ -20,6 +20,7 @@ import {
 } from "@/features/work/components/tasks-columns";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useProjectMembers } from "@/features/work/hooks/use-projects";
+import { useProjectTasksLive } from "@/features/work/hooks/use-task-live";
 import { useTasksList } from "@/features/work/hooks/use-task-list";
 import {
   fromViewFilters,
@@ -87,6 +88,7 @@ export function ProjectTasksTab({
     [columnFilters, q, root, sorting],
   );
   const query = useTasksList(project.uuid, filters, { limit, offset });
+  useProjectTasksLive(project.uuid);
   const items = query.data?.items ?? [];
 
   // Selected are rows on screen: another page or filter starts from nothing.
