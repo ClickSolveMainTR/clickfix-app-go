@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptrace"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -125,7 +126,7 @@ func (p *HTTPProvider) middleware(req *http.Request, next func(*http.Request) (*
 			}
 			return resp, nil
 		}
-		detail := rejectionDetail(io.LimitReader(resp.Body, 4096))
+		detail := rejectionDetail(io.LimitReader(resp.Body, 4096), p.Key)
 		_ = resp.Body.Close()
 		retryable := resp.StatusCode == 429 || resp.StatusCode == 529 || resp.StatusCode == 503
 		if !retryable || attempt == attempts-1 {
@@ -455,9 +456,24 @@ func ValidateSchema(schema map[string]any) error {
 	return nil
 }
 
+// secretPattern matches API keys a provider may echo in an error message
+// ("Incorrect API key provided: sk-...", Google "AIza..." keys, bearer
+// tokens) (CF-272).
+var secretPattern = regexp.MustCompile(`(?i)\b(sk-[a-z0-9_\-*]{6,}|AIza[0-9a-z_\-]{10,}|bearer\s+[a-z0-9_\-.=]{8,})`)
+
+// redactSecrets removes the configured key and anything shaped like a key
+// from provider error text before it is logged or stored.
+func redactSecrets(text, key string) string {
+	if len(key) >= 8 {
+		text = strings.ReplaceAll(text, key, "[redacted]")
+	}
+	return secretPattern.ReplaceAllString(text, "[redacted]")
+}
+
 // rejectionDetail extracts "type: message" from a provider error body. Provider
-// error messages describe the request shape, not its content.
-func rejectionDetail(r io.Reader) string {
+// error messages describe the request shape, not its content; keys they echo
+// are redacted.
+func rejectionDetail(r io.Reader, key string) string {
 	var e struct {
 		Error struct {
 			Type    string `json:"type"`
@@ -467,7 +483,7 @@ func rejectionDetail(r io.Reader) string {
 	if json.NewDecoder(r).Decode(&e) != nil || e.Error.Message == "" {
 		return ""
 	}
-	detail := e.Error.Type + ": " + e.Error.Message
+	detail := redactSecrets(e.Error.Type+": "+e.Error.Message, key)
 	if len(detail) > 300 {
 		detail = detail[:300]
 	}

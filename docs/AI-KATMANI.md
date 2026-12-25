@@ -58,7 +58,7 @@ Sonuç: ClickFix'te "asistan ve MCP aynı tanımı paylaşır" ilkesi zaten büy
 ### Araç katmanı
 
 - **Tek katalog, OpenAPI'ye bağlı:** her yetenek bir OpenAPI `operationId`'sine bağlanır. `Endpoint` yetenekleri için yöntem + yol zaten var; `operationId` açılışta çözülür, yoksa uygulama açılmaz ve test düşer. Giriş şeması uzun vadede OpenAPI'deki istek şemasından türetilir (elle yazılan şema daraltma olarak kalabilir).
-- **Süreç içi Invoke:** `apibridge` korunur. Taşırken: chi route context'i sıfırlanır, gövdesiz istekte `http.NoBody`, sonuç boyutu sınırlı (`MaxResultBytes` var).
+- **Süreç içi Invoke:** `apibridge` korunur. Router `net/http` `ServeMux` olduğundan (chi değil) dış isteğin route bilgisi context'ten sızmaz; gövdesiz istekte `http.NewRequest` zaten `http.NoBody` verir; sonuç boyutu sınırlı (`MaxResultBytes`).
 - **Yetki guard'a delege:** izin, entitlement, doğrulama, hız sınırı, idempotency ve denetim route'ta kalır. Katalogdaki süzme sadece listeyi kısaltır, yetkinin kaynağı değildir.
 - **İnsan onayı:** asistanda yazan ve silen araçlar bekleyen öneri olur, üye onaylayınca çalışır (bugünkü davranış). MCP'de onayı istemci ister; yazma `mcp:write` ister.
 - **Kritik işlemler araç olmaz:** silme, roller, API anahtarları, ödeme, güvenlik ayarları. Bir test bu listeyi korur.
@@ -84,6 +84,6 @@ Her satır bir PR; hepsi `work` dalına, `Refs #419`.
 - **Faturalama:** kredi düşümü ve rezervasyon `ai_runs` üzerinde. Çağrı kaydı adım 3'e kadar bilgi amaçlıdır; düşüm kaynağı değişmez. Kaynağı değiştirmek (adım 4) çift düşüm veya bedava çağrı riskidir.
 - **Migration sırası:** `work` dalında 000248–000264 var; `main`'e veya `work`'e daha büyük numaralı migration girerse golang-migrate eksik ara numaraları uygulamaz. Numara her seferinde açık PR'lar ve iki dal kontrol edilerek seçilir; mümkünse `work` birleştikten sonra.
 - **Kayıt hacmi:** her model çağrısı bir log satırı. Sık kanallarda hacim artar; tablo adımında saklama süresi belirlenir.
-- **Sızıntı:** sağlayıcı hata metni anahtar içerebilir. `rejectionDetail` sadece hata türü ve mesajını, 300 karakterle tutar; tablo adımında anahtar temizliği eklenir.
+- **Sızıntı:** sağlayıcı hata metni anahtar içerebilir. `rejectionDetail` sadece hata türü ve mesajını, 300 karakterle tutar; yapılandırılmış anahtar ve anahtar biçimli metinler (`sk-…`, `AIza…`, `Bearer …`) `[redacted]` olur.
 - **Yetki ikiliği:** katalog süzmesi ile route yetkisi ayrışırsa araç listede görünür ama 403 döner (güvenli taraf). Tersi olmaz, çünkü son karar route'tadır.
 - **Kapsam:** TMS (`work` modülü) dosyalarına dokunulmaz.
