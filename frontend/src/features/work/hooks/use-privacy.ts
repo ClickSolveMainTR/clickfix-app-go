@@ -8,8 +8,11 @@ import { privacyService } from "@/features/work/services/privacy.service";
 import type {
   WorkPrivacyAudience,
   WorkPrivacyNoticeInput,
+  WorkRetentionPeriods,
+  WorkSubjectRequestInput,
 } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
+import { download } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 import { appToast } from "@/providers/toast-provider";
@@ -107,6 +110,43 @@ export function usePrivacyPeople(
   });
 }
 
+export function useRetention() {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...privacyKeys.all(slug), "retention"],
+    queryFn: () => privacyService.retention(slug),
+    enabled: Boolean(slug),
+    retry,
+  });
+}
+
+export function useSaveRetention() {
+  const slug = useSlug();
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkRetentionPeriods) =>
+      privacyService.saveRetention(slug, body),
+    onSuccess: (data) => {
+      queryClient.setQueryData([...privacyKeys.all(slug), "retention"], data);
+      appToast.success(t("work.privacy.retention.saved"));
+    },
+  });
+}
+
+export function useDestructionReports(params: {
+  limit: number;
+  offset: number;
+}) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...privacyKeys.all(slug), "reports", params],
+    queryFn: () => privacyService.destructionReports(slug, params),
+    enabled: Boolean(slug),
+    retry,
+  });
+}
+
 export function usePrivacyInventory() {
   const slug = useSlug();
   return useQuery({
@@ -115,5 +155,61 @@ export function usePrivacyInventory() {
     enabled: Boolean(slug),
     staleTime: Infinity,
     retry,
+  });
+}
+
+/** Finds the people a request can be about (TMS-84). */
+export function useSearchPrivacySubjects() {
+  const slug = useSlug();
+  return async (q: string) => (await privacyService.subjects(slug, q)).items;
+}
+
+export function useSubjectRequests(params: { limit: number; offset: number }) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...privacyKeys.all(slug), "requests", params],
+    queryFn: () => privacyService.requests(slug, params),
+    placeholderData: (previous) => previous,
+    enabled: Boolean(slug),
+    // The worker carries requests out: poll while one is open.
+    refetchInterval: (query) =>
+      query.state.data?.items.some(
+        (r) => r.status === "pending" || r.status === "processing",
+      )
+        ? 5_000
+        : false,
+    retry,
+  });
+}
+
+export function useCreateSubjectRequest() {
+  const slug = useSlug();
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkSubjectRequestInput) =>
+      privacyService.createRequest(slug, body),
+    onSuccess: (_, body) => {
+      appToast.success(
+        t(
+          body.kind === "erase"
+            ? "privacy.toast.erase_queued"
+            : "privacy.toast.export_queued",
+        ),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: [...privacyKeys.all(slug), "requests"],
+      });
+    },
+  });
+}
+
+export function useDownloadSubjectRequest() {
+  const slug = useSlug();
+  const { t } = useLocale();
+  return useMutation({
+    mutationFn: (uuid: string) => privacyService.downloadRequest(slug, uuid),
+    onSuccess: (blob) => download(blob, "data-subject.zip"),
+    onError: () => appToast.error(t("privacy.download_failed")),
   });
 }

@@ -1,4 +1,4 @@
-# Kişisel veri ve aydınlatma (TMS-82)
+# Kişisel veri, aydınlatma ve başvurular (TMS-82, TMS-84)
 
 İş Yönetimi'nin hangi tabloda hangi kişisel veriyi tuttuğu ve aydınlatma metinlerinin kime gösterilip kimin okuduğu burada anlatılır. Ekran: `/work/privacy` (`tenant.work.admin`).
 
@@ -25,8 +25,38 @@
 
 **Portal ekranı (TMS-47) son satırdaki uçları bağlamalıdır:** girişten sonra `must_read` doğruysa metni gösterir ve okumayı kaydeder. `409 PRIVACY_NOTICE_SUPERSEDED` gelirse metni yeniden ister. O ekran gelene kadar müşteri metni göremez.
 
+Verinin ne kadar saklandığı ve ayrılan kişilerin anonimleştirilmesi: [saklama-imha.md](saklama-imha.md).
+
 ## Envanter
 
 Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır. Amaçlar ve hukuki sebepler taslaktır; hukuk danışmanı doğrulamalıdır.
 
 **Yeni bir `work_` tablosu eklerken** onu bu dosyaya yazın: kişisel veri varsa `privacyInventory`'ye, yoksa `withoutPersonalData`'ya. `TestPrivacyInventoryIsComplete` yazılmamış tabloyu ve kişiye bağlı olup listelenmemiş kolonu yakalar. Serbest metin kolonlarını test göremez; onları siz ekleyin.
+
+## Çalışan başvuruları (TMS-84)
+
+Çalışanın KVKK başvurusunu yönetici kaydeder (`/work/privacy?tab=requests`). `tenant.work.admin` ve `tenant.settings.write` birlikte gerekir. Müşteri başvuruları Ayarlar > Gizlilik'te kalır; iki liste birbirini göstermez. Kayıtlar aynı tablodadır (`data_subject_requests`), işi aynı kuyruk ve günlük süpürme yapar.
+
+| Uç | Ne yapar |
+| --- | --- |
+| `GET /v1/work/privacy/subjects?q=` | Üyeleri ve organizasyonda izi kalan eski çalışanları bulur |
+| `GET`, `POST /v1/work/privacy/requests` | Başvuru kaydı; son tarih başvurudan 30 gün sonradır |
+| `GET /v1/work/privacy/requests/{uuid}/download` | ZIP dosyası; 7 gün açıktır, her indirme denetlenir |
+
+**Dışa aktarma** hesap, üyelik, ekip ve rolleri; görev, sprint, yorum, bahsetme, zaman kaydı ve görünümleri; kişinin yazdığı sohbet ve müşteri mesajlarını; erişim taleplerini, acil durum gerekçelerini, okuduğu aydınlatma metinlerini, işlem kayıtlarını ve yüklediği temiz dosyaları içerir. Müşterinin adı ve adresi eklenmez, ama kişinin yazdığı metnin içinde geçebilir. Teslimden önce dosyayı gözden geçirin.
+
+**Silme** yalnız organizasyondan ayrılmış kişiye yapılır (`409 SUBJECT_IS_MEMBER`). Başvurudan sonra yeniden üye olan kişinin başvurusu `cancelled` olur.
+
+| Silinir | Kalır |
+| --- | --- |
+| Zaman kaydı notu, kişisel görünüm, bahsetme, okundu bilgisi, erişim talebi, bildirim | Çalışılan süreler, görevler, yorumlar, mesajlar, dosyalar |
+| Acil durum gerekçesi, `activity_events` içindeki payload, IP ve tarayıcı bilgisi | `work_audit_events` (değiştirilemez) ve `work_privacy_reads` |
+| SSO kimliği, API anahtarı, eski dışa aktarma dosyaları | Hesap, başka organizasyon veya platform yetkisi kullanıyorsa |
+
+Hesabı başka bir yer kullanmıyorsa kapatılır ve `AUTH_ACCOUNT_DELETION_GRACE` sonunda anonimleşir; bu sürede platform yöneticisi geri açabilir. Ad, eski kayıtlardan ancak o zaman kalkar. Başkalarının yazdığı metinlerde geçen ad bulunamaz; elle aranmalıdır. Destek tarafındaki kişisel hazır yanıtlar, konuşma görünümleri ve hatırlatıcılar silinmez.
+
+`Service.EraseEmployee` çağıranın transaction'ında çalışır; başka işler de onu çağırabilir. Organizasyon satırını kilitler: transaction bitmeden `activity.Record` çağırmayın, kendi kilidini bekler.
+
+Süreli imha (TMS-83) bu fonksiyonu çağırmaz ve daha dar çalışır: ayrılan kişinin İş Yönetimi kayıtlarını adsız bir hesaba bağlar, asıl hesaba dokunmaz ([saklama-imha.md](saklama-imha.md)). İkisi aynı kişiye hangi sırayla uygulanırsa uygulansın zararsızdır.
+
+30 günlük süre ve silinenlerin kapsamı hukuk danışmanınca doğrulanmalıdır.

@@ -9,17 +9,33 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { PrivacyInventoryTab } from "@/features/work/components/privacy-inventory-tab";
 import { PrivacyNoticesTab } from "@/features/work/components/privacy-notices-tab";
+import { PrivacyRequestsTab } from "@/features/work/components/privacy-requests-tab";
+import { PrivacyRetentionTab } from "@/features/work/components/privacy-retention-tab";
 import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
 
-const TABS = ["employee", "customer", "inventory"] as const;
+const TABS = [
+  "employee",
+  "customer",
+  "retention",
+  "requests",
+  "inventory",
+] as const;
 
-/** `/work/privacy`: privacy notices and the personal data inventory (`?tab=`, TMS-82). */
+/**
+ * `/work/privacy` (`?tab=`): privacy notices, the personal data inventory
+ * (TMS-82), retention (TMS-83) and the requests of employees (TMS-84).
+ */
 export function WorkPrivacyPage() {
   const { t } = useLocale();
+  const { can } = usePermission();
   const router = useRouter();
   const pathname = usePathname();
   const param = useSearchParams().get("tab");
-  const tab = TABS.find((value) => value === param) ?? "employee";
+  const tabs = TABS.filter(
+    (value) => value !== "requests" || can(permissions.tenant.settings.write),
+  );
+  const tab = tabs.find((value) => value === param) ?? "employee";
   const title = t("work.privacy.page_title");
 
   return (
@@ -49,8 +65,8 @@ export function WorkPrivacyPage() {
         }
         className="space-y-4"
       >
-        <TabsList>
-          {TABS.map((value) => (
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
+          {tabs.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`work.privacy.tabs.${value}`)}
             </TabsTrigger>
@@ -62,9 +78,17 @@ export function WorkPrivacyPage() {
         <TabsContent value="customer">
           <PrivacyNoticesTab audience="customer" />
         </TabsContent>
+        <TabsContent value="retention">
+          <PrivacyRetentionTab />
+        </TabsContent>
         <TabsContent value="inventory">
           <PrivacyInventoryTab />
         </TabsContent>
+        {tabs.includes("requests") ? (
+          <TabsContent value="requests">
+            <PrivacyRequestsTab />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </EntityPage>
   );

@@ -125,6 +125,11 @@ of its own.
 break-glass access (TMS-13). The payload has neither the reason nor the person;
 `expired` has no actor and follows the end like the events above.
 
+`work.alert.raised` and `work.alert.acknowledged` name an alarm about suspicious
+access (TMS-86), not whom it is about; `raised` has no actor.
+`work.alert_rule.updated` names the organization, with the rule in
+`changed_fields`.
+
 `work.access_request.*` (`created`, `approved`, `rejected`, `cancelled`) names a
 request for access to a project (TMS-62), with neither the reasons nor the
 people. The request may name a project that does not exist. An approval also
@@ -145,6 +150,15 @@ along.
 `work.privacy_notice.*` (`published`, `read`) names a version of a privacy notice
 (TMS-82). `read` has the user as its actor, and none when a customer read it in
 the portal.
+
+`work.subject_request.*` (`created`, `completed`, `cancelled`) names a data subject
+request of an employee (TMS-84), never the person. Only `created` has an actor;
+`cancelled` means that the person was a member again before the erasure ran.
+
+`work.retention.*` (TMS-83) is about destroying old data. `updated` and
+`scheduled` name the organization, `completed` the destruction report. The last
+two come from the daily job and have no actor. A destroyed row gets no event of
+its own.
 
 Work chat channels write `work.channel.created`, `work.channel.message_created`,
 `work.channel.message_updated`, and `work.channel.message_deleted`. Their

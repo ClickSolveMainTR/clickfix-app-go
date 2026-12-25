@@ -32,8 +32,78 @@ func (fakeLookup) BreakGlass(context.Context, int64, uuid.UUID) (BreakGlassInfo,
 	}, nil
 }
 
+func (f fakeLookup) Alert(_ context.Context, org int64, _ uuid.UUID) (AlertInfo, error) {
+	about := int64(3)
+	info := AlertInfo{Rule: "mass_delete", UserID: &about, UserName: "Ali Veli", Count: 24, At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC), Timezone: "Europe/Istanbul", ReaderIDs: []int64{3, 4, 5}}
+	if org == 2 {
+		info.ReaderIDs = []int64{3}
+	}
+	return info, nil
+}
+
+// Whoever reads the audit log hears of an alarm, but the person it is about
+// only when there is nobody else; the push names nobody (TMS-86).
+func TestAlertNotice(t *testing.T) {
+	for org, want := range map[int64][]int64{1: {4, 5}, 2: {3}} {
+		ev, err := events.NewDomain(events.WorkAlertRaised, org, events.WorkPayload{EntityUUID: uuid.New()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+		if err != nil || in == nil || !slices.Equal(in.UserIDs, want) || in.ActionURL != "/work/audit?tab=alerts" {
+			t.Fatalf("input = %+v, %v", in, err)
+		}
+		for _, lang := range []string{"tr", "en"} {
+			for _, rule := range []string{"audit_export", "audit_read", "mass_grant", "mass_delete", "broken_chain"} {
+				in.Vars["rule"] = rule
+				m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+				if !ok || strings.Contains(m.Lead, "Ali Veli") != (rule != "broken_chain") || !strings.Contains(m.Title, "·") || len(m.Details) != 2 || len(m.Actions) != 1 {
+					t.Errorf("%s %s: message = %+v", lang, rule, m)
+				}
+				if push := m.Push.Title + m.Push.Body; push == "" || strings.Contains(push, "Ali Veli") {
+					t.Errorf("%s: push = %+v", lang, m.Push)
+				}
+			}
+		}
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkAlertRaised) {
+		t.Error("the consumer does not listen")
+	}
+}
+
 // The other admins hear who opened break-glass access, until when and why; the
 // push says neither who nor why (TMS-13).
+func (fakeLookup) RetentionDue(context.Context, int64) (RetentionInfo, error) {
+	return RetentionInfo{At: time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC), Count: 12, Timezone: "Europe/Istanbul", AdminIDs: []int64{3, 4}}, nil
+}
+
+func (fakeLookup) Destroyed(context.Context, int64, uuid.UUID) (RetentionInfo, error) {
+	return RetentionInfo{At: time.Date(2027, 1, 8, 3, 0, 0, 0, time.UTC), Count: 11, Timezone: "Europe/Istanbul", AdminIDs: []int64{3}}, nil
+}
+
+// Everybody with tenant.work.admin hears of a run before and after it (TMS-83).
+func TestRetentionNotices(t *testing.T) {
+	for name, want := range map[string]struct {
+		users []int64
+		count string
+	}{
+		events.WorkRetentionScheduled: {[]int64{3, 4}, "12"},
+		events.WorkRetentionCompleted: {[]int64{3}, "11"},
+	} {
+		ev, err := events.NewDomain(name, 1, events.WorkPayload{EntityUUID: uuid.New()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+		if err != nil || in == nil || !slices.Equal(in.UserIDs, want.users) || in.Vars["count"] != want.count || in.ActionURL != workRetentionURL {
+			t.Errorf("%s: %+v, %v", name, in, err)
+		}
+		if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, name) {
+			t.Errorf("%s is not consumed", name)
+		}
+	}
+}
+
 func TestBreakGlassNotice(t *testing.T) {
 	ev, err := events.NewDomain(events.WorkBreakGlassStarted, 1, events.WorkPayload{EntityUUID: uuid.New()})
 	if err != nil {

@@ -52,16 +52,18 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_portal_sessions", Columns: []string{"account_id", "token_hash"}, Subjects: customers, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_project_customers", Columns: []string{"email", "account_id", "accepted_at", "invited_by"}, Subjects: everybody, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_break_glass", Columns: []string{"user_id", "reason", "revoked_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_departures", Columns: []string{"user_id", "left_at", "anonymized_at"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisObligation},
+	{Table: "work_alerts", Columns: []string{"actor_id", "acknowledged_by"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_audit_events", Columns: []string{"actor_id", "impersonator_user_uuid", "payload"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_privacy_notices", Columns: []string{"published_by"}, Subjects: employees, Purpose: purposeNotice, LegalBasis: basisObligation},
+	{Table: "data_subject_requests", Columns: []string{"contact_id", "user_id", "received_on", "requested_by"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
 	{Table: "work_privacy_reads", Columns: []string{"user_id", "contact_id", "read_at"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
 }
 
 var withoutPersonalData = []string{
-	"work_ai_settings", "work_audit_heads", "work_authz_versions", "work_channels", "work_config_items", "work_config_sets",
-	"work_department_settings", "work_private_projects", "work_project_departments", "work_project_environments",
-	"work_sprint_log",
-	"work_task_dependencies", "work_task_labels",
+	"work_ai_settings", "work_alert_cursors", "work_alert_rules", "work_audit_heads", "work_authz_versions", "work_channels", "work_config_items", "work_config_sets",
+	"work_department_settings", "work_destruction_reports", "work_private_projects", "work_project_departments",
+	"work_project_environments", "work_retention_policies", "work_sprint_log", "work_task_dependencies", "work_task_labels",
 }
 
 // PrivacyInventory returns the personal data inventory of the module.

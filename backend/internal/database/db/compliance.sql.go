@@ -560,7 +560,7 @@ func (q *Queries) ComplianceEraseIdentities(ctx context.Context, arg ComplianceE
 }
 
 const complianceExpiredExports = `-- name: ComplianceExpiredExports :many
-SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at FROM data_subject_requests WHERE object_key<>'' AND expires_at < now() ORDER BY id LIMIT 200
+SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at, user_id, received_on FROM data_subject_requests WHERE object_key<>'' AND expires_at < now() ORDER BY id LIMIT 200
 `
 
 func (q *Queries) ComplianceExpiredExports(ctx context.Context) ([]DataSubjectRequest, error) {
@@ -586,6 +586,8 @@ func (q *Queries) ComplianceExpiredExports(ctx context.Context) ([]DataSubjectRe
 			&i.CompletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UserID,
+			&i.ReceivedOn,
 		); err != nil {
 			return nil, err
 		}
@@ -598,7 +600,7 @@ func (q *Queries) ComplianceExpiredExports(ctx context.Context) ([]DataSubjectRe
 }
 
 const complianceGetRequest = `-- name: ComplianceGetRequest :one
-SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2
+SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at, user_id, received_on FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2 AND contact_id IS NOT NULL
 `
 
 type ComplianceGetRequestParams struct {
@@ -606,6 +608,7 @@ type ComplianceGetRequestParams struct {
 	Uuid           uuid.UUID `json:"uuid"`
 }
 
+// Customers only: requests of employees need tenant.work.admin too (TMS-84).
 func (q *Queries) ComplianceGetRequest(ctx context.Context, arg ComplianceGetRequestParams) (DataSubjectRequest, error) {
 	row := q.db.QueryRow(ctx, complianceGetRequest, arg.OrganizationID, arg.Uuid)
 	var i DataSubjectRequest
@@ -623,12 +626,14 @@ func (q *Queries) ComplianceGetRequest(ctx context.Context, arg ComplianceGetReq
 		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
+		&i.ReceivedOn,
 	)
 	return i, err
 }
 
 const complianceListRequests = `-- name: ComplianceListRequests :many
-SELECT r.id, r.uuid, r.organization_id, r.contact_id, r.requested_by, r.kind, r.status, r.object_key, r.request_id, r.expires_at, r.completed_at, r.created_at, r.updated_at,c.uuid AS contact_uuid,c.name AS contact_name,c.email AS contact_email,c.erased_at AS contact_erased_at,
+SELECT r.id, r.uuid, r.organization_id, r.contact_id, r.requested_by, r.kind, r.status, r.object_key, r.request_id, r.expires_at, r.completed_at, r.created_at, r.updated_at, r.user_id, r.received_on,c.uuid AS contact_uuid,c.name AS contact_name,c.email AS contact_email,c.erased_at AS contact_erased_at,
 COALESCE(u.name,'')::text AS requester_name,COALESCE(u.surname,'')::text AS requester_surname
 FROM data_subject_requests r JOIN contacts c ON c.organization_id=r.organization_id AND c.id=r.contact_id
 LEFT JOIN users u ON u.id=r.requested_by
@@ -645,7 +650,7 @@ type ComplianceListRequestsRow struct {
 	ID               int64              `json:"id"`
 	Uuid             uuid.UUID          `json:"uuid"`
 	OrganizationID   int64              `json:"organization_id"`
-	ContactID        int64              `json:"contact_id"`
+	ContactID        pgtype.Int8        `json:"contact_id"`
 	RequestedBy      pgtype.Int8        `json:"requested_by"`
 	Kind             string             `json:"kind"`
 	Status           string             `json:"status"`
@@ -655,6 +660,8 @@ type ComplianceListRequestsRow struct {
 	CompletedAt      pgtype.Timestamptz `json:"completed_at"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	UserID           pgtype.Int8        `json:"user_id"`
+	ReceivedOn       pgtype.Date        `json:"received_on"`
 	ContactUuid      uuid.UUID          `json:"contact_uuid"`
 	ContactName      string             `json:"contact_name"`
 	ContactEmail     pgtype.Text        `json:"contact_email"`
@@ -686,6 +693,8 @@ func (q *Queries) ComplianceListRequests(ctx context.Context, arg ComplianceList
 			&i.CompletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UserID,
+			&i.ReceivedOn,
 			&i.ContactUuid,
 			&i.ContactName,
 			&i.ContactEmail,
@@ -704,7 +713,7 @@ func (q *Queries) ComplianceListRequests(ctx context.Context, arg ComplianceList
 }
 
 const complianceLockRequest = `-- name: ComplianceLockRequest :one
-SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2 FOR UPDATE
+SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at, user_id, received_on FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2 FOR UPDATE
 `
 
 type ComplianceLockRequestParams struct {
@@ -729,6 +738,8 @@ func (q *Queries) ComplianceLockRequest(ctx context.Context, arg ComplianceLockR
 		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
+		&i.ReceivedOn,
 	)
 	return i, err
 }
@@ -796,7 +807,7 @@ func (q *Queries) ComplianceMessages(ctx context.Context, arg ComplianceMessages
 }
 
 const compliancePendingRequests = `-- name: CompliancePendingRequests :many
-SELECT organization_id,uuid,request_id FROM data_subject_requests WHERE status<>'completed' ORDER BY id LIMIT 200
+SELECT organization_id,uuid,request_id FROM data_subject_requests WHERE status IN ('pending','processing') ORDER BY id LIMIT 200
 `
 
 type CompliancePendingRequestsRow struct {
@@ -897,7 +908,7 @@ func (q *Queries) CompliancePurgeAttachment(ctx context.Context, arg ComplianceP
 
 const complianceRequest = `-- name: ComplianceRequest :one
 INSERT INTO data_subject_requests(organization_id,contact_id,requested_by,kind,request_id)
-VALUES($1,$2,$3,$4,$5) RETURNING id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at
+VALUES($1,$2::bigint,$3,$4,$5) RETURNING id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at, user_id, received_on
 `
 
 type ComplianceRequestParams struct {
@@ -931,12 +942,14 @@ func (q *Queries) ComplianceRequest(ctx context.Context, arg ComplianceRequestPa
 		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
+		&i.ReceivedOn,
 	)
 	return i, err
 }
 
 const complianceRequestCount = `-- name: ComplianceRequestCount :one
-SELECT count(*) FROM data_subject_requests WHERE organization_id=$1
+SELECT count(*) FROM data_subject_requests WHERE organization_id=$1 AND contact_id IS NOT NULL
 `
 
 func (q *Queries) ComplianceRequestCount(ctx context.Context, organizationID int64) (int64, error) {
@@ -1267,7 +1280,7 @@ func (q *Queries) ComplianceSubjectByID(ctx context.Context, arg ComplianceSubje
 }
 
 const complianceSubjectExports = `-- name: ComplianceSubjectExports :many
-SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at FROM data_subject_requests WHERE organization_id=$1 AND contact_id=$2 AND object_key<>''
+SELECT id, uuid, organization_id, contact_id, requested_by, kind, status, object_key, request_id, expires_at, completed_at, created_at, updated_at, user_id, received_on FROM data_subject_requests WHERE organization_id=$1 AND contact_id=$2::bigint AND object_key<>''
 `
 
 type ComplianceSubjectExportsParams struct {
@@ -1298,6 +1311,8 @@ func (q *Queries) ComplianceSubjectExports(ctx context.Context, arg ComplianceSu
 			&i.CompletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UserID,
+			&i.ReceivedOn,
 		); err != nil {
 			return nil, err
 		}

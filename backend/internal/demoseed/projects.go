@@ -187,6 +187,52 @@ func (s *seeder) seedBreakGlass(ctx context.Context) error {
 		record(events.WorkBreakGlassStarted, usecase.StartedBreakGlass(row.ExpiresAt.Time)), record(events.WorkBreakGlassRevoked, nil))
 }
 
+// demoAlerts are alarms about an export of the audit log (TMS-86); by reviewed
+// it.
+var demoAlerts = []struct{ user, by string }{{"mert.demir", "elif.kara"}, {"emre.koc", ""}}
+
+// seedAlerts adds the alarms with their audit log. The seed itself raises none:
+// the job starts after it.
+func (s *seeder) seedAlerts(ctx context.Context) error {
+	for _, d := range demoAlerts {
+		user := s.users[d.user].ID
+		if err := audit.Append(ctx, s.q, s.org.ID, audit.Entry{Actor: audit.User(user), Action: "work.audit.exported", Resource: "work.audit", Payload: map[string]any{"limit": usecase.MaxAuditExport, "offset": 0}}); err != nil {
+			return err
+		}
+		rows, err := s.q.ListWorkAuditEvents(ctx, db.ListWorkAuditEventsParams{OrganizationID: s.org.ID, LimitCount: 1})
+		if err != nil {
+			return err
+		}
+		seq, at := i8(rows[0].Seq), rows[0].CreatedAt
+		a, err := s.q.CreateWorkAlert(ctx, db.CreateWorkAlertParams{
+			OrganizationID: s.org.ID, Rule: model.AlertAuditExport, ActorType: pgtype.Text{String: "user", Valid: true}, ActorID: i8(user),
+			FirstSeq: seq, LastSeq: seq, FirstAt: at, LastAt: at, EventCount: 1,
+		})
+		if err != nil {
+			return err
+		}
+		record := []audit.Entry{usecase.RaisedAlert(a)}
+		if d.by != "" {
+			by := s.users[d.by].ID
+			if a, err = s.q.AcknowledgeWorkAlert(ctx, db.AcknowledgeWorkAlertParams{OrganizationID: s.org.ID, Uuid: a.Uuid, UserID: by}); err != nil {
+				return err
+			}
+			record = append(record, usecase.AcknowledgedAlert(by, a))
+		}
+		if err := audit.Append(ctx, s.q, s.org.ID, record...); err != nil {
+			return err
+		}
+	}
+	if _, err := s.q.LockWorkAlertCursor(ctx, s.org.ID); err != nil {
+		return err
+	}
+	rows, err := s.q.ListWorkAuditEvents(ctx, db.ListWorkAuditEventsParams{OrganizationID: s.org.ID, LimitCount: 1})
+	if err != nil {
+		return err
+	}
+	return s.q.SetWorkAlertCursor(ctx, db.SetWorkAlertCursorParams{OrganizationID: s.org.ID, Seq: rows[0].Seq})
+}
+
 // demoAccessRequests ask for access to projects (TMS-62). The approved one gave
 // the temporary membership in demoProjects.
 var demoAccessRequests = []struct {

@@ -30,6 +30,10 @@ engineering systems, outbox/dead-letter payloads, logs, external provider stores
 backups and legal holds in the controller's erasure procedure. This endpoint is
 not a claim that every free-text copy in every integrated system can be located.
 
+Requests of employees (TMS-84) share the table, the worker and the sweep, but have
+their own endpoints under `/v1/work/privacy`, which also need `tenant.work.admin`;
+the endpoints here never return them. See `docs/work/kisisel-veri.md`.
+
 Retention is opt-in: PUT `retention` with conversation_days, attachment_days,
 ai_log_days (0 disables a category) and action `anonymize` or `delete`. Only closed
 conversations older than closed_at qualify. Both actions permanently dispose

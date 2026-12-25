@@ -250,6 +250,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alarms about suspicious access
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). A job makes them from the audit log every minute, newest first. An open alarm counts further records of the same person for 24 hours after its last one.
+         */
+        get: operations["getWorkAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alerts/{uuid}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an alarm as reviewed
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). An alarm that was reviewed before is returned as it is. Later records of the same person start a new alarm.
+         */
+        post: operations["acknowledgeWorkAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rules of the alarms
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). Every rule as it applies to the organization. `broken_chain` checks the audit log once a night; it has no numbers and cannot be changed.
+         */
+        get: operations["getWorkAlertRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alert-rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a rule
+         * @description `tenant.work.admin`, `tenant.audit.read` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused (TMS-86). `404` for an unknown rule and for `broken_chain`. The change is written to the audit log.
+         */
+        put: operations["setWorkAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/break-glass": {
         parameters: {
             query?: never;
@@ -1509,6 +1589,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retention periods and the next destruction run
+         * @description Needs tenant.work.admin. `due` is what the next run would destroy as things are now.
+         */
+        get: operations["getWorkRetention"];
+        /**
+         * Set the retention periods
+         * @description Needs tenant.work.admin and a recent step-up (`403 STEP_UP_REQUIRED`): what a run destroys does not come back. Null, or a missing field, keeps that type of data forever. A period that starts or gets shorter puts the next run at least seven days off and announces it to the admins again.
+         */
+        put: operations["saveWorkRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/retention/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Destruction reports, newest first
+         * @description Needs tenant.work.admin. One report per run; it names nobody.
+         */
+        get: operations["listWorkDestructionReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/privacy/notices/{uuid}/reads": {
         parameters: {
             query?: never;
@@ -1521,6 +1645,70 @@ export interface paths {
          * @description Needs tenant.work.admin, and tenant.contacts.read for a notice of customers. Only the current version has unread people.
          */
         get: operations["listWorkPrivacyNoticeReads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People a data subject request can be about
+         * @description Members, and people who left the organization and still have data here; those are found by at least two letters of `q`. At most 20. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["listWorkPrivacySubjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data subject requests of employees
+         * @description Newest first. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["listWorkSubjectRequests"];
+        put?: never;
+        /**
+         * Record a data subject request of an employee
+         * @description The worker carries it out. `erase` is for people who have left: `409 SUBJECT_IS_MEMBER`. It also closes the account when no other organization or platform role needs it. Needs tenant.work.admin and tenant.settings.write.
+         */
+        post: operations["createWorkSubjectRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/requests/{uuid}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Archive of an export request
+         * @description Available for 7 days. Every download is audited. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["downloadWorkSubjectRequest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -34890,6 +35078,87 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkPrivacySubject: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            email: string;
+            /** @description Members cannot be erased. */
+            member: boolean;
+            /** @description An erasure also closes the account: no other organization or platform role needs it. */
+            account_will_close: boolean;
+        };
+        WorkSubjectRequestInput: {
+            /** Format: uuid */
+            user_uuid: string;
+            /** @enum {string} */
+            kind: "export" | "erase";
+            /**
+             * Format: date
+             * @description The day the person asked; not in the future.
+             */
+            received_on: string;
+        };
+        WorkSubjectRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            kind: "export" | "erase";
+            /**
+             * @description cancelled: the person was a member again before the erasure ran.
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "completed" | "cancelled";
+            /** Format: date */
+            received_on: string;
+            /**
+             * Format: date
+             * @description 30 days after received_on.
+             */
+            due_on: string;
+            subject: {
+                /** Format: uuid */
+                uuid: string;
+                /** @description Empty when the account was deleted. */
+                name: string;
+                email: string;
+            };
+            requested_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            downloadable: boolean;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        WorkSubjectRequestPage: {
+            items: components["schemas"]["WorkSubjectRequest"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkPrivacySubjects: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkPrivacySubject"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSubjectRequest: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSubjectRequest"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSubjectRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSubjectRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** @enum {string} */
         WorkPrivacyAudience: "employee" | "customer";
         WorkPrivacyNotice: {
@@ -35002,6 +35271,94 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["WorkPrivacyInventory"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @description Null keeps that type of data forever. */
+        WorkRetentionPeriods: {
+            /**
+             * Format: int32
+             * @description Days after a task or its file was deleted.
+             */
+            deleted_task_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a time entry ended.
+             */
+            time_entry_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a decided access request or break-glass access ended.
+             */
+            access_record_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a channel message was sent.
+             */
+            channel_message_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after somebody left the organization; their records are then anonymized.
+             */
+            departed_member_days?: number | null;
+        };
+        WorkRetentionCounts: {
+            /** Format: int64 */
+            deleted_tasks: number;
+            /** Format: int64 */
+            task_files: number;
+            /** Format: int64 */
+            time_entries: number;
+            /** Format: int64 */
+            access_records: number;
+            /** Format: int64 */
+            channel_messages: number;
+            /** Format: int64 */
+            departed_members: number;
+        };
+        WorkRetention: {
+            periods: components["schemas"]["WorkRetentionPeriods"];
+            /**
+             * Format: date-time
+             * @description Null while every period is.
+             */
+            next_run_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the admins were told about the next run.
+             */
+            notified_at: string | null;
+            due: components["schemas"]["WorkRetentionCounts"];
+        };
+        WorkDestructionReport: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Null while the run goes on.
+             */
+            finished_at: string | null;
+            periods: components["schemas"]["WorkRetentionPeriods"];
+            destroyed: components["schemas"]["WorkRetentionCounts"];
+        };
+        WorkDestructionReportPage: {
+            items: components["schemas"]["WorkDestructionReport"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkRetention: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRetention"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkDestructionReportPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkDestructionReportPage"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /** @enum {string} */
@@ -36136,6 +36493,96 @@ export interface components {
             data: components["schemas"]["WorkAccessRequestPage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkAlertPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkAlert: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete" | "broken_chain";
+            /** @description Who did it; null for broken_chain */
+            actor: components["schemas"]["WorkAuditActor"] | null;
+            /**
+             * Format: int64
+             * @description How much was counted; deleting a task counts the tasks below it too
+             */
+            event_count: number;
+            /**
+             * Format: int64
+             * @description First counted record of the audit log
+             */
+            first_seq: number | null;
+            /** Format: int64 */
+            last_seq: number | null;
+            /** Format: date-time */
+            first_at: string | null;
+            /** Format: date-time */
+            last_at: string | null;
+            /**
+             * Format: int64
+             * @description First number where the chain does not hold; only for broken_chain
+             */
+            broken_seq: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            acknowledged_by: components["schemas"]["WorkAlertPerson"] | null;
+        };
+        WorkAlertPage: {
+            items: components["schemas"]["WorkAlert"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAlertRule: {
+            /** @enum {string} */
+            rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete" | "broken_chain";
+            enabled: boolean;
+            /** @description An alarm is raised for this many actions of one person */
+            threshold: number | null;
+            /** @description Within this many minutes */
+            window_minutes: number | null;
+            default_threshold: number | null;
+            default_window_minutes: number | null;
+        };
+        WorkAlertRuleItems: {
+            items: components["schemas"]["WorkAlertRule"][];
+        };
+        WorkAlertRuleInput: {
+            enabled: boolean;
+            threshold: number;
+            window_minutes: number;
+        };
+        EnvelopeWorkAlertPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlert: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlert"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlertRuleItems: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertRuleItems"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlertRule: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertRule"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkBreakGlassInput: {
             /** @description Shown to the admins; not written to the audit log */
             reason: string;
@@ -37114,6 +37561,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkAuditVerification"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAlerts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "open" | "acknowledged";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acknowledgeWorkAlert: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlert"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAlertRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertRuleItems"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkAlertRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertRule"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -39734,6 +40313,102 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getWorkRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRetention"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveWorkRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRetentionPeriods"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRetention"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkDestructionReports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDestructionReportPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listWorkPrivacyNoticeReads: {
         parameters: {
             query: {
@@ -39762,6 +40437,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkPrivacyPersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacySubjects: {
+        parameters: {
+            query?: {
+                /** @description Name or e-mail address. */
+                q?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacySubjects"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkSubjectRequests: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSubjectRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkSubjectRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSubjectRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSubjectRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    downloadWorkSubjectRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ZIP archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             400: components["responses"]["BadRequest"];

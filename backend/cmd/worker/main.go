@@ -332,7 +332,7 @@ func main() {
 		systemsLimiter = ratelimit.New(inboxRedis, cfg.App.Env)
 	}
 	agentSvc.Systems = systemsusecase.New(queries, agentBox, systemsLimiter)
-	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(pool, queries), Store: store, Jobs: queueClient, Activity: activityRec}
+	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(pool, queries), Store: store, Jobs: queueClient, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	accountRepo := authrepo.NewPostgres(pool, queries)
 	accountRepo.SetDeletionSearch(searchClient)
 	// History pipeline (CF-217): runs, raw-file retention and the nightly run.
@@ -340,6 +340,10 @@ func main() {
 	historySvc.Log = log
 	// Temporary work management access that has ended (TMS-12).
 	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
+	// Alarms from the audit log of work management (TMS-86).
+	workAlerts := workusecase.NewAlertScan(pool, queries, activityRec)
+	// Destroys work management data whose period has ended (TMS-83).
+	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -413,6 +417,9 @@ func main() {
 			return nil
 		}).
 		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
+		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
+		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
+		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
 			if n, err := presenceSvc.SweepIdle(ctx); err != nil {
 				return err

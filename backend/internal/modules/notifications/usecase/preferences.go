@@ -111,6 +111,17 @@ var eventCatalog = []model.EventType{
 	{Key: events.WorkAccessRequestApproved, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
 	{Key: events.WorkAccessRequestRejected, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
 	{
+		// Suspicious access, or a changed audit log.
+		Key: events.WorkAlertRaised, Group: "work", Priority: model.PriorityCritical,
+		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
+	},
+	{
+		// The only chance to stop it; the data does not come back.
+		Key: events.WorkRetentionScheduled, Group: "work", Priority: model.PriorityHigh,
+		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
+	},
+	{Key: events.WorkRetentionCompleted, Group: "work", Priority: model.PriorityNormal, Defaults: on(true, true, false)},
+	{
 		// Somebody made themselves a manager; the others must hear of it.
 		Key: events.WorkBreakGlassStarted, Group: "work", Priority: model.PriorityCritical,
 		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),

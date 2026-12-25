@@ -3,9 +3,11 @@ package demoseed
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const demoPrivacyBody = `**Bu metin örnektir, hukuki metin yerine geçmez.**
@@ -52,5 +54,10 @@ func (s *seeder) seedPrivacyNotices(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	// An export an employee asked for (TMS-84); the daily sweep carries it out.
+	_, err = s.q.CreateEmployeeRequest(ctx, db.CreateEmployeeRequestParams{
+		OrganizationID: s.org.ID, UserID: s.users[demoPrivacyUnread[0]].ID, ReceivedOn: pgtype.Date{Time: time.Now().UTC().AddDate(0, 0, -3), Valid: true},
+		RequestedBy: i8(s.users[demoUsers[0].key].ID), Kind: "export",
+	})
+	return err
 }

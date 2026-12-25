@@ -600,6 +600,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterAccessRoutes(mux, workSvc, workhandler.NewAccess(workAccessUC), tokens, loader, tenantResolver)
 	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterBreakGlassRoutes(mux, workSvc, workhandler.NewBreakGlass(workusecase.NewBreakGlass(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
+	workmodule.RegisterAlertRoutes(mux, workSvc, workhandler.NewAlerts(workusecase.NewAlerts(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, workAccess, workAccess)
 	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workProjects, activityRec), tokens, loader, tenantResolver)
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess)
@@ -610,12 +611,17 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
+		workAlerts := workusecase.NewAlertScan(deps.DB, deps.Queries, activityRec)
+		s.worker.Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log))
+		s.worker.Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log))
+		s.worker.Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workusecase.NewRetentionRun(deps.DB, deps.Queries, deps.Storage, activityRec).Run, log))
 	}
 	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	workmodule.RegisterAccessRequestRoutes(mux, workSvc, workhandler.NewAccessRequests(workusecase.NewAccessRequests(workProjects, workLimiter), activityRec), tokens, loader, tenantResolver)
 	workPortal := workhandler.NewPortal(workusecase.NewPortal(deps.DB, deps.Queries, notifSvc, log), activityRec, workLimiter)
 	workmodule.RegisterPortalRoutes(mux, workSvc, workPortal, tokens, loader, tenantResolver)
 	workmodule.RegisterPrivacyRoutes(mux, workSvc, workhandler.NewPrivacy(workusecase.NewPrivacy(deps.DB, deps.Queries), activityRec), workPortal, tokens, loader, tenantResolver)
+	workmodule.RegisterRetentionRoutes(mux, workSvc, workhandler.NewRetention(workusecase.NewRetention(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workCustomers := workusecase.NewCustomers(workProjects, notifSvc, workLimiter, cfg.Auth.FrontendURL, log)
 	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
 	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries), activityRec)
@@ -747,8 +753,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		return ok
 	})
 	reportsmodule.RegisterRoutes(operationsRouter, reportsSvc)
-	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec}
+	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	compliancemodule.RegisterRoutes(operationsRouter, complianceSvc)
+	workmodule.RegisterSubjectRequestRoutes(mux, workSvc, workhandler.NewSubjectRequests(complianceSvc, activityRec), tokens, loader, tenantResolver)
 	compliancemodule.RegisterMetaRoutes(mux, complianceSvc, cfg.Channels.Meta.AppSecret, cfg.Channels.Meta.InstagramAppSecret)
 	ssomodule.RegisterRoutes(operationsRouter, ssoSvc)
 	if s.worker != nil {

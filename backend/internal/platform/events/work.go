@@ -105,6 +105,24 @@ const (
 	WorkBreakGlassExpired = "work.break_glass.expired"
 )
 
+// Alarm events (TMS-86): the entity is the alarm. raised has no actor, and the
+// payload does not say whom it is about. For alert_rule.updated the entity is
+// the organization, and changed_fields names the rule.
+const (
+	WorkAlertRaised       = "work.alert.raised"
+	WorkAlertAcknowledged = "work.alert.acknowledged"
+	WorkAlertRuleUpdated  = "work.alert_rule.updated"
+)
+
+// Retention events (TMS-83). updated names the changed periods and scheduled
+// announces the next run: their entity is the organization. For completed it
+// is the report. The last two have no actor.
+const (
+	WorkRetentionUpdated   = "work.retention.updated"
+	WorkRetentionScheduled = "work.retention.scheduled"
+	WorkRetentionCompleted = "work.retention.completed"
+)
+
 // Access request events (TMS-62): the entity is the request. An approval also
 // writes work.project.member_set for the project.
 const (
@@ -132,6 +150,15 @@ const (
 const (
 	WorkPrivacyNoticePublished = "work.privacy_notice.published"
 	WorkPrivacyNoticeRead      = "work.privacy_notice.read"
+)
+
+// Data subject request events of employees (TMS-84): the entity is the
+// request; who it is about is not in the payload. completed and cancelled have
+// no actor.
+const (
+	WorkSubjectRequestCreated   = "work.subject_request.created"
+	WorkSubjectRequestCompleted = "work.subject_request.completed"
+	WorkSubjectRequestCancelled = "work.subject_request.cancelled"
 )
 
 // Channel events (TMS-39): EntityUUID is the channel (thread) UUID; MessageUUID

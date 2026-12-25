@@ -144,6 +144,11 @@ export type WorkSprintCloseResult = Schemas["WorkSprintCloseResult"];
 export type WorkAuditEvent = Schemas["WorkAuditEvent"];
 export type WorkAuditPage = Schemas["WorkAuditPage"];
 export type WorkAuditVerification = Schemas["WorkAuditVerification"];
+/** Alarms made from the audit log and their rules (TMS-86). */
+export type WorkAlert = Schemas["WorkAlert"];
+export type WorkAlertPage = Schemas["WorkAlertPage"];
+export type WorkAlertRule = Schemas["WorkAlertRule"];
+export type WorkAlertRuleInput = Schemas["WorkAlertRuleInput"];
 export type WorkAuditFacet = Schemas["AuditFacet"];
 /** Filters shared by the audit log and its CSV export. */
 export type WorkAuditFilters = {
@@ -187,5 +192,19 @@ export type WorkOwnPrivacyNotice =
 export type WorkPrivacyPerson = components["schemas"]["WorkPrivacyPerson"];
 export type WorkPrivacyPersonPage =
   components["schemas"]["WorkPrivacyPersonPage"];
+export type WorkPrivacySubject = components["schemas"]["WorkPrivacySubject"];
+export type WorkSubjectRequest = components["schemas"]["WorkSubjectRequest"];
+export type WorkSubjectRequestInput =
+  components["schemas"]["WorkSubjectRequestInput"];
+export type WorkSubjectRequestPage =
+  components["schemas"]["WorkSubjectRequestPage"];
+/** Retention periods and destruction reports (TMS-83). */
+export type WorkRetention = components["schemas"]["WorkRetention"];
+export type WorkRetentionPeriods =
+  components["schemas"]["WorkRetentionPeriods"];
+export type WorkDestructionReport =
+  components["schemas"]["WorkDestructionReport"];
+export type WorkDestructionReportPage =
+  components["schemas"]["WorkDestructionReportPage"];
 export type WorkPrivacyInventory =
   components["schemas"]["WorkPrivacyInventory"];

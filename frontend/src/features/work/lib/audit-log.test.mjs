@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dayRange, maxSeqOf } from "./audit-log.ts";
+import { alertRecordsQuery, dayRange, maxSeqOf } from "./audit-log.ts";
 
 test("a range covers whole local days", () => {
   assert.deepEqual(dayRange("2026-12-25", "2026-12-31"), {
@@ -33,4 +33,33 @@ test("later pages stay at the first page's newest record", () => {
   assert.equal(maxSeqOf(anchor, "a", 0), undefined);
   assert.equal(maxSeqOf(anchor, "b", 50), undefined);
   assert.equal(maxSeqOf(null, "a", 50), undefined);
+});
+
+test("an alarm opens the records it counted", () => {
+  const first_at = new Date(2026, 11, 25, 23, 58).toISOString();
+  const last_at = new Date(2026, 11, 26, 0, 3).toISOString();
+  const actor = { type: "user", uuid: "u-1" };
+  assert.equal(
+    alertRecordsQuery({ rule: "mass_delete", actor, first_at, last_at }),
+    "?actor=u-1&from=2026-12-25&to=2026-12-26",
+  );
+  // Reading the log is hidden unless asked for.
+  assert.equal(
+    alertRecordsQuery({
+      rule: "audit_export",
+      actor: { type: "user", uuid: null },
+      first_at,
+      last_at: first_at,
+    }),
+    "?from=2026-12-25&to=2026-12-25&reads=1",
+  );
+  assert.equal(
+    alertRecordsQuery({
+      rule: "broken_chain",
+      actor: null,
+      first_at: null,
+      last_at: null,
+    }),
+    "",
+  );
 });

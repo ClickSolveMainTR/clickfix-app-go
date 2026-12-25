@@ -81,6 +81,12 @@ func Register(cfg config.Config, scheduler queue.ScheduleRegistrar) error {
 	if err := queue.RegisterWorkAccessSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
+	if err := queue.RegisterWorkAlertSchedules(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
+	if err := queue.RegisterWorkRetentionSchedule(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
 	if err := eventdispatch.RegisterSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
