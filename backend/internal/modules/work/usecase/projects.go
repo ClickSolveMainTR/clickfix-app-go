@@ -489,20 +489,23 @@ func (s *Projects) SetMember(ctx context.Context, org, user int64, id, member uu
 	if err != nil {
 		return w, false, err
 	}
-	changed, err := s.changeMember(ctx, org, user, id, member, in.Role, w)
+	changed, err := s.changeMember(ctx, org, user, id, member, in.Role, w, nil)
 	return w, changed, err
 }
 
 // RemoveMember ends a project membership.
 func (s *Projects) RemoveMember(ctx context.Context, org, user int64, id, member uuid.UUID) error {
-	changed, err := s.changeMember(ctx, org, user, id, member, "", authz.Window{})
+	changed, err := s.changeMember(ctx, org, user, id, member, "", authz.Window{}, nil)
 	if err == nil && !changed {
 		return model.ErrMemberNotFound
 	}
 	return err
 }
 
-func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member uuid.UUID, role string, w authz.Window) (bool, error) {
+// changeMember sets or, with an empty role, ends a membership. also, when set,
+// runs in the same transaction before the change, with the membership so far;
+// its audit entries go before the one of the change.
+func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member uuid.UUID, role string, w authz.Window, also func(q *db.Queries, cur db.GetWorkProjectMemberRow) ([]audit.Entry, error)) (bool, error) {
 	p, err := s.load(ctx, org, user, id, authz.CanManageMembers)
 	if err != nil {
 		return false, err
@@ -529,11 +532,12 @@ func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member
 		return false, err
 	}
 	done := false
+	var first []audit.Entry
 	entry := func() []audit.Entry {
 		if role == "" {
-			return []audit.Entry{projectAudit(user, "member_removed", p.Uuid, map[string]any{"user_uuid": member.String()})}
+			return append(first, projectAudit(user, "member_removed", p.Uuid, map[string]any{"user_uuid": member.String()}))
 		}
-		return []audit.Entry{projectAudit(user, "member_set", p.Uuid, WithWindow(map[string]any{"user_uuid": member.String(), "role": role}, w))}
+		return append(first, projectAudit(user, "member_set", p.Uuid, WithWindow(map[string]any{"user_uuid": member.String(), "role": role}, w)))
 	}
 	err = s.change(ctx, org, user, p.ID, entry, func(q *db.Queries, _ db.WorkProject) (string, []string, error) {
 		cur, err := q.GetWorkProjectMember(ctx, db.GetWorkProjectMemberParams{OrganizationID: org, ProjectID: p.ID, UserID: memberID})
@@ -557,6 +561,11 @@ func (s *Projects) changeMember(ctx context.Context, org, user int64, id, member
 			}
 			if n == 0 {
 				return "", nil, model.ErrLastManager
+			}
+		}
+		if also != nil {
+			if first, err = also(q, cur); err != nil {
+				return "", nil, err
 			}
 		}
 		done = true

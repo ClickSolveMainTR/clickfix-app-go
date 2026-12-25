@@ -121,18 +121,72 @@ func workBreakGlassStarted(lang string, v Vars, _ time.Time) Message {
 	if end, ok := parseTime(v["end"]); ok {
 		d = append(d, Detail{Label: t(lang, "Bitiş", "Ends"), Value: When(end, v["timezone"], lang)})
 	}
-	var actions []Action
-	if v["url"] != "" {
-		actions = []Action{{ID: ActionOpen, Label: t(lang, "İş Yönetimi'ni aç", "Open work management"), URL: v["url"]}}
-	}
 	return Message{
 		Title: withSuffix(title, actor),
 		Lead: t(lang, actor+", İş Yönetimi'nde kendini süreli olarak yönetici yaptı. Gizli projeler kapalı kalır.",
 			actor+" made themselves a temporary manager in work management. Private projects stay closed."),
 		Quote: Preview(v["preview"], 500), QuoteLabel: t(lang, "Gerekçe", "Reason"),
-		Details: d, Actions: actions,
+		Details: d, Actions: openWork(lang, v),
 		Push: Push{Title: title, Body: t(lang, "Bir üye kendini süreli olarak yönetici yaptı.", "A member made themselves a temporary manager.")},
 	}
+}
+
+// workAccessRequestCreated tells who can decide that somebody asks for access
+// to a project (TMS-62). The pushes about requests name nobody and nothing.
+func workAccessRequestCreated(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Proje erişim talebi", "Project access request")
+	actor, project := strings.TrimSpace(v["actor"]), strings.TrimSpace(v["project"])
+	d := accessRequestDetails(lang, v)
+	if v["count"] != "" {
+		d = append(d, Detail{Label: t(lang, "Süre", "Duration"), Value: t(lang, v["count"]+" gün", v["count"]+" days")})
+	}
+	return Message{
+		Title: withSuffix(title, project),
+		Lead:  t(lang, actor+", “"+project+"” projesine süreli erişim istiyor.", actor+" asks for temporary access to the project “"+project+"”."),
+		Quote: Preview(v["preview"], 500), QuoteLabel: t(lang, "Gerekçe", "Reason"),
+		Details: d, Actions: openWork(lang, v),
+		Push: Push{Title: title, Body: t(lang, "Bir üye proje erişimi istiyor.", "A member asks for access to a project.")},
+	}
+}
+
+func workAccessRequestApproved(lang string, v Vars, _ time.Time) Message {
+	title, project := t(lang, "Erişim talebiniz onaylandı", "Your access request was approved"), strings.TrimSpace(v["project"])
+	d := accessRequestDetails(lang, v)
+	if end, ok := parseTime(v["end"]); ok {
+		d = append(d, Detail{Label: t(lang, "Bitiş", "Ends"), Value: When(end, v["timezone"], lang)})
+	}
+	return Message{
+		Title:   withSuffix(title, project),
+		Lead:    t(lang, "“"+project+"” projesine süreli erişiminiz açıldı.", "You have temporary access to the project “"+project+"”."),
+		Details: d, Actions: openWork(lang, v),
+		Push: Push{Title: title, Body: t(lang, "Projeye süreli erişiminiz açıldı.", "You have temporary access to the project.")},
+	}
+}
+
+func workAccessRequestRejected(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Erişim talebiniz reddedildi", "Your access request was rejected")
+	return Message{
+		Title: title,
+		Lead:  t(lang, "Bir projeye erişim talebiniz reddedildi.", "Your request for access to a project was rejected."),
+		Quote: Preview(v["preview"], 500), QuoteLabel: t(lang, "Gerekçe", "Reason"),
+		Actions: openWork(lang, v),
+		Push:    Push{Title: title, Body: t(lang, "Bir projeye erişim talebiniz reddedildi.", "Your request for access to a project was rejected.")},
+	}
+}
+
+func accessRequestDetails(lang string, v Vars) []Detail {
+	role := map[string]string{"viewer": t(lang, "Görüntüleyen", "Viewer"), "editor": t(lang, "Düzenleyen", "Editor")}[v["role"]]
+	if role == "" {
+		return nil
+	}
+	return []Detail{{Label: t(lang, "Rol", "Role"), Value: role}}
+}
+
+func openWork(lang string, v Vars) []Action {
+	if v["url"] == "" {
+		return nil
+	}
+	return []Action{{ID: ActionOpen, Label: t(lang, "İş Yönetimi'ni aç", "Open work management"), URL: v["url"]}}
 }
 
 func taskLead(title, generic, withTitle string) string {

@@ -66,15 +66,15 @@ func TestRunIsIdempotent(t *testing.T) {
 	defer pool.Close()
 
 	type counts struct {
-		conversations, messages, contacts, members, published, versions   int
-		ratings, views, notes, analytics, invalidNotes                    int
-		appointments, appointmentTypes, appointmentMonths                 int
-		departments, directMembers, teamDepth                             int
-		projects, archivedProjects, projectMembers, projectTuples         int
-		environments, portalAccounts, projectCustomers                    int
-		labels, projectStatuses, workDefaults, auditEvents                int
-		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass int
-		comments, commentMentions, commentEdits                           int
+		conversations, messages, contacts, members, published, versions                   int
+		ratings, views, notes, analytics, invalidNotes                                    int
+		appointments, appointmentTypes, appointmentMonths                                 int
+		departments, directMembers, teamDepth                                             int
+		projects, archivedProjects, projectMembers, projectTuples                         int
+		environments, portalAccounts, projectCustomers                                    int
+		labels, projectStatuses, workDefaults, auditEvents                                int
+		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass, accessRequests int
+		comments, commentMentions, commentEdits                                           int
 	}
 	read := func() counts {
 		var c counts
@@ -119,10 +119,11 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_task_dependencies WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_task_dispatches WHERE organization_id = o.id AND ended_at IS NULL),
 			       (SELECT count(*) FROM work_break_glass WHERE organization_id = o.id AND revoked_at IS NOT NULL),
+			       (SELECT count(DISTINCT status) FROM work_access_requests WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_comments WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_comment_mentions WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_comment_edits WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.comments, &c.commentMentions, &c.commentEdits)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,6 +159,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.breakGlass != 1 {
 		t.Errorf("%d uses of break-glass access, want 1", a.breakGlass)
+	}
+	if a.accessRequests != 3 {
+		t.Errorf("access requests in %d states, want 3", a.accessRequests)
 	}
 	if a.auditEvents == 0 {
 		t.Error("no audit events")

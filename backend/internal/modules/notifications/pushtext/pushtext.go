@@ -175,6 +175,18 @@ var catalog = map[string]pair{
 		tr: Text{"Görev durumu güncellendi", "Atandığınız bir görevin durumu değişti."},
 		en: Text{"Task status updated", "A task assigned to you changed status."},
 	},
+	"work.access_request.created": {
+		tr: Text{"Proje erişim talebi", "Bir üye proje erişimi istiyor."},
+		en: Text{"Project access request", "A member asks for access to a project."},
+	},
+	"work.access_request.approved": {
+		tr: Text{"Erişim talebiniz onaylandı", "Projeye süreli erişiminiz açıldı."},
+		en: Text{"Your access request was approved", "You have temporary access to the project."},
+	},
+	"work.access_request.rejected": {
+		tr: Text{"Erişim talebiniz reddedildi", "Bir projeye erişim talebiniz reddedildi."},
+		en: Text{"Your access request was rejected", "Your request for access to a project was rejected."},
+	},
 	"work.break_glass.started": {
 		tr: Text{"Acil durum erişimi açıldı", "Bir üye kendini süreli olarak yönetici yaptı."},
 		en: Text{"Break-glass access opened", "A member made themselves a temporary manager."},
