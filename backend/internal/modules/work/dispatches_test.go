@@ -290,6 +290,43 @@ func TestDispatches(t *testing.T) {
 	// Comments, mentions, notifications and the live channel follow.
 	call("ali", post, path(task)+"/comments", obj{"body": "Bakıyoruz", "mention_uuids": []uuid.UUID{users["tuna"].Uuid, users["lead"].Uuid}}, 201, nil)
 	call("lead", post, path(task)+"/comments", obj{"body": "x", "mention_uuids": []uuid.UUID{users["outsider"].Uuid}}, 400, nil)
+
+	// The activity (TMS-29) tells the department nothing about other tasks.
+	call("lead", patch, path(task), obj{"version": read("lead", task).Version, "parent_uuid": nil}, 200, nil)
+	call("lead", patch, path(task), obj{"version": read("lead", task).Version, "parent_uuid": parent.UUID, "title": "Sevk 2"}, 200, nil)
+	history := func(as, query string) (out []string, total int64) {
+		t.Helper()
+		var page struct {
+			Items []model.TaskActivity
+			Total int64
+		}
+		call(as, get, path(task)+"/activity"+query, nil, 200, &page)
+		for _, it := range page.Items {
+			if it.Actor == nil {
+				t.Fatalf("no actor: %+v", it)
+			}
+			out = append(out, strings.TrimSpace(it.Actor.Name+" "+it.Action+" "+strings.Join(it.ChangedFields, ",")))
+		}
+		return out, page.Total
+	}
+	seen := []string{"ali comment_added", "ali updated status", "ali updated assignee", "lead dispatched", "lead dispatched"}
+	want := append([]string{"lead updated title,parent", "lead updated parent"}, seen...)
+	want = append(want, "lead dependency_added", "lead dependency_added", "lead created")
+	if got, total := history("lead", ""); !slices.Equal(got, want) || total != int64(len(want)) {
+		t.Fatalf("activity for lead = %v (%d)", got, total)
+	}
+	want = append(append([]string{"lead updated title"}, seen...), "lead created")
+	if got, total := history("ali", ""); !slices.Equal(got, want) || total != int64(len(want)) {
+		t.Fatalf("activity for ali = %v (%d)", got, total)
+	}
+	if got, total := history("ali", "?limit=1&offset=1"); !slices.Equal(got, want[1:2]) || total != int64(len(want)) {
+		t.Fatalf("second page = %v (%d)", got, total)
+	}
+	call("outsider", get, path(task)+"/activity", nil, 404, nil)
+	in = "b"
+	call("admin", get, path(task)+"/activity", nil, 404, nil)
+	in = "a"
+
 	facts := usecase.TaskFacts{Queries: q, Checker: az}
 	channels := live.Authorizer{Resolver: resolver, Queries: q, Work: svc, Checker: az, Tasks: facts, Projects: live.DBProjectResolver{Queries: q}}
 	follows := func(as string, task model.TaskDetail, want bool) {

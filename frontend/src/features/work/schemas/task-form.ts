@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import type { WorkConfig, WorkTaskInput } from "@/features/work/types";
 
+/** The API takes 0-999; people pick from this scale. */
+export const STORY_POINTS = ["1", "2", "3", "5", "8", "13", "21"];
+
 type Translate = (key: string) => string;
 
 /** Client checks mirror `POST /v1/work/projects/{uuid}/tasks` (TMS-22). */
@@ -42,7 +45,7 @@ export function createTaskSchema(t: Translate, labelRequired: boolean) {
 export type TaskFormValues = z.infer<ReturnType<typeof createTaskSchema>>;
 
 /** A new task starts in the first "todo" status with the default priority. */
-export function emptyTaskForm(config: WorkConfig): TaskFormValues {
+export function emptyTaskForm(config: WorkConfig, parent = ""): TaskFormValues {
   return {
     title: "",
     description: "",
@@ -53,7 +56,7 @@ export function emptyTaskForm(config: WorkConfig): TaskFormValues {
       config.priorities.items.find((item) => item.is_default)?.uuid ?? "",
     label_uuids: [],
     assignee_uuid: "",
-    parent_uuid: "",
+    parent_uuid: parent,
     start_date: "",
     due_date: "",
     story_points: "",

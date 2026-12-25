@@ -151,6 +151,8 @@ export const routes = {
     /** Who can see what and why, roles, break-glass access (TMS-14); tabs in `?tab=`. */
     workAccess: "/work/access",
     workProject: (uuid: string) => `/work/projects/${uuid}`,
+    /** One task with everything on it (TMS-29). */
+    workTask: (uuid: string) => `/work/tasks/${uuid}`,
     teams: {
       root: "/teams",
       create: "/teams/create",

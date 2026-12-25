@@ -61,5 +61,10 @@
   "codes.WORK_STORY_POINTS_REQUIRED": "Bu görev iş büyüklüğü (story point) seçilmeden tamamlanamaz.",
   "codes.WORK_TIME_REQUIRED": "Bu görev zaman kaydı olmadan tamamlanamaz.",
   "codes.WORK_TIMER_RUNNING": "Çalışan bir zamanlayıcınız var. Önce onu durdurun.",
-  "codes.WORK_TIME_OVERLAP": "Bu saatlerde başka bir zaman kaydı var."
+  "codes.WORK_TIME_OVERLAP": "Bu saatlerde başka bir zaman kaydı var.",
+  "codes.FILE_REJECTED": "Dosya güvenlik nedeniyle kabul edilmedi.",
+  "codes.FILE_QUARANTINED": "Dosya karantinada, açılamaz.",
+  "codes.SCAN_UNAVAILABLE": "Dosya taraması şu an çalışmıyor. Biraz sonra yeniden deneyin.",
+  "codes.WORK_TASK_CLOSED": "Kapalı görev sevk edilemez.",
+  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez."
 }

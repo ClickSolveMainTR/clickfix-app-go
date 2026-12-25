@@ -250,6 +250,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
         <TaskCreateDialog
           project={project}
           onClose={() => setCreatingTask(false)}
+          onCreated={(task) => router.push(routes.cms.workTask(task.uuid))}
         />
       ) : null}
       <ConfirmDialog
