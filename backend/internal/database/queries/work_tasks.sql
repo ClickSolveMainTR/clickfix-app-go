@@ -220,3 +220,11 @@ DELETE FROM work_task_labels tl
 USING work_tasks t
 WHERE tl.organization_id = sqlc.arg(organization_id) AND tl.label_id = sqlc.arg(from_id)::bigint
   AND t.organization_id = tl.organization_id AND t.id = tl.task_id AND t.project_id = ANY(sqlc.arg(project_ids)::bigint[]);
+
+-- name: GetWorkTaskLive :one
+-- Where a change of a task shows (TMS-17). Deleted tasks are included.
+SELECT p.uuid AS project_uuid, parent.uuid AS parent_uuid
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+LEFT JOIN work_tasks parent ON parent.organization_id = t.organization_id AND parent.id = t.parent_id
+WHERE t.organization_id = sqlc.arg(organization_id) AND t.uuid = sqlc.arg(uuid);

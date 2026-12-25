@@ -29,6 +29,9 @@ export const realtimeConfig = {
     /** Work management project events (TMS-17). */
     workProject: (orgUuid: string, projectUuid: string) =>
       `work:${orgUuid}:project:${projectUuid}`,
+    /** Work management task events (TMS-17). */
+    workTask: (orgUuid: string, taskUuid: string) =>
+      `work:${orgUuid}:task:${taskUuid}`,
     /** Work management chat channel events (TMS-39). */
     workChannel: (orgUuid: string, channelUuid: string) =>
       `work:${orgUuid}:channel:${channelUuid}`,
