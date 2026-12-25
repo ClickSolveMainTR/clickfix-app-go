@@ -99,12 +99,15 @@ type fakeTasks struct {
 	err        error
 }
 
-func (t fakeTasks) TaskProjectID(_ context.Context, orgID int64, task uuid.UUID) (int64, bool, error) {
+func (t fakeTasks) TaskObjects(_ context.Context, orgID int64, task uuid.UUID) ([]authz.Object, error) {
 	if t.err != nil {
-		return 0, false, t.err
+		return nil, t.err
 	}
 	id, ok := t.projectIDs[orgEntityKey{orgID: orgID, id: task}]
-	return id, ok, nil
+	if !ok {
+		return nil, nil
+	}
+	return []authz.Object{{Type: authz.TypeProject, ID: id}}, nil
 }
 
 type fakeChannels struct {

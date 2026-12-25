@@ -5121,6 +5121,18 @@ type WorkTaskDependency struct {
 	BlockerID      int64 `json:"blocker_id"`
 }
 
+type WorkTaskDispatch struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	DepartmentID   int64              `json:"department_id"`
+	DispatchedBy   pgtype.Int8        `json:"dispatched_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EndedAt        pgtype.Timestamptz `json:"ended_at"`
+	EndReason      pgtype.Text        `json:"end_reason"`
+	EndedBy        pgtype.Int8        `json:"ended_by"`
+}
+
 type WorkTaskLabel struct {
 	OrganizationID int64  `json:"organization_id"`
 	TaskID         int64  `json:"task_id"`

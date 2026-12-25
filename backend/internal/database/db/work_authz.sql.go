@@ -532,7 +532,7 @@ func (q *Queries) WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([
 const workMemberRoleObjects = `-- name: WorkMemberRoleObjects :many
 WITH RECURSIVE up AS (
     SELECT t.id, t.parent_id, t.department_id FROM teams t
-    WHERE t.organization_id = $1 AND t.id = $3::bigint
+    WHERE t.organization_id = $1 AND t.id = $2::bigint
     UNION
     SELECT p.id, p.parent_id, p.department_id FROM teams p JOIN up ON p.id = up.parent_id
     WHERE p.organization_id = $1
@@ -541,14 +541,20 @@ SELECT DISTINCT w.object_type, w.object_id FROM work_relation_tuples w
 WHERE w.organization_id = $1 AND w.subject_relation = 'member'
   AND (w.expires_at IS NULL OR w.expires_at > now())
   AND ((w.subject_type = 'team' AND w.subject_id IN (SELECT up.id FROM up))
-    OR (w.subject_type = 'department' AND (w.subject_id = $2::bigint
+    OR (w.subject_type = 'department' AND (w.subject_id = $3::bigint
         OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))))
+UNION
+SELECT 'project', t.project_id FROM work_task_dispatches x
+JOIN work_tasks t ON t.organization_id = x.organization_id AND t.id = x.task_id
+WHERE x.organization_id = $1 AND x.ended_at IS NULL
+  AND (x.department_id = $3::bigint
+    OR x.department_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))
 `
 
 type WorkMemberRoleObjectsParams struct {
 	OrganizationID int64 `json:"organization_id"`
-	DepartmentID   int64 `json:"department_id"`
 	TeamID         int64 `json:"team_id"`
+	DepartmentID   int64 `json:"department_id"`
 }
 
 type WorkMemberRoleObjectsRow struct {
@@ -559,9 +565,10 @@ type WorkMemberRoleObjectsRow struct {
 // The objects on which a role is given to the members of the team, a team
 // above it or its department, or to the members of the department (0 = not
 // asked). Roles a private project pauses count too: they come back. So do
-// temporary roles that have not started yet.
+// temporary roles that have not started yet. A task dispatched to the
+// department (TMS-61) counts as its project.
 func (q *Queries) WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error) {
-	rows, err := q.db.Query(ctx, workMemberRoleObjects, arg.OrganizationID, arg.DepartmentID, arg.TeamID)
+	rows, err := q.db.Query(ctx, workMemberRoleObjects, arg.OrganizationID, arg.TeamID, arg.DepartmentID)
 	if err != nil {
 		return nil, err
 	}
@@ -782,6 +789,13 @@ WHERE b.organization_id = $1
   AND b.revoked_at IS NULL AND b.expires_at > now()
   AND b.expires_at >= COALESCE($4::timestamptz, now())
 UNION ALL
+SELECT 'task', x.task_id, 'viewer', 'department', x.department_id, 'member'
+FROM work_task_dispatches x
+JOIN work_tasks t ON t.organization_id = x.organization_id AND t.id = x.task_id
+WHERE x.organization_id = $1 AND x.ended_at IS NULL
+  AND $2::text = 'department' AND x.department_id = ANY($3::bigint[])
+  AND NOT EXISTS (SELECT 1 FROM work_private_projects pp WHERE pp.organization_id = t.organization_id AND pp.project_id = t.project_id)
+UNION ALL
 SELECT 'project', p.id, 'manager', 'organization', p.organization_id, 'owner'
 FROM work_projects p
 WHERE p.organization_id = $1
@@ -819,6 +833,7 @@ type WorkTuplesBySubjectsRow struct {
 // without a department.
 // Break-glass access (TMS-13) is a temporary manager of the organization; the
 // check of until is the one above.
+// Tasks dispatched to the department (TMS-61); a private project pauses them.
 // Owners manage every project, private ones too.
 // Every member sees internal projects.
 func (q *Queries) WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error) {

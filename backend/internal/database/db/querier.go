@@ -1001,6 +1001,10 @@ type Querier interface {
 	// one replaces the previous token.
 	DisableSupersededPushToStartTokens(ctx context.Context, arg DisableSupersededPushToStartTokensParams) error
 	DismissUnknownCustomFieldKey(ctx context.Context, arg DismissUnknownCustomFieldKeyParams) (int64, error)
+	// Tasks dispatched to other departments (TMS-61). Closing or deleting a task
+	// ends its dispatches by trigger (migration 000271).
+	// 0 rows when the department has the task already.
+	DispatchWorkTask(ctx context.Context, arg DispatchWorkTaskParams) (int64, error)
 	// Deleted tasks neither block nor wait.
 	DropWorkTaskDependencies(ctx context.Context, arg DropWorkTaskDependenciesParams) error
 	// CF-248: editing a sent message.
@@ -2027,8 +2031,10 @@ type Querier interface {
 	// The tasks on the other end of each dependency of the task. blocks tells
 	// that the task blocks the other one; otherwise it waits for it.
 	ListWorkTaskDependencies(ctx context.Context, arg ListWorkTaskDependenciesParams) ([]ListWorkTaskDependenciesRow, error)
+	// The open dispatches of one task.
+	ListWorkTaskDispatches(ctx context.Context, arg ListWorkTaskDispatchesParams) ([]ListWorkTaskDispatchesRow, error)
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
-	// Newest first. With id only that task; root leaves subtasks out.
+	// Newest first. With ids only those tasks; root leaves subtasks out.
 	ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error)
 	// Entries of one task, newest first; with id only that entry.
 	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
@@ -2304,6 +2310,8 @@ type Querier interface {
 	// Platform health (CF-14): platform-wide aggregates for staff. These read
 	// across organizations on purpose (platform.organizations.read).
 	OutboxHealth(ctx context.Context) (OutboxHealthRow, error)
+	// ids are the tasks dispatched to the caller (authz ListObjects); newest first.
+	PageDispatchedWorkTasks(ctx context.Context, arg PageDispatchedWorkTasksParams) ([]PageDispatchedWorkTasksRow, error)
 	PendingAutomationExecutions(ctx context.Context, arg PendingAutomationExecutionsParams) ([]uuid.UUID, error)
 	PingDB(ctx context.Context) (int32, error)
 	PostWorkChannelMessage(ctx context.Context, arg PostWorkChannelMessageParams) (PostWorkChannelMessageRow, error)
@@ -2735,6 +2743,7 @@ type Querier interface {
 	TranscriptVoiceSource(ctx context.Context, arg TranscriptVoiceSourceParams) (TranscriptVoiceSourceRow, error)
 	// Transaction-scoped platform worker lock, key derived from the instance id.
 	TryEmailIMAPLock(ctx context.Context, lockKey int64) (bool, error)
+	UnassignWorkTask(ctx context.Context, arg UnassignWorkTaskParams) error
 	// CF-247: the read marker that leaves the latest customer message unread
 	// (without one, the latest message the viewer did not write); 0 when
 	// the conversation has no such message.
@@ -2923,6 +2932,7 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
+	WithdrawWorkTask(ctx context.Context, arg WithdrawWorkTaskParams) (int64, error)
 	// What is given now to one person, or to the members of their teams and
 	// departments, with the names a screen shows (TMS-14). Which rows count is the
 	// rule of WorkTuplesBySubjects. Roles on teams reach no project and are left
@@ -2980,7 +2990,8 @@ type Querier interface {
 	// The objects on which a role is given to the members of the team, a team
 	// above it or its department, or to the members of the department (0 = not
 	// asked). Roles a private project pauses count too: they come back. So do
-	// temporary roles that have not started yet.
+	// temporary roles that have not started yet. A task dispatched to the
+	// department (TMS-61) counts as its project.
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
 	// Access windows are set and checked with the database clock.
 	WorkNow(ctx context.Context) (pgtype.Timestamptz, error)
@@ -3036,6 +3047,7 @@ type Querier interface {
 	// without a department.
 	// Break-glass access (TMS-13) is a temporary manager of the organization; the
 	// check of until is the one above.
+	// Tasks dispatched to the department (TMS-61); a private project pauses them.
 	// Owners manage every project, private ones too.
 	// Every member sees internal projects.
 	WorkTuplesBySubjects(ctx context.Context, arg WorkTuplesBySubjectsParams) ([]WorkTuplesBySubjectsRow, error)

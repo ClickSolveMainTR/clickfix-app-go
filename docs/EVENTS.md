@@ -86,7 +86,8 @@ Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
 `work_task`. Deleting a task writes one event for each task below it as well
 (TMS-22). Adding or removing a dependency writes `work.task.updated` for both
 tasks, with `blocked_by` for the one that waits and `blocks` for the other
-(TMS-23).
+(TMS-23). Dispatching a task to a department or withdrawing it writes
+`work.task.updated` with `dispatches` (TMS-61).
 
 Comments write `work.comment.*` (`created`, `updated`, `deleted`) with the entity
 `work_comment` (TMS-24). Their payload, `WorkCommentPayload`, also carries

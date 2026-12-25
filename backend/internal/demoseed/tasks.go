@@ -56,6 +56,12 @@ var demoComments = []struct {
 	{task: "Yeni talep formunun taslağı", author: "burak.sahin", body: "Taslak hazır, incelemeye aldım."},
 }
 
+// demoDispatches give a task to a department that does not see its project
+// (TMS-61).
+var demoDispatches = []struct{ task, department string }{
+	{"Mağaza görsellerini yenile", "Finans"},
+}
+
 // seedTasks adds the tasks of the work management module and what belongs to
 // them (TMS-22 to TMS-24). The creator is the first manager of the project.
 func (s *seeder) seedTasks(ctx context.Context) error {
@@ -125,6 +131,16 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 		record = append(record, audit.Entry{
 			Actor: audit.User(blocked.CreatedBy.Int64), Action: model.TaskResource + ".dependency_added", Resource: model.TaskResource,
 			ResourceUUID: blocked.Uuid, Payload: map[string]any{"blocker": codes[d[0]], "blocked": codes[d[1]]},
+		})
+	}
+	for _, d := range demoDispatches {
+		task, department := rows[d.task], s.departments[d.department]
+		if _, err := s.q.DispatchWorkTask(ctx, db.DispatchWorkTaskParams{OrganizationID: s.org.ID, TaskID: task.ID, DepartmentID: department.ID, DispatchedBy: task.CreatedBy}); err != nil {
+			return err
+		}
+		record = append(record, audit.Entry{
+			Actor: audit.User(task.CreatedBy.Int64), Action: model.TaskResource + ".dispatched", Resource: model.TaskResource,
+			ResourceUUID: task.Uuid, Payload: map[string]any{"code": codes[d.task], "department_uuid": department.Uuid},
 		})
 	}
 	for _, c := range demoComments {
