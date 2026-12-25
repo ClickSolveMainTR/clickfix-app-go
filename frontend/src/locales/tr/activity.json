@@ -368,5 +368,10 @@
   "resources.work.audit": "İş Yönetimi denetim kaydı",
   "actions.work.privacy_notices.published": "Aydınlatma metni yayınlandı",
   "actions.work.privacy_notices.read": "Aydınlatma metni okundu",
-  "resources.work.privacy_notices": "Aydınlatma metinleri"
+  "resources.work.privacy_notices": "Aydınlatma metinleri",
+  "actions.work.requests.created": "Müşteri adına talep açıldı",
+  "actions.work.requests.linked": "Konuşma projeye bağlandı",
+  "actions.work.requests.updated": "Talep güncellendi",
+  "actions.work.requests.unlinked": "Konuşma projeden ayrıldı",
+  "resources.work.requests": "Talepler"
 }

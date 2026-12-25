@@ -11,9 +11,11 @@ const SETS = [
   ["status", "statuses"],
   ["label", "labels"],
   ["priority", "priorities"],
+  ["request_status", "request_statuses"],
+  ["request_category", "request_categories"],
 ] as const;
 
-/** Statuses, labels and priorities of a project, a department or the organization (TMS-21). */
+/** Statuses, labels and priorities (TMS-21) and the sets of requests (TMS-46) of a project, a department or the organization. */
 export function ConfigEditor({
   scope,
   readOnly = false,

@@ -1,10 +1,10 @@
-# Görev ayarları: statüler, etiketler, öncelikler
+# Görev ayarları: statüler, etiketler, öncelikler, talep listeleri
 
-Bir projedeki görevlerin hangi statüleri, etiketleri ve öncelikleri kullanacağı burada belirlenir (TMS-21). Kod: `usecase/config.go`, tablolar: `work_config_sets` ve `work_config_items` (migration 000258).
+Bir projedeki görevlerin hangi statüleri, etiketleri ve öncelikleri kullanacağı burada belirlenir (TMS-21). Kod: `usecase/config.go`, tablolar: `work_config_sets` ve `work_config_items` (migration 000258). Taleplerin statüleri ve kategorileri de aynı yapıdadır (TMS-46, [talepler.md](talepler.md)); aşağıda "talep" denmeyen kurallar görevler içindir.
 
 ## Miras
 
-Her tür (`status`, `label`, `priority`) sıralı bir listedir. Proje için geçerli liste ilk bulunandır:
+Her tür (`status`, `label`, `priority`, `request_status`, `request_category`) sıralı bir listedir. Proje için geçerli liste ilk bulunandır:
 
 1. projenin kendi listesi
 2. sahip departmanın listesi
@@ -14,12 +14,13 @@ Her tür (`status`, `label`, `priority`) sıralı bir listedir. Proje için geç
 - Özelleştirmek kopya almaktır. Kendi listesi olan proje, departmanda veya şirkette sonradan yapılan değişiklikten etkilenmez.
 - Boş etiket listesi de bir tercihtir; miras alınıyor anlamına gelmez.
 - Katkı veren departmanların listesi projeye geçmez.
-- Her şirkette üç liste de hep vardır: yeni şirkete veritabanı ekler (`work_seed_config`). Şirket listesi silinmez.
+- Her şirkette bütün listeler hep vardır: yeni şirkete veritabanı ekler (`work_seed_config`). Şirket listesi silinmez.
 
 ## Kurallar
 
 - Statünün adı serbest, kategorisi sabittir: `todo`, `in_progress`, `in_review`, `done`, `cancelled`. Rapor, pano ve otomasyon ada değil **kategoriye** bakar.
 - Statü listesinde en az bir `todo` ve bir `done` bulunur. Bir kategorinin varsayılanı, listedeki ilk statüsüdür.
+- Talep statülerinin kategorileri `open`, `pending` ve `resolved`'dır; listede her birinden en az bir tane bulunur.
 - Öncelikler en acilden en az acile sıralanır. Tam olarak bir tanesi `is_default`'tur ve yeni göreve verilir.
 - Ad, listede bir kez geçer. Bir listede en fazla 100 madde olur.
 
@@ -45,5 +46,7 @@ Görev, maddeye `(organization_id, kind, id)` anahtarıyla bağlıdır; statü y
 | Statü | aynı ad ve kategori → kategorinin ilk statüsü → kullanıcı seçer |
 | Öncelik | aynı ad → varsayılan öncelik |
 | Etiket | aynı ad → etiket görevden kalkar |
+| Talep statüsü | aynı ad ve kategori → kategorinin ilk statüsü |
+| Talep kategorisi | aynı ad → talep kategorisiz kalır |
 
 Kullanıcının seçmesi gerekiyorsa hiçbir şey kaydedilmez ve `409 WORK_CONFIG_REPLACEMENT_REQUIRED` döner: `details` içindeki `field` statünün `uuid`'si, `message` adıdır. İstek `replacements: [{uuid, name}]` ile yinelenir; `name`, yeni listedeki statünün adıdır. Arşivdeki projelerin görevleri de taşınır. Taşınan görev için ayrı `work.task.updated` yazılmaz; `work.config.updated` veya `work.project.updated` bunu kapsar.

@@ -15,6 +15,8 @@ func TestWorkEventsRoundTrip(t *testing.T) {
 		WorkTaskUpdated,
 		WorkTaskDeleted,
 		WorkRequestCreated,
+		WorkRequestUpdated,
+		WorkRequestRemoved,
 		WorkTeamCreated,
 		WorkTeamUpdated,
 		WorkTeamDeleted,

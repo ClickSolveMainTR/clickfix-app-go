@@ -283,6 +283,8 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkAttachmentPayload](WorkAttachmentQuarantined, false),
 		def[WorkAttachmentPayload](WorkAttachmentDeleted, false),
 		def[WorkPayload](WorkRequestCreated, false),
+		def[WorkPayload](WorkRequestUpdated, false),
+		def[WorkPayload](WorkRequestRemoved, false),
 		def[WorkPayload](WorkTimeEntryCreated, false),
 		def[WorkPayload](WorkTimeEntryUpdated, false),
 		def[WorkPayload](WorkTimeEntryDeleted, false),

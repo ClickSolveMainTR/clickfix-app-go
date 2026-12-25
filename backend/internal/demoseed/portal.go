@@ -60,3 +60,49 @@ func (s *seeder) seedProjectCustomers(ctx context.Context) error {
 	_, err := add("suresi.gecen@example.com", model.PortalRoleOwn, -24*time.Hour)
 	return err
 }
+
+// seedRequests makes the conversations of the first two companies requests of
+// the customer portal project (TMS-46), so their portal accounts have some.
+func (s *seeder) seedRequests(ctx context.Context) error {
+	project := s.projects["MP"]
+	sets, err := s.q.WorkConfigSets(ctx, db.WorkConfigSetsParams{OrganizationID: s.org.ID})
+	if err != nil {
+		return err
+	}
+	kinds := map[int64]string{}
+	ids := make([]int64, 0, len(sets))
+	for _, set := range sets {
+		kinds[set.ID], ids = set.Kind, append(ids, set.ID)
+	}
+	rows, err := s.q.WorkConfigItems(ctx, db.WorkConfigItemsParams{OrganizationID: s.org.ID, SetIds: ids})
+	if err != nil {
+		return err
+	}
+	items := map[string][]int64{}
+	for _, r := range rows {
+		items[kinds[r.SetID]] = append(items[kinds[r.SetID]], r.ID)
+	}
+	statuses, categories := items[model.ConfigRequestStatus], items[model.ConfigRequestCategory]
+	for i := range scenarios {
+		for _, conv := range s.convByScn[i] {
+			if conv.CompanyID.Int64 != s.companies[0].row.ID && conv.CompanyID.Int64 != s.companies[1].row.ID {
+				continue
+			}
+			category := i8(categories[i%len(categories)])
+			if err := s.q.SetWorkRequestProject(ctx, db.SetWorkRequestProjectParams{
+				OrganizationID: s.org.ID, ConversationID: conv.ID, ProjectID: project.ID, CategoryID: category, LinkedBy: project.CreatedBy,
+			}); err != nil {
+				return err
+			}
+			// Somebody works on it: the second open status.
+			if conv.Status == "open" && conv.AssigneeUserID.Valid {
+				if err := s.q.UpdateWorkRequest(ctx, db.UpdateWorkRequestParams{
+					OrganizationID: s.org.ID, ConversationID: conv.ID, StatusID: i8(statuses[1]), CategoryID: category,
+				}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}

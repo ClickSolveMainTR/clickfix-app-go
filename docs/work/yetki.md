@@ -214,7 +214,7 @@ Müşteri bir kullanıcı değil, rehber kaydıdır (`contacts`). Portal hesabı
 - **Giriş:** `/v1/work/portal/{organizasyon}/auth/code` e-postaya kod yollar, `auth/verify` kodu oturuma çevirir. Kod 10 dakika, tek kullanım ve beş deneme için geçerlidir; oturum 30 gün sürer.
 - **Oturum:** `Authorization: Portal <token>` ile gönderilir ve yalnız o organizasyonun portalında geçer. Panel uçları bunu, portal uçları da kullanıcı oturumunu kabul etmez.
 - **Giriş adresi** hesabın kendisindedir. Rehberdeki adresin değişmesi girişi başka birine taşımaz; adres değişecekse hesap silinip yeniden açılır.
-- **Rol:** `own` yalnız kendi talepleri, `all` tüm talepler. Taleplere TMS-46'da uygulanır.
+- **Rol:** `own` yalnız kendi talepleri, `all` şirketinin tüm talepleri; başka şirketin talepleri hiç görünmez ([talepler.md](talepler.md#müşteri-portalı)).
 - Hesap pasife alınınca, müşteri engellenince veya organizasyon askıya alınınca erişim hemen durur. Müşteri kaydı silinir ya da anonimleştirilirse hesap da silinir; kayıtlar birleştirilirse hesap kalan kayda geçer (onun da hesabı varsa kendi hesabı kalır).
 
 Yeni portal uçları `handler.Portal`'ın `Organization` ve `Authenticate` katmanlarını kullanır; müşteri `handler.PortalCustomer(ctx)` ile okunur.
@@ -225,7 +225,7 @@ Proje yöneticisi (`can_manage`) müşteriyi e-postayla projeye davet eder (TMS-
 
 - **Bağlantı** 7 gün geçerlidir ve bir kez kullanılır; yeniden gönderilince eskisi çalışmaz. Veritabanında yalnız özeti durur.
 - **Kabul** etmek hesabı ve gerekirse rehber kaydını açar ama oturum açmaz. Giriş için adrese giden kod yine gerekir; bağlantıyı ele geçiren biri portala giremez.
-- **Rol** yalnız o proje içindir: `own` kendi talepleri, `all` tüm talepler. Davetle açılan hesabın kendi rolü `own` olur; organizasyon genelinde `all` rolünü yalnız `tenant.work.admin` sahibi verir. TMS-46 ikisini birleştirir.
+- **Rol** yalnız o proje içindir: `own` kendi talepleri, `all` şirketinin tüm talepleri. Davetle açılan hesabın kendi rolü `own` olur; organizasyon genelinde `all` rolünü yalnız `tenant.work.admin` sahibi verir. İkisinden biri `all` ise geçerli olan odur.
 - Davet, pasif hesabı veya engellenmiş müşteriyi geri açmaz (`409 PORTAL_ACCOUNT_CLOSED`).
 - Rehberde adresi eşleşen kayıt kullanılır. Doğrulanmamış web sohbeti ziyaretçisinin kaydı kullanılmaz, çünkü ziyaretçi oraya başkasının adresini yazabilir.
 - Projeden çıkarılan müşterinin hesabı ve diğer projeleri kalır. Arşivdeki projeye davet gönderilmez, bekleyen bağlantıları da çalışmaz.

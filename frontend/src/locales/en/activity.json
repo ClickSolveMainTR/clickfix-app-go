@@ -368,5 +368,10 @@
   "resources.work.audit": "Work management audit log",
   "actions.work.privacy_notices.published": "Privacy notice published",
   "actions.work.privacy_notices.read": "Privacy notice read",
-  "resources.work.privacy_notices": "Privacy notices"
+  "resources.work.privacy_notices": "Privacy notices",
+  "actions.work.requests.created": "Request opened for a customer",
+  "actions.work.requests.linked": "Conversation linked to a project",
+  "actions.work.requests.updated": "Request updated",
+  "actions.work.requests.unlinked": "Conversation removed from a project",
+  "resources.work.requests": "Requests"
 }
