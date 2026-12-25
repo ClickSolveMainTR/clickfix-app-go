@@ -28,7 +28,8 @@ const (
 )
 
 // Tasks is the use case of tasks and subtasks (TMS-22). Whoever sees a project
-// sees its tasks; whoever may edit it may change them.
+// sees its tasks; whoever may edit it may change them. A department a task is
+// dispatched to works on that task alone (TMS-61).
 type Tasks struct {
 	projects *Projects
 	files    Files
@@ -37,20 +38,11 @@ type Tasks struct {
 // NewTasks builds the use case.
 func NewTasks(projects *Projects) *Tasks { return &Tasks{projects: projects} }
 
-// load returns the task and its project when the user has the relation on it.
+// load returns the task when the user has the relation on it: CanView, or
+// CanEdit for what only the project may do.
 func (s *Tasks) load(ctx context.Context, org, user int64, id uuid.UUID, relation string) (db.WorkTask, error) {
-	t, err := s.projects.q.GetWorkTaskByUUID(ctx, db.GetWorkTaskByUUIDParams{OrganizationID: org, Uuid: id})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return t, model.ErrTaskNotFound
-	}
-	if err != nil {
-		return t, err
-	}
-	err = s.projects.allow(ctx, org, user, t.ProjectID, relation)
-	switch {
-	case errors.Is(err, model.ErrProjectNotFound):
-		err = model.ErrTaskNotFound
-	case errors.Is(err, model.ErrForbidden):
+	t, access, err := s.open(ctx, org, user, id)
+	if err == nil && relation != authz.CanView && !access.edit {
 		err = model.ErrTaskForbidden
 	}
 	return t, err
@@ -141,15 +133,17 @@ func toTask(r db.ListWorkTasksRow) model.Task {
 
 // Get returns one task.
 func (s *Tasks) Get(ctx context.Context, org, user int64, id uuid.UUID) (model.TaskDetail, error) {
-	t, err := s.load(ctx, org, user, id, authz.CanView)
+	t, access, err := s.open(ctx, org, user, id)
 	if err != nil {
 		return model.TaskDetail{}, err
 	}
-	return s.detail(ctx, org, user, t)
+	return s.detail(ctx, org, user, t, access)
 }
 
-func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask) (model.TaskDetail, error) {
-	rows, err := s.read(ctx, db.ListWorkTasksParams{OrganizationID: org, ProjectID: t.ProjectID, ID: int8Of(t.ID), LimitCount: 1})
+// detail shows the task with the access the caller had at the start of the
+// request: closing a dispatched task ends it.
+func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask, access taskAccess) (model.TaskDetail, error) {
+	rows, err := s.read(ctx, db.ListWorkTasksParams{OrganizationID: org, ProjectID: t.ProjectID, Ids: []int64{t.ID}, LimitCount: 1})
 	if err != nil {
 		return model.TaskDetail{}, err
 	}
@@ -164,10 +158,7 @@ func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask) (mod
 	if out.BlockedBy, out.Blocks, err = dependencies(ctx, s.projects.q, p.Key, t); err != nil {
 		return model.TaskDetail{}, err
 	}
-	if !p.ArchivedAt.Valid {
-		out.CanEdit, err = s.projects.check.Check(ctx, org, authz.User(user), authz.CanEdit, object(p.ID))
-	}
-	return out, err
+	return out, s.addDispatch(ctx, user, t, p, access, &out)
 }
 
 // Create opens a task, with ParentUUID below another one. Without a status it
@@ -183,7 +174,7 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 	if in.Title == nil {
 		return model.TaskDetail{}, invalid("title", "required", "title is required")
 	}
-	assignee, err := s.assignee(ctx, org, p.ID, in.AssigneeUUID)
+	assignee, err := s.assignee(ctx, org, in.AssigneeUUID, object(p.ID))
 	if err != nil {
 		return model.TaskDetail{}, err
 	}
@@ -219,19 +210,22 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 	if err != nil {
 		return model.TaskDetail{}, err
 	}
-	return s.detail(ctx, org, user, created)
+	return s.detail(ctx, org, user, created, fullAccess)
 }
 
 // Update changes a task and returns the changed fields.
 func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in model.TaskInput) (model.TaskDetail, []string, error) {
-	t, err := s.load(ctx, org, user, id, authz.CanEdit)
+	t, access, err := s.open(ctx, org, user, id)
 	if err != nil {
 		return model.TaskDetail{}, nil, err
+	}
+	if !access.mayChange(in) {
+		return model.TaskDetail{}, nil, model.ErrTaskForbidden
 	}
 	if in.Version == nil {
 		return model.TaskDetail{}, nil, invalid("version", "required", "version is required")
 	}
-	assignee, err := s.assignee(ctx, org, t.ProjectID, in.AssigneeUUID)
+	assignee, err := s.assignee(ctx, org, in.AssigneeUUID, taskObjects(t)...)
 	if err != nil {
 		return model.TaskDetail{}, nil, err
 	}
@@ -296,10 +290,14 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "updated", t.Uuid, map[string]any{"code": taskCode(p.Key, t.Number), "changed_fields": changed}))
 	})
+	var blocked *model.BlockedError
+	if errors.As(err, &blocked) && !access.project {
+		err = &model.BlockedError{} // which tasks those are is not for them
+	}
 	if err != nil {
 		return model.TaskDetail{}, nil, err
 	}
-	out, err := s.detail(ctx, org, user, t)
+	out, err := s.detail(ctx, org, user, t, access)
 	return out, changed, err
 }
 
@@ -380,12 +378,12 @@ func errLabelRequired() error {
 }
 
 func errAssignee() error {
-	return invalid("assignee_uuid", "no_access", "the person cannot see the project")
+	return invalid("assignee_uuid", "no_access", "the person cannot see the task")
 }
 
 // assignee returns the internal id of the person to assign. They must be able
-// to see the project.
-func (s *Tasks) assignee(ctx context.Context, org, project int64, in model.Optional[uuid.UUID]) (pgtype.Int8, error) {
+// to see the task, by one of the objects.
+func (s *Tasks) assignee(ctx context.Context, org int64, in model.Optional[uuid.UUID], objects ...authz.Object) (pgtype.Int8, error) {
 	if in.Value == nil {
 		return pgtype.Int8{}, nil
 	}
@@ -396,7 +394,7 @@ func (s *Tasks) assignee(ctx context.Context, org, project int64, in model.Optio
 	if err != nil {
 		return pgtype.Int8{}, err
 	}
-	ok, err := s.projects.check.Check(ctx, org, authz.User(id), authz.CanView, object(project))
+	ok, err := seesAny(ctx, s.projects.check, org, id, objects...)
 	if err == nil && !ok {
 		err = errAssignee()
 	}

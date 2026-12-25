@@ -335,6 +335,33 @@ func TestTaskAttachments(t *testing.T) {
 		t.Fatalf("%d live files", n)
 	}
 
+	// A department the task is dispatched to reads its files but adds none, and
+	// gets no further than that task (TMS-61).
+	support, err := q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: orgs["a"], Name: "Destek", AiEnabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO department_members (organization_id, department_id, user_id) VALUES ($1, $2, $3)", orgs["a"], support.ID, users["outsider"].ID); err != nil {
+		t.Fatal(err)
+	}
+	call("outsider", "a", get, of(other.UUID), 404, nil)
+	if _, _, err := tasks.Dispatch(ctx, orgs["a"], users["lead"].ID, other.UUID, support.Uuid); err != nil {
+		t.Fatal(err)
+	}
+	call("outsider", "a", get, of(other.UUID), 200, &page)
+	if len(page.Items) != 1 || page.Items[0].CanDelete {
+		t.Fatalf("dispatched = %+v", page.Items)
+	}
+	sent, sibling := of(other.UUID)+"/"+page.Items[0].UUID.String(), newTask("Komşu", nil)
+	call("outsider", "a", post, sent+"/signed-url", 200, nil)
+	call("outsider", "a", del, sent, 403, nil)
+	upload("outsider", "a", of(other.UUID), "a.txt", "x", 403, nil)
+	call("outsider", "a", get, of(sibling.UUID), 404, nil)
+	if _, _, err := tasks.Withdraw(ctx, orgs["a"], users["lead"].ID, other.UUID, support.Uuid); err != nil {
+		t.Fatal(err)
+	}
+	call("outsider", "a", post, sent+"/signed-url", 404, nil)
+
 	// An archived project is read-only.
 	if _, _, err := projects.SetArchived(ctx, orgs["a"], users["lead"].ID, mob.UUID, true); err != nil {
 		t.Fatal(err)

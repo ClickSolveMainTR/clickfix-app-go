@@ -320,7 +320,7 @@ func (s *Tasks) mentions(ctx context.Context, t db.WorkTask, old []db.ListWorkCo
 		id, err := s.projects.q.GetOrganizationMemberUserID(ctx, db.GetOrganizationMemberUserIDParams{OrganizationID: t.OrganizationID, UserUuid: person})
 		ok := false
 		if err == nil {
-			ok, err = canView(ctx, s.projects.q, s.projects.check, t.OrganizationID, id, t.ProjectID)
+			ok, err = canView(ctx, s.projects.q, s.projects.check, id, t)
 		}
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
@@ -334,12 +334,12 @@ func (s *Tasks) mentions(ctx context.Context, t db.WorkTask, old []db.ListWorkCo
 	return slices.Compact(out), nil
 }
 
-// canView asks for somebody who is not the caller, so the outer gate
-// (tenant.work.access) counts too.
-func canView(ctx context.Context, q *db.Queries, check authz.Checker, org, user, project int64) (bool, error) {
-	ok, err := q.UserUsesWork(ctx, db.UserUsesWorkParams{OrganizationID: org, UserID: user})
+// canView asks whether somebody who is not the caller sees the task, so the
+// outer gate (tenant.work.access) counts too.
+func canView(ctx context.Context, q *db.Queries, check authz.Checker, user int64, t db.WorkTask) (bool, error) {
+	ok, err := q.UserUsesWork(ctx, db.UserUsesWorkParams{OrganizationID: t.OrganizationID, UserID: user})
 	if err != nil || !ok {
 		return false, err
 	}
-	return check.Check(ctx, org, authz.User(user), authz.CanView, object(project))
+	return seesAny(ctx, check, t.OrganizationID, user, taskObjects(t)...)
 }

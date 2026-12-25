@@ -59,10 +59,12 @@ func (r DBProjectResolver) ProjectID(ctx context.Context, orgID int64, project u
 	return p.ID, true, nil
 }
 
-// TaskResolver resolves a task UUID in an organization to its owning project's
-// internal ID. usecase.TaskFacts implements it (TMS-22).
+// TaskResolver resolves a task UUID in an organization to the objects that show
+// it: whoever may view one of them sees the task (its project, or the task
+// itself when it is dispatched, TMS-61). None when there is no such task.
+// usecase.TaskFacts implements it (TMS-22).
 type TaskResolver interface {
-	TaskProjectID(ctx context.Context, orgID int64, task uuid.UUID) (int64, bool, error)
+	TaskObjects(ctx context.Context, orgID int64, task uuid.UUID) ([]authz.Object, error)
 }
 
 // ChannelScope describes the underlying work entity and required authz relation
@@ -204,29 +206,30 @@ func (a Authorizer) CanSubscribeChannel(ctx context.Context, userUUID uuid.UUID,
 		return a.Checker.Check(ctx, scope.ID, authz.User(user.ID), cs.Relation, authz.Object{Type: cs.ObjectType, ID: cs.ObjectID})
 	}
 
-	var projectID int64
-	var found bool
+	var objects []authz.Object
 	if isTask {
 		if a.Tasks == nil {
 			return false, nil
 		}
-		projectID, found, err = a.Tasks.TaskProjectID(ctx, scope.ID, targetUUID)
+		if objects, err = a.Tasks.TaskObjects(ctx, scope.ID, targetUUID); err != nil {
+			return false, err
+		}
 	} else {
 		if a.Projects == nil {
 			return false, nil
 		}
-		projectID, found, err = a.Projects.ProjectID(ctx, scope.ID, targetUUID)
+		projectID, found, err := a.Projects.ProjectID(ctx, scope.ID, targetUUID)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			objects = []authz.Object{{Type: authz.TypeProject, ID: projectID}}
+		}
 	}
-	if err != nil {
-		return false, err
+	for _, o := range objects {
+		if ok, err := a.Checker.Check(ctx, scope.ID, authz.User(user.ID), authz.CanView, o); err != nil || ok {
+			return ok && err == nil, err
+		}
 	}
-	if !found {
-		return false, nil
-	}
-
-	ok, err := a.Checker.Check(ctx, scope.ID, authz.User(user.ID), authz.CanView, authz.Object{Type: authz.TypeProject, ID: projectID})
-	if err != nil {
-		return false, err
-	}
-	return ok, nil
+	return false, nil
 }

@@ -321,6 +321,8 @@
   "actions.work.tasks.attachment_added": "Göreve dosya eklendi",
   "actions.work.tasks.attachment_quarantined": "Görev dosyası karantinaya alındı",
   "actions.work.tasks.attachment_deleted": "Görev dosyası silindi",
+  "actions.work.tasks.dispatched": "Görev sevk edildi",
+  "actions.work.tasks.dispatch_withdrawn": "Görev sevki geri çekildi",
   "resources.work.tasks": "Görevler",
   "actions.work.config.updated": "Görev ayarları güncellendi",
   "actions.work.config.reset": "Görev ayarları mirasa döndü",

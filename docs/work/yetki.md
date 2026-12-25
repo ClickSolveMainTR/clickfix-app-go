@@ -114,6 +114,7 @@ Erişim yetki kaydı (tuple) olarak yazılmaz; yetki sorguları açık kaydı `w
 - Üyelere organizasyon genelinde bir rol verilmişse işlemi yalnız owner veya `tenant.work.admin` sahibi yapabilir; organizasyondaki `manager` rolü yetmez.
 - Owner ve `tenant.work.admin` sahibi her durumda yapabilir.
 - Kişinin kendini eklemesi de aynı kurala tabidir.
+- Departmana sevk edilmiş açık bir görev (TMS-61) de rol gibi sayılır: üye eklemek için görevin projesini de yönetmek gerekir, proje o sırada gizli olsa bile. Bu yüzden açık sevki olan departmana ve ekiplerine üye eklemek, sevk bitene kadar çoğu zaman owner'a veya `tenant.work.admin` sahibine kalır.
 
 Örnek: Destek ekibinin üyelerine bir projede `editor` verilmiş olsun. Yalnız ekibi yöneten kişi, projeyi yönetmiyorsa ne kendini ne başkasını ekibe ekleyebilir. Böylece kimse yönetmediği bir yetkiyi alamaz ve dağıtamaz.
 
@@ -174,6 +175,10 @@ Başka üyesi olan ve arşivde olmayan bir projenin tek kalıcı yöneticisi, ye
 - Cevap `Access.Explain`'den gelir. O da `Check` ile aynı modeli ve aynı süre koşullarını kullanır; kural ikinci kez yazılmaz.
 
 Ekran `/work/access`'tir: "Erişim", "Rol atamaları", "Özel roller" ve "Acil durum" sekmeleri vardır. Sekmeleri ve proje açma düğmesini `GET /v1/work` cevabındaki `can_manage_roles` ve `can_create_projects` açar.
+
+## Sevk edilen görevler
+
+Başka departmana sevk edilen görev (TMS-61, [gorevler.md](gorevler.md#sevk)) `authz.TypeTask` türündedir ve yalnız `can_view` sorulur. Kayıt olarak yazılmaz; yetki sorguları açık sevkleri `work_task_dispatches` tablosundan okur, gizli projelerinkini atlar. Projenin görevler üzerindeki yetkisi modelde yoktur: önce proje, sonra görev sorulur. Rol listesinde ve kişinin erişim ekranında (TMS-14) görünmez, görünürlük etiketi de yoktur.
 
 ## Müşteriler ve destek portalı
 

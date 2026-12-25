@@ -16,6 +16,12 @@ var (
 	ErrTaskNotFound = errors.New("task not found")
 	// ErrTaskForbidden: the caller may see the project but not change its tasks.
 	ErrTaskForbidden = errors.New("not allowed to change tasks of this project")
+	// ErrDispatchForbidden: the caller may not give the task to a department.
+	ErrDispatchForbidden = errors.New("dispatching needs permanent rights to edit the project and to manage its members")
+	// ErrDispatchClosed: a closed task gives no access.
+	ErrDispatchClosed = errors.New("the task is done or cancelled")
+	// ErrDispatchPrivate: only people added to a private project see its tasks.
+	ErrDispatchPrivate = errors.New("tasks of a private project cannot be dispatched")
 	// ErrTaskChanged: the task is not the version the caller has seen.
 	ErrTaskChanged = errors.New("the task was changed meanwhile; load it again")
 )
@@ -90,13 +96,35 @@ type Task struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// Dispatch is a department that works on a task of another department's
+// project (TMS-61).
+type Dispatch struct {
+	Department   DepartmentRef `json:"department"`
+	DispatchedAt time.Time     `json:"dispatched_at"`
+}
+
+// DispatchedTask is a task in the list of what was dispatched to the caller.
+type DispatchedTask struct {
+	Task
+	Project ProjectRef `json:"project"`
+}
+
 // TaskDetail is one task.
 type TaskDetail struct {
 	Task
 	// Description is Markdown.
 	Description string     `json:"description"`
 	Project     ProjectRef `json:"project"`
+	// CanEdit covers every field; CanWork only the status, the assignee and the
+	// story points, for a department the task is dispatched to.
 	CanEdit     bool       `json:"can_edit"`
+	CanWork     bool       `json:"can_work"`
+	CanDispatch bool       `json:"can_dispatch"`
+	Dispatches  []Dispatch `json:"dispatches"`
+	// ViaDispatch: the caller does not see the project. Parent, subtasks and
+	// dependencies are then left empty, and Statuses has what they may choose.
+	ViaDispatch bool         `json:"via_dispatch"`
+	Statuses    []ConfigItem `json:"statuses"`
 	// BlockedBy are the tasks this one waits for, Blocks those that wait for it.
 	BlockedBy []TaskLink `json:"blocked_by"`
 	Blocks    []TaskLink `json:"blocks"`

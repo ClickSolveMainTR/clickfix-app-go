@@ -393,3 +393,4 @@ work_task_dependencies
 work_comments
 work_comment_mentions
 work_comment_edits
+work_task_dispatches

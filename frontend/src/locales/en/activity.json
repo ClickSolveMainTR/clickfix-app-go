@@ -321,6 +321,8 @@
   "actions.work.tasks.attachment_added": "Task file added",
   "actions.work.tasks.attachment_quarantined": "Task file quarantined",
   "actions.work.tasks.attachment_deleted": "Task file deleted",
+  "actions.work.tasks.dispatched": "Task dispatched",
+  "actions.work.tasks.dispatch_withdrawn": "Task dispatch withdrawn",
   "resources.work.tasks": "Tasks",
   "actions.work.config.updated": "Task settings updated",
   "actions.work.config.reset": "Task settings inherited again",

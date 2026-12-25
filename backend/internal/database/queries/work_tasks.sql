@@ -36,7 +36,7 @@ SELECT EXISTS (
 )::boolean;
 
 -- name: ListWorkTasks :many
--- Newest first. With id only that task; root leaves subtasks out.
+-- Newest first. With ids only those tasks; root leaves subtasks out.
 SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.story_points, t.version, t.created_at, t.updated_at,
        s.uuid AS status_uuid, s.name AS status_name, s.color AS status_color, s.category AS status_category,
        r.uuid AS priority_uuid, r.name AS priority_name, r.color AS priority_color, r.is_default AS priority_is_default,
@@ -56,7 +56,7 @@ JOIN work_config_items r ON r.organization_id = t.organization_id AND r.id = t.p
 LEFT JOIN users u ON u.id = t.assignee_user_id
 LEFT JOIN work_tasks a ON a.organization_id = t.organization_id AND a.id = t.parent_id
 WHERE t.organization_id = sqlc.arg(organization_id) AND t.project_id = sqlc.arg(project_id) AND t.deleted_at IS NULL
-  AND (sqlc.narg(id)::bigint IS NULL OR t.id = sqlc.narg(id)::bigint)
+  AND (sqlc.narg(ids)::bigint[] IS NULL OR t.id = ANY(sqlc.narg(ids)::bigint[]))
   AND (sqlc.arg(search)::text = '' OR strpos(lower(t.title), lower(sqlc.arg(search)::text)) > 0
        OR p.key || '-' || t.number = upper(sqlc.arg(search)::text))
   AND (NOT sqlc.arg(root)::boolean OR t.parent_id IS NULL)

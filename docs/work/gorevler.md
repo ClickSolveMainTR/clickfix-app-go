@@ -8,7 +8,7 @@ TMS-22. Kod: `usecase/tasks.go`, `usecase/task_move.go`; tablolar: `work_tasks`,
 - Projede bir görev açıldıktan sonra proje anahtarı değişmez (`409 PROJECT_KEY_LOCKED`).
 - Alt görev, üst görevi (`parent`) olan görevdir. Derinlik sınırı yoktur, üst görev aynı projededir. Görev kendisinin veya kendi alt görevinin altına giremez.
 - Statü, öncelik ve etiketler projenin geçerli listesinden gelir ([yapilandirma.md](yapilandirma.md)). Yeni görev ilk `todo` statüsüyle ve varsayılan öncelikle başlar.
-- Tek atanan vardır ve projeyi görebilmelidir. Şirketten ayrılan kişinin görevleri atanmamış olur.
+- Tek atanan vardır ve görevi görebilmelidir. Şirketten ayrılan kişinin görevleri atanmamış olur.
 - Başlangıç ve bitiş tarihi isteğe bağlıdır; bitiş başlangıçtan önce olamaz.
 - Projede `label_required` açıksa yeni görev en az bir etiket ister ve son etiket kaldırılamaz. Etiketsiz eski görevler düzenlenebilir. Başta kapalıdır.
 - Silinen görevin alt görevleri de silinir. Kayıtlar veritabanında kalır (`deleted_at`).
@@ -43,7 +43,7 @@ TMS-24. Kod: `usecase/task_comments.go`; tablolar: `work_comments`, `work_commen
 
 TMS-25. Kod: `usecase/task_attachments.go`. Ayrı tablo yoktur: dosyalar ortak `attachments` tablosunda `owner_type = 'work_task'` ile durur; tür, boyut, kota ve virüs kontrolünü `modules/attachments` yapar.
 
-- Dosyayı projede `can_edit` sahibi ekler, görevi görebilen herkes indirir. Yükleyen veya projede `can_manage` sahibi siler.
+- Dosyayı projede `can_edit` sahibi ekler, görevi görebilen herkes indirir. Yükleyen veya projede `can_manage` sahibi siler. Görevin sevk edildiği departman ekleri indirir, ekleyemez.
 - İndirme `signed-url` ile alınan kısa ömürlü bağlantıyla olur (`ATTACHMENT_SIGNED_URL_TTL`, 5 dakika). Bağlantı oturum istemez; süresi dolunca veya dosya silinince çalışmaz.
 - Virüslü dosyada yükleyen `422 FILE_REJECTED` alır. Dosya karantinada kalır: listede `quarantined` ile görünür, bağlantısı alınamaz (`409 FILE_QUARANTINED`), silinene kadar kotadan yer.
 - Tarayıcı `CLAMD_ADDR` ile açılır. Boşsa dosya taranmadan kabul edilir; doluysa ve tarayıcıya ulaşılamazsa yükleme `503 SCAN_UNAVAILABLE` ile reddedilir. Tarayıcı ortaktır, mesaj ekleri de taranır; orada virüslü dosya saklanmaz.
@@ -51,35 +51,55 @@ TMS-25. Kod: `usecase/task_attachments.go`. Ayrı tablo yoktur: dosyalar ortak `
 - Görev silinince alt görevleriyle birlikte ekleri de silinir. Arşivli projede ekler salt okunurdur.
 - Organizasyonun ek saklama süresi (`attachment_days`) açıksa görev ekleri de o süreyle silinir.
 
+## Sevk
+
+TMS-61. Kod: `usecase/task_dispatches.go`; tablo: `work_task_dispatches` (migration 000271).
+
+- Görev, kopyalanmadan başka departmanlara sevk edilir. Aynı anda birden çok departmanda olabilir; projenin sahip departmanına sevk edilmez.
+- Sevk etmek için projede kalıcı `can_edit` ve `can_manage_members` birlikte gerekir, çünkü sevk proje dışındakilere bitiş tarihi olmayan bir erişim verir. Geri çekmek için aynı iki yetkinin süreli olanı da yeter. Alıcı görevi iade edemez.
+- Departmanın üyeleri (doğrudan ve ekipler üzerinden) yalnız o görevi görür; alt görevleri ve projeyi görmez. Yorumların **hepsini**, sevkten öncekileri de okurlar.
+- Alıcı yalnız statüyü, atananı ve `story_points`'i değiştirir ve yorum yazar; başka alan `403` döner. Tahmin ölçüsü kuralı onlar için de geçerlidir.
+- Projeyi göremeyen alıcıya (`via_dispatch`) `parent`, `subtasks`, `open_blockers`, `blocked_by` ve `blocks` boş gelir, `409 WORK_TASK_BLOCKED` hangi görevlerin beklendiğini söylemez. Seçebileceği statüler `statuses` alanındadır. Göreve başka görevlerden bilgi ekleyen yeni kod bunu da gizlemelidir.
+- Görev bitince, iptal edilince veya silinince sevk kalıcı olarak biter; görev yeniden açılırsa tekrar sevk edilir. Bunu veritabanı yapar, çünkü statü listesi değişince de görev kapanabilir. Atanan kişi kalır.
+- Geri çekmede, görevi artık göremeyen atanan görevden düşer.
+- Gizli projede sevk yapılmaz (`409 WORK_PROJECT_PRIVATE`). Proje sonradan gizli yapılırsa sevkler durur, gizlilik kalkınca geri gelir. Kapalı görev sevk edilmez (`409 WORK_TASK_CLOSED`).
+- Açık sevk, departmana üye eklemeyi sınırlar ([yetki.md](yetki.md#ekip-ve-departman-üyeliği)).
+
+Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase içinde `Tasks.load` veya `Tasks.open`, dışında `TaskFacts.CanView` kullanılır.
+
 ## Uçlar
 
 | Uç | Kim |
 | --- | --- |
 | `GET /v1/work/projects/{uuid}/tasks` | Projeyi görebilen |
 | `POST /v1/work/projects/{uuid}/tasks` | Projede `can_edit` |
-| `GET /v1/work/tasks/{uuid}` | Projeyi görebilen |
-| `PATCH`, `DELETE /v1/work/tasks/{uuid}` | Projede `can_edit` |
+| `GET /v1/work/tasks/{uuid}` | Projeyi görebilen veya görevin sevk edildiği departmanın üyesi |
+| `PATCH /v1/work/tasks/{uuid}` | Projede `can_edit`; sevk edilen departman üç alanı değiştirir |
+| `DELETE /v1/work/tasks/{uuid}` | Projede `can_edit` |
+| `PUT /v1/work/tasks/{uuid}/dispatches/{department_uuid}` | Projede kalıcı `can_edit` ve `can_manage_members` |
+| `DELETE /v1/work/tasks/{uuid}/dispatches/{department_uuid}` | Projede `can_edit` ve `can_manage_members` |
+| `GET /v1/work/dispatched-tasks` | Herkes; yalnız kendi departmanlarına sevk edilenler döner |
 | `PUT`, `DELETE /v1/work/tasks/{uuid}/dependencies/{task_uuid}` | Projede `can_edit` |
-| `GET`, `POST /v1/work/tasks/{uuid}/comments` | Projeyi görebilen |
+| `GET`, `POST /v1/work/tasks/{uuid}/comments` | Görevi görebilen |
 | `PATCH /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan |
 | `DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan veya projede `can_manage` |
-| `GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits` | Projeyi görebilen |
-| `GET /v1/work/tasks/{uuid}/attachments` | Projeyi görebilen |
+| `GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits` | Görevi görebilen |
+| `GET /v1/work/tasks/{uuid}/attachments` | Görevi görebilen |
 | `POST /v1/work/tasks/{uuid}/attachments` | Projede `can_edit` |
-| `POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url` | Projeyi görebilen |
+| `POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url` | Görevi görebilen |
 | `DELETE /v1/work/tasks/{uuid}/attachments/{attachment_uuid}` | Yükleyen veya projede `can_manage` |
 
 `PATCH` okunan `version`'ı ister; araya başka değişiklik girdiyse `409 WORK_TASK_CHANGED` döner. `null`, atananı, üst görevi ve tarihleri boşaltır.
 
 ## Olaylar
 
-`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
+`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`; sevkte ve geri çekmede `dispatches`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
 
 Yorumlar `work.comment.created`, `work.comment.updated` ve `work.comment.deleted` yazar; varlık `work_comment`. `changed_fields`: `body`, `mentions`.
 
 Ekler `work.attachment.created`, `work.attachment.quarantined` ve `work.attachment.deleted` yazar; varlık `work_attachment`. Dosya adı taşınmaz.
 
-Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.comment_added`, `work.tasks.comment_edited`, `work.tasks.comment_deleted`, `work.tasks.attachment_added`, `work.tasks.attachment_quarantined` ve `work.tasks.attachment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama, yorum metni ve dosya adı yazılmaz.
+Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.dispatched`, `work.tasks.dispatch_withdrawn`, `work.tasks.comment_added`, `work.tasks.comment_edited`, `work.tasks.comment_deleted`, `work.tasks.attachment_added`, `work.tasks.attachment_quarantined` ve `work.tasks.attachment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama, yorum metni ve dosya adı yazılmaz.
 
 ## Kilit sırası
 
