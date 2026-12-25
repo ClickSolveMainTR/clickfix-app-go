@@ -365,5 +365,8 @@
   "actions.work.audit.read": "Audit log read",
   "actions.work.audit.verified": "Audit log verified",
   "actions.work.audit.exported": "Audit log exported",
-  "resources.work.audit": "Work management audit log"
+  "resources.work.audit": "Work management audit log",
+  "actions.work.privacy_notices.published": "Privacy notice published",
+  "actions.work.privacy_notices.read": "Privacy notice read",
+  "resources.work.privacy_notices": "Privacy notices"
 }

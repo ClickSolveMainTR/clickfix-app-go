@@ -150,3 +150,18 @@ export type WorkAuditFilters = {
   to?: string;
   hide_reads?: true;
 };
+
+/** Privacy notices and the personal data inventory (TMS-82). */
+export type WorkPrivacyAudience = components["schemas"]["WorkPrivacyAudience"];
+export type WorkPrivacyNotice = components["schemas"]["WorkPrivacyNotice"];
+export type WorkPrivacyNoticeInput =
+  components["schemas"]["WorkPrivacyNoticeInput"];
+export type WorkPrivacyNoticePage =
+  components["schemas"]["WorkPrivacyNoticePage"];
+export type WorkOwnPrivacyNotice =
+  components["schemas"]["WorkOwnPrivacyNotice"];
+export type WorkPrivacyPerson = components["schemas"]["WorkPrivacyPerson"];
+export type WorkPrivacyPersonPage =
+  components["schemas"]["WorkPrivacyPersonPage"];
+export type WorkPrivacyInventory =
+  components["schemas"]["WorkPrivacyInventory"];

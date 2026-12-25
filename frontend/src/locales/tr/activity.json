@@ -365,5 +365,8 @@
   "actions.work.audit.read": "Denetim kaydı okundu",
   "actions.work.audit.verified": "Denetim kaydı doğrulandı",
   "actions.work.audit.exported": "Denetim kaydı dışa aktarıldı",
-  "resources.work.audit": "İş Yönetimi denetim kaydı"
+  "resources.work.audit": "İş Yönetimi denetim kaydı",
+  "actions.work.privacy_notices.published": "Aydınlatma metni yayınlandı",
+  "actions.work.privacy_notices.read": "Aydınlatma metni okundu",
+  "resources.work.privacy_notices": "Aydınlatma metinleri"
 }

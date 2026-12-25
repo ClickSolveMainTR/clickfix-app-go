@@ -1,6 +1,12 @@
 "use client";
 
-import { ClipboardCheck, KeyRound, ScrollText, Settings2 } from "lucide-react";
+import {
+  ClipboardCheck,
+  KeyRound,
+  ScrollText,
+  Settings2,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -33,6 +39,7 @@ import { useWorkOverview } from "@/features/work/hooks/use-work";
 import type { ListWorkProjectsParams } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
 
 const ALL = "all";
 
@@ -63,6 +70,7 @@ export function WorkPage() {
   const columns = useProjectsColumns();
   const overview = useWorkOverview();
   const mayReadAudit = useMayReadAudit();
+  const { can } = usePermission();
 
   // The API answers 404 when the organization has the module off.
   if (
@@ -122,6 +130,14 @@ export function WorkPage() {
               <Link href={routes.cms.workAudit}>
                 <ScrollText className="size-4" />
                 {t("work.audit.page_title")}
+              </Link>
+            </Button>
+          ) : null}
+          {can(permissions.tenant.work.admin) ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={routes.cms.workPrivacy}>
+                <ShieldCheck className="size-4" />
+                {t("work.privacy.page_title")}
               </Link>
             </Button>
           ) : null}
