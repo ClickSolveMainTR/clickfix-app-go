@@ -2,6 +2,7 @@ package work_test
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -378,5 +379,175 @@ func TestAuditRoutes(t *testing.T) {
 	call(200, "b/both", "", &p)
 	if p.Total != 0 || len(p.Items) != 0 {
 		t.Fatalf("other organization = %+v", p)
+	}
+}
+
+// Filters, facets and the CSV export (TMS-81).
+func TestAuditFiltersAndExport(t *testing.T) {
+	pool, q := auditPool(t)
+	ctx, suffix := context.Background(), uuid.NewString()[:8]
+	user := func(name string) db.User {
+		u, err := q.CreateUser(ctx, db.CreateUserParams{Email: name + "-" + suffix + "@example.test", PasswordHash: "x", Name: name, Surname: "A", Status: "active"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", u.ID) })
+		return u
+	}
+	ada, eve := user("Ada"), user("=Eve")
+	a, b, off := auditOrg(), auditOrg()+1, auditOrg()+2
+	scopes := orgResolver{}
+	for set, perms := range map[string][]string{
+		"all": {rbac.PermTenantWorkAdmin, rbac.PermTenantAuditRead, rbac.PermTenantAuditExport}, "read": {rbac.PermTenantWorkAdmin, rbac.PermTenantAuditRead},
+		"export": {rbac.PermTenantWorkAdmin, rbac.PermTenantAuditExport}, "audit": {rbac.PermTenantAuditRead, rbac.PermTenantAuditExport},
+	} {
+		for name, id := range map[string]int64{"a": a, "b": b, "off": off} {
+			scopes[name+"/"+set] = orgctx.Scope{ID: id, Slug: "acme", Status: orgctx.StatusActive, Permissions: perms}
+		}
+	}
+	add := func(org int64, actor audit.Actor, resource, verb string) {
+		t.Helper()
+		if err := audit.Append(ctx, q, org, audit.Entry{Actor: actor, Action: resource + "." + verb, Resource: resource, Payload: map[string]any{"role": "viewer"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(a, audit.User(ada.ID), "work.projects", "created") // 1
+	add(a, audit.User(eve.ID), "work.projects", "updated") // 2
+	add(a, audit.User(ada.ID), "work.tasks", "created")    // 3
+	add(a, audit.Agent(ada.ID), "work.tasks", "updated")   // 4: an agent with the number of a user
+	add(b, audit.User(ada.ID), "work.roles", "granted")
+
+	tokens, err := jwt.NewManager("test-access-secret-0123456789abcdef", time.Minute, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	svc := usecase.New(stubEntitlements{enabled: map[int64]bool{a: true, b: true}})
+	work.RegisterAuditRoutes(mux, svc, handler.NewAudit(usecase.NewAudit(pool, q)), tokens, userLoader{ada.Uuid: ada.ID}, scopes)
+	token, _, _ := tokens.IssueAccess(jwt.AccessInput{UserID: ada.Uuid})
+	call := func(want int, org, path string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/v1/work/audit"+path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set(orgctx.HeaderName, org)
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		if rr.Code != want {
+			t.Fatalf("%s in %s = %d, want %d: %s", path, org, rr.Code, want, rr.Body.String())
+		}
+		return rr
+	}
+	decode := func(rr *httptest.ResponseRecorder, out any) {
+		t.Helper()
+		if err := json.Unmarshal(rr.Body.Bytes(), &struct{ Data any }{out}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var at time.Time // when record 3 was written
+	if err := pool.QueryRow(ctx, "SELECT created_at FROM work_audit_events WHERE organization_id = $1 AND seq = 3", a).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	moment := at.UTC().Format(time.RFC3339Nano)
+
+	// Refused requests leave no record.
+	for _, query := range []string{
+		"actor=x", "resource=ada@example.test", "resource=tenant.members", "resource=work.Ada+Lovelace", "action=work.tasks.created,x",
+		"resource=" + strings.Repeat("work.tasks,", 101) + "work.tasks", "from=yesterday", "to=2026-13-01", "from=2026-01-02&to=2026-01-01",
+		"from=" + moment + "&to=" + moment, "hide_reads=maybe", "max_seq=0", "page=2",
+	} {
+		call(400, "a/all", "?"+query)
+		call(400, "a/all", "/export?"+query)
+	}
+	for _, path := range []string{"/facets", "/export"} {
+		call(403, "a/export", path)
+		call(403, "a/audit", path)
+		call(404, "off/all", path)
+	}
+	call(403, "a/read", "/export")
+	if v, err := q.VerifyWorkAudit(ctx, a); err != nil || v != (db.VerifyWorkAuditRow{Checked: 4, HeadSeq: 4}) {
+		t.Fatalf("refused requests were recorded: %+v, %v", v, err)
+	}
+
+	for query, want := range map[string][]int64{
+		"":                           {4, 3, 2, 1},
+		"actor=" + ada.Uuid.String(): {3, 1},
+		"actor=" + uuid.NewString():  {},
+		"actor=" + ada.Uuid.String() + "," + eve.Uuid.String(): {3, 2, 1},
+		"resource=work.projects":                               {2, 1},
+		"resource=work.projects,work.tasks":                    {4, 3, 2, 1},
+		"action=work.tasks.created,work.projects.updated":      {3, 2},
+		"from=" + moment:                                       {4, 3},
+		"to=" + moment:                                         {2, 1},
+		"from=" + at.UTC().Format(time.DateOnly) + "&to=" + at.UTC().Format(time.DateOnly): {4, 3, 2, 1},
+		"to=2020-01-01":                 {},
+		"max_seq=3&resource=work.tasks": {3},
+		"actor=" + ada.Uuid.String() + "&action=work.tasks.created&from=" + moment: {3},
+	} {
+		var p struct {
+			Items []model.AuditEvent
+			Total int64
+		}
+		decode(call(200, "a/read", "?hide_reads=true&"+query), &p)
+		got := []int64{}
+		for _, e := range p.Items {
+			got = append(got, e.Seq)
+		}
+		if !slices.Equal(got, want) || p.Total != int64(len(want)) {
+			t.Errorf("%q = %v (total %d), want %v", query, got, p.Total, want)
+		}
+	}
+
+	// The applied filters are on record.
+	var last map[string]any
+	lastRecord := func(action string) {
+		t.Helper()
+		var got string
+		last = nil
+		if err := pool.QueryRow(ctx, "SELECT action, payload FROM work_audit_events WHERE organization_id = $1 ORDER BY seq DESC LIMIT 1", a).Scan(&got, &last); err != nil || got != action {
+			t.Fatalf("last record = %s, %v; want %s", got, err, action)
+		}
+	}
+	call(200, "a/read", "?resource=work.tasks&action=work.tasks.created&actor="+ada.Uuid.String()+"&from="+moment+"&to=2100-01-01&hide_reads=true")
+	lastRecord("work.audit.read")
+	if fmt.Sprint(last["actor_uuids"], last["resources"], last["actions"]) != "["+ada.Uuid.String()+"] [work.tasks] [work.tasks.created]" ||
+		last["from"] != at.UTC().Format(time.RFC3339) || last["to"] != "2100-01-02T00:00:00Z" || last["hide_reads"] != true {
+		t.Errorf("payload of the read = %v", last)
+	}
+
+	rr := call(200, "a/all", "/export?resource=work.projects")
+	if rr.Header().Get("Content-Type") != "text/csv; charset=utf-8" || !strings.HasPrefix(rr.Header().Get("Content-Disposition"), `attachment; filename="work-audit-acme-`) {
+		t.Errorf("headers = %v", rr.Header())
+	}
+	body, found := strings.CutPrefix(rr.Body.String(), "\xEF\xBB\xBF")
+	rows, err := csv.NewReader(strings.NewReader(body)).ReadAll()
+	if err != nil || !found || len(rows) != 3 {
+		t.Fatalf("csv = %q, %v", rr.Body.String(), err)
+	}
+	column := func(row int, name string) string { return rows[row][slices.Index(rows[0], name)] }
+	if column(1, "seq") != "2" || column(1, "actor_name") != "'=Eve A" || column(1, "actor_email") != "'"+eve.Email || column(2, "seq") != "1" ||
+		column(2, "actor_name") != "Ada A" || column(2, "action") != "work.projects.created" || column(2, "payload") != `{"role":"viewer"}` || len(column(2, "hash")) != 64 {
+		t.Errorf("csv = %v", rows)
+	}
+	lastRecord("work.audit.exported")
+	if fmt.Sprint(last["resources"]) != "[work.projects]" || last["limit"] != float64(usecase.MaxAuditExport) {
+		t.Errorf("payload of the export = %v", last)
+	}
+
+	// Another organization sees only its own.
+	var facets struct{ Items []model.AuditFacet }
+	decode(call(200, "b/all", "/facets"), &facets)
+	if len(facets.Items) != 1 || facets.Items[0].Resource != "work.roles" || !slices.Equal(facets.Items[0].Actions, []string{"work.roles.granted"}) {
+		t.Errorf("facets of the other organization = %+v", facets)
+	}
+	if body := call(200, "b/all", "/export").Body.String(); strings.Count(body, "\n") != 2 || strings.Contains(body, "work.projects") {
+		t.Errorf("csv of the other organization = %s", body)
+	}
+	facets.Items = nil
+	decode(call(200, "a/read", "/facets"), &facets)
+	if len(facets.Items) != 3 || facets.Items[1].Resource != "work.projects" || !slices.Equal(facets.Items[1].Actions, []string{"work.projects.created", "work.projects.updated"}) {
+		t.Errorf("facets = %+v", facets)
+	}
+	if v, err := q.VerifyWorkAudit(ctx, a); err != nil || v.BrokenSeq != 0 {
+		t.Errorf("verify = %+v, %v", v, err)
 	}
 }

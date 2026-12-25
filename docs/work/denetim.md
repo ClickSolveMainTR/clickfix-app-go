@@ -1,8 +1,8 @@
-# Denetim kaydı (TMS-11)
+# Denetim kaydı (TMS-11, TMS-81)
 
 `/v1/work` uçlarında veri değiştiren her işlem ve süresi dolan yetkiler `work_audit_events` tablosuna yazılır. Tabloya yalnız satır eklenir; `UPDATE`, `DELETE` ve `TRUNCATE` veritabanında `WORK_AUDIT_APPEND_ONLY` hatasıyla reddedilir. Her organizasyonun kayıtları kendi hash zincirini oluşturur.
 
-`activity_events` ayrıca yazılmaya devam eder; Ayarlar > Denetim ekranı onu okur. Yeni deponun ekranı TMS-81'dedir.
+`activity_events` ayrıca yazılmaya devam eder; Ayarlar > Denetim ekranı onu okur. Bu defterin ekranı `/work/audit`'tir.
 
 ## Henüz yazılmayanlar
 
@@ -41,14 +41,27 @@ Satırlar sonradan temizlenemez. Bu yüzden payload'a yalnız uuid, rol, alan ad
 
 ## Okuma
 
-`tenant.work.admin` ve `tenant.audit.read` birlikte gerekir.
+`tenant.work.admin` ve `tenant.audit.read` birlikte gerekir. Dışa aktarmak için ayrıca `tenant.audit.export` gerekir.
 
 | Uç | Ne yapar |
 | --- | --- |
 | `GET /v1/work/audit` | Kayıtları yeniden eskiye listeler |
+| `GET /v1/work/audit/facets` | Defterdeki kaynakları ve işlemleri verir (filtre seçenekleri) |
+| `GET /v1/work/audit/export` | Aynı filtrelerle CSV indirir; en yeni 10.000 kayıt |
 | `GET /v1/work/audit/verify` | Zinciri baştan hesaplar; bozuksa ilk bozuk sıra `broken_seq`'tir. Bozuk sonuç, kendi kaydı yazılamasa da döner |
 
-Okumak ve doğrulamak da kaydedilir (`work.audit.read`, `work.audit.verified`). Sayfalar kaymasın diye ilk sayfadaki en büyük `seq`, sonraki sayfalarda `max_seq` olarak gönderilir.
+Okumak, doğrulamak ve dışa aktarmak da kaydedilir (`work.audit.read`, `work.audit.verified`, `work.audit.exported`); uygulanan filtreler payload'dadır. `facets` kaydedilmez, çünkü hiçbir kaydı göstermez. Sayfalar kaymasın diye ilk sayfadaki en büyük `seq`, sonraki sayfalarda `max_seq` olarak gönderilir.
+
+Filtreler: `actor`, `resource`, `action` (virgülle birden çok), `from`, `to`, `hide_reads` ve `max_seq`. Metin araması bilerek yoktur: aranan metin silinemeyen deftere yazılırdı. Aynı nedenle `resource` ve `action` yalnız `work.` ile başlayan slug kabul eder.
+
+## Ekran
+
+`/work/audit` (`features/work/components/work-audit-page.tsx`), `/work` sayfasındaki "Denetim kaydı" butonuyla açılır.
+
+- Doğrulama sayfa her açıldığında bir kez, sonra yalnız "Yeniden doğrula" ile çalışır. Defterin tamamını okur; defter çok büyürse açılış yavaşlar.
+- Okuma, doğrulama ve dışa aktarma kayıtları gizli başlar (`hide_reads`); "Okuma kayıtlarını göster" ile açılır.
+- Seçilen günler kullanıcının saat dilimindedir; ekran onları an olarak gönderir. Uç, düz tarihi UTC günü sayar.
+- Yeni bir işlem eklerken `activity.json`'a (TR ve EN) `actions.<işlem>` ve yeni kaynaksa `resources.<kaynak>` etiketini de ekleyin; yoksa ekranda ham kod görünür.
 
 ## Korumanın sınırı
 

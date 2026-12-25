@@ -16,15 +16,36 @@ const countWorkAuditEvents = `-- name: CountWorkAuditEvents :one
 SELECT count(*)::bigint FROM work_audit_events e
 WHERE e.organization_id = $1
   AND ($2::bigint IS NULL OR e.seq <= $2::bigint)
+  AND ($3::uuid[] IS NULL OR (e.actor_type = 'user' AND e.actor_id IN (SELECT f.id FROM users f WHERE f.uuid = ANY($3::uuid[]))))
+  AND ($4::text[] IS NULL OR e.resource = ANY($4::text[]))
+  AND ($5::text[] IS NULL OR e.action = ANY($5::text[]))
+  AND ($6::timestamptz IS NULL OR e.created_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR e.created_at < $7::timestamptz)
+  AND (NOT $8::boolean OR e.resource <> 'work.audit')
 `
 
 type CountWorkAuditEventsParams struct {
-	OrganizationID int64       `json:"organization_id"`
-	MaxSeq         pgtype.Int8 `json:"max_seq"`
+	OrganizationID int64              `json:"organization_id"`
+	MaxSeq         pgtype.Int8        `json:"max_seq"`
+	Actors         []uuid.UUID        `json:"actors"`
+	Resources      []string           `json:"resources"`
+	Actions        []string           `json:"actions"`
+	FromAt         pgtype.Timestamptz `json:"from_at"`
+	ToAt           pgtype.Timestamptz `json:"to_at"`
+	HideReads      bool               `json:"hide_reads"`
 }
 
 func (q *Queries) CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countWorkAuditEvents, arg.OrganizationID, arg.MaxSeq)
+	row := q.db.QueryRow(ctx, countWorkAuditEvents,
+		arg.OrganizationID,
+		arg.MaxSeq,
+		arg.Actors,
+		arg.Resources,
+		arg.Actions,
+		arg.FromAt,
+		arg.ToAt,
+		arg.HideReads,
+	)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -112,15 +133,27 @@ LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
 LEFT JOIN work_portal_accounts a ON e.actor_type = 'customer' AND a.id = e.actor_id AND a.organization_id = e.organization_id
 WHERE e.organization_id = $1
   AND ($2::bigint IS NULL OR e.seq <= $2::bigint)
+  AND ($3::uuid[] IS NULL OR (e.actor_type = 'user' AND e.actor_id IN (SELECT f.id FROM users f WHERE f.uuid = ANY($3::uuid[]))))
+  AND ($4::text[] IS NULL OR e.resource = ANY($4::text[]))
+  AND ($5::text[] IS NULL OR e.action = ANY($5::text[]))
+  AND ($6::timestamptz IS NULL OR e.created_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR e.created_at < $7::timestamptz)
+  AND (NOT $8::boolean OR e.resource <> 'work.audit')
 ORDER BY e.seq DESC
-LIMIT $4 OFFSET $3
+LIMIT $10 OFFSET $9
 `
 
 type ListWorkAuditEventsParams struct {
-	OrganizationID int64       `json:"organization_id"`
-	MaxSeq         pgtype.Int8 `json:"max_seq"`
-	OffsetCount    int32       `json:"offset_count"`
-	LimitCount     int32       `json:"limit_count"`
+	OrganizationID int64              `json:"organization_id"`
+	MaxSeq         pgtype.Int8        `json:"max_seq"`
+	Actors         []uuid.UUID        `json:"actors"`
+	Resources      []string           `json:"resources"`
+	Actions        []string           `json:"actions"`
+	FromAt         pgtype.Timestamptz `json:"from_at"`
+	ToAt           pgtype.Timestamptz `json:"to_at"`
+	HideReads      bool               `json:"hide_reads"`
+	OffsetCount    int32              `json:"offset_count"`
+	LimitCount     int32              `json:"limit_count"`
 }
 
 type ListWorkAuditEventsRow struct {
@@ -144,10 +177,18 @@ type ListWorkAuditEventsRow struct {
 	ActorSurname         string             `json:"actor_surname"`
 }
 
+// CountWorkAuditEvents has the same filters. hide_reads leaves out the records
+// about reading the log itself.
 func (q *Queries) ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error) {
 	rows, err := q.db.Query(ctx, listWorkAuditEvents,
 		arg.OrganizationID,
 		arg.MaxSeq,
+		arg.Actors,
+		arg.Resources,
+		arg.Actions,
+		arg.FromAt,
+		arg.ToAt,
+		arg.HideReads,
 		arg.OffsetCount,
 		arg.LimitCount,
 	)
@@ -178,6 +219,39 @@ func (q *Queries) ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEven
 			&i.ActorName,
 			&i.ActorSurname,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkAuditFacets = `-- name: ListWorkAuditFacets :many
+SELECT DISTINCT e.resource, e.action
+FROM work_audit_events e
+WHERE e.organization_id = $1
+ORDER BY e.resource, e.action
+`
+
+type ListWorkAuditFacetsRow struct {
+	Resource string `json:"resource"`
+	Action   string `json:"action"`
+}
+
+// Distinct resource / action pairs of the organization (filter options).
+func (q *Queries) ListWorkAuditFacets(ctx context.Context, organizationID int64) ([]ListWorkAuditFacetsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkAuditFacets, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkAuditFacetsRow{}
+	for rows.Next() {
+		var i ListWorkAuditFacetsRow
+		if err := rows.Scan(&i.Resource, &i.Action); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
