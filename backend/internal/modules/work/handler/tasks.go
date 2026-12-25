@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -181,6 +182,54 @@ func (h *Tasks) finishDependency(w http.ResponseWriter, r *http.Request, action 
 	response.JSON(w, r, http.StatusOK, t)
 }
 
+// PutDispatch serves PUT /v1/work/tasks/{uuid}/dispatches/{department_uuid}.
+func (h *Tasks) PutDispatch(w http.ResponseWriter, r *http.Request) {
+	h.changeDispatch(w, r, "dispatched", h.svc.Dispatch)
+}
+
+// DeleteDispatch serves DELETE /v1/work/tasks/{uuid}/dispatches/{department_uuid}.
+func (h *Tasks) DeleteDispatch(w http.ResponseWriter, r *http.Request) {
+	h.changeDispatch(w, r, "dispatch_withdrawn", h.svc.Withdraw)
+}
+
+func (h *Tasks) changeDispatch(w http.ResponseWriter, r *http.Request, action string,
+	fn func(ctx context.Context, org, user int64, id, department uuid.UUID) (model.TaskDetail, bool, error),
+) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	department, ok := pathUUID(w, r, "department_uuid")
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	t, changed, err := fn(r.Context(), org, user, id, department)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	if changed {
+		h.record(r, action, id, map[string]any{"code": t.Code, "department_uuid": department})
+	}
+	response.JSON(w, r, http.StatusOK, t)
+}
+
+// ListDispatched serves GET /v1/work/dispatched-tasks.
+func (h *Tasks) ListDispatched(w http.ResponseWriter, r *http.Request) {
+	q, ok := listQuery(w, r)
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	items, total, err := h.svc.Dispatched(r.Context(), org, user, q.Limit, q.Offset)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+}
+
 func (h *Tasks) record(r *http.Request, action string, id uuid.UUID, payload map[string]any) {
 	if h.activity == nil {
 		return
@@ -205,6 +254,12 @@ func writeTaskError(w http.ResponseWriter, r *http.Request, err error) {
 		response.Forbidden(w, r, "You cannot change tasks of this project")
 	case errors.Is(err, model.ErrCommentForbidden):
 		response.Forbidden(w, r, "You cannot change this comment")
+	case errors.Is(err, model.ErrDispatchForbidden):
+		response.Forbidden(w, r, err.Error())
+	case errors.Is(err, model.ErrDispatchClosed):
+		response.Conflict(w, r, "WORK_TASK_CLOSED", err.Error())
+	case errors.Is(err, model.ErrDispatchPrivate):
+		response.Conflict(w, r, "WORK_PROJECT_PRIVATE", err.Error())
 	case errors.Is(err, model.ErrTaskChanged):
 		response.Conflict(w, r, "WORK_TASK_CHANGED", err.Error())
 	default:

@@ -95,6 +95,14 @@ WHERE b.organization_id = sqlc.arg(organization_id)
   AND b.revoked_at IS NULL AND b.expires_at > now()
   AND b.expires_at >= COALESCE(sqlc.narg(until)::timestamptz, now())
 UNION ALL
+-- Tasks dispatched to the department (TMS-61); a private project pauses them.
+SELECT 'task', x.task_id, 'viewer', 'department', x.department_id, 'member'
+FROM work_task_dispatches x
+JOIN work_tasks t ON t.organization_id = x.organization_id AND t.id = x.task_id
+WHERE x.organization_id = sqlc.arg(organization_id) AND x.ended_at IS NULL
+  AND sqlc.arg(subject_type)::text = 'department' AND x.department_id = ANY(sqlc.arg(subject_ids)::bigint[])
+  AND NOT EXISTS (SELECT 1 FROM work_private_projects pp WHERE pp.organization_id = t.organization_id AND pp.project_id = t.project_id)
+UNION ALL
 -- Owners manage every project, private ones too.
 SELECT 'project', p.id, 'manager', 'organization', p.organization_id, 'owner'
 FROM work_projects p
@@ -131,7 +139,8 @@ WHERE p.organization_id = sqlc.arg(organization_id) AND p.privacy = 'internal'
 -- The objects on which a role is given to the members of the team, a team
 -- above it or its department, or to the members of the department (0 = not
 -- asked). Roles a private project pauses count too: they come back. So do
--- temporary roles that have not started yet.
+-- temporary roles that have not started yet. A task dispatched to the
+-- department (TMS-61) counts as its project.
 WITH RECURSIVE up AS (
     SELECT t.id, t.parent_id, t.department_id FROM teams t
     WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(team_id)::bigint
@@ -144,7 +153,13 @@ WHERE w.organization_id = sqlc.arg(organization_id) AND w.subject_relation = 'me
   AND (w.expires_at IS NULL OR w.expires_at > now())
   AND ((w.subject_type = 'team' AND w.subject_id IN (SELECT up.id FROM up))
     OR (w.subject_type = 'department' AND (w.subject_id = sqlc.arg(department_id)::bigint
-        OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))));
+        OR w.subject_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL))))
+UNION
+SELECT 'project', t.project_id FROM work_task_dispatches x
+JOIN work_tasks t ON t.organization_id = x.organization_id AND t.id = x.task_id
+WHERE x.organization_id = sqlc.arg(organization_id) AND x.ended_at IS NULL
+  AND (x.department_id = sqlc.arg(department_id)::bigint
+    OR x.department_id IN (SELECT up.department_id FROM up WHERE up.department_id IS NOT NULL));
 
 -- name: WorkBranchCarriesAccess :one
 -- Whether a role is given to the members of the team or of a team below it.

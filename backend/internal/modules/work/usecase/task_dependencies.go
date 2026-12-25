@@ -95,7 +95,7 @@ func (s *Tasks) changeDependency(ctx context.Context, org, user int64, id, other
 	if err != nil {
 		return model.TaskDetail{}, nil, err
 	}
-	detail, err := s.detail(ctx, org, user, t)
+	detail, err := s.detail(ctx, org, user, t, fullAccess)
 	return detail, out, err
 }
 

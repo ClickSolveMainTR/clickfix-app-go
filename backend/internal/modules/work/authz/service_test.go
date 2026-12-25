@@ -157,7 +157,9 @@ func TestInvalidQuestions(t *testing.T) {
 	project := Object{TypeProject, 1}
 	for name, ask := range map[string]func() (bool, error){
 		"stored relation": func() (bool, error) { return s.Check(context.Background(), 1, User(1), Manager, project) },
-		"unknown type":    func() (bool, error) { return s.Check(context.Background(), 1, User(1), CanView, Object{"task", 1}) },
+		"unknown type":    func() (bool, error) { return s.Check(context.Background(), 1, User(1), CanView, Object{"sprint", 1}) },
+		// A department works on a dispatched task without can_edit (TMS-61).
+		"edit on a task": func() (bool, error) { return s.Check(context.Background(), 1, User(1), CanEdit, Object{TypeTask, 1}) },
 		"not on this type": func() (bool, error) {
 			return s.Check(context.Background(), 1, User(1), CanView, Object{TypeUser, 1})
 		},
@@ -171,6 +173,18 @@ func TestInvalidQuestions(t *testing.T) {
 		if ok, err := ask(); ok || !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s = %v, %v; want ErrInvalid", name, ok, err)
 		}
+	}
+}
+
+// Dispatches are read from their own table (TMS-61).
+func TestTaskTuplesAreNotWritten(t *testing.T) {
+	t.Parallel()
+	m, err := parsedModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.storable(Tuple{Object: Object{TypeTask, 1}, Relation: Viewer, Subject: Subject{TypeDepartment, 1, Member}}) {
+		t.Error("a task tuple can be written")
 	}
 }
 

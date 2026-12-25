@@ -1023,7 +1023,7 @@ export interface paths {
         };
         /**
          * Get a task
-         * @description `404` when the caller may not see its project.
+         * @description For whoever sees its project or is in a department it is dispatched to; `404` for others.
          */
         get: operations["getWorkTask"];
         put?: never;
@@ -1037,7 +1037,7 @@ export interface paths {
         head?: never;
         /**
          * Change a task
-         * @description Any subset of the fields; `null` clears the assignee, the parent and the dates, and `label_uuids` replaces the labels. `version` is the one that was read: `409 WORK_TASK_CHANGED` when the task was changed meanwhile. A task cannot go below itself or its own subtasks. `409 WORK_TASK_BLOCKED` when the new status is a step forward (`todo`, `in_progress`, `in_review`, `done`) while tasks it waits for are not done or cancelled: `error.details` names each (`field` is its uuid, `message` its code and title), and `ignore_blockers` goes on anyway. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         * @description Any subset of the fields; `null` clears the assignee, the parent and the dates, and `label_uuids` replaces the labels. `version` is the one that was read: `409 WORK_TASK_CHANGED` when the task was changed meanwhile. A task cannot go below itself or its own subtasks. `409 WORK_TASK_BLOCKED` when the new status is a step forward (`todo`, `in_progress`, `in_review`, `done`) while tasks it waits for are not done or cancelled: `error.details` names each (`field` is its uuid, `message` its code and title), and `ignore_blockers` goes on anyway. Needs the right to edit the project. A department the task is dispatched to may send `status_uuid`, `assignee_uuid`, `story_points` and `ignore_blockers` only (`403` with any other field), and gets no `error.details` when it does not see the project; `409 PROJECT_ARCHIVED` on an archived project.
          */
         patch: operations["patchWorkTask"];
         trace?: never;
@@ -1061,6 +1061,50 @@ export interface paths {
          * @description Whichever way it goes; nothing changes when there is none. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
          */
         delete: operations["deleteWorkTaskDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/dispatches/{department_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dispatch a task to another department
+         * @description The members of the department see this one task, not the rest of its project, and may change its status, assignee and story points and comment on it. This ends for good when the task is done, cancelled or deleted. Nothing changes when the department has the task already. Needs permanent rights to edit the project and to manage its members. `400` with code `owner_department` for the owner department of the project; `409 WORK_TASK_CLOSED` for a closed task, `409 WORK_PROJECT_PRIVATE` in a private project and `409 PROJECT_ARCHIVED` in an archived one.
+         */
+        put: operations["putWorkTaskDispatch"];
+        post?: never;
+        /**
+         * Withdraw a task from a department
+         * @description Nothing changes when the department does not have it. An assignee who can no longer see the task is taken off it. Needs the rights to edit the project and to manage its members; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        delete: operations["deleteWorkTaskDispatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/dispatched-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks dispatched to my departments
+         * @description Open dispatches to a department the caller is a member of, directly or through a team; newest task first. `parent`, `subtasks` and `open_blockers` are left empty for a project the caller does not see.
+         */
+        get: operations["listWorkDispatchedTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -33853,11 +33897,46 @@ export interface components {
                 key: string;
                 name: string;
             };
+            /** @description Every field. */
             can_edit: boolean;
+            /** @description At least the status, the assignee and the story points: also true for a department the task is dispatched to. */
+            can_work: boolean;
+            can_dispatch: boolean;
+            /** @description Departments that have the task now. */
+            dispatches: components["schemas"]["WorkTaskDispatch"][];
+            /** @description The caller does not see the project: `parent`, `subtasks`, `open_blockers`, `blocked_by` and `blocks` are left empty. */
+            via_dispatch: boolean;
+            /** @description The statuses to choose from. Only with `via_dispatch`; others read the configuration of the project. */
+            statuses: components["schemas"]["WorkConfigItem"][];
             /** @description Tasks this one waits for. */
             blocked_by: components["schemas"]["WorkTaskLink"][];
             /** @description Tasks that wait for this one. */
             blocks: components["schemas"]["WorkTaskLink"][];
+        };
+        WorkTaskDispatch: {
+            department: components["schemas"]["WorkDepartmentRef"];
+            /** Format: date-time */
+            dispatched_at: string;
+        };
+        WorkDispatchedTask: components["schemas"]["WorkTask"] & {
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                key: string;
+                name: string;
+            };
+        };
+        EnvelopeWorkDispatchedTaskPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkDispatchedTask"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
         };
         WorkTaskLink: {
             /** Format: uuid */
@@ -37101,6 +37180,106 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkTaskDispatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                department_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskDispatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                department_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkDispatchedTasks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDispatchedTaskPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
         };
     };
     listWorkTaskComments: {
