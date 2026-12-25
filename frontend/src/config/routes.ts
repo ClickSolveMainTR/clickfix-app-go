@@ -154,6 +154,8 @@ export const routes = {
     workApprovals: "/work/approvals",
     /** Append-only audit log and its verification (TMS-81). */
     workAudit: "/work/audit",
+    /** Privacy notices and the personal data inventory (TMS-82); tabs in `?tab=`. */
+    workPrivacy: "/work/privacy",
     workProject: (uuid: string) => `/work/projects/${uuid}`,
     /** One task with everything on it (TMS-29). */
     workTask: (uuid: string) => `/work/tasks/${uuid}`,

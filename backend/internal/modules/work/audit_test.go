@@ -91,6 +91,8 @@ func checkAudit(t *testing.T, org int64, direct ...string) {
 				want = "customer"
 			case action == model.PortalResource+".created" && kind == "customer":
 				want = kind // opened by accepting an invitation
+			case action == model.PrivacyResource+".read" && kind == "customer":
+				want = kind // read in the portal
 			}
 			if kind != want {
 				t.Errorf("actor of %s = %s, want %s", action, kind, want)

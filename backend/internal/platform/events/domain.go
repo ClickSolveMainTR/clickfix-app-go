@@ -316,6 +316,8 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkPayload](WorkPortalAccountCreated, false),
 		def[WorkPayload](WorkPortalAccountUpdated, false),
 		def[WorkPayload](WorkPortalAccountDeleted, false),
+		def[WorkPayload](WorkPrivacyNoticePublished, false),
+		def[WorkPayload](WorkPrivacyNoticeRead, false),
 		def[WorkPayload](WorkChannelCreated, false),
 		def[WorkPayload](WorkChannelMessageCreated, false),
 		def[WorkPayload](WorkChannelMessageUpdated, false),
