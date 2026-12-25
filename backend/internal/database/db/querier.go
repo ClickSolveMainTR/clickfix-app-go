@@ -110,6 +110,12 @@ type Querier interface {
 	AIKnowledgeSuggestionReview(ctx context.Context, arg AIKnowledgeSuggestionReviewParams) (KnowledgeSuggestion, error)
 	AIKnowledgeSuggestions(ctx context.Context, arg AIKnowledgeSuggestionsParams) ([]KnowledgeSuggestion, error)
 	AIListRuns(ctx context.Context, arg AIListRunsParams) ([]AiRun, error)
+	// The price of a model in effect at a moment; the latest start wins when
+	// ranges overlap.
+	AIModelPriceAt(ctx context.Context, arg AIModelPriceAtParams) (AiModelPrice, error)
+	// CF-272: an operator-entered price (reporting only for now).
+	AIModelPriceInsert(ctx context.Context, arg AIModelPriceInsertParams) (AiModelPrice, error)
+	AIModelPrices(ctx context.Context) ([]AiModelPrice, error)
 	AIPerformanceCSAT(ctx context.Context, arg AIPerformanceCSATParams) (AIPerformanceCSATRow, error)
 	AIPerformanceJobs(ctx context.Context, arg AIPerformanceJobsParams) ([]AIPerformanceJobsRow, error)
 	AIPerformanceResolutions(ctx context.Context, arg AIPerformanceResolutionsParams) ([]int64, error)
@@ -139,6 +145,11 @@ type Querier interface {
 	AIToolStart(ctx context.Context, arg AIToolStartParams) (AiToolCall, error)
 	AITools(ctx context.Context, arg AIToolsParams) ([]AIToolsRow, error)
 	AIUsageByTrace(ctx context.Context, traceID string) ([]AiUsage, error)
+	// Per organization, provider and model: calls, tokens and the estimated
+	// cost of ai_usage rows in [from, to) at the price in effect for each call
+	// (cache tokens at the input price when no cache price is set, as
+	// ai.Route.ResultCost). Calls without a price are counted, not costed.
+	AIUsageCostReport(ctx context.Context, arg AIUsageCostReportParams) ([]AIUsageCostReportRow, error)
 	// One model request (CF-272); organization 0 is stored as NULL (platform).
 	AIUsageRecord(ctx context.Context, arg AIUsageRecordParams) error
 	AIUsageToday(ctx context.Context, organizationID int64) (AIUsageTodayRow, error)

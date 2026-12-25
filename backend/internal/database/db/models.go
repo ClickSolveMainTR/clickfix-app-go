@@ -237,6 +237,21 @@ type AiEvaluationWatch struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type AiModelPrice struct {
+	ID                     int64              `json:"id"`
+	Uuid                   uuid.UUID          `json:"uuid"`
+	Provider               string             `json:"provider"`
+	Model                  string             `json:"model"`
+	InputPriceMicros       int64              `json:"input_price_micros"`
+	OutputPriceMicros      int64              `json:"output_price_micros"`
+	CacheReadPriceMicros   pgtype.Int8        `json:"cache_read_price_micros"`
+	CacheCreatePriceMicros pgtype.Int8        `json:"cache_create_price_micros"`
+	ValidFrom              pgtype.Timestamptz `json:"valid_from"`
+	ValidTo                pgtype.Timestamptz `json:"valid_to"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+}
+
 type AiPolicy struct {
 	OrganizationID    int64              `json:"organization_id"`
 	Enabled           bool               `json:"enabled"`
