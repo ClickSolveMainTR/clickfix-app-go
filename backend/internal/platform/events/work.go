@@ -23,6 +23,14 @@ const (
 	WorkCommentDeleted = "work.comment.deleted"
 )
 
+// Attachment events (TMS-25): the entity is the file. A quarantined one did
+// not pass the security scan and cannot be read.
+const (
+	WorkAttachmentCreated     = "work.attachment.created"
+	WorkAttachmentQuarantined = "work.attachment.quarantined"
+	WorkAttachmentDeleted     = "work.attachment.deleted"
+)
+
 // Time tracking events (TMS-31): the entity is the time entry.
 const (
 	WorkTimeEntryCreated = "work.time_entry.created"
@@ -108,6 +116,12 @@ type WorkCommentPayload struct {
 	TaskUUID         uuid.UUID `json:"task_uuid"`
 	ChangedFields    []string  `json:"changed_fields,omitempty"`
 	MentionedUserIDs []int64   `json:"mentioned_user_ids,omitempty"`
+}
+
+// WorkAttachmentPayload: work.attachment.*. The name of the file is never in it.
+type WorkAttachmentPayload struct {
+	EntityUUID uuid.UUID `json:"entity_uuid"`
+	TaskUUID   uuid.UUID `json:"task_uuid"`
 }
 
 // WorkPayload: work.task.* and work.request.*. ChangedFields carries only

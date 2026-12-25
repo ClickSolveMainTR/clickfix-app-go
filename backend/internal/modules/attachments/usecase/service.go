@@ -124,6 +124,9 @@ func New(repo Repository, store ObjectStore, secret string, cfg config.Attachmen
 		log:     log,
 		now:     time.Now,
 	}
+	if cfg.ClamdAddr != "" {
+		svc.scanner = NewClamAVScanner(cfg.ClamdAddr)
+	}
 	svc.signer = newTokenSigner(secret, func() time.Time { return svc.now() })
 	return svc
 }
@@ -147,7 +150,7 @@ func (s *Service) WithScanner(sc Scanner) *Service {
 // ValidOwnerType reports whether an attachment may be linked to the type.
 func ValidOwnerType(t string) bool {
 	switch t {
-	case model.OwnerConversation, model.OwnerMessage, model.OwnerTicket, "billing_invoice":
+	case model.OwnerConversation, model.OwnerMessage, model.OwnerTicket, model.OwnerWorkTask, "billing_invoice":
 		return true
 	}
 	return false
@@ -157,7 +160,8 @@ func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidRequest, fmt.Sprintf(format, args...))
 }
 
-// Upload validates, scans and stores one file for an organization.
+// Upload validates, scans and stores one file for an organization. An infected
+// file gives ErrInfected; with in.Quarantine it is kept and returned too.
 func (s *Service) Upload(ctx context.Context, in model.UploadInput) (model.Attachment, error) {
 	if in.OrganizationID <= 0 || in.OrganizationUUID == uuid.Nil {
 		return model.Attachment{}, invalid("organization is required")
@@ -216,7 +220,9 @@ func (s *Service) Upload(ctx context.Context, in model.UploadInput) (model.Attac
 	switch scanStatus {
 	case model.ScanInfected:
 		s.log.Warn("attachment_infected", "organization_id", in.OrganizationID, "sha256", digest, "signature", verdict.Detail)
-		return model.Attachment{}, ErrInfected
+		if !in.Quarantine {
+			return model.Attachment{}, ErrInfected
+		}
 	case model.ScanClean, model.ScanSkipped:
 	default:
 		scanStatus = model.ScanSkipped
@@ -234,7 +240,11 @@ func (s *Service) Upload(ctx context.Context, in model.UploadInput) (model.Attac
 	}
 
 	var thumbKey pgtype.Text
-	if thumb := buildThumbnail(contentType, data); thumb != nil {
+	var thumb []byte
+	if scanStatus != model.ScanInfected {
+		thumb = buildThumbnail(contentType, data)
+	}
+	if thumb != nil {
 		key := platstorage.AttachmentThumbKey(in.OrganizationUUID.String(), id.String())
 		if err := s.store.Upload(ctx, platstorage.File{
 			Body:        bytes.NewReader(thumb),
@@ -266,8 +276,11 @@ func (s *Service) Upload(ctx context.Context, in model.UploadInput) (model.Attac
 		params.OwnerType = pgtype.Text{String: in.OwnerType, Valid: true}
 		params.OwnerID = pgtype.UUID{Bytes: *in.OwnerID, Valid: true}
 	}
-	if scanStatus == model.ScanClean {
+	if scanStatus != model.ScanSkipped {
 		params.ScannedAt = pgtype.Timestamptz{Time: s.now(), Valid: true}
+	}
+	if scanStatus == model.ScanInfected {
+		params.ScanDetail = pgtype.Text{String: verdict.Detail, Valid: verdict.Detail != ""}
 	}
 
 	row, err := s.repo.InsertWithQuota(ctx, params, limits.MaxTotalBytes)
@@ -281,6 +294,9 @@ func (s *Service) Upload(ctx context.Context, in model.UploadInput) (model.Attac
 	out, err := s.toModels(ctx, []db.Attachment{row})
 	if err != nil {
 		return model.Attachment{}, err
+	}
+	if scanStatus == model.ScanInfected {
+		return out[0], ErrInfected
 	}
 	return out[0], nil
 }
@@ -345,12 +361,20 @@ func (s *Service) Delete(ctx context.Context, orgID int64, id uuid.UUID) (model.
 	if err != nil {
 		return model.Attachment{}, mapRepoErr(err)
 	}
-	s.deleteObjects(ctx, row.ObjectKey, row.ThumbKey.String)
+	s.RemoveBytes(ctx, row)
 	out, err := s.toModels(ctx, []db.Attachment{row})
 	if err != nil {
 		return model.Attachment{}, err
 	}
 	return out[0], nil
+}
+
+// RemoveBytes removes the stored bytes of rows that were deleted, for an owner
+// module that deletes them in its own transaction.
+func (s *Service) RemoveBytes(ctx context.Context, rows ...db.Attachment) {
+	for _, r := range rows {
+		s.deleteObjects(ctx, r.ObjectKey, r.ThumbKey.String)
+	}
 }
 
 // MaxFileBytes returns the per-file limit that applies to an organization.
@@ -392,7 +416,7 @@ func (s *Service) Open(ctx context.Context, orgID int64, id uuid.UUID, variant s
 }
 
 func (s *Service) open(ctx context.Context, row db.Attachment, variant string) (model.OpenFile, error) {
-	if row.ScanStatus == model.ScanInfected || row.ExpiresAt.Valid && !s.now().Before(row.ExpiresAt.Time) {
+	if !model.Readable(row.ScanStatus) || row.ExpiresAt.Valid && !s.now().Before(row.ExpiresAt.Time) {
 		return model.OpenFile{}, ErrNotFound
 	}
 	key, contentType := row.ObjectKey, row.ContentType
@@ -427,7 +451,7 @@ func (s *Service) SignedURL(ctx context.Context, orgID int64, id uuid.UUID, vari
 	if err != nil {
 		return model.SignedURL{}, mapRepoErr(err)
 	}
-	if row.ScanStatus == model.ScanInfected || row.ExpiresAt.Valid && !s.now().Before(row.ExpiresAt.Time) {
+	if !model.Readable(row.ScanStatus) || row.ExpiresAt.Valid && !s.now().Before(row.ExpiresAt.Time) {
 		return model.SignedURL{}, ErrNotFound
 	}
 	switch variant {

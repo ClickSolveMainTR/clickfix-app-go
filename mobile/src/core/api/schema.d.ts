@@ -1306,6 +1306,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/tasks/{uuid}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the files of a task
+         * @description Newest first, files in quarantine included. `404` when the caller may not see the task.
+         */
+        get: operations["listWorkTaskAttachments"];
+        put?: never;
+        /**
+         * Add a file to a task
+         * @description Needs the right to edit the project. The checks, limits and quota are those of `POST /v1/tenant/attachments`. `422 FILE_REJECTED` when the security scan finds something: the file is kept in quarantine, is listed with `quarantined` and cannot be read. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["createWorkTaskAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/attachments/{attachment_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a file of a task
+         * @description The uploader or a manager of the project; `403` for others. Links to the file stop working. `409 PROJECT_ARCHIVED` on an archived project. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkTaskAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a task
+         * @description For whoever sees the task. The link needs no session and lives for `ATTACHMENT_SIGNED_URL_TTL` (5 minutes by default). `409 FILE_QUARANTINED` for a file in quarantine.
+         */
+        post: operations["createWorkTaskAttachmentUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/scopes/{scope}/{uuid}/config": {
         parameters: {
             query?: never;
@@ -6322,6 +6386,7 @@ export interface paths {
          *     only a hint), blocks executables, HTML and other active content, enforces
          *     the per-file limit and the organization storage quota, runs the
          *     virus-scan hook, and generates a JPEG thumbnail for PNG/JPEG/GIF images.
+         *     Files of tasks are not served here; see `/v1/work/tasks/{uuid}/attachments`.
          *     Bytes are private: read them back through the download endpoints.
          *
          *     Errors: `413 FILE_TOO_LARGE`, `413 STORAGE_QUOTA_EXCEEDED`,
@@ -34315,6 +34380,41 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkTaskAttachment: {
+            /** Format: uuid */
+            uuid: string;
+            filename: string;
+            /** @example image/png */
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            has_thumbnail: boolean;
+            /** @description The file did not pass the security scan and cannot be read. */
+            quarantined: boolean;
+            /** @description Null when the account is gone. */
+            uploader: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+            can_delete: boolean;
+        };
+        EnvelopeWorkTaskAttachment: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskAttachment"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskAttachmentPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskAttachment"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkConfig: {
             /** @enum {boolean} */
             success: true;
@@ -37941,6 +38041,192 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTaskAttachments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskAttachmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTaskAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskAttachment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description File too large (`FILE_TOO_LARGE`) or organization quota exceeded (`STORAGE_QUOTA_EXCEEDED`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File type not allowed (`UNSUPPORTED_FILE_TYPE`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File failed the security scan (`FILE_REJECTED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Scanner unavailable (`SCAN_UNAVAILABLE`); nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteWorkTaskAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                attachment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkTaskAttachmentUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                attachment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    variant?: "original" | "thumb";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWorkScopeConfig: {

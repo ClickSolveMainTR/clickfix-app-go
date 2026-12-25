@@ -95,6 +95,11 @@ Comments write `work.comment.*` (`created`, `updated`, `deleted`) with the entit
 the people who were not mentioned before. Comments of a deleted task get no
 event of their own.
 
+Files of tasks write `work.attachment.*` (`created`, `quarantined`, `deleted`)
+with the entity `work_attachment` (TMS-25). Their payload,
+`WorkAttachmentPayload`, carries `task_uuid` and never the name of the file.
+Files that go with a deleted task get no event of their own.
+
 Time tracking writes `work.time_entry.*` (`created`, `updated`, `deleted`) with
 the entity `work_time_entry`. Deleting a task stops its running timers and
 writes `updated` for each (TMS-31).

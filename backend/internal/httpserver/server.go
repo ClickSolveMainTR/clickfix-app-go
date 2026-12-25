@@ -605,7 +605,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess)
 	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
-	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects).WithFiles(attachmentsSvc), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTimeRoutes(mux, workSvc, workhandler.NewTime(workusecase.NewTime(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))

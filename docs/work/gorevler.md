@@ -39,6 +39,18 @@ TMS-24. Kod: `usecase/task_comments.go`; tablolar: `work_comments`, `work_commen
 - Bildirim bahsedilenlere gider, yazana gitmez. Düzenlemede yalnız yeni eklenen kişiler bildirim alır. Gizli projede bildirim yorum metnini taşımaz.
 - Yorum, görevin `version` değerini değiştirmez. Arşivli projede yorumlar salt okunurdur.
 
+## Ekler
+
+TMS-25. Kod: `usecase/task_attachments.go`. Ayrı tablo yoktur: dosyalar ortak `attachments` tablosunda `owner_type = 'work_task'` ile durur; tür, boyut, kota ve virüs kontrolünü `modules/attachments` yapar.
+
+- Dosyayı projede `can_edit` sahibi ekler, görevi görebilen herkes indirir. Yükleyen veya projede `can_manage` sahibi siler. Görevin sevk edildiği departman ekleri indirir, ekleyemez.
+- İndirme `signed-url` ile alınan kısa ömürlü bağlantıyla olur (`ATTACHMENT_SIGNED_URL_TTL`, 5 dakika). Bağlantı oturum istemez; süresi dolunca veya dosya silinince çalışmaz.
+- Virüslü dosyada yükleyen `422 FILE_REJECTED` alır. Dosya karantinada kalır: listede `quarantined` ile görünür, bağlantısı alınamaz (`409 FILE_QUARANTINED`), silinene kadar kotadan yer.
+- Tarayıcı `CLAMD_ADDR` ile açılır. Boşsa dosya taranmadan kabul edilir; doluysa ve tarayıcıya ulaşılamazsa yükleme `503 SCAN_UNAVAILABLE` ile reddedilir. Tarayıcı ortaktır, mesaj ekleri de taranır; orada virüslü dosya saklanmaz.
+- `/v1/tenant/attachments` uçları görev eklerini göstermez, çünkü o izin proje gizliliğine bakmaz.
+- Görev silinince alt görevleriyle birlikte ekleri de silinir. Arşivli projede ekler salt okunurdur.
+- Organizasyonun ek saklama süresi (`attachment_days`) açıksa görev ekleri de o süreyle silinir.
+
 ## Sevk
 
 TMS-61. Kod: `usecase/task_dispatches.go`; tablo: `work_task_dispatches` (migration 000271).
@@ -72,6 +84,10 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 | `PATCH /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan |
 | `DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan veya projede `can_manage` |
 | `GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits` | Görevi görebilen |
+| `GET /v1/work/tasks/{uuid}/attachments` | Görevi görebilen |
+| `POST /v1/work/tasks/{uuid}/attachments` | Projede `can_edit` |
+| `POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url` | Görevi görebilen |
+| `DELETE /v1/work/tasks/{uuid}/attachments/{attachment_uuid}` | Yükleyen veya projede `can_manage` |
 
 `PATCH` okunan `version`'ı ister; araya başka değişiklik girdiyse `409 WORK_TASK_CHANGED` döner. `null`, atananı, üst görevi ve tarihleri boşaltır.
 
@@ -81,7 +97,9 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 
 Yorumlar `work.comment.created`, `work.comment.updated` ve `work.comment.deleted` yazar; varlık `work_comment`. `changed_fields`: `body`, `mentions`.
 
-Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.dispatched`, `work.tasks.dispatch_withdrawn`, `work.tasks.comment_added`, `work.tasks.comment_edited` ve `work.tasks.comment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama ve yorum metni yazılmaz.
+Ekler `work.attachment.created`, `work.attachment.quarantined` ve `work.attachment.deleted` yazar; varlık `work_attachment`. Dosya adı taşınmaz.
+
+Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.dispatched`, `work.tasks.dispatch_withdrawn`, `work.tasks.comment_added`, `work.tasks.comment_edited`, `work.tasks.comment_deleted`, `work.tasks.attachment_added`, `work.tasks.attachment_quarantined` ve `work.tasks.attachment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama, yorum metni ve dosya adı yazılmaz.
 
 ## Kilit sırası
 
