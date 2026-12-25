@@ -72,5 +72,7 @@
   "accept.account_exists": "Bu e-posta ile bir hesap zaten var. Giriş yapın.",
   "accept.rate_limited": "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.",
   "accept.failed": "Davet kabul edilemedi. Tekrar deneyin.",
-  "accept.go_home": "Ana sayfaya dön"
+  "accept.go_home": "Ana sayfaya dön",
+  "accept.load_failed_title": "Davet açılamadı",
+  "accept.load_failed_body": "Davet bilgisi şu anda alınamadı. Bağlantınızı kontrol edip tekrar deneyin."
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { RolesLoadNotice } from "@/components/forms/roles-load-notice";
 import { MemberSIPSettings } from "@/features/softphone/member-sip";
 import { useMemo } from "react";
 
@@ -102,6 +103,11 @@ export function MemberAccessDrawer({
             options={roleOptions}
             placeholder={t("tenant_members.fields.roles_placeholder")}
             emptyText={t("tenant_members.fields.roles_empty")}
+          />
+          <RolesLoadNotice
+            isLoading={rolesQuery.isLoading}
+            isError={rolesQuery.isError}
+            onRetry={() => void rolesQuery.refetch()}
           />
         </AppForm>
       ) : null}

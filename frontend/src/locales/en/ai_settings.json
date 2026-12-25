@@ -489,5 +489,13 @@
   "unsaved.description": "Changes you have not saved on this tab will be lost. Switch anyway?",
   "unsaved.confirm": "Switch without saving",
   "security.daily_calls_invalid": "Enter a whole number from 1 to 100,000, or leave it empty.",
-  "security.concurrency_invalid": "Enter a whole number from 1 to 20, or leave it empty."
+  "security.concurrency_invalid": "Enter a whole number from 1 to 20, or leave it empty.",
+  "tags.duplicate": "\"{{value}}\" is already added.",
+  "unsaved.close_description": "Your unsaved changes will be lost. Close anyway?",
+  "unsaved.close_confirm": "Close without saving",
+  "unsaved.keep_editing": "Keep editing",
+  "procedures.intent_required": "Enter an intent key (up to 100 characters).",
+  "procedures.title_required": "Enter a title (up to 200 characters).",
+  "procedures.steps_invalid": "Fill in every step and remove empty ones. {{max}} characters in total at most.",
+  "procedures.fix_errors": "Fix the marked fields before saving."
 }

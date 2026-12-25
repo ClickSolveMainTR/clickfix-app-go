@@ -147,6 +147,24 @@ export function PlanChangeDialog({
           </div>
         </div>
         {catalog.isLoading ? <Skeleton className="h-32 w-full" /> : null}
+        {catalog.isError ? (
+          <div
+            role="alert"
+            className="text-destructive flex items-center gap-2 text-sm"
+          >
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            {t("billing.portal.change.catalog_failed")}
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto p-0"
+              onClick={() => void catalog.refetch()}
+            >
+              {t("common.retry")}
+            </Button>
+          </div>
+        ) : null}
         <div
           role="radiogroup"
           aria-label={t("billing.portal.change.plans")}
@@ -204,12 +222,13 @@ export function PlanChangeDialog({
 
         <div aria-live="polite" className="min-h-16">
           {preview.isPending ? <Skeleton className="h-16 w-full" /> : null}
-          {previewError ? (
+          {preview.isError ? (
             <p className="text-destructive flex items-start gap-2 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              {previewError.status === 409
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {previewError?.status === 409
                 ? t("billing.portal.change.not_allowed")
-                : previewError.message}
+                : (previewError?.message ??
+                  t("billing.portal.change.preview_failed"))}
             </p>
           ) : null}
           {result ? (

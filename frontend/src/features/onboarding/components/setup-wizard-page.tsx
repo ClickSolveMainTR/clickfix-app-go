@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 
@@ -21,7 +22,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
 import { BRAND_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { useOnboarding, useOnboardingActions } from "../hooks/use-onboarding";
 import { stepIcon } from "../lib/steps";
@@ -64,9 +67,31 @@ function StepPanel({
   slug: string;
 }) {
   const { t } = useLocale();
+  const { confirm } = useDialogs();
   const { skipStep, refresh } = useOnboardingActions(slug);
+  const [checking, setChecking] = useState(false);
   const step = state.steps.find((s) => s.key === stepKey);
   if (!step) return null;
+
+  const checkAgain = async () => {
+    setChecking(true);
+    try {
+      await refresh();
+      appToast.success(t("onboarding.wizard.checked"));
+    } catch {
+      appToast.error(t("onboarding.wizard.check_failed"));
+    } finally {
+      setChecking(false);
+    }
+  };
+  const skip = async () => {
+    const ok = await confirm({
+      title: t("onboarding.wizard.skip_confirm_title"),
+      description: t("onboarding.wizard.skip_confirm_body"),
+      confirmLabel: t("onboarding.wizard.skip"),
+    });
+    if (ok) skipStep.mutate(stepKey);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -145,8 +170,13 @@ function StepPanel({
             </Link>
           </Button>
         ))}
-        <Button variant="ghost" className="w-fit" onClick={refresh}>
-          <RefreshCw />
+        <Button
+          variant="ghost"
+          className="w-fit"
+          disabled={checking}
+          onClick={() => void checkAgain()}
+        >
+          <RefreshCw className={cn(checking && "animate-spin")} />
           {t("onboarding.wizard.check_again")}
         </Button>
         {!step.done && !step.skipped ? (
@@ -154,7 +184,7 @@ function StepPanel({
             variant="ghost"
             className="text-muted-foreground w-fit"
             disabled={skipStep.isPending}
-            onClick={() => skipStep.mutate(stepKey)}
+            onClick={() => void skip()}
           >
             {skipStep.isPending ? <Loader2 className="animate-spin" /> : null}
             {t("onboarding.wizard.skip")}

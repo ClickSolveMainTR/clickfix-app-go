@@ -432,9 +432,11 @@ export function RegisterForm() {
                     : t("signup.verify.resend")}
                 </Button>
               ) : null}
-              <button
+              <Button
                 type="button"
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+                variant="link"
+                size="sm"
+                className="text-muted-foreground hover:text-foreground"
                 disabled={pending}
                 onClick={() => {
                   setFormError(null);
@@ -442,7 +444,7 @@ export function RegisterForm() {
                 }}
               >
                 {t("signup.verify.later")}
-              </button>
+              </Button>
             </div>
           </FieldGroup>
         </AppForm>
@@ -598,7 +600,7 @@ export function RegisterForm() {
                   name="password"
                   label={t("auth.register.password")}
                   autoComplete="new-password"
-                  placeholder={t("auth.placeholders.new_password")}
+                  description={t("auth.placeholders.new_password")}
                 />
                 <Field>
                   <Button type="submit" disabled={authPending}>

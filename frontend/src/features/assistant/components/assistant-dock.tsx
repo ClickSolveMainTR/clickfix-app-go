@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/providers/locale-provider";
 import { AssistantPanel } from "./assistant-panel";
 import { useOptionalAssistant } from "./assistant-provider";
 
@@ -11,11 +12,12 @@ import { useOptionalAssistant } from "./assistant-provider";
  */
 export function AssistantDock() {
   const assistant = useOptionalAssistant();
+  const { t } = useLocale();
   if (!assistant || assistant.effectiveMode !== "docked" || !assistant.open)
     return null;
   return (
     <aside
-      aria-label="ClickFix Asistan"
+      aria-label={t("assistant.title")}
       className="bg-background relative sticky top-0 hidden h-svh w-[26rem] shrink-0 flex-col border-l lg:flex xl:w-[30rem]"
       data-guide="assistant-dock"
     >

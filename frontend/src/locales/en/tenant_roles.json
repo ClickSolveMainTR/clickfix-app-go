@@ -49,5 +49,8 @@
   "free_seat": "Free",
   "fields.is_billable": "Paid seat",
   "fields.is_billable_hint": "When on, every member holding this role uses a paid seat. A member with several paid roles still counts as one seat.",
-  "form.catalog_failed": "The permission list could not be loaded. A role cannot be saved without it; try again."
+  "form.catalog_failed": "The permission list could not be loaded. A role cannot be saved without it; try again.",
+  "detail_load_failed_title": "The role could not be loaded",
+  "detail_load_failed_description": "Check your connection and try again.",
+  "actions.delete_blocked": "Members still have this role ({{count}}). Change their roles before deleting it."
 }
