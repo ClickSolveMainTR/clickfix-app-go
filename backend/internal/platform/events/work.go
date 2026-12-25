@@ -117,6 +117,13 @@ const (
 	WorkPortalAccountDeleted = "work.portal_account.deleted"
 )
 
+// Privacy notice events (TMS-82): the entity is the published version. A
+// customer's reading has no actor.
+const (
+	WorkPrivacyNoticePublished = "work.privacy_notice.published"
+	WorkPrivacyNoticeRead      = "work.privacy_notice.read"
+)
+
 // Channel events (TMS-39): EntityUUID is the channel (thread) UUID; MessageUUID
 // is set for message_created/updated/deleted. Identifiers only, never content.
 const (

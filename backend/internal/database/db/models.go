@@ -5027,6 +5027,35 @@ type WorkPortalVisibleRequest struct {
 	ConversationID int64       `json:"conversation_id"`
 }
 
+type WorkPrivacyNotice struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	Audience       string             `json:"audience"`
+	Version        int32              `json:"version"`
+	Title          string             `json:"title"`
+	Body           string             `json:"body"`
+	PublishedBy    pgtype.Int8        `json:"published_by"`
+	PublishedAt    pgtype.Timestamptz `json:"published_at"`
+}
+
+type WorkPrivacyPerson struct {
+	OrganizationID int64              `json:"organization_id"`
+	NoticeID       int64              `json:"notice_id"`
+	UserID         pgtype.Int8        `json:"user_id"`
+	ContactID      pgtype.Int8        `json:"contact_id"`
+	ReadAt         pgtype.Timestamptz `json:"read_at"`
+}
+
+type WorkPrivacyRead struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	NoticeID       int64              `json:"notice_id"`
+	UserID         pgtype.Int8        `json:"user_id"`
+	ContactID      pgtype.Int8        `json:"contact_id"`
+	ReadAt         pgtype.Timestamptz `json:"read_at"`
+}
+
 type WorkPrivateProject struct {
 	OrganizationID int64 `json:"organization_id"`
 	ProjectID      int64 `json:"project_id"`

@@ -138,6 +138,10 @@ conversation. Moving to another project is `work.request.updated` with
 `conversation.*` events only; so do merges and splits, which take the project
 along.
 
+`work.privacy_notice.*` (`published`, `read`) names a version of a privacy notice
+(TMS-82). `read` has the user as its actor, and none when a customer read it in
+the portal.
+
 Work chat channels write `work.channel.created`, `work.channel.message_created`,
 `work.channel.message_updated`, and `work.channel.message_deleted`. Their
 payload carries only `entity_uuid` (the channel UUID) and, for message events,

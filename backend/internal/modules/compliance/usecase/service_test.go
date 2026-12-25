@@ -112,6 +112,9 @@ func TestSubjectExportAndErasureIsolation(t *testing.T) {
 	if _, e := f.svc.Create(ctx, f.other, 0, f.contactUUID, "export"); !errors.Is(e, pgx.ErrNoRows) {
 		t.Fatalf("cross-org request: %v", e)
 	}
+	// The customer read a privacy notice in the portal (TMS-82).
+	f.exec(t, `WITH n AS (INSERT INTO work_privacy_notices (organization_id, audience, version, title, body) VALUES ($1, 'customer', 1, 'Aydınlatma', 'Metin') RETURNING id)
+		INSERT INTO work_privacy_reads (organization_id, notice_id, contact_id) SELECT $1, id, $2 FROM n`, f.org, f.contact)
 	req := f.request(t, "export")
 	if e := f.svc.Process(ctx, f.other, req.UUID); !errors.Is(e, pgx.ErrNoRows) {
 		t.Fatalf("cross-org process: %v", e)
@@ -133,8 +136,17 @@ func TestSubjectExportAndErasureIsolation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	found := false
+	found, notices := false, ""
 	for _, file := range z.File {
+		if file.Name == "privacy_reads.json" {
+			r, e := file.Open()
+			if e != nil {
+				t.Fatal(e)
+			}
+			b, _ := io.ReadAll(r)
+			_ = r.Close()
+			notices = string(b)
+		}
 		if strings.Contains(file.Name, "..") || strings.HasPrefix(file.Name, "/") {
 			t.Fatalf("unsafe archive name %s", file.Name)
 		}
@@ -150,6 +162,9 @@ func TestSubjectExportAndErasureIsolation(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("attachment bytes missing from ZIP")
+	}
+	if !strings.Contains(notices, "Aydınlatma") {
+		t.Fatalf("privacy notice records missing from ZIP: %q", notices)
 	}
 	f.exec(t, "UPDATE contacts SET email='Ozel@example.test' WHERE organization_id=$1 AND id=$2", f.org, f.contact)
 	f.exec(t, `WITH d AS (INSERT INTO departments (organization_id, name) VALUES ($1, 'Davet') RETURNING id),
@@ -183,6 +198,11 @@ func TestSubjectExportAndErasureIsolation(t *testing.T) {
 	var invitations int
 	if e = f.pool.QueryRow(ctx, "SELECT count(*) FROM work_project_customers WHERE organization_id=$1", f.org).Scan(&invitations); e != nil || invitations != 0 {
 		t.Fatalf("open portal invitation remains: %d %v", invitations, e)
+	}
+	// The proof stays, on a contact without an identity.
+	var reads int
+	if e = f.pool.QueryRow(ctx, "SELECT count(*) FROM work_privacy_reads WHERE organization_id=$1 AND contact_id=$2", f.org, f.contact).Scan(&reads); e != nil || reads != 1 {
+		t.Fatalf("privacy notice record lost: %d %v", reads, e)
 	}
 	exists, _ := f.store.Exists(ctx, key)
 	if exists {

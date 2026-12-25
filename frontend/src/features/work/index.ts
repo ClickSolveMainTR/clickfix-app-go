@@ -7,6 +7,8 @@ export { WorkApprovalsPage } from "./components/work-approvals-page";
 export { WorkAuditPage } from "./components/work-audit-page";
 export { WorkChannelsPage } from "./components/work-channels-page";
 export { WorkPage } from "./components/work-page";
+export { PrivacyNoticeGate } from "./components/privacy-notice-gate";
+export { WorkPrivacyPage } from "./components/work-privacy-page";
 export { WorkSettingsPage } from "./components/work-settings-page";
 export { useWorkOverview } from "./hooks/use-work";
 export { workService, type WorkOverview } from "./services/work.service";

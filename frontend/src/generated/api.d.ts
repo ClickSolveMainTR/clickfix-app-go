@@ -1353,6 +1353,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/privacy/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personal data held by work management
+         * @description Needs tenant.work.admin. The same for every organization.
+         */
+        get: operations["getWorkPrivacyInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versions of a privacy notice
+         * @description Newest first; the first one is current. Needs tenant.work.admin.
+         */
+        get: operations["listWorkPrivacyNotices"];
+        put?: never;
+        /**
+         * Publish a version of a privacy notice
+         * @description Needs tenant.work.admin. A published version cannot be changed; everybody it is for is asked to read the new one.
+         */
+        post: operations["publishWorkPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notices/{uuid}/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who has read a version
+         * @description Needs tenant.work.admin, and tenant.contacts.read for a notice of customers. Only the current version has unread people.
+         */
+        get: operations["listWorkPrivacyNoticeReads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's current privacy notice */
+        get: operations["getOwnWorkPrivacyNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notices/{uuid}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the caller read the notice
+         * @description Only the first reading counts. It is not consent. `409 PRIVACY_NOTICE_SUPERSEDED` when a newer version was published; load the notice again. `403 PRIVACY_NOTICE_ON_BEHALF` in support and impersonated sessions.
+         */
+        post: operations["readWorkPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/privacy-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's current privacy notice */
+        get: operations["getWorkPortalPrivacyNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/privacy-notices/{uuid}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the customer read the notice
+         * @description Only the first reading counts. It is not consent. `409 PRIVACY_NOTICE_SUPERSEDED` when a newer version was published; load the notice again.
+         */
+        post: operations["readWorkPortalPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/ai/settings": {
         parameters: {
             query?: never;
@@ -34641,6 +34779,120 @@ export interface components {
             meta: components["schemas"]["ResponseMeta"];
         };
         /** @enum {string} */
+        WorkPrivacyAudience: "employee" | "customer";
+        WorkPrivacyNotice: {
+            /** Format: uuid */
+            uuid: string;
+            audience: components["schemas"]["WorkPrivacyAudience"];
+            version: number;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            /** Format: date-time */
+            published_at: string;
+        };
+        WorkPrivacyNoticeStats: {
+            /** Format: uuid */
+            uuid: string;
+            audience: components["schemas"]["WorkPrivacyAudience"];
+            version: number;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            /** Format: date-time */
+            published_at: string;
+            /** Format: int64 */
+            read_count: number;
+            /**
+             * Format: int64
+             * @description People who still have to read it; 0 for versions that are not current.
+             */
+            unread_count: number;
+        };
+        WorkPrivacyNoticeInput: {
+            audience: components["schemas"]["WorkPrivacyAudience"];
+            title: string;
+            /** @description Markdown. */
+            body: string;
+        };
+        WorkOwnPrivacyNotice: {
+            /** @description Null when the organization has published none. */
+            notice: components["schemas"]["WorkPrivacyNotice"] | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** @description The caller has not read it yet and may confirm it. */
+            must_read: boolean;
+        };
+        WorkPrivacyPerson: {
+            /**
+             * Format: uuid
+             * @description The user, or the contact of a customer.
+             */
+            uuid: string;
+            /** @description Empty when the account was deleted. */
+            name: string;
+            email: string;
+            /** Format: date-time */
+            read_at: string | null;
+        };
+        WorkPrivacyInventoryItem: {
+            table: string;
+            columns: string[];
+            subjects: components["schemas"]["WorkPrivacyAudience"][];
+            /** @enum {string} */
+            purpose: "work" | "time" | "access" | "portal" | "chat" | "security" | "notice";
+            /** @enum {string} */
+            legal_basis: "contract" | "legitimate_interest" | "legal_obligation";
+        };
+        WorkPrivacyInventory: {
+            items: components["schemas"]["WorkPrivacyInventoryItem"][];
+            without_personal_data: string[];
+        };
+        WorkPrivacyNoticePage: {
+            items: components["schemas"]["WorkPrivacyNoticeStats"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPrivacyPersonPage: {
+            items: components["schemas"]["WorkPrivacyPerson"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkPrivacyNotice: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyNotice"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPrivacyNoticePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyNoticePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkOwnPrivacyNotice: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkOwnPrivacyNotice"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPrivacyPersonPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyPersonPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPrivacyInventory: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyInventory"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @enum {string} */
         WorkAIProvider: "anthropic" | "openai";
         WorkAISettings: {
             enabled: boolean;
@@ -38879,6 +39131,254 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkPrivacyInventory: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyInventory"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacyNotices: {
+        parameters: {
+            query: {
+                audience: components["schemas"]["WorkPrivacyAudience"];
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyNoticePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    publishWorkPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPrivacyNoticeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacyNoticeReads: {
+        parameters: {
+            query: {
+                status: "read" | "unread";
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyPersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getOwnWorkPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    readWorkPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPortalPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    readWorkPortalPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWorkAISettings: {

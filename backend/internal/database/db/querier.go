@@ -832,6 +832,8 @@ type Querier interface {
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkPortalRequests(ctx context.Context, arg CountWorkPortalRequestsParams) (int64, error)
+	CountWorkPrivacyNotices(ctx context.Context, arg CountWorkPrivacyNoticesParams) (int64, error)
+	CountWorkPrivacyPeople(ctx context.Context, arg CountWorkPrivacyPeopleParams) (int64, error)
 	CountWorkProjectCustomers(ctx context.Context, arg CountWorkProjectCustomersParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
@@ -904,6 +906,11 @@ type Querier interface {
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
+	// TMS-82: privacy notices and who has read them.
+	// The caller holds LockWorkConfig, so two publications get two versions.
+	CreateWorkPrivacyNotice(ctx context.Context, arg CreateWorkPrivacyNoticeParams) (WorkPrivacyNotice, error)
+	// The first reading counts; 0 rows when there is one.
+	CreateWorkPrivacyRead(ctx context.Context, arg CreateWorkPrivacyReadParams) (int64, error)
 	// Projects of the work management module (TMS-20).
 	CreateWorkProject(ctx context.Context, arg CreateWorkProjectParams) (WorkProject, error)
 	// TMS-45: customers of a project and their invitations.
@@ -916,6 +923,7 @@ type Querier interface {
 	CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) (WorkTask, error)
 	CreateWorkTaskView(ctx context.Context, arg CreateWorkTaskViewParams) (WorkTaskView, error)
 	CreateWorkTimeEntry(ctx context.Context, arg CreateWorkTimeEntryParams) (WorkTimeEntry, error)
+	CurrentWorkPrivacyNotice(ctx context.Context, arg CurrentWorkPrivacyNoticeParams) (WorkPrivacyNotice, error)
 	CustomFieldsOfCompany(ctx context.Context, arg CustomFieldsOfCompanyParams) (CustomFieldsOfCompanyRow, error)
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
 	// Self-service account deletion: keep every row, mark the user disabled.
@@ -1411,6 +1419,7 @@ type Querier interface {
 	// Read on every portal request, so a disabled account or a blocked contact is
 	// out at once.
 	GetWorkPortalSession(ctx context.Context, arg GetWorkPortalSessionParams) (GetWorkPortalSessionRow, error)
+	GetWorkPrivacyNotice(ctx context.Context, arg GetWorkPrivacyNoticeParams) (WorkPrivacyNotice, error)
 	GetWorkProjectByID(ctx context.Context, arg GetWorkProjectByIDParams) (WorkProject, error)
 	GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectByUUIDParams) (WorkProject, error)
 	GetWorkProjectMember(ctx context.Context, arg GetWorkProjectMemberParams) (GetWorkProjectMemberRow, error)
@@ -2063,6 +2072,10 @@ type Querier interface {
 	// Only what a customer may know. The last activity and the preview of the
 	// conversation are left out: internal work moves them too.
 	ListWorkPortalRequests(ctx context.Context, arg ListWorkPortalRequestsParams) ([]ListWorkPortalRequestsRow, error)
+	ListWorkPrivacyNotices(ctx context.Context, arg ListWorkPrivacyNoticesParams) ([]ListWorkPrivacyNoticesRow, error)
+	// Deleted users have no name or address here.
+	ListWorkPrivacyPeople(ctx context.Context, arg ListWorkPrivacyPeopleParams) ([]ListWorkPrivacyPeopleRow, error)
+	ListWorkPrivacyReadsForExport(ctx context.Context, arg ListWorkPrivacyReadsForExportParams) ([]ListWorkPrivacyReadsForExportRow, error)
 	// The name is the contact's, known once the invitation is accepted.
 	ListWorkProjectCustomers(ctx context.Context, arg ListWorkProjectCustomersParams) ([]ListWorkProjectCustomersRow, error)
 	ListWorkProjectCustomersForExport(ctx context.Context, arg ListWorkProjectCustomersForExportParams) ([]ListWorkProjectCustomersForExportRow, error)
@@ -2248,6 +2261,9 @@ type Querier interface {
 	// Contact merge: the account follows to the surviving contact unless that one
 	// has its own; the one left behind goes with the merged contact.
 	MoveWorkPortalAccount(ctx context.Context, arg MoveWorkPortalAccountParams) error
+	// Contact merge: the records follow to the surviving contact; when both read
+	// a version, the earlier reading stays.
+	MoveWorkPrivacyReads(ctx context.Context, arg MoveWorkPrivacyReadsParams) error
 	// After the set that counts for the projects changed: requests go to the item
 	// with the same name (and state), else they have none of their own.
 	MoveWorkRequestItems(ctx context.Context, arg MoveWorkRequestItemsParams) error
@@ -3082,6 +3098,7 @@ type Querier interface {
 	// The organization of a portal address; suspended ones and those outside
 	// their access window have no portal.
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
+	WorkPrivacyReadAt(ctx context.Context, arg WorkPrivacyReadAtParams) (pgtype.Timestamptz, error)
 	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
 	// The setting of the project, or its privacy when it has none.
 	WorkProjectAIEnabled(ctx context.Context, arg WorkProjectAIEnabledParams) (bool, error)
