@@ -405,5 +405,15 @@
   "access.toast.role_saved": "Özel rol kaydedildi.",
   "access.toast.role_deleted": "Özel rol silindi.",
   "access.toast.break_glass_opened": "Acil durum erişimi açıldı.",
-  "access.toast.break_glass_closed": "Acil durum erişimi kapatıldı."
+  "access.toast.break_glass_closed": "Acil durum erişimi kapatıldı.",
+  "estimation.title": "Tahmin ölçüsü",
+  "estimation.description": "Bu departmanın projelerinde bir görevi kapatmak için ne girilmesi gerektiği. Proje kendi ayarını seçebilir.",
+  "estimation.unset": "Belirlenmedi (zorunlu değil)",
+  "estimation.inherit": "Departmana uy",
+  "estimation.none": "Zorunlu değil",
+  "estimation.story_points": "Story point",
+  "estimation.effective": "Şu an geçerli: {{measure}}",
+  "estimation.saved": "Tahmin ölçüsü kaydedildi",
+  "tasks.fields.story_points_hint": "Görev, story point girilmeden kapatılamaz.",
+  "tasks.validation.story_points": "0 ile 999 arasında tam sayı girin"
 }

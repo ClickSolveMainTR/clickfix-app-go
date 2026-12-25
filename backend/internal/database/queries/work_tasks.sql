@@ -13,10 +13,10 @@ SELECT pg_advisory_xact_lock_shared(hashtextextended('work-config:' || sqlc.arg(
 -- The caller holds the lock of the project, so the next number is free.
 -- Deleted tasks count: their numbers are not given again.
 INSERT INTO work_tasks (organization_id, project_id, number, parent_id, title, description, status_id, priority_id,
-                        assignee_user_id, start_date, due_date, created_by)
+                        assignee_user_id, start_date, due_date, created_by, story_points)
 SELECT sqlc.arg(organization_id), sqlc.arg(project_id), COALESCE(MAX(t.number), 0) + 1, sqlc.narg(parent_id)::bigint,
        sqlc.arg(title), sqlc.arg(description), sqlc.arg(status_id), sqlc.arg(priority_id),
-       sqlc.narg(assignee_user_id)::bigint, sqlc.narg(start_date)::date, sqlc.narg(due_date)::date, sqlc.narg(created_by)::bigint
+       sqlc.narg(assignee_user_id)::bigint, sqlc.narg(start_date)::date, sqlc.narg(due_date)::date, sqlc.narg(created_by)::bigint, sqlc.narg(story_points)::smallint
 FROM work_tasks t
 WHERE t.organization_id = sqlc.arg(organization_id) AND t.project_id = sqlc.arg(project_id)
 RETURNING *;
@@ -37,7 +37,7 @@ SELECT EXISTS (
 
 -- name: ListWorkTasks :many
 -- Newest first. With id only that task; root leaves subtasks out.
-SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.version, t.created_at, t.updated_at,
+SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.story_points, t.version, t.created_at, t.updated_at,
        s.uuid AS status_uuid, s.name AS status_name, s.color AS status_color, s.category AS status_category,
        r.uuid AS priority_uuid, r.name AS priority_name, r.color AS priority_color, r.is_default AS priority_is_default,
        u.uuid AS assignee_uuid, u.name AS assignee_name, u.surname AS assignee_surname,
@@ -115,7 +115,7 @@ ON CONFLICT DO NOTHING;
 UPDATE work_tasks
 SET parent_id = sqlc.narg(parent_id), title = sqlc.arg(title), description = sqlc.arg(description),
     status_id = sqlc.arg(status_id), priority_id = sqlc.arg(priority_id), assignee_user_id = sqlc.narg(assignee_user_id),
-    start_date = sqlc.narg(start_date), due_date = sqlc.narg(due_date), version = version + 1
+    start_date = sqlc.narg(start_date), due_date = sqlc.narg(due_date), story_points = sqlc.narg(story_points), version = version + 1
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);
 
 -- name: WorkTaskIsBelow :one

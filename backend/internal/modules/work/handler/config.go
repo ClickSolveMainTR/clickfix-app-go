@@ -92,6 +92,43 @@ func (h *Config) DeleteScope(w http.ResponseWriter, r *http.Request) {
 	h.finish(w, r, "reset", scope, id, c, changed, err)
 }
 
+// GetEstimation serves GET /v1/work/departments/{uuid}/estimation.
+func (h *Config) GetEstimation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	_, user := caller(r)
+	e, err := h.svc.Estimation(r.Context(), orgctx.Must(r.Context()), user, id)
+	h.answerEstimation(w, r, e, err)
+}
+
+// PutEstimation serves PUT /v1/work/departments/{uuid}/estimation.
+func (h *Config) PutEstimation(w http.ResponseWriter, r *http.Request) {
+	var in model.EstimationInput
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	_, user := caller(r)
+	e, changed, err := h.svc.SetEstimation(r.Context(), orgctx.Must(r.Context()), user, id, in)
+	if err == nil && changed && h.activity != nil {
+		h.activity.Record(r.Context(), &user, model.ConfigResource+".updated", model.ConfigResource, &id, map[string]any{"scope": authz.TypeDepartment, "kind": "estimation"}, r)
+	}
+	h.answerEstimation(w, r, e, err)
+}
+
+func (h *Config) answerEstimation(w http.ResponseWriter, r *http.Request, e model.Estimation, err error) {
+	switch {
+	case err == nil:
+		response.JSON(w, r, http.StatusOK, e)
+	case errors.Is(err, model.ErrScopeNotFound):
+		response.NotFound(w, r, err.Error())
+	default:
+		writeError(w, r, err)
+	}
+}
+
 func configInput(w http.ResponseWriter, r *http.Request) (uuid.UUID, model.ConfigSetInput, bool) {
 	var in model.ConfigSetInput
 	id, ok := pathUUID(w, r, "uuid")

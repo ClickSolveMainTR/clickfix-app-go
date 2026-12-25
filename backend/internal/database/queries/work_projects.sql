@@ -35,10 +35,13 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: ListWorkProjects :many
 -- ids are the projects the caller may see (authz ListObjects).
-SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
+       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
+LEFT JOIN work_department_settings ds
+       ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE p.organization_id = sqlc.arg(organization_id) AND p.id = ANY(sqlc.arg(ids)::bigint[])
   AND (p.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.arg(search)::text = '' OR strpos(lower(p.name), lower(sqlc.arg(search)::text)) > 0 OR strpos(p.key, upper(sqlc.arg(search)::text)) > 0)
@@ -64,7 +67,8 @@ FOR UPDATE;
 -- name: UpdateWorkProject :exec
 UPDATE work_projects
 SET owner_department_id = sqlc.arg(owner_department_id), key = sqlc.arg(key), name = sqlc.arg(name),
-    description = sqlc.arg(description), privacy = sqlc.arg(privacy), label_required = sqlc.arg(label_required), version = version + 1
+    description = sqlc.arg(description), privacy = sqlc.arg(privacy), label_required = sqlc.arg(label_required),
+    estimation_measure = sqlc.narg(estimation_measure), version = version + 1
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);
 
 -- name: TouchWorkProject :exec
@@ -165,8 +169,11 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: GetWorkProjectView :one
 -- Same columns as ListWorkProjects.
-SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
+       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
+LEFT JOIN work_department_settings ds
+       ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE p.organization_id = sqlc.arg(organization_id) AND p.id = sqlc.arg(id);

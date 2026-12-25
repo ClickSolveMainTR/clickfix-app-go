@@ -93,13 +93,13 @@ func (q *Queries) CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) 
 
 const createWorkTask = `-- name: CreateWorkTask :one
 INSERT INTO work_tasks (organization_id, project_id, number, parent_id, title, description, status_id, priority_id,
-                        assignee_user_id, start_date, due_date, created_by)
+                        assignee_user_id, start_date, due_date, created_by, story_points)
 SELECT $1, $2, COALESCE(MAX(t.number), 0) + 1, $3::bigint,
        $4, $5, $6, $7,
-       $8::bigint, $9::date, $10::date, $11::bigint
+       $8::bigint, $9::date, $10::date, $11::bigint, $12::smallint
 FROM work_tasks t
 WHERE t.organization_id = $1 AND t.project_id = $2
-RETURNING id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at
+RETURNING id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at, story_points
 `
 
 type CreateWorkTaskParams struct {
@@ -114,6 +114,7 @@ type CreateWorkTaskParams struct {
 	StartDate      pgtype.Date `json:"start_date"`
 	DueDate        pgtype.Date `json:"due_date"`
 	CreatedBy      pgtype.Int8 `json:"created_by"`
+	StoryPoints    pgtype.Int2 `json:"story_points"`
 }
 
 // The caller holds the lock of the project, so the next number is free.
@@ -131,6 +132,7 @@ func (q *Queries) CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) 
 		arg.StartDate,
 		arg.DueDate,
 		arg.CreatedBy,
+		arg.StoryPoints,
 	)
 	var i WorkTask
 	err := row.Scan(
@@ -154,6 +156,7 @@ func (q *Queries) CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.StoryPoints,
 	)
 	return i, err
 }
@@ -204,7 +207,7 @@ func (q *Queries) DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTree
 }
 
 const getWorkProjectByID = `-- name: GetWorkProjectByID :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure FROM work_projects
 WHERE organization_id = $1 AND id = $2
 `
 
@@ -231,12 +234,13 @@ func (q *Queries) GetWorkProjectByID(ctx context.Context, arg GetWorkProjectByID
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabelRequired,
+		&i.EstimationMeasure,
 	)
 	return i, err
 }
 
 const getWorkTaskByUUID = `-- name: GetWorkTaskByUUID :one
-SELECT id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at FROM work_tasks
+SELECT id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at, story_points FROM work_tasks
 WHERE organization_id = $1 AND uuid = $2 AND deleted_at IS NULL
 `
 
@@ -269,6 +273,7 @@ func (q *Queries) GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.StoryPoints,
 	)
 	return i, err
 }
@@ -321,7 +326,7 @@ func (q *Queries) ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabels
 }
 
 const listWorkTasks = `-- name: ListWorkTasks :many
-SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.version, t.created_at, t.updated_at,
+SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.story_points, t.version, t.created_at, t.updated_at,
        s.uuid AS status_uuid, s.name AS status_name, s.color AS status_color, s.category AS status_category,
        r.uuid AS priority_uuid, r.name AS priority_name, r.color AS priority_color, r.is_default AS priority_is_default,
        u.uuid AS assignee_uuid, u.name AS assignee_name, u.surname AS assignee_surname,
@@ -379,6 +384,7 @@ type ListWorkTasksRow struct {
 	Title             string             `json:"title"`
 	StartDate         pgtype.Date        `json:"start_date"`
 	DueDate           pgtype.Date        `json:"due_date"`
+	StoryPoints       pgtype.Int2        `json:"story_points"`
 	Version           int64              `json:"version"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
@@ -431,6 +437,7 @@ func (q *Queries) ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([
 			&i.Title,
 			&i.StartDate,
 			&i.DueDate,
+			&i.StoryPoints,
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -558,8 +565,8 @@ const updateWorkTask = `-- name: UpdateWorkTask :exec
 UPDATE work_tasks
 SET parent_id = $1, title = $2, description = $3,
     status_id = $4, priority_id = $5, assignee_user_id = $6,
-    start_date = $7, due_date = $8, version = version + 1
-WHERE organization_id = $9 AND id = $10
+    start_date = $7, due_date = $8, story_points = $9, version = version + 1
+WHERE organization_id = $10 AND id = $11
 `
 
 type UpdateWorkTaskParams struct {
@@ -571,6 +578,7 @@ type UpdateWorkTaskParams struct {
 	AssigneeUserID pgtype.Int8 `json:"assignee_user_id"`
 	StartDate      pgtype.Date `json:"start_date"`
 	DueDate        pgtype.Date `json:"due_date"`
+	StoryPoints    pgtype.Int2 `json:"story_points"`
 	OrganizationID int64       `json:"organization_id"`
 	ID             int64       `json:"id"`
 }
@@ -585,6 +593,7 @@ func (q *Queries) UpdateWorkTask(ctx context.Context, arg UpdateWorkTaskParams) 
 		arg.AssigneeUserID,
 		arg.StartDate,
 		arg.DueDate,
+		arg.StoryPoints,
 		arg.OrganizationID,
 		arg.ID,
 	)

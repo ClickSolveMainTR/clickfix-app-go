@@ -83,3 +83,6 @@ export type WorkRoleRef = {
   role: string;
   subject: Pick<WorkRoleAssignment["subject"], "type" | "uuid">;
 };
+
+/** The estimation default of a department (TMS-30). */
+export type WorkEstimation = components["schemas"]["WorkEstimation"];

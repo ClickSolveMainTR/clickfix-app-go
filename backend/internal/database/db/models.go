@@ -237,6 +237,21 @@ type AiEvaluationWatch struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type AiModelPrice struct {
+	ID                     int64              `json:"id"`
+	Uuid                   uuid.UUID          `json:"uuid"`
+	Provider               string             `json:"provider"`
+	Model                  string             `json:"model"`
+	InputPriceMicros       int64              `json:"input_price_micros"`
+	OutputPriceMicros      int64              `json:"output_price_micros"`
+	CacheReadPriceMicros   pgtype.Int8        `json:"cache_read_price_micros"`
+	CacheCreatePriceMicros pgtype.Int8        `json:"cache_create_price_micros"`
+	ValidFrom              pgtype.Timestamptz `json:"valid_from"`
+	ValidTo                pgtype.Timestamptz `json:"valid_to"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+}
+
 type AiPolicy struct {
 	OrganizationID    int64              `json:"organization_id"`
 	Enabled           bool               `json:"enabled"`
@@ -4889,6 +4904,31 @@ type WorkChannelRead struct {
 	LastReadAt     pgtype.Timestamptz `json:"last_read_at"`
 }
 
+type WorkComment struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	AuthorUserID   pgtype.Int8        `json:"author_user_id"`
+	Body           string             `json:"body"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+}
+
+type WorkCommentEdit struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	CommentID      int64              `json:"comment_id"`
+	PreviousBody   string             `json:"previous_body"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkCommentMention struct {
+	OrganizationID int64 `json:"organization_id"`
+	CommentID      int64 `json:"comment_id"`
+	UserID         int64 `json:"user_id"`
+}
+
 type WorkConfigItem struct {
 	ID             int64       `json:"id"`
 	Uuid           uuid.UUID   `json:"uuid"`
@@ -4911,6 +4951,13 @@ type WorkConfigSet struct {
 	Version        int64              `json:"version"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkDepartmentSetting struct {
+	OrganizationID    int64              `json:"organization_id"`
+	DepartmentID      int64              `json:"department_id"`
+	EstimationMeasure string             `json:"estimation_measure"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
 type WorkPortalAccount struct {
@@ -4965,6 +5012,7 @@ type WorkProject struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	LabelRequired     bool               `json:"label_required"`
+	EstimationMeasure pgtype.Text        `json:"estimation_measure"`
 }
 
 type WorkProjectCustomer struct {
@@ -5063,6 +5111,7 @@ type WorkTask struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	StoryPoints    pgtype.Int2        `json:"story_points"`
 }
 
 type WorkTaskDependency struct {

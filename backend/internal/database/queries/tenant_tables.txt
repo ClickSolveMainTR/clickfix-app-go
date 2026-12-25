@@ -51,6 +51,7 @@ channel_email_domains
 # Work chat channels (TMS-39)
 work_channels
 work_channel_reads
+work_department_settings
 
 # CRM
 contacts
@@ -387,3 +388,8 @@ work_task_labels
 
 # TMS-23 task dependencies
 work_task_dependencies
+
+# TMS-24 comments on tasks
+work_comments
+work_comment_mentions
+work_comment_edits

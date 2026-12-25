@@ -26,6 +26,8 @@ func RegisterConfigRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.C
 			middleware.RequireTenantPermission(rbac.PermTenantWorkAccess),
 		))
 	}
+	route("GET /v1/work/departments/{uuid}/estimation", h.GetEstimation)
+	route("PUT /v1/work/departments/{uuid}/estimation", h.PutEstimation)
 	route("GET /v1/work/projects/{uuid}/config", h.GetProject)
 	route("PUT /v1/work/projects/{uuid}/config/{kind}", h.PutProject)
 	route("DELETE /v1/work/projects/{uuid}/config/{kind}", h.DeleteProject)

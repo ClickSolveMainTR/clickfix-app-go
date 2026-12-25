@@ -64,6 +64,17 @@ func moveTasks(ctx context.Context, q *db.Queries, org int64, kind string, proje
 	missing := &model.ReplacementError{}
 	for _, from := range left {
 		to, ok := successor(kind, from, items, replacements)
+		if ok && kind == model.ConfigStatus && from.Category.String != model.CategoryDone &&
+			slices.ContainsFunc(items, func(it db.WorkConfigItem) bool { return it.ID == to && it.Category.String == model.CategoryDone }) {
+			// A new list must not close tasks that miss their story points (TMS-30).
+			n, err := q.CountUnestimatedWorkTasks(ctx, db.CountUnestimatedWorkTasksParams{OrganizationID: org, ProjectIds: projects, StatusID: from.ID})
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return errStoryPointsRequired()
+			}
+		}
 		switch {
 		case ok && kind == model.ConfigLabel:
 			err = q.CopyWorkTaskLabel(ctx, db.CopyWorkTaskLabelParams{OrganizationID: org, ProjectIds: projects, FromID: from.ID, ToID: to})

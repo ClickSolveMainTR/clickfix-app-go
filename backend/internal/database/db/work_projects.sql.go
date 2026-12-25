@@ -123,7 +123,7 @@ const createWorkProject = `-- name: CreateWorkProject :one
 INSERT INTO work_projects (organization_id, owner_department_id, key, name, description, privacy, label_required, created_by)
 VALUES ($1, $2, $3, $4,
         $5, $6, $7, $8)
-RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required
+RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure
 `
 
 type CreateWorkProjectParams struct {
@@ -165,6 +165,7 @@ func (q *Queries) CreateWorkProject(ctx context.Context, arg CreateWorkProjectPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabelRequired,
+		&i.EstimationMeasure,
 	)
 	return i, err
 }
@@ -226,7 +227,7 @@ func (q *Queries) DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWo
 }
 
 const getWorkProjectByUUID = `-- name: GetWorkProjectByUUID :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure FROM work_projects
 WHERE organization_id = $1 AND uuid = $2
 `
 
@@ -253,6 +254,7 @@ func (q *Queries) GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectBy
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabelRequired,
+		&i.EstimationMeasure,
 	)
 	return i, err
 }
@@ -282,10 +284,13 @@ func (q *Queries) GetWorkProjectMember(ctx context.Context, arg GetWorkProjectMe
 }
 
 const getWorkProjectView = `-- name: GetWorkProjectView :one
-SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
+       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
+LEFT JOIN work_department_settings ds
+       ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE p.organization_id = $1 AND p.id = $2
 `
 
@@ -295,20 +300,22 @@ type GetWorkProjectViewParams struct {
 }
 
 type GetWorkProjectViewRow struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	Key             string             `json:"key"`
-	Name            string             `json:"name"`
-	Description     string             `json:"description"`
-	Privacy         string             `json:"privacy"`
-	LabelRequired   bool               `json:"label_required"`
-	Version         int64              `json:"version"`
-	ArchivedAt      pgtype.Timestamptz `json:"archived_at"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	DepartmentUuid  uuid.UUID          `json:"department_uuid"`
-	DepartmentName  string             `json:"department_name"`
-	DepartmentColor string             `json:"department_color"`
+	ID                         int64              `json:"id"`
+	Uuid                       uuid.UUID          `json:"uuid"`
+	Key                        string             `json:"key"`
+	Name                       string             `json:"name"`
+	Description                string             `json:"description"`
+	Privacy                    string             `json:"privacy"`
+	LabelRequired              bool               `json:"label_required"`
+	EstimationMeasure          pgtype.Text        `json:"estimation_measure"`
+	EffectiveEstimationMeasure string             `json:"effective_estimation_measure"`
+	Version                    int64              `json:"version"`
+	ArchivedAt                 pgtype.Timestamptz `json:"archived_at"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                  pgtype.Timestamptz `json:"updated_at"`
+	DepartmentUuid             uuid.UUID          `json:"department_uuid"`
+	DepartmentName             string             `json:"department_name"`
+	DepartmentColor            string             `json:"department_color"`
 }
 
 // Same columns as ListWorkProjects.
@@ -323,6 +330,8 @@ func (q *Queries) GetWorkProjectView(ctx context.Context, arg GetWorkProjectView
 		&i.Description,
 		&i.Privacy,
 		&i.LabelRequired,
+		&i.EstimationMeasure,
+		&i.EffectiveEstimationMeasure,
 		&i.Version,
 		&i.ArchivedAt,
 		&i.CreatedAt,
@@ -480,10 +489,13 @@ func (q *Queries) ListWorkProjectMembers(ctx context.Context, arg ListWorkProjec
 }
 
 const listWorkProjects = `-- name: ListWorkProjects :many
-SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.version, p.archived_at, p.created_at, p.updated_at,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
+       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
+LEFT JOIN work_department_settings ds
+       ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE p.organization_id = $1 AND p.id = ANY($2::bigint[])
   AND (p.archived_at IS NOT NULL) = $3::boolean
   AND ($4::text = '' OR strpos(lower(p.name), lower($4::text)) > 0 OR strpos(p.key, upper($4::text)) > 0)
@@ -503,20 +515,22 @@ type ListWorkProjectsParams struct {
 }
 
 type ListWorkProjectsRow struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	Key             string             `json:"key"`
-	Name            string             `json:"name"`
-	Description     string             `json:"description"`
-	Privacy         string             `json:"privacy"`
-	LabelRequired   bool               `json:"label_required"`
-	Version         int64              `json:"version"`
-	ArchivedAt      pgtype.Timestamptz `json:"archived_at"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	DepartmentUuid  uuid.UUID          `json:"department_uuid"`
-	DepartmentName  string             `json:"department_name"`
-	DepartmentColor string             `json:"department_color"`
+	ID                         int64              `json:"id"`
+	Uuid                       uuid.UUID          `json:"uuid"`
+	Key                        string             `json:"key"`
+	Name                       string             `json:"name"`
+	Description                string             `json:"description"`
+	Privacy                    string             `json:"privacy"`
+	LabelRequired              bool               `json:"label_required"`
+	EstimationMeasure          pgtype.Text        `json:"estimation_measure"`
+	EffectiveEstimationMeasure string             `json:"effective_estimation_measure"`
+	Version                    int64              `json:"version"`
+	ArchivedAt                 pgtype.Timestamptz `json:"archived_at"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                  pgtype.Timestamptz `json:"updated_at"`
+	DepartmentUuid             uuid.UUID          `json:"department_uuid"`
+	DepartmentName             string             `json:"department_name"`
+	DepartmentColor            string             `json:"department_color"`
 }
 
 // ids are the projects the caller may see (authz ListObjects).
@@ -545,6 +559,8 @@ func (q *Queries) ListWorkProjects(ctx context.Context, arg ListWorkProjectsPara
 			&i.Description,
 			&i.Privacy,
 			&i.LabelRequired,
+			&i.EstimationMeasure,
+			&i.EffectiveEstimationMeasure,
 			&i.Version,
 			&i.ArchivedAt,
 			&i.CreatedAt,
@@ -564,7 +580,7 @@ func (q *Queries) ListWorkProjects(ctx context.Context, arg ListWorkProjectsPara
 }
 
 const lockWorkProject = `-- name: LockWorkProject :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure FROM work_projects
 WHERE organization_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -593,6 +609,7 @@ func (q *Queries) LockWorkProject(ctx context.Context, arg LockWorkProjectParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabelRequired,
+		&i.EstimationMeasure,
 	)
 	return i, err
 }
@@ -621,7 +638,7 @@ UPDATE work_projects
 SET archived_at = CASE WHEN $1::boolean THEN now() END, version = version + 1
 WHERE organization_id = $2 AND id = $3
   AND (archived_at IS NOT NULL) <> $1::boolean
-RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required
+RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure
 `
 
 type SetWorkProjectArchivedParams struct {
@@ -648,6 +665,7 @@ func (q *Queries) SetWorkProjectArchived(ctx context.Context, arg SetWorkProject
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabelRequired,
+		&i.EstimationMeasure,
 	)
 	return i, err
 }
@@ -703,19 +721,21 @@ func (q *Queries) TouchWorkProject(ctx context.Context, arg TouchWorkProjectPara
 const updateWorkProject = `-- name: UpdateWorkProject :exec
 UPDATE work_projects
 SET owner_department_id = $1, key = $2, name = $3,
-    description = $4, privacy = $5, label_required = $6, version = version + 1
-WHERE organization_id = $7 AND id = $8
+    description = $4, privacy = $5, label_required = $6,
+    estimation_measure = $7, version = version + 1
+WHERE organization_id = $8 AND id = $9
 `
 
 type UpdateWorkProjectParams struct {
-	OwnerDepartmentID int64  `json:"owner_department_id"`
-	Key               string `json:"key"`
-	Name              string `json:"name"`
-	Description       string `json:"description"`
-	Privacy           string `json:"privacy"`
-	LabelRequired     bool   `json:"label_required"`
-	OrganizationID    int64  `json:"organization_id"`
-	ID                int64  `json:"id"`
+	OwnerDepartmentID int64       `json:"owner_department_id"`
+	Key               string      `json:"key"`
+	Name              string      `json:"name"`
+	Description       string      `json:"description"`
+	Privacy           string      `json:"privacy"`
+	LabelRequired     bool        `json:"label_required"`
+	EstimationMeasure pgtype.Text `json:"estimation_measure"`
+	OrganizationID    int64       `json:"organization_id"`
+	ID                int64       `json:"id"`
 }
 
 func (q *Queries) UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error {
@@ -726,6 +746,7 @@ func (q *Queries) UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectPa
 		arg.Description,
 		arg.Privacy,
 		arg.LabelRequired,
+		arg.EstimationMeasure,
 		arg.OrganizationID,
 		arg.ID,
 	)

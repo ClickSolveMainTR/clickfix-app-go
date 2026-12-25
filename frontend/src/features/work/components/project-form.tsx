@@ -29,6 +29,7 @@ import {
 import {
   createProjectSchema,
   emptyProjectForm,
+  PROJECT_ESTIMATIONS,
   PROJECT_PRIVACIES,
   projectToForm,
   type ProjectFormValues,
@@ -223,6 +224,23 @@ export function ProjectForm({
               description={t("work.projects.fields.label_required_hint")}
               className="sm:col-span-2"
               disabled={disabled}
+            />
+          ) : null}
+          {project ? (
+            <AppSelect
+              name="estimation_measure"
+              label={t("work.estimation.title")}
+              description={t("work.estimation.effective", {
+                measure: t(
+                  `work.estimation.${project.effective_estimation_measure}`,
+                ),
+              })}
+              options={PROJECT_ESTIMATIONS.map((value) => ({
+                value,
+                label: t(`work.estimation.${value}`),
+              }))}
+              className="sm:col-span-2"
+              disabled={managerOnly}
             />
           ) : null}
         </FormSection>
