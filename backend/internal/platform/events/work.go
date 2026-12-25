@@ -86,6 +86,15 @@ const (
 	WorkBreakGlassExpired = "work.break_glass.expired"
 )
 
+// Access request events (TMS-62): the entity is the request. An approval also
+// writes work.project.member_set for the project.
+const (
+	WorkAccessRequestCreated   = "work.access_request.created"
+	WorkAccessRequestApproved  = "work.access_request.approved"
+	WorkAccessRequestRejected  = "work.access_request.rejected"
+	WorkAccessRequestCancelled = "work.access_request.cancelled"
+)
+
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
 // priority). Everything below it that inherits the set is affected too.

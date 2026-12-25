@@ -121,6 +121,12 @@ of its own.
 break-glass access (TMS-13). The payload has neither the reason nor the person;
 `expired` has no actor and follows the end like the events above.
 
+`work.access_request.*` (`created`, `approved`, `rejected`, `cancelled`) names a
+request for access to a project (TMS-62), with neither the reasons nor the
+people. The request may name a project that does not exist. An approval also
+writes `work.project.member_set`; the end of the access is that of any temporary
+member.
+
 `work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
 accounts of customers. An account that goes with its deleted, merged or erased
 contact gets no event of its own.

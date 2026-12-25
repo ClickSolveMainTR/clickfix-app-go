@@ -7,6 +7,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -76,4 +77,65 @@ func (f TaskFacts) Comment(ctx context.Context, org int64, comment uuid.UUID) (s
 		return "", false, nil
 	}
 	return c.Body, err == nil, err
+}
+
+// AccessRequest implements notifications.TaskLookup (TMS-62).
+func (f TaskFacts) AccessRequest(ctx context.Context, org int64, request uuid.UUID) (notifications.AccessRequestInfo, bool, error) {
+	r, err := f.Queries.WorkAccessRequestNotice(ctx, db.WorkAccessRequestNoticeParams{OrganizationID: org, Uuid: request})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notifications.AccessRequestInfo{}, false, nil
+	}
+	if err != nil {
+		return notifications.AccessRequestInfo{}, false, err
+	}
+	if r.Archived && r.Status == model.RequestPending {
+		return notifications.AccessRequestInfo{}, false, nil // nobody can approve it
+	}
+	out := notifications.AccessRequestInfo{
+		Status: r.Status, UserID: r.UserID, UserName: r.UserName, ProjectName: r.ProjectName, Private: r.Privacy == private,
+		Role: r.Role, Days: int(r.DurationDays), Reason: r.Reason, DecisionReason: r.DecisionReason, ExpiresAt: r.ExpiresAt.Time, Timezone: r.Timezone,
+	}
+	if r.GrantedRole != "" {
+		out.Role = r.GrantedRole
+	}
+	if r.Status == model.RequestPending {
+		out.DeciderIDs, err = f.deciders(ctx, org, r.ProjectID, r.UserID)
+	}
+	return out, err == nil, err
+}
+
+// deciders returns the nearest people who may decide on a request: managers of
+// the project, else of its department, else the owners. Everybody who manages
+// the members may decide, but only these are told.
+func (f TaskFacts) deciders(ctx context.Context, org, project, asker int64) ([]int64, error) {
+	rows, err := f.Queries.WorkProjectDeciders(ctx, db.WorkProjectDecidersParams{OrganizationID: org, ProjectID: project})
+	if err != nil {
+		return nil, err
+	}
+	var out []int64
+	tier := int32(0)
+	for _, r := range rows {
+		if r.Tier != tier && len(out) > 0 {
+			break
+		}
+		tier = r.Tier
+		if r.UserID == asker {
+			continue
+		}
+		uses, err := f.Queries.UserUsesWork(ctx, db.UserUsesWorkParams{OrganizationID: org, UserID: r.UserID})
+		if err != nil {
+			return nil, err
+		}
+		if !uses {
+			continue
+		}
+		ok, err := f.Checker.Check(ctx, org, authz.User(r.UserID), authz.CanManageMembers, object(project))
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, r.UserID)
+		}
+	}
+	return out, nil
 }

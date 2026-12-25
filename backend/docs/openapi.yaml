@@ -418,6 +418,143 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-requests:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+    get:
+      tags: [Work]
+      operationId: getWorkAccessRequests
+      summary: Requests for access to a project
+      description: "Newest first (TMS-62). `box=mine` (default) lists the caller's own; `box=to_decide` those of other people on projects where the caller may manage the members. Requests of closed accounts are left out. `project` is null while the caller cannot see the project, whether it exists or not."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: box, in: query, schema: { type: string, enum: [mine, to_decide], default: mine } }
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, cancelled] } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessRequestPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-requests/{uuid}/approve:
+    post:
+      tags: [Work]
+      operationId: approveWorkAccessRequest
+      summary: Give the access
+      description: "Whoever may manage the members of the project (`404` for others), but not the person who asked (`403`). Makes them a temporary member from now on (TMS-62); empty fields give what was asked for. Nobody gives a role or a time they do not have (`403`). `400` when it would lower the role or shorten the temporary access the person has. `409`: `WORK_ACCESS_REQUEST_DECIDED`, `WORK_ACCESS_PERMANENT` when the person is a permanent member by now, `PROJECT_ARCHIVED`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkAccessApproval"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessRequest"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/access-requests/{uuid}/reject:
+    post:
+      tags: [Work]
+      operationId: rejectWorkAccessRequest
+      summary: Refuse the access
+      description: "Decided by the same people as an approval (TMS-62). The person who asked reads the reason. `409 WORK_ACCESS_REQUEST_DECIDED` when it is not pending any more."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkAccessRejection"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessRequest"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/access-requests/{uuid}/cancel:
+    post:
+      tags: [Work]
+      operationId: cancelWorkAccessRequest
+      summary: Take a request back
+      description: "Only the person who asked; `404` for others (TMS-62). `409 WORK_ACCESS_REQUEST_DECIDED` when it is not pending any more."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessRequest"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/projects/{uuid}/access-requests:
+    post:
+      tags: [Work]
+      operationId: createWorkAccessRequest
+      summary: Ask for access to a project
+      description: "`tenant.work.access` (TMS-62). Somebody who cannot see the project gets the same answer whether it is restricted, private, archived or does not exist. Asking again for the role of one's running temporary access renews it. `409`: `WORK_ACCESS_REQUEST_PENDING`; only on a project the caller sees `WORK_ACCESS_ALREADY_HELD` (they have the access for at least as long, or a higher temporary role), `WORK_ACCESS_PERMANENT` (a permanent member cannot get a temporary role) and `PROJECT_ARCHIVED`. Limited per person (`429`). The nearest people who can decide are notified: managers of the project, else of its department, else the owners."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkAccessRequestInput"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessRequest"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /v1/work/members/{userUuid}/access:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -68800,6 +68937,76 @@ components:
         checked: { type: integer, format: int64 }
         head_seq: { type: integer, format: int64 }
         broken_seq: { type: ["integer", "null"], format: int64, description: First number where the chain does not hold }
+    WorkAccessRequestInput:
+      type: object
+      required: [role, reason]
+      properties:
+        role: { type: string, enum: [viewer, editor] }
+        reason: { type: string, minLength: 10, maxLength: 500, description: Shown to who decides; not written to the audit log }
+        duration_days: { type: integer, minimum: 1, maximum: 30, default: 7, description: Counted from the approval }
+    WorkAccessApproval:
+      type: object
+      properties:
+        role: { type: string, enum: [viewer, editor], description: The role asked for or a lower one }
+        duration_days: { type: integer, minimum: 1, maximum: 30 }
+    WorkAccessRejection:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: Shown to the person who asked; not written to the audit log }
+    WorkAccessRequest:
+      type: object
+      required: [uuid, project_uuid, project, user, role, duration_days, reason, status, created_at, decided_at, decision_reason, granted_role, expires_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        project_uuid: { type: string, format: uuid }
+        project:
+          description: Null while the caller cannot see the project, whether it exists or not
+          oneOf:
+            - type: object
+              required: [key, name]
+              properties:
+                key: { type: string }
+                name: { type: string }
+            - type: "null"
+        user:
+          type: object
+          required: [uuid, name, surname]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+            surname: { type: string }
+        role: { type: string, enum: [viewer, editor] }
+        duration_days: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, cancelled] }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: ["string", "null"], format: date-time }
+        decision_reason: { type: ["string", "null"], description: Why it was rejected }
+        granted_role: { type: ["string", "null"], enum: [viewer, editor, null], description: What was given; may be lower than role }
+        expires_at: { type: ["string", "null"], format: date-time, description: End of the access that was given }
+    WorkAccessRequestPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAccessRequest" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeWorkAccessRequest:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessRequest" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAccessRequestPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessRequestPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkBreakGlassInput:
       type: object
       required: [reason]

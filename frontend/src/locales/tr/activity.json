@@ -334,5 +334,10 @@
   "actions.work.custom_roles.updated": "Özel rol değiştirildi",
   "actions.work.custom_roles.deleted": "Özel rol silindi",
   "resources.work.custom_roles": "Özel roller",
+  "actions.work.access_requests.created": "Proje erişimi istendi",
+  "actions.work.access_requests.approved": "Erişim talebi onaylandı",
+  "actions.work.access_requests.rejected": "Erişim talebi reddedildi",
+  "actions.work.access_requests.cancelled": "Erişim talebi geri çekildi",
+  "resources.work.access_requests": "Erişim talepleri",
   "resources.work.roles": "İş Yönetimi rolleri"
 }
