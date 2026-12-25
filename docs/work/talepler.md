@@ -1,6 +1,6 @@
 # Talepler
 
-Talep, bir projeye bağlanmış **mevcut konuşmadır** (TMS-46). Ayrı bir talep kaydı yoktur: talebin `uuid`'si ve numarası konuşmanınkidir; mesajlar, atama, departman, SLA ve etiketler konuşmada kalır. Bağ `work_requests` tablosundadır (migration 000279). Kod: `usecase/requests.go`, portal: `usecase/portal_requests.go`.
+Talep, bir projeye bağlanmış **mevcut konuşmadır** (TMS-46). Ayrı bir talep kaydı yoktur: talebin `uuid`'si ve numarası konuşmanınkidir; mesajlar, atama, departman, SLA ve etiketler konuşmada kalır. Bağ `work_requests` tablosundadır (migration 000280). Kod: `usecase/requests.go`, portal: `usecase/portal_requests.go`.
 
 ## Kim görür
 
