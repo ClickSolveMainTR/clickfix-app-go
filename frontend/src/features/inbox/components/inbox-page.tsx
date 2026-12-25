@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isApiError } from "@/lib/api";
@@ -595,8 +596,9 @@ export function InboxPage() {
                 type="button"
                 key={v}
                 onClick={() => setParams({ view: v, c: null })}
+                aria-pressed={view === v}
                 className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  "focus-visible:ring-ring flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2",
                   view === v
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -618,9 +620,13 @@ export function InboxPage() {
             ))}
           </div>
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-            <input
+            <Search
+              aria-hidden
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+            />
+            <Input
               ref={searchRef}
+              type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
@@ -631,16 +637,16 @@ export function InboxPage() {
               }}
               placeholder={t("inbox.list.search")}
               aria-label={t("inbox.list.search")}
-              className="bg-muted/50 focus:bg-background focus:ring-ring/40 h-8 w-full rounded-md border pr-7 pl-8 text-sm outline-none focus:ring-2"
+              className="bg-muted/50 focus-visible:bg-background h-8 pr-7 pl-8 text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {q && (
               <button
                 type="button"
-                className="absolute top-1/2 right-2 -translate-y-1/2"
+                className="focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded-sm outline-none focus-visible:ring-2"
                 onClick={() => setQ("")}
                 aria-label={t("inbox.list.clear_search")}
               >
-                <X className="text-muted-foreground size-3.5" />
+                <X className="text-muted-foreground size-3.5" aria-hidden />
               </button>
             )}
           </div>
@@ -658,8 +664,9 @@ export function InboxPage() {
                 onClick={() => setParams({ contact: null, company: null })}
                 aria-label={t("inbox.list.clear_filter")}
                 title={t("inbox.list.clear_filter")}
+                className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
               >
-                <X className="size-3.5" />
+                <X className="size-3.5" aria-hidden />
               </button>
             </div>
           )}
@@ -687,7 +694,7 @@ export function InboxPage() {
               onClick={() => setUnread((u) => !u)}
               aria-pressed={unread}
               className={cn(
-                "rounded-md px-2 py-1 text-xs font-medium",
+                "focus-visible:ring-ring rounded-md px-2 py-1 text-xs font-medium outline-none focus-visible:ring-2",
                 unread
                   ? "bg-signal-soft text-signal-text"
                   : "text-muted-foreground hover:text-foreground",
@@ -746,9 +753,9 @@ export function InboxPage() {
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="hover:text-foreground flex items-center gap-1"
+            className="hover:text-foreground focus-visible:ring-ring flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2"
           >
-            <Keyboard className="size-3.5" />
+            <Keyboard className="size-3.5" aria-hidden />
             {t("inbox.shortcuts.hint")}
           </button>
         </div>

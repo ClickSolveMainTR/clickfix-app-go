@@ -12,7 +12,6 @@ import {
   UserRoundCheck,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +27,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { inboxKeys, useInboxScope } from "../hooks/use-inbox";
 import { PRIORITY_ORDER } from "../lib/format";
@@ -68,7 +68,7 @@ export function BulkBar({
       const res = await inboxService.bulk(selected, action, value);
       refresh();
       onClear();
-      toast.success(t("inbox.bulk.done", { count: res.applied }), {
+      appToast.success(t("inbox.bulk.done", { count: res.applied }), {
         description:
           res.failed > 0
             ? t("inbox.bulk.failed", { count: res.failed })
@@ -78,7 +78,7 @@ export function BulkBar({
           onClick: () =>
             void inboxService.undoBulk(res.operation).then((u) => {
               refresh();
-              toast.success(t("inbox.bulk.undone", { count: u.applied }));
+              appToast.success(t("inbox.bulk.undone", { count: u.applied }));
             }),
         },
         duration: 10_000,
