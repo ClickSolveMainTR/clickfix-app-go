@@ -84,3 +84,12 @@ type project
     define can_manage_members: can_manage or can_manage_members from parent
     define can_edit: editor or can_manage or can_edit from parent
     define can_view: viewer or can_edit or can_view from parent
+
+# A task dispatched to a department (TMS-61); viewer comes from
+# work_task_dispatches and is never written as a tuple. It has no can_edit: what
+# the department may change is a short list in the tasks use case. What the
+# project gives on its tasks is not here, ask the project first.
+type task
+  relations
+    define viewer: [department#member]
+    define can_view: viewer

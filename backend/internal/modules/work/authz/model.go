@@ -41,6 +41,7 @@ var structural = map[ref]bool{
 	{TypeTeam, Member}:         true,
 	{TypeDepartment, Parent}:   true,
 	{TypeDepartment, Member}:   true,
+	{TypeTask, Viewer}:         true,
 }
 
 var (

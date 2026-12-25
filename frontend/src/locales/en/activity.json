@@ -318,6 +318,8 @@
   "actions.work.tasks.comment_added": "Task comment added",
   "actions.work.tasks.comment_edited": "Task comment edited",
   "actions.work.tasks.comment_deleted": "Task comment deleted",
+  "actions.work.tasks.dispatched": "Task dispatched",
+  "actions.work.tasks.dispatch_withdrawn": "Task dispatch withdrawn",
   "resources.work.tasks": "Tasks",
   "actions.work.config.updated": "Task settings updated",
   "actions.work.config.reset": "Task settings inherited again",

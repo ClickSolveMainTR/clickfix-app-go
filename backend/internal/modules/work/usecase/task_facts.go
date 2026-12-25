@@ -9,7 +9,6 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // TaskFacts answers what notifications (TMS-18) and live channels (TMS-16)
@@ -29,10 +28,13 @@ func (f TaskFacts) find(ctx context.Context, org int64, task uuid.UUID) (db.Work
 	return t, err == nil, err
 }
 
-// TaskProjectID implements live.TaskResolver.
-func (f TaskFacts) TaskProjectID(ctx context.Context, org int64, task uuid.UUID) (int64, bool, error) {
+// TaskObjects implements live.TaskResolver.
+func (f TaskFacts) TaskObjects(ctx context.Context, org int64, task uuid.UUID) ([]authz.Object, error) {
 	t, ok, err := f.find(ctx, org, task)
-	return t.ProjectID, ok, err
+	if err != nil || !ok {
+		return nil, err
+	}
+	return taskObjects(t), nil
 }
 
 // Task implements notifications.TaskLookup.
@@ -46,7 +48,7 @@ func (f TaskFacts) Task(ctx context.Context, org int64, task uuid.UUID) (notific
 		return notifications.TaskInfo{}, false, err
 	}
 	rows, err := f.Queries.ListWorkTasks(ctx, db.ListWorkTasksParams{
-		OrganizationID: org, ProjectID: t.ProjectID, ID: pgtype.Int8{Int64: t.ID, Valid: true}, LimitCount: 1,
+		OrganizationID: org, ProjectID: t.ProjectID, Ids: []int64{t.ID}, LimitCount: 1,
 	})
 	if err != nil || len(rows) == 0 {
 		return notifications.TaskInfo{}, false, err
@@ -64,7 +66,7 @@ func (f TaskFacts) CanView(ctx context.Context, org, user int64, task uuid.UUID)
 	if err != nil || !ok {
 		return false, err
 	}
-	return canView(ctx, f.Queries, f.Checker, org, user, t.ProjectID)
+	return canView(ctx, f.Queries, f.Checker, user, t)
 }
 
 // Comment implements notifications.TaskLookup.

@@ -19,6 +19,9 @@ const (
 	TypeDepartment   = "department"
 	TypeOrganization = "organization"
 	TypeProject      = "project"
+	// TypeTask knows only CanView, for tasks dispatched to a department of the
+	// person (TMS-61).
+	TypeTask = "task"
 )
 
 // Relations to ask for with Check and ListObjects.

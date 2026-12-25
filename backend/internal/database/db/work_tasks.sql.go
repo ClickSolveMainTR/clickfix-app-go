@@ -345,7 +345,7 @@ JOIN work_config_items r ON r.organization_id = t.organization_id AND r.id = t.p
 LEFT JOIN users u ON u.id = t.assignee_user_id
 LEFT JOIN work_tasks a ON a.organization_id = t.organization_id AND a.id = t.parent_id
 WHERE t.organization_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
-  AND ($3::bigint IS NULL OR t.id = $3::bigint)
+  AND ($3::bigint[] IS NULL OR t.id = ANY($3::bigint[]))
   AND ($4::text = '' OR strpos(lower(t.title), lower($4::text)) > 0
        OR p.key || '-' || t.number = upper($4::text))
   AND (NOT $5::boolean OR t.parent_id IS NULL)
@@ -364,7 +364,7 @@ LIMIT $12 OFFSET $11
 type ListWorkTasksParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	ProjectID      int64       `json:"project_id"`
-	ID             pgtype.Int8 `json:"id"`
+	Ids            []int64     `json:"ids"`
 	Search         string      `json:"search"`
 	Root           bool        `json:"root"`
 	Parent         pgtype.UUID `json:"parent"`
@@ -406,12 +406,12 @@ type ListWorkTasksRow struct {
 	OpenBlockers      int64              `json:"open_blockers"`
 }
 
-// Newest first. With id only that task; root leaves subtasks out.
+// Newest first. With ids only those tasks; root leaves subtasks out.
 func (q *Queries) ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error) {
 	rows, err := q.db.Query(ctx, listWorkTasks,
 		arg.OrganizationID,
 		arg.ProjectID,
-		arg.ID,
+		arg.Ids,
 		arg.Search,
 		arg.Root,
 		arg.Parent,
