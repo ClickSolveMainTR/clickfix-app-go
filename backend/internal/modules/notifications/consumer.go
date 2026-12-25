@@ -437,6 +437,13 @@ func csat(conv func(int64) (ConversationInfo, map[string]string, error), convers
 
 const workActionURL = "/work"
 
+// Tabs of the approvals page: what waits for a decision, and one's own
+// requests (TMS-63).
+const (
+	workApprovalsURL = "/work/approvals"
+	workRequestsURL  = "/work/approvals?tab=mine"
+)
+
 // workTaskURL is the page of a task (TMS-29).
 func workTaskURL(task uuid.UUID) string { return workActionURL + "/tasks/" + task.String() }
 
@@ -543,55 +550,19 @@ func notifyAccessRequestInput(ctx context.Context, org int64, lookup TaskLookup,
 	if err != nil || !ok {
 		return nil, err
 	}
-	in := &notifusecase.NotifyInput{Event: ev.Name, UserIDs: []int64{r.UserID}, ActionURL: workActionURL, Vars: map[string]string{
-		"url": workActionURL, "timezone": r.Timezone,
-	}}
+	in := &notifusecase.NotifyInput{Event: ev.Name, UserIDs: []int64{r.UserID}, ActionURL: workRequestsURL, Vars: map[string]string{"timezone": r.Timezone}}
 	reason := r.DecisionReason
 	switch ev.Name {
 	case events.WorkAccessRequestCreated:
 		if r.Status != "pending" {
 			return nil, nil // taken back or decided by now
 		}
-		in.UserIDs, reason = r.DeciderIDs, r.Reason
+		in.UserIDs, reason, in.ActionURL = r.DeciderIDs, r.Reason, workApprovalsURL
 		in.Vars["actor"], in.Vars["project"], in.Vars["role"], in.Vars["count"] = r.UserName, r.ProjectName, r.Role, strconv.Itoa(r.Days)
 	case events.WorkAccessRequestApproved:
 		in.Vars["project"], in.Vars["role"], in.Vars["end"] = r.ProjectName, r.Role, r.ExpiresAt.UTC().Format(time.RFC3339)
 	}
-	if !r.Private {
-		in.Vars["preview"] = reason
-	}
-	return in, nil
-}
-
-// notifyAccessRequestInput tells the deciders about a new request and the
-// person about the decision (TMS-62). The reasons stay out on a private
-// project, and a rejection does not name the project.
-func notifyAccessRequestInput(ctx context.Context, org int64, lookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
-	if lookup == nil {
-		return nil, nil
-	}
-	p, err := events.DecodePayload[events.WorkPayload](ev)
-	if err != nil {
-		return nil, err
-	}
-	r, ok, err := lookup.AccessRequest(ctx, org, p.EntityUUID)
-	if err != nil || !ok {
-		return nil, err
-	}
-	in := &notifusecase.NotifyInput{Event: ev.Name, UserIDs: []int64{r.UserID}, ActionURL: workActionURL, Vars: map[string]string{
-		"url": workActionURL, "timezone": r.Timezone,
-	}}
-	reason := r.DecisionReason
-	switch ev.Name {
-	case events.WorkAccessRequestCreated:
-		if r.Status != "pending" {
-			return nil, nil // taken back or decided by now
-		}
-		in.UserIDs, reason = r.DeciderIDs, r.Reason
-		in.Vars["actor"], in.Vars["project"], in.Vars["role"], in.Vars["count"] = r.UserName, r.ProjectName, r.Role, strconv.Itoa(r.Days)
-	case events.WorkAccessRequestApproved:
-		in.Vars["project"], in.Vars["role"], in.Vars["end"] = r.ProjectName, r.Role, r.ExpiresAt.UTC().Format(time.RFC3339)
-	}
+	in.Vars["url"] = in.ActionURL
 	if !r.Private {
 		in.Vars["preview"] = reason
 	}

@@ -11,6 +11,10 @@ import { permissions } from "@/config/permissions";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { accessService } from "@/features/work/services/access.service";
 import type {
+  ListWorkAccessRequestsParams,
+  WorkAccessApproval,
+  WorkAccessRejection,
+  WorkAccessRequestInput,
   WorkBreakGlassInput,
   WorkCustomRoleCreateInput,
   WorkRoleRef,
@@ -195,5 +199,57 @@ export function useEndBreakGlass() {
   return useAccessMutation(
     (slug, uuid: string) => accessService.closeBreakGlass(slug, uuid),
     "work.access.toast.break_glass_closed",
+  );
+}
+
+/** Requests for access to projects: the caller's own, or those to decide on. */
+export function useAccessRequests(params: ListWorkAccessRequestsParams) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...accessKeys.all(slug), "requests", params],
+    queryFn: () => accessService.accessRequests(slug, params, silent),
+    enabled: Boolean(slug),
+    // Keep the rows while paging, but never those of another organization.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === slug ? previous : undefined,
+    // Others ask and decide at any time.
+    refetchInterval: 60_000,
+    retry,
+  });
+}
+
+/** Errors are left to the form. */
+export function useRequestAccess() {
+  return useAccessMutation(
+    (
+      slug,
+      { project, body }: { project: string; body: WorkAccessRequestInput },
+    ) => accessService.requestAccess(slug, project, body, silent),
+    "work.approvals.toast.sent",
+  );
+}
+
+/** Errors are left to the form. */
+export function useApproveAccess() {
+  return useAccessMutation(
+    (slug, { uuid, body }: { uuid: string; body: WorkAccessApproval }) =>
+      accessService.approveRequest(slug, uuid, body, silent),
+    "work.approvals.toast.approved",
+  );
+}
+
+/** Errors are left to the form. */
+export function useRejectAccess() {
+  return useAccessMutation(
+    (slug, { uuid, body }: { uuid: string; body: WorkAccessRejection }) =>
+      accessService.rejectRequest(slug, uuid, body, silent),
+    "work.approvals.toast.rejected",
+  );
+}
+
+export function useCancelAccessRequest() {
+  return useAccessMutation(
+    (slug, uuid: string) => accessService.cancelRequest(slug, uuid),
+    "work.approvals.toast.cancelled",
   );
 }
