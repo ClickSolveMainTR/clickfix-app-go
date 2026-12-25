@@ -94,6 +94,7 @@ Kurallar:
 `HTTP_WRITE_TIMEOUT` (30s), `HTTP_IDLE_TIMEOUT` (60s), `STORAGE_MAX_BYTES`, `BULK_SYNC_MAX` (50),
 `BULK_ROLLBACK_HOURS` (24), `CENTRIFUGO_ENABLED` (true), `CENTRIFUGO_TOKEN_TTL` (1h),
 `ATTACHMENT_MAX_FILE_BYTES`, `ATTACHMENT_ORG_QUOTA_BYTES`, `ATTACHMENT_SIGNED_URL_TTL`,
+`CLAMD_ADDR` (boş; ClamAV adresi `host:port`. Boşsa dosyalar taranmaz, doluysa ve ClamAV'a ulaşılamazsa hiçbir dosya yüklenemez. `compose.prod.yml` bunu henüz geçirmez),
 `TENANCY_CACHE_TTL`, `TENANCY_INVITE_TTL`, `ONBOARDING_AI_CREDITS` (40; yeni organizasyonun akıllı kurulum için tek seferlik AI kredisi, [onboarding-kurulum.md](./onboarding-kurulum.md)), `META_RECONCILE_INTERVAL`, `META_RECONCILE_WINDOW`,
 `CHANNEL_HEALTH_INTERVAL`.
 

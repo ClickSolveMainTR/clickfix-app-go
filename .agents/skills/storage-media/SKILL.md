@@ -60,9 +60,9 @@ Mounted from `internal/modules/storage/routes.go`:
 Files that belong to an organization (channel messages, tickets, agent replies) use the `attachments` table, not the platform explorer. Object keys: `orgs/{org_uuid}/attachments/{uuid}/original` (+ `thumb.jpg`), built by `platform/storage/keys.go`.
 
 - Routes `/v1/tenant/attachments/*` need `X-Organization` + `tenant.attachments.read|write`. Every query filters by `organization_id`; another org's file is a 404.
-- Link a file to a record with `owner_type` (`conversation`, `message`, `ticket`; add new types in `model` + `usecase.ValidOwnerType`) and `owner_id`. Owner modules call `usecase.Service.Upload` / `List` directly.
+- Link a file to a record with `owner_type` (`conversation`, `message`, `ticket`, `work_task`; add new types in `model` + `usecase.ValidOwnerType`) and `owner_id`. Owner modules call `usecase.Service.Upload` / `List` directly. `work_task` files are hidden from these routes; `/v1/work/tasks/{uuid}/attachments` serves them by project access.
 - Limits come from `usecase.LimitsProvider` (default: `ATTACHMENT_MAX_FILE_BYTES`, `ATTACHMENT_ORG_QUOTA_BYTES`); the plan/entitlement module plugs in per-plan limits with `WithLimits`. The quota is checked under a per-org advisory lock.
-- The real media type is sniffed from the bytes; executables, HTML and SVG are rejected. `usecase.Scanner` is the virus-scan hook (`NoopScanner` today; an error fails the upload closed).
+- The real media type is sniffed from the bytes; executables, HTML and SVG are rejected. `usecase.Scanner` is the virus-scan hook: `ClamAVScanner` when `CLAMD_ADDR` is set, else `NoopScanner`; an error fails the upload closed. An infected file is not stored, unless the owner module asks for `Quarantine`: then it is kept and never served.
 - Browsers get bytes only from the API: `download` (needs the org header) or a short-lived `signed-url` (`/v1/public/attachments/{token}`, HMAC, usable in `<img src>`). Never expose object keys.
 
 ## Logo / letterhead

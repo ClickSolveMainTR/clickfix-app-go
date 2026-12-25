@@ -94,6 +94,11 @@ Comments write `work.comment.*` (`created`, `updated`, `deleted`) with the entit
 the people who were not mentioned before. Comments of a deleted task get no
 event of their own.
 
+Files of tasks write `work.attachment.*` (`created`, `quarantined`, `deleted`)
+with the entity `work_attachment` (TMS-25). Their payload,
+`WorkAttachmentPayload`, carries `task_uuid` and never the name of the file.
+Files that go with a deleted task get no event of their own.
+
 `work.role.granted` and `work.role.revoked` name the organization, department or
 team whose roles changed (`roles` in `changed_fields`), not who got the role.
 People may gain or lose everything below that scope.

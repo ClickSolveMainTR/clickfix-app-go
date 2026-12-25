@@ -31,6 +31,7 @@ const (
 // sees its tasks; whoever may edit it may change them.
 type Tasks struct {
 	projects *Projects
+	files    Files
 }
 
 // NewTasks builds the use case.
@@ -310,6 +311,7 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		return 0, err
 	}
 	n := 0
+	var files []db.Attachment
 	err = s.write(ctx, org, t.ProjectID, func(q *db.Queries, _ db.WorkProject) error {
 		rows, err := q.DeleteWorkTaskTree(ctx, db.DeleteWorkTaskTreeParams{OrganizationID: org, ProjectID: t.ProjectID, ID: t.ID})
 		if err != nil {
@@ -318,9 +320,12 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		if n = len(rows); n == 0 {
 			return model.ErrTaskNotFound
 		}
-		ids := make([]int64, 0, n)
+		ids, uuids := make([]int64, 0, n), make([]uuid.UUID, 0, n)
 		for _, r := range rows {
-			ids = append(ids, r.ID)
+			ids, uuids = append(ids, r.ID), append(uuids, r.Uuid)
+		}
+		if files, err = q.DeleteWorkTaskAttachments(ctx, db.DeleteWorkTaskAttachmentsParams{OrganizationID: org, TaskUuids: uuids}); err != nil {
+			return err
 		}
 		if err := q.DropWorkTaskDependencies(ctx, db.DropWorkTaskDependenciesParams{OrganizationID: org, ProjectID: t.ProjectID, TaskIds: ids}); err != nil {
 			return err
@@ -332,7 +337,13 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "deleted", id, map[string]any{"tasks": n}))
 	})
-	return n, err
+	if err != nil {
+		return 0, err
+	}
+	if len(files) > 0 {
+		s.files.RemoveBytes(context.WithoutCancel(ctx), files...)
+	}
+	return n, nil
 }
 
 // write runs fn with the project locked and its sets held still, so that

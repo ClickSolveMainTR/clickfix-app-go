@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 	"strings"
@@ -65,6 +66,9 @@ func (h *Handler) WithOwnerAccess(a OwnerAccess) *Handler {
 
 // canSee reports whether the caller may read a file linked to an owner.
 func (h *Handler) canSee(r *http.Request, scope orgctx.Scope, ownerType *string, ownerID *uuid.UUID) (bool, error) {
+	if ownerType != nil && *ownerType == model.OwnerWorkTask {
+		return false, nil // served by /v1/work only
+	}
 	if h.owners == nil || ownerType == nil || ownerID == nil {
 		return true, nil
 	}
@@ -92,6 +96,32 @@ func (h *Handler) visible(r *http.Request, scope orgctx.Scope, id uuid.UUID) (mo
 	return att, nil
 }
 
+// FormFile reads the multipart field "file" of an upload of at most limit
+// bytes. When ok is false the response has been written; otherwise done frees
+// the file.
+func FormFile(w http.ResponseWriter, r *http.Request, limit int64) (file multipart.File, header *multipart.FileHeader, done func(), ok bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, limit+multipartOverhead)
+	if err := r.ParseMultipartForm(multipartMemory); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			response.Error(w, r, http.StatusRequestEntityTooLarge, CodeFileTooLarge, "File exceeds the size limit")
+			return nil, nil, nil, false
+		}
+		response.BadRequest(w, r, response.CodeValidationError, "Invalid multipart form")
+		return nil, nil, nil, false
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		_ = r.MultipartForm.RemoveAll()
+		response.BadRequest(w, r, response.CodeValidationError, "file is required")
+		return nil, nil, nil, false
+	}
+	return file, header, func() {
+		_ = file.Close()
+		_ = r.MultipartForm.RemoveAll()
+	}, true
+}
+
 // Upload stores a multipart file ("file") with optional owner_type/owner_id.
 func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	scope, ok := orgctx.From(r.Context())
@@ -101,30 +131,14 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, err := h.svc.MaxFileBytes(r.Context(), scope.ID)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, limit+multipartOverhead)
-	if err := r.ParseMultipartForm(multipartMemory); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			response.Error(w, r, http.StatusRequestEntityTooLarge, CodeFileTooLarge, "File exceeds the size limit")
-			return
-		}
-		response.BadRequest(w, r, response.CodeValidationError, "Invalid multipart form")
+	file, header, done, ok := FormFile(w, r, limit)
+	if !ok {
 		return
 	}
-	defer func() {
-		if r.MultipartForm != nil {
-			_ = r.MultipartForm.RemoveAll()
-		}
-	}()
-	file, header, err := r.FormFile("file")
-	if err != nil {
-		response.BadRequest(w, r, response.CodeValidationError, "file is required")
-		return
-	}
-	defer func() { _ = file.Close() }()
+	defer done()
 
 	in := model.UploadInput{
 		OrganizationID:   scope.ID,
@@ -134,6 +148,10 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 		DeclaredType:     header.Header.Get("Content-Type"),
 		OwnerType:        strings.TrimSpace(r.FormValue("owner_type")),
 		Body:             file,
+	}
+	if in.OwnerType == model.OwnerWorkTask {
+		response.BadRequest(w, r, response.CodeValidationError, "files of a task are uploaded to the task")
+		return
 	}
 	if raw := strings.TrimSpace(r.FormValue("owner_id")); raw != "" {
 		id, err := uuid.Parse(raw)
@@ -145,7 +163,7 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	att, err := h.svc.Upload(r.Context(), in)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	h.record(r, scope, "attachments.uploaded", att, map[string]any{
@@ -169,7 +187,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	q := apiquery.Parse(r.URL.Query())
 	if err := apiquery.ValidateSort(q.Sort, AttachmentSort); err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	filter := model.ListFilter{
@@ -194,7 +212,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		if filter.OwnerType != "" {
 			ok, err := h.canSee(r, scope, &filter.OwnerType, &id)
 			if err != nil {
-				writeError(w, r, err)
+				WriteError(w, r, err)
 				return
 			}
 			if !ok {
@@ -205,7 +223,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	items, total, err := h.svc.List(r.Context(), filter)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	// Drop files of conversations the caller may not see. The total shrinks
@@ -214,7 +232,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	for _, it := range items {
 		ok, err := h.canSee(r, scope, it.OwnerType, it.OwnerID)
 		if err != nil {
-			writeError(w, r, err)
+			WriteError(w, r, err)
 			return
 		}
 		if ok {
@@ -235,7 +253,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	att, err := h.visible(r, scope, id)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	response.JSON(w, r, http.StatusOK, att)
@@ -249,7 +267,7 @@ func (h *Handler) Usage(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := h.svc.Usage(r.Context(), scope.ID)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	response.JSON(w, r, http.StatusOK, u)
@@ -262,12 +280,12 @@ func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.visible(r, scope, id); err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	file, err := h.svc.Open(r.Context(), scope.ID, id, r.URL.Query().Get("variant"))
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	writeFile(w, file, r.URL.Query().Get("download") == "1", "private, no-store")
@@ -292,7 +310,7 @@ func (h *Handler) SignedURL(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if _, err := h.visible(r, scope, id); err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	if in.TTLSeconds < 0 {
@@ -301,7 +319,7 @@ func (h *Handler) SignedURL(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.SignedURL(r.Context(), scope.ID, id, in.Variant, time.Duration(in.TTLSeconds)*time.Second)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	response.JSON(w, r, http.StatusOK, out)
@@ -314,12 +332,12 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.visible(r, scope, id); err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	att, err := h.svc.Delete(r.Context(), scope.ID, id)
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	h.record(r, scope, "attachments.deleted", att, map[string]any{
@@ -333,7 +351,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) PublicDownload(w http.ResponseWriter, r *http.Request) {
 	file, err := h.svc.OpenSigned(r.Context(), r.PathValue("token"))
 	if err != nil {
-		writeError(w, r, err)
+		WriteError(w, r, err)
 		return
 	}
 	writeFile(w, file, r.URL.Query().Get("download") == "1", "private, max-age=60")
@@ -390,7 +408,8 @@ func writeFile(w http.ResponseWriter, f model.OpenFile, forceDownload bool, cach
 	_, _ = io.Copy(w, f.Body)
 }
 
-func writeError(w http.ResponseWriter, r *http.Request, err error) {
+// WriteError answers with the status and code of a service error.
+func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	response.RecordFailure(w, err)
 	var ve *apiquery.ValidationError
 	if errors.As(err, &ve) {

@@ -307,6 +307,25 @@ func TestScannerHook(t *testing.T) {
 			t.Fatal("infected upload must not be stored")
 		}
 	})
+	t.Run("quarantine keeps an infected file unreadable", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t, defaultCfg)
+		f.svc.WithScanner(&stubScanner{res: ScanResult{Status: model.ScanInfected, Detail: "Eicar-Test"}})
+		owner := uuid.New()
+		att, err := f.svc.Upload(context.Background(), model.UploadInput{
+			OrganizationID: 1, OrganizationUUID: uuid.New(), Filename: "a.png", DeclaredType: "image/png",
+			OwnerType: model.OwnerWorkTask, OwnerID: &owner, Quarantine: true, Body: bytes.NewReader(pngBytes(t, 64, 64)),
+		})
+		if !errors.Is(err, ErrInfected) || att.ScanStatus != model.ScanInfected || att.HasThumbnail {
+			t.Fatalf("quarantined = %+v, %v", att, err)
+		}
+		if row := f.repo.rows[0]; row.ScanDetail.String != "Eicar-Test" || !row.ScannedAt.Valid || len(f.store.Keys()) != 1 {
+			t.Fatalf("row = %+v", row)
+		}
+		if _, err := f.svc.Open(context.Background(), 1, att.UUID, ""); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("open = %v", err)
+		}
+	})
 	t.Run("scanner error fails closed", func(t *testing.T) {
 		t.Parallel()
 		f := newFixture(t, defaultCfg)

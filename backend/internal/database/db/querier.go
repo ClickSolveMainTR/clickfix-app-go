@@ -830,6 +830,7 @@ type Querier interface {
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CountWorkRoles(ctx context.Context, arg CountWorkRolesParams) (int64, error)
+	CountWorkTaskAttachments(ctx context.Context, arg CountWorkTaskAttachmentsParams) (int64, error)
 	// Same filters as ListWorkTasks.
 	CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) (int64, error)
 	CreateAutomationRule(ctx context.Context, arg CreateAutomationRuleParams) (AutomationRule, error)
@@ -986,6 +987,8 @@ type Querier interface {
 	DeleteWorkProjectCustomer(ctx context.Context, arg DeleteWorkProjectCustomerParams) (int64, error)
 	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DeleteWorkRole(ctx context.Context, arg DeleteWorkRoleParams) error
+	// The files of deleted tasks; the caller removes the bytes after the commit.
+	DeleteWorkTaskAttachments(ctx context.Context, arg DeleteWorkTaskAttachmentsParams) ([]Attachment, error)
 	// The task and everything below it.
 	DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTreeParams) ([]DeleteWorkTaskTreeRow, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
@@ -2018,6 +2021,10 @@ type Querier interface {
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	// Files of tasks (TMS-25): attachments whose owner_type is work_task. The
+	// attachments module writes the rows and keeps the bytes.
+	// Newest first. With uuid only that file.
+	ListWorkTaskAttachments(ctx context.Context, arg ListWorkTaskAttachmentsParams) ([]ListWorkTaskAttachmentsRow, error)
 	// Dependencies between tasks (TMS-23).
 	// The tasks on the other end of each dependency of the task. blocks tells
 	// that the task blocks the other one; otherwise it waits for it.
