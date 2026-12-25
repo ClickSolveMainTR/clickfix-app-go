@@ -37,6 +37,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_comment_edits", Columns: []string{"previous_body"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_comment_mentions", Columns: []string{"user_id"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "attachments", Columns: []string{"uploaded_by", "filename", "object_key", "thumb_key"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_sprints", Columns: []string{"name", "goal", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_time_entries", Columns: []string{"user_id", "started_at", "ended_at", "note"}, Subjects: employees, Purpose: purposeTime, LegalBasis: basisContract},
 	{Table: "internal_threads", Columns: []string{"title", "created_by"}, Subjects: employees, Purpose: purposeChat, LegalBasis: basisInterest},
 	{Table: "internal_messages", Columns: []string{"sender_id", "body"}, Subjects: everybody, Purpose: purposeChat, LegalBasis: basisInterest},
@@ -58,6 +59,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 var withoutPersonalData = []string{
 	"work_ai_settings", "work_audit_heads", "work_authz_versions", "work_channels", "work_config_items", "work_config_sets",
 	"work_department_settings", "work_private_projects", "work_project_departments", "work_project_environments",
+	"work_sprint_log",
 	"work_task_dependencies", "work_task_labels",
 }
 

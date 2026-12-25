@@ -5148,6 +5148,34 @@ type WorkRole struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkSprint struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Name           string             `json:"name"`
+	Goal           string             `json:"goal"`
+	StartDate      pgtype.Date        `json:"start_date"`
+	EndDate        pgtype.Date        `json:"end_date"`
+	Status         string             `json:"status"`
+	ClosedAt       pgtype.Timestamptz `json:"closed_at"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkSprintLog struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	SprintID       int64              `json:"sprint_id"`
+	TaskID         int64              `json:"task_id"`
+	InScope        bool               `json:"in_scope"`
+	Done           bool               `json:"done"`
+	Points         int32              `json:"points"`
+	At             pgtype.Timestamptz `json:"at"`
+}
+
 type WorkTask struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -5170,6 +5198,7 @@ type WorkTask struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 	StoryPoints    pgtype.Int2        `json:"story_points"`
+	SprintID       pgtype.Int8        `json:"sprint_id"`
 }
 
 type WorkTaskDependency struct {

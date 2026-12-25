@@ -672,6 +672,10 @@ type Querier interface {
 	// Before the default moves to another item: only one may have it at a time.
 	ClearWorkConfigDefault(ctx context.Context, arg ClearWorkConfigDefaultParams) error
 	ClearWorkProjectDepartments(ctx context.Context, arg ClearWorkProjectDepartmentsParams) error
+	ClearWorkSprintTasks(ctx context.Context, arg ClearWorkSprintTasksParams) error
+	// now() is the same moment for the tasks moved in this transaction, so the
+	// burndown, which stops before closed_at, does not see them leave.
+	CloseWorkSprint(ctx context.Context, arg CloseWorkSprintParams) error
 	CoachingComplete(ctx context.Context, arg CoachingCompleteParams) (int64, error)
 	CoachingCount(ctx context.Context, arg CoachingCountParams) (int64, error)
 	CoachingCreate(ctx context.Context, arg CoachingCreateParams) (CoachingCreateRow, error)
@@ -912,6 +916,8 @@ type Querier interface {
 	CreateWorkProjectEnvironment(ctx context.Context, arg CreateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	// Custom roles of departments (TMS-9). Every query is scoped by organization_id.
 	CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) (WorkRole, error)
+	// Sprints of work management (TMS-32).
+	CreateWorkSprint(ctx context.Context, arg CreateWorkSprintParams) (WorkSprint, error)
 	// The caller holds the lock of the project, so the next number is free.
 	// Deleted tasks count: their numbers are not given again.
 	CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) (WorkTask, error)
@@ -1004,6 +1010,7 @@ type Querier interface {
 	DeleteWorkProjectCustomer(ctx context.Context, arg DeleteWorkProjectCustomerParams) (int64, error)
 	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DeleteWorkRole(ctx context.Context, arg DeleteWorkRoleParams) error
+	DeleteWorkSprint(ctx context.Context, arg DeleteWorkSprintParams) error
 	// The files of deleted tasks; the caller removes the bytes after the commit.
 	DeleteWorkTaskAttachments(ctx context.Context, arg DeleteWorkTaskAttachmentsParams) ([]Attachment, error)
 	// The task and everything below it.
@@ -1418,6 +1425,7 @@ type Querier interface {
 	// Same columns as ListWorkProjects.
 	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GetWorkRole(ctx context.Context, arg GetWorkRoleParams) (WorkRole, error)
+	GetWorkSprint(ctx context.Context, arg GetWorkSprintParams) (WorkSprint, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
@@ -1987,6 +1995,7 @@ type Querier interface {
 	// Routed conversations still waiting on their assignee past the limit; a
 	// later manual reassignment (latest routing event to someone else) wins.
 	ListUnansweredRouted(ctx context.Context, arg ListUnansweredRoutedParams) ([]ListUnansweredRoutedRow, error)
+	ListUnfinishedWorkSprintTasks(ctx context.Context, arg ListUnfinishedWorkSprintTasksParams) ([]ListUnfinishedWorkSprintTasksRow, error)
 	ListUnknownCustomFieldKeys(ctx context.Context, arg ListUnknownCustomFieldKeysParams) ([]ListUnknownCustomFieldKeysRow, error)
 	ListUnreadOutboundExternalIDs(ctx context.Context, arg ListUnreadOutboundExternalIDsParams) ([]string, error)
 	// Every running activity about ref, whoever holds it (an ended conversation
@@ -2066,6 +2075,11 @@ type Querier interface {
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	ListWorkSprintLog(ctx context.Context, arg ListWorkSprintLogParams) ([]ListWorkSprintLogRow, error)
+	ListWorkSprintTasks(ctx context.Context, arg ListWorkSprintTasksParams) ([]ListWorkSprintTasksRow, error)
+	// The sprints of a project with what is in them now; with id only that one.
+	// Cancelled and deleted tasks do not count.
+	ListWorkSprints(ctx context.Context, arg ListWorkSprintsParams) ([]ListWorkSprintsRow, error)
 	// What happened to one task (TMS-29), newest first. Without show_project,
 	// records that tell about other tasks of the project are left out.
 	ListWorkTaskActivity(ctx context.Context, arg ListWorkTaskActivityParams) ([]ListWorkTaskActivityRow, error)
@@ -2244,6 +2258,7 @@ type Querier interface {
 	// CF-25: conversations, messages, tags, participants, mentions and reads.
 	NextConversationNumber(ctx context.Context, organizationID int64) (int64, error)
 	NextConversationStatusOrder(ctx context.Context, organizationID int64) (int32, error)
+	NextPlannedWorkSprint(ctx context.Context, arg NextPlannedWorkSprintParams) (WorkSprint, error)
 	NextRequestFormPosition(ctx context.Context, organizationID int64) (int32, error)
 	NextRoutingRulePosition(ctx context.Context, organizationID int64) (int32, error)
 	NextSLAPolicyPosition(ctx context.Context, organizationID int64) (int32, error)
@@ -2690,6 +2705,7 @@ type Querier interface {
 	SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error
 	// Makes the labels of the task equal to label_ids.
 	SetWorkTaskLabels(ctx context.Context, arg SetWorkTaskLabelsParams) error
+	SetWorkTaskSprint(ctx context.Context, arg SetWorkTaskSprintParams) error
 	// Keeps the permissions as they are until the role is given.
 	ShareWorkRole(ctx context.Context, arg ShareWorkRoleParams) (WorkRole, error)
 	ShiftCategoryDescendantDepth(ctx context.Context, arg ShiftCategoryDescendantDepthParams) error
@@ -2711,6 +2727,7 @@ type Querier interface {
 	// get more tries than the limit.
 	SpendWorkPortalCodeAttempt(ctx context.Context, arg SpendWorkPortalCodeAttemptParams) (string, error)
 	StartWorkBreakGlass(ctx context.Context, arg StartWorkBreakGlassParams) (WorkBreakGlass, error)
+	StartWorkSprint(ctx context.Context, arg StartWorkSprintParams) error
 	StatusAddUpdate(ctx context.Context, arg StatusAddUpdateParams) (uuid.UUID, error)
 	StatusComponents(ctx context.Context, organizationID int64) ([]byte, error)
 	StatusConfirmSubscription(ctx context.Context, arg StatusConfirmSubscriptionParams) (int64, error)
@@ -2871,6 +2888,7 @@ type Querier interface {
 	UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error
 	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	UpdateWorkRole(ctx context.Context, arg UpdateWorkRoleParams) (WorkRole, error)
+	UpdateWorkSprint(ctx context.Context, arg UpdateWorkSprintParams) error
 	UpdateWorkTask(ctx context.Context, arg UpdateWorkTaskParams) error
 	UpdateWorkTaskView(ctx context.Context, arg UpdateWorkTaskViewParams) (WorkTaskView, error)
 	UpdateWorkTimeEntry(ctx context.Context, arg UpdateWorkTimeEntryParams) error

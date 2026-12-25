@@ -21,6 +21,7 @@ import { ProjectCustomersTab } from "@/features/work/components/project-customer
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
+import { ProjectSprintsTab } from "@/features/work/components/project-sprints-tab";
 import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
 import { ProjectTimeTab } from "@/features/work/components/project-time-tab";
 import { TaskCreateDialog } from "@/features/work/components/task-create-dialog";
@@ -43,6 +44,7 @@ const TABS = [
   "tasks",
   "general",
   "members",
+  "sprints",
   "time",
   "customers",
   "config",
@@ -254,6 +256,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                   update.mutateAsync({ project, values, replacements })
                 }
               />
+            </TabsContent>
+            <TabsContent value="sprints">
+              <ProjectSprintsTab project={project.uuid} />
             </TabsContent>
             <TabsContent value="time">
               <ProjectTimeTab project={project.uuid} />
