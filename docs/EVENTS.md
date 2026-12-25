@@ -88,6 +88,12 @@ Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
 tasks, with `blocked_by` for the one that waits and `blocks` for the other
 (TMS-23).
 
+Comments write `work.comment.*` (`created`, `updated`, `deleted`) with the entity
+`work_comment` (TMS-24). Their payload, `WorkCommentPayload`, also carries
+`task_uuid` and, in `mentioned_user_ids`, who has to be told: on an update only
+the people who were not mentioned before. Comments of a deleted task get no
+event of their own.
+
 Time tracking writes `work.time_entry.*` (`created`, `updated`, `deleted`) with
 the entity `work_time_entry`. Deleting a task stops its running timers and
 writes `updated` for each (TMS-31).

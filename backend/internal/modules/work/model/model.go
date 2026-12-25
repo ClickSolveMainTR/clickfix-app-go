@@ -12,4 +12,8 @@ type Overview struct {
 	OrganizationSlug string    `json:"organization_slug"`
 	Module           string    `json:"module"`
 	Enabled          bool      `json:"enabled"`
+	// CanCreateProjects: the caller may open a project in some department.
+	CanCreateProjects bool `json:"can_create_projects"`
+	// CanManageRoles: the caller manages the roles of some scope.
+	CanManageRoles bool `json:"can_manage_roles"`
 }

@@ -10,7 +10,6 @@ import (
 	orgrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
@@ -114,7 +113,10 @@ func TestAuthorizerProjectChannelIntegration(t *testing.T) {
 		Permissions: []string{rbac.PermTenantWorkAdmin, rbac.PermTenantWorkAccess},
 	})
 
-	projUC := usecase.NewProjects(pool, q, authztemp.New(az), az)
+	if err := az.Write(ctx, q, orgA.ID, []authz.Tuple{{Object: authz.Object{Type: authz.TypeDepartment, ID: dept.ID}, Relation: authz.Manager, Subject: authz.User(users["admin"].ID)}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	projUC := usecase.NewProjects(pool, q, az, az)
 	key, name, privacy := "LIVE", "Private Live", "private"
 	proj, err := projUC.Create(adminCtx, orgA.ID, users["admin"].ID, model.ProjectInput{
 		Key:                 &key,

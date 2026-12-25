@@ -26,6 +26,19 @@ TMS-23. Kod: `usecase/task_dependencies.go`; tablo: `work_task_dependencies` (mi
 - Silinen görevin bağımlılıkları da silinir.
 - Bağımlılık, görevin `version` değerini değiştirmez.
 
+## Yorumlar
+
+TMS-24. Kod: `usecase/task_comments.go`; tablolar: `work_comments`, `work_comment_mentions`, `work_comment_edits` (migration 000270).
+
+- Görevi görebilen herkes yorumları okur ve yorum yazar; bahsedilen kişi yalnız görüntüleyici olsa da cevap verebilir.
+- Yorumu yalnız yazan düzenler. Yazan veya projede `can_manage` sahibi siler.
+- Metin Markdown'dır, en çok 10.000 karakterdir. Süre sınırı yoktur.
+- Her düzenlemede eski metin saklanır; geçmişi görevi görebilen herkes okur. Yorum silinince geçmişi de silinir.
+- Bahsedilenler `mention_uuids` ile gönderilir (en çok 50). Metindeki `@Ad Soyad` yalnız görünüştür, sunucu metinden kişi çıkarmaz.
+- Görevi göremeyen kişiden bahsedilemez (`400`, kod `no_access`). Bu kontrol yalnız yeni eklenenler içindir.
+- Bildirim bahsedilenlere gider, yazana gitmez. Düzenlemede yalnız yeni eklenen kişiler bildirim alır. Gizli projede bildirim yorum metnini taşımaz.
+- Yorum, görevin `version` değerini değiştirmez. Arşivli projede yorumlar salt okunurdur.
+
 ## Uçlar
 
 | Uç | Kim |
@@ -35,6 +48,10 @@ TMS-23. Kod: `usecase/task_dependencies.go`; tablo: `work_task_dependencies` (mi
 | `GET /v1/work/tasks/{uuid}` | Projeyi görebilen |
 | `PATCH`, `DELETE /v1/work/tasks/{uuid}` | Projede `can_edit` |
 | `PUT`, `DELETE /v1/work/tasks/{uuid}/dependencies/{task_uuid}` | Projede `can_edit` |
+| `GET`, `POST /v1/work/tasks/{uuid}/comments` | Projeyi görebilen |
+| `PATCH /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan |
+| `DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan veya projede `can_manage` |
+| `GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits` | Projeyi görebilen |
 
 `PATCH` okunan `version`'ı ister; araya başka değişiklik girdiyse `409 WORK_TASK_CHANGED` döner. `null`, atananı, üst görevi ve tarihleri boşaltır.
 
@@ -42,7 +59,9 @@ TMS-23. Kod: `usecase/task_dependencies.go`; tablo: `work_task_dependencies` (mi
 
 `work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
 
-Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added` ve `work.tasks.dependency_removed` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık ve açıklama yazılmaz.
+Yorumlar `work.comment.created`, `work.comment.updated` ve `work.comment.deleted` yazar; varlık `work_comment`. `changed_fields`: `body`, `mentions`.
+
+Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added`, `work.tasks.dependency_removed`, `work.tasks.comment_added`, `work.tasks.comment_edited` ve `work.tasks.comment_deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık, açıklama ve yorum metni yazılmaz.
 
 ## Kilit sırası
 
@@ -59,7 +78,7 @@ Görev yazan işlem önce `LockWorkConfigShared`, sonra proje kilidini alır. Li
 
 ## Zaman takibi (TMS-31)
 
-Kod: `usecase/time.go`; tablo: `work_time_entries` (migration 000271). Zaman takibi her projede açıktır. Tahmin ölçüsü yalnız görev kapatmak için zorunlu olup olmadığını belirler.
+Kod: `usecase/time.go`; tablo: `work_time_entries` (migration 000272). Zaman takibi her projede açıktır. Tahmin ölçüsü yalnız görev kapatmak için zorunlu olup olmadığını belirler.
 
 - Kayıt zamanlayıcıdan ya da elle girilir. `ended_at` boşsa zamanlayıcı çalışıyordur.
 - Bir kişinin organizasyonda en çok bir çalışan zamanlayıcısı olur (`409 WORK_TIMER_RUNNING`).

@@ -190,6 +190,57 @@ WHERE w.organization_id = sqlc.arg(organization_id)
 ORDER BY w.id
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 
+-- name: WorkAccessGrants :many
+-- What is given now to one person, or to the members of their teams and
+-- departments, with the names a screen shows (TMS-14). Which rows count is the
+-- rule of WorkTuplesBySubjects. Roles on teams reach no project and are left
+-- out. Open break-glass access has the relation break_glass.
+SELECT w.object_type, w.object_id, w.relation, w.subject_type, w.subject_id, w.expires_at,
+       r.uuid AS role_uuid, COALESCE(r.name, '')::text AS role_name,
+       COALESCE(p.uuid, od.uuid, o.uuid)::uuid AS object_uuid, COALESCE(p.name, od.name, o.name, '')::text AS object_name,
+       COALESCE(u.uuid, st.uuid, sd.uuid)::uuid AS subject_uuid,
+       COALESCE(TRIM(u.name || ' ' || u.surname), st.name, sd.name, '')::text AS subject_name
+FROM work_relation_tuples w
+LEFT JOIN work_roles r ON r.organization_id = w.organization_id AND r.id = w.role_id
+LEFT JOIN work_projects p ON w.object_type = 'project' AND p.organization_id = w.organization_id AND p.id = w.object_id
+LEFT JOIN departments od ON w.object_type = 'department' AND od.organization_id = w.organization_id AND od.id = w.object_id
+LEFT JOIN organizations o ON w.object_type = 'organization' AND o.id = w.object_id
+LEFT JOIN users u ON w.subject_type = 'user' AND u.id = w.subject_id
+LEFT JOIN teams st ON w.subject_type = 'team' AND st.organization_id = w.organization_id AND st.id = w.subject_id
+LEFT JOIN departments sd ON w.subject_type = 'department' AND sd.organization_id = w.organization_id AND sd.id = w.subject_id
+WHERE w.organization_id = sqlc.arg(organization_id) AND w.object_type <> 'team' AND w.relation <> 'parent'
+  AND ((w.subject_type = 'user' AND w.subject_id = sqlc.arg(user_id)::bigint)
+    OR (w.subject_type = 'team' AND w.subject_id = ANY(sqlc.arg(team_ids)::bigint[]))
+    OR (w.subject_type = 'department' AND w.subject_id = ANY(sqlc.arg(department_ids)::bigint[])))
+  AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()))
+  AND NOT work_tuple_paused(w.organization_id, w.object_type, w.object_id, w.subject_type)
+UNION ALL
+SELECT 'organization', b.organization_id, 'break_glass', 'user', b.user_id, b.expires_at, NULL::uuid, '', o.uuid, o.name, u.uuid,
+       TRIM(u.name || ' ' || u.surname)
+FROM work_break_glass b
+JOIN organizations o ON o.id = b.organization_id
+JOIN users u ON u.id = b.user_id
+WHERE b.organization_id = sqlc.arg(organization_id) AND b.user_id = sqlc.arg(user_id)::bigint
+  AND b.revoked_at IS NULL AND b.expires_at > now();
+
+-- name: WorkAccessMember :one
+-- A member and whether they may open the work module at all: without
+-- tenant.work.access their work roles give nothing.
+SELECT om.user_id, EXISTS (
+    SELECT 1 FROM organization_member_roles mr
+    JOIN roles r ON r.id = mr.role_id AND r.scope = 'tenant'
+    JOIN role_permissions rp ON rp.role_id = mr.role_id
+    JOIN permissions p ON p.id = rp.permission_id
+    WHERE mr.organization_id = om.organization_id AND mr.member_id = om.id AND p.slug = 'tenant.work.access'
+)::boolean AS has_module_access
+FROM organization_members om
+JOIN users u ON u.id = om.user_id AND u.deleted_at IS NULL
+WHERE om.organization_id = sqlc.arg(organization_id) AND u.uuid = sqlc.arg(user_uuid);
+
+-- name: WorkPrivateProjectIDs :many
+SELECT project_id FROM work_private_projects
+WHERE organization_id = sqlc.arg(organization_id) AND project_id = ANY(sqlc.arg(ids)::bigint[]);
+
 -- name: WorkCountRoles :one
 SELECT COUNT(*)::bigint FROM work_relation_tuples w
 WHERE w.organization_id = sqlc.arg(organization_id)

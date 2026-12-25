@@ -825,6 +825,7 @@ type Querier interface {
 	CountWorkBreakGlass(ctx context.Context, arg CountWorkBreakGlassParams) (int64, error)
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
 	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
+	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkProjectCustomers(ctx context.Context, arg CountWorkProjectCustomersParams) (int64, error)
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
@@ -889,6 +890,7 @@ type Querier interface {
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
+	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
 	// Projects of the work management module (TMS-20).
@@ -974,6 +976,7 @@ type Querier interface {
 	DeleteWidgetDraft(ctx context.Context, arg DeleteWidgetDraftParams) error
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
 	DeleteWorkChannelMessage(ctx context.Context, arg DeleteWorkChannelMessageParams) (DeleteWorkChannelMessageRow, error)
+	DeleteWorkComment(ctx context.Context, arg DeleteWorkCommentParams) (int64, error)
 	DeleteWorkConfigItem(ctx context.Context, arg DeleteWorkConfigItemParams) error
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
@@ -1006,6 +1009,8 @@ type Querier interface {
 	// edit history does not know.
 	EditOutboundMessage(ctx context.Context, arg EditOutboundMessageParams) (Message, error)
 	EditWorkChannelMessage(ctx context.Context, arg EditWorkChannelMessageParams) (InternalMessage, error)
+	// Keeps the text it had.
+	EditWorkComment(ctx context.Context, arg EditWorkCommentParams) error
 	// E-mail notification delivery since $1: sent, retrying (failed with attempts
 	// left), dead-lettered (failed, no attempts left) and still waiting.
 	EmailDeliveryHealth(ctx context.Context, since pgtype.Timestamptz) (EmailDeliveryHealthRow, error)
@@ -1370,6 +1375,7 @@ type Querier interface {
 	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
 	GetWorkChannelByUUID(ctx context.Context, arg GetWorkChannelByUUIDParams) (GetWorkChannelByUUIDRow, error)
 	GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkChannelMessageByUUIDParams) (GetWorkChannelMessageByUUIDRow, error)
+	GetWorkCommentByUUID(ctx context.Context, arg GetWorkCommentByUUIDParams) (WorkComment, error)
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
@@ -1999,6 +2005,12 @@ type Querier interface {
 	ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error)
 	// department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
 	ListWorkChannels(ctx context.Context, arg ListWorkChannelsParams) ([]ListWorkChannelsRow, error)
+	// Oldest first: previous_body of the first row is the original text.
+	ListWorkCommentEdits(ctx context.Context, arg ListWorkCommentEditsParams) ([]ListWorkCommentEditsRow, error)
+	ListWorkCommentMentions(ctx context.Context, arg ListWorkCommentMentionsParams) ([]ListWorkCommentMentionsRow, error)
+	// Comments on tasks (TMS-24).
+	// Newest first. With id only that comment.
+	ListWorkComments(ctx context.Context, arg ListWorkCommentsParams) ([]ListWorkCommentsRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The name is the contact's, known once the invitation is accepted.
@@ -2607,6 +2619,8 @@ type Querier interface {
 	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
+	// Makes the people the comment mentions equal to user_ids.
+	SetWorkCommentMentions(ctx context.Context, arg SetWorkCommentMentionsParams) error
 	SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDepartmentEstimationParams) error
 	SetWorkPortalCode(ctx context.Context, arg SetWorkPortalCodeParams) error
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
@@ -2837,6 +2851,9 @@ type Querier interface {
 	UserHasDesktopSession(ctx context.Context, userID int64) (bool, error)
 	UserHasPlatformPermission(ctx context.Context, arg UserHasPlatformPermissionParams) (bool, error)
 	UserHasRoleSlug(ctx context.Context, arg UserHasRoleSlugParams) (bool, error)
+	// Whether the user is a member with tenant.work.access: the outer gate, for
+	// code that asks for somebody else than the caller.
+	UserUsesWork(ctx context.Context, arg UserUsesWorkParams) (bool, error)
 	// One statement, so all three values see the same rows. broken_seq is 0 when
 	// the chain is intact.
 	VerifyWorkAudit(ctx context.Context, organizationID int64) (VerifyWorkAuditRow, error)
@@ -2906,6 +2923,14 @@ type Querier interface {
 	WidgetMedianFirstResponse(ctx context.Context, arg WidgetMedianFirstResponseParams) (float64, error)
 	WidgetReplayUsage(ctx context.Context, organizationID int64) (int64, error)
 	WithdrawDesktopRelease(ctx context.Context, arg WithdrawDesktopReleaseParams) (DesktopRelease, error)
+	// What is given now to one person, or to the members of their teams and
+	// departments, with the names a screen shows (TMS-14). Which rows count is the
+	// rule of WorkTuplesBySubjects. Roles on teams reach no project and are left
+	// out. Open break-glass access has the relation break_glass.
+	WorkAccessGrants(ctx context.Context, arg WorkAccessGrantsParams) ([]WorkAccessGrantsRow, error)
+	// A member and whether they may open the work module at all: without
+	// tenant.work.access their work roles give nothing.
+	WorkAccessMember(ctx context.Context, arg WorkAccessMemberParams) (WorkAccessMemberRow, error)
 	// A temporary tuple gets the new window, or becomes permanent without one. A
 	// permanent tuple stays as it is (0 rows).
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
@@ -2973,6 +2998,7 @@ type Querier interface {
 	// The organization of a portal address; suspended ones and those outside
 	// their access window have no portal.
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
+	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
 	WorkProjectEstimationMeasure(ctx context.Context, arg WorkProjectEstimationMeasureParams) (string, error)
 	// Deleted tasks count: their codes may still be written somewhere.
 	WorkProjectHasTasks(ctx context.Context, arg WorkProjectHasTasksParams) (bool, error)

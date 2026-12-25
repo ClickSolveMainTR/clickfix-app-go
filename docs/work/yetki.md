@@ -151,11 +151,29 @@ CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF pri
 
 - `authz.Parent` gizli projede de yazılır; yoksa gizlilik kalkınca departman rolleri geri gelmez.
 - Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi yalnız owner yönetebilir. Proje modülü bunu `409 PROJECT_LAST_MANAGER` ile reddeder.
-- `tenant.work.admin` sahibi, rol ekranları (TMS-14) gelene kadar departman yöneticisi olmadan da proje açabilir (`authztemp`).
+- Proje açmak için owner ve `tenant.work.admin` sahibi dahil herkesin bir departmanda kalıcı `can_create_projects` yetkisi olmalıdır. Yönetici gerekiyorsa `/work/access` sayfasında kendine rol verir.
 
 ### Yönetici şirketten ayrılırken
 
 Başka üyesi olan ve arşivde olmayan bir projenin tek kalıcı yöneticisi, yerine kalıcı biri seçilmeden organizasyondan ayrılamaz, çıkarılamaz ve hesabını kapatamaz (`409 PROJECT_MANAGER_REQUIRED`). Süreli yöneticiler sayılmaz (TMS-12). Yanıt projenin adını vermez, çünkü çıkaran kişi projeyi göremiyor olabilir. SCIM ile çıkarma engellenmez; yeni yöneticiyi owner atar. Proje hiçbir durumda silinmez. Kontrol `usecase.Service.MayLeave`'dedir.
+
+## Kim neyi, neden görüyor
+
+`GET /v1/work/members/{userUuid}/access` kişinin görebildiği projeleri, seviyesini (`view`, `edit`, `manage`) ve **bütün** nedenlerini döner (TMS-14):
+
+| `kind` | Neden |
+| --- | --- |
+| `role` | Projede, sahip departmanda veya organizasyonda rol; kişiye, ekibine veya departmanına verilmiş |
+| `internal` | Proje `internal`, kişi organizasyon üyesi |
+| `owner` | Organizasyon sahibi |
+| `break_glass` | Açık acil durum erişimi |
+
+- `tenant.work.admin` sahibi herkese, diğerleri yalnız kendine bakabilir (`403`).
+- Bakan kişinin göremediği gizli proje listede ve `total`'da yer almaz. Ekran bunu her zaman aynı notla söyler. Göremediği `restricted` projeler listelenir.
+- `has_module_access` yanlışsa kişide `tenant.work.access` yoktur; rolleri işlemez.
+- Cevap `Access.Explain`'den gelir. O da `Check` ile aynı modeli ve aynı süre koşullarını kullanır; kural ikinci kez yazılmaz.
+
+Ekran `/work/access`'tir: "Erişim", "Rol atamaları", "Özel roller" ve "Acil durum" sekmeleri vardır. Sekmeleri ve proje açma düğmesini `GET /v1/work` cevabındaki `can_manage_roles` ve `can_create_projects` açar.
 
 ## Müşteriler ve destek portalı
 

@@ -44,6 +44,8 @@ type BreakGlassInfo struct {
 type TaskLookup interface {
 	Task(ctx context.Context, orgID int64, task uuid.UUID) (TaskInfo, bool, error)
 	CanView(ctx context.Context, orgID, userID int64, task uuid.UUID) (bool, error)
+	// Comment is the text of a comment on a task (TMS-24).
+	Comment(ctx context.Context, orgID int64, comment uuid.UUID) (string, bool, error)
 }
 
 // TaskInfo is the part of a work task a notification needs.
@@ -160,6 +162,7 @@ var consumedEvents = []string{
 	events.MessagesReceived, events.SurveyResponded,
 	events.WorkTaskCreated, events.WorkTaskUpdated,
 	events.WorkBreakGlassStarted,
+	events.WorkCommentCreated, events.WorkCommentUpdated,
 }
 
 // messageWindow coalesces new-message notifications: one per conversation
@@ -230,6 +233,9 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 	org := *ev.TenantID
 	if ev.Name == events.WorkTaskCreated || ev.Name == events.WorkTaskUpdated {
 		return notifyTaskInput(ctx, org, lookup, taskLookup, ev)
+	}
+	if ev.Name == events.WorkCommentCreated || ev.Name == events.WorkCommentUpdated {
+		return notifyCommentInput(ctx, org, lookup, taskLookup, ev)
 	}
 	conv := func(id int64) (ConversationInfo, map[string]string, error) {
 		c, err := lookup.Conversation(ctx, org, id)
@@ -442,6 +448,58 @@ func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup T
 	if err != nil || !canView {
 		return nil, err
 	}
+	return &notifusecase.NotifyInput{
+		Event:     kind,
+		UserIDs:   []int64{assignee},
+		Vars:      taskVars(ctx, lookup, info, ev),
+		ActionURL: workActionURL,
+	}, nil
+}
+
+// notifyCommentInput tells the people a comment mentions (TMS-24). Who cannot
+// see the task by now is left out, and nobody is told about a deleted comment.
+func notifyCommentInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+	if taskLookup == nil {
+		return nil, nil
+	}
+	p, err := events.DecodePayload[events.WorkCommentPayload](ev)
+	if err != nil || len(p.MentionedUserIDs) == 0 {
+		return nil, err
+	}
+	info, ok, err := taskLookup.Task(ctx, org, p.TaskUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	text, ok, err := taskLookup.Comment(ctx, org, p.EntityUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	var people []int64
+	for _, id := range p.MentionedUserIDs {
+		if ev.ActorUserID != nil && *ev.ActorUserID == id {
+			continue
+		}
+		canView, err := taskLookup.CanView(ctx, org, id, p.TaskUUID)
+		if err != nil {
+			return nil, err
+		}
+		if canView {
+			people = append(people, id)
+		}
+	}
+	if len(people) == 0 {
+		return nil, nil
+	}
+	vars := taskVars(ctx, lookup, info, ev)
+	if !info.Private {
+		vars["preview"] = text
+	}
+	return &notifusecase.NotifyInput{Event: notifusecase.EventWorkTaskMentioned, UserIDs: people, Vars: vars, ActionURL: workActionURL}, nil
+}
+
+// taskVars are the content facts of a task. A private project gives only the
+// title away.
+func taskVars(ctx context.Context, lookup Lookup, info TaskInfo, ev events.Event) map[string]string {
 	vars := map[string]string{
 		"title": info.Title,
 		"url":   workActionURL,
@@ -461,10 +519,5 @@ func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup T
 			}
 		}
 	}
-	return &notifusecase.NotifyInput{
-		Event:     kind,
-		UserIDs:   []int64{assignee},
-		Vars:      vars,
-		ActionURL: workActionURL,
-	}, nil
+	return vars
 }

@@ -33,9 +33,15 @@ type store interface {
 	// lasting is snapshot for the access that lasts until the given time; the
 	// zero time is for good.
 	lasting(ctx context.Context, orgID int64, until time.Time, fn func(read readTuples) error) error
+	// explain is snapshot with the named grants of the same moment.
+	explain(ctx context.Context, orgID int64, fn func(read readTuples, grants readGrants) error) error
 	// on returns the stored tuples that count on one object.
 	on(ctx context.Context, orgID int64, object Object) ([]Tuple, error)
 }
+
+// readGrants returns what is given now to a person and to the members of their
+// teams and departments.
+type readGrants func(ctx context.Context, user int64, teams, departments []int64) ([]db.WorkAccessGrantsRow, error)
 
 // Service is the Checker and Writer of the server.
 //
@@ -306,6 +312,14 @@ func (p pgStore) snapshot(ctx context.Context, orgID int64, fn func(v version, r
 
 func (p pgStore) lasting(ctx context.Context, orgID int64, until time.Time, fn func(read readTuples) error) error {
 	return p.readTx(ctx, func(q *db.Queries) error { return fn(tupleReader(q, orgID, lastsUntil(until))) })
+}
+
+func (p pgStore) explain(ctx context.Context, orgID int64, fn func(read readTuples, grants readGrants) error) error {
+	return p.readTx(ctx, func(q *db.Queries) error {
+		return fn(tupleReader(q, orgID, pgtype.Timestamptz{}), func(ctx context.Context, user int64, teams, departments []int64) ([]db.WorkAccessGrantsRow, error) {
+			return q.WorkAccessGrants(ctx, db.WorkAccessGrantsParams{OrganizationID: orgID, UserID: user, TeamIds: teams, DepartmentIds: departments})
+		})
+	})
 }
 
 // lastsUntil is the limit for tupleReader; the zero time is for good.

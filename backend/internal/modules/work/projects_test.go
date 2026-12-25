@@ -17,7 +17,6 @@ import (
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -119,7 +118,7 @@ func TestProjects(t *testing.T) {
 	}
 	enabled := map[int64]bool{orgs["a"]: true, orgs["b"]: true}
 	work.RegisterProjectRoutes(mux, usecase.New(stubEntitlements{enabled: enabled}),
-		handler.NewProjects(usecase.NewProjects(pool, q, authztemp.New(az), az), activity.NewRecorder(q, nil)), tokens, ids, projectResolver{orgs: orgs, admin: users["admin"].ID})
+		handler.NewProjects(usecase.NewProjects(pool, q, az, az), activity.NewRecorder(q, nil)), tokens, ids, projectResolver{orgs: orgs, admin: users["admin"].ID})
 
 	type obj = map[string]any
 	call := func(as, org, method, path string, body any, want int) obj {
@@ -159,6 +158,18 @@ func TestProjects(t *testing.T) {
 	call("admin", "a", post, "", in("mob"), 400)
 	call("admin", "a", post, "", obj{"key": "MOB", "name": "x"}, 400)
 	call("admin", "a", post, "", obj{"key": "MOB", "name": "x", "owner_department_uuid": foreign}, 400)
+	// The organization's owner and tenant.work.admin open no project without a
+	// role in the department (TMS-14).
+	call("admin", "a", post, "", in("MOB"), 403)
+	for _, dept := range []struct{ org, id string }{{"a", software}, {"a", sales}, {"b", foreign}} {
+		d, err := q.GetDepartmentByUUID(ctx, db.GetDepartmentByUUIDParams{OrganizationID: orgs[dept.org], Uuid: uuid.MustParse(dept.id)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := az.Write(ctx, q, orgs[dept.org], []authz.Tuple{{Object: authz.Object{Type: authz.TypeDepartment, ID: d.ID}, Relation: authz.Manager, Subject: authz.User(users["admin"].ID)}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
 	p := call("admin", "a", post, "", in("MOB"), 201)
 	if p["can_manage"] != true || p["privacy"] != "restricted" {
 		t.Fatalf("created = %v", p)

@@ -260,6 +260,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/members/{userUuid}/access": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projects a member can view, and why
+         * @description By project name (TMS-14). Every reason is listed: a role on the project, its owner department or the organization, given to the person or to a team or department they are in; membership on an `internal` project; being an owner; open break-glass access. Roles outside their time and roles a private project pauses are no reason. Everybody with `tenant.work.access` may ask about themselves, `tenant.work.admin` about anybody (`403` otherwise). A private project the caller cannot view is left out, of `total` too. Unknown people and those of another organization are `404`.
+         */
+        get: operations["getWorkMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects": {
         parameters: {
             query?: never;
@@ -1015,7 +1041,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a time entry
-         * @description Who may correct it may delete it. `422 WORK_TIME_REQUIRED` for the last finished entry of a done task in a project that asks for time.
+         * @description Who may correct it may delete it. `400 WORK_TIME_REQUIRED` for the last finished entry of a done task in a project that asks for time.
          */
         delete: operations["deleteWorkTimeEntry"];
         options?: never;
@@ -1163,6 +1189,74 @@ export interface paths {
          * @description Whichever way it goes; nothing changes when there is none. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
          */
         delete: operations["deleteWorkTaskDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the comments on a task
+         * @description Newest first. `404` when the caller may not see the task.
+         */
+        get: operations["listWorkTaskComments"];
+        put?: never;
+        /**
+         * Comment on a task
+         * @description Whoever sees the task may comment. `mention_uuids` names the people to tell; the server does not read names out of the text. `400` with code `no_access` when one of them cannot see the task. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["createWorkTaskComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/comments/{comment_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment
+         * @description The author or a manager of the project; `403` for others. Its earlier texts are deleted with it. `409 PROJECT_ARCHIVED` on an archived project. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkTaskComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a comment
+         * @description The author only; `403` for others. The earlier text is kept and shown under `edits`. `mention_uuids` replaces the mentions; only people who were not mentioned before are told. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        patch: operations["patchWorkTaskComment"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/comments/{comment_uuid}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Edit history of a comment
+         * @description Earlier texts, oldest first; the first `previous_body` is the original one. For whoever sees the task.
+         */
+        get: operations["listWorkTaskCommentEdits"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -33924,7 +34018,7 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
-            /** @description When the project measures in story points, a task cannot be closed without (`422 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`422 WORK_TIME_REQUIRED`). */
+            /** @description When the project measures in story points, a task cannot be closed without (`400 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`400 WORK_TIME_REQUIRED`). */
             story_points?: number | null;
         };
         WorkTaskPatch: {
@@ -33949,7 +34043,7 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
-            /** @description When the project measures in story points, a task cannot be closed without (`422 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`422 WORK_TIME_REQUIRED`). */
+            /** @description When the project measures in story points, a task cannot be closed without (`400 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`400 WORK_TIME_REQUIRED`). */
             story_points?: number | null;
             /** @description Answers `409 WORK_TASK_BLOCKED`. */
             ignore_blockers?: boolean;
@@ -34078,6 +34172,68 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["WorkEstimation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkComment: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Markdown. A mention is written as the name of the person; mentions tells who is meant. */
+            body: string;
+            /** @description Null when the account is gone. */
+            author: components["schemas"]["WorkTaskPerson"] | null;
+            mentions: components["schemas"]["WorkTaskPerson"][];
+            /**
+             * Format: date-time
+             * @description When the text was last changed; null when it never was.
+             */
+            edited_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            can_edit: boolean;
+            can_delete: boolean;
+        };
+        WorkCommentEdit: {
+            /** @description The text before this edit. */
+            previous_body: string;
+            /** Format: date-time */
+            edited_at: string;
+        };
+        WorkCommentCreate: {
+            /** @description Markdown. */
+            body: string;
+            /** @description User uuids. */
+            mention_uuids?: string[];
+        };
+        WorkCommentPatch: {
+            /** @description Markdown. */
+            body?: string;
+            /** @description User uuids; left out, the mentions stay. */
+            mention_uuids?: string[];
+        };
+        EnvelopeWorkComment: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkComment"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCommentPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkComment"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCommentEdits: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkCommentEdit"][];
+            };
             meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkConfig: {
@@ -34342,6 +34498,59 @@ export interface components {
             organization_slug: string;
             module: string;
             enabled: boolean;
+            /** @description The caller may open a project in some department. */
+            can_create_projects: boolean;
+            /** @description The caller manages the roles of some scope. */
+            can_manage_roles: boolean;
+        };
+        WorkAccessRef: {
+            /** @enum {string} */
+            type: "user" | "team" | "department" | "organization" | "project";
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkAccessReason: {
+            /** @enum {string} */
+            kind: "role" | "internal" | "owner" | "break_glass";
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
+            /** @description Where the role is given; null when kind is not role. */
+            scope: components["schemas"]["WorkAccessRef"] | null;
+            /** @description Who the role is given to: the person, or a team or department they are in; null when kind is not role. */
+            subject: components["schemas"]["WorkAccessRef"] | null;
+            /**
+             * Format: date-time
+             * @description Null for access without an end.
+             */
+            expires_at: string | null;
+        };
+        WorkProjectAccess: {
+            project: components["schemas"]["WorkProject"];
+            /** @enum {string} */
+            level: "view" | "edit" | "manage";
+            reasons: components["schemas"]["WorkAccessReason"][];
+        };
+        WorkMemberAccess: {
+            items: components["schemas"]["WorkProjectAccess"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+            /** @description Without `tenant.work.access` the person cannot open the module, whatever their roles are. */
+            has_module_access: boolean;
+        };
+        EnvelopeWorkMemberAccess: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMemberAccess"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         WorkDepartmentRef: {
             /** Format: uuid */
@@ -35374,6 +35583,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkBreakGlass"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMemberAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the project name or key. */
+                q?: string;
+                /** @description Only archived projects; otherwise only active ones. */
+                archived?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMemberAccess"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -36738,7 +36986,6 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
         };
     };
     startWorkTimer: {
@@ -36776,7 +37023,6 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
         };
     };
     getWorkTimer: {
@@ -36862,11 +37108,11 @@ export interface operations {
                     "application/json": components["schemas"]["EnvelopeStatus"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
         };
     };
     patchWorkTimeEntry: {
@@ -36904,7 +37150,6 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
         };
     };
     getWorkDepartmentEstimation: {
@@ -37340,6 +37585,183 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskComments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCommentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTaskComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                comment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkTaskComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                comment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskCommentEdits: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                comment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCommentEdits"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getWorkScopeConfig: {
