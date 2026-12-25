@@ -40,6 +40,16 @@ const (
 	WorkAttachmentDeleted     = "work.attachment.deleted"
 )
 
+// Sprint events (TMS-32): the entity is the sprint. Tasks that change sprints
+// also write work.task.updated with "sprint".
+const (
+	WorkSprintCreated = "work.sprint.created"
+	WorkSprintUpdated = "work.sprint.updated"
+	WorkSprintDeleted = "work.sprint.deleted"
+	WorkSprintStarted = "work.sprint.started"
+	WorkSprintClosed  = "work.sprint.closed"
+)
+
 // Time tracking events (TMS-31): the entity is the time entry.
 const (
 	WorkTimeEntryCreated = "work.time_entry.created"

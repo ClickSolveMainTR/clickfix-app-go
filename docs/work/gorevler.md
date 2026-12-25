@@ -179,3 +179,14 @@ Kod: `usecase/time.go`; tablo: `work_time_entries` (migration 000272). Zaman tak
 | `PATCH`, `DELETE /v1/work/time-entries/{uuid}` | Kaydın sahibi (`can_edit`) veya `can_manage` |
 
 Olaylar `work.time_entry.created`, `work.time_entry.updated`, `work.time_entry.deleted`; varlık `work_time_entry`. Denetim defterine `work.time_entries.created`, `.updated`, `.deleted` yazılır. Not alanı olaya ve deftere yazılmaz.
+
+## Sprintler (TMS-32)
+
+- Sprint bir projeye aittir: ad, hedef, başlangıç ve bitiş günü. Durumu `planned` → `active` → `closed`. Projede aynı anda tek aktif sprint olur (`409 WORK_SPRINT_ACTIVE`).
+- Görür: projeyi gören. Görev ekler ve çıkarır: projeyi düzenleyebilen. Açar, başlatır, kapatır, siler: proje yöneticisi.
+- Görev aynı anda tek sprinttedir. Kapanmış sprinte görev eklenmez.
+- Kapanışta bitmemiş görevler (`done` ve `cancelled` dışındakiler) `next_sprint_uuid` verilen sprinte, verilmezse başlangıcı en erken planlanmış sprinte taşınır. Planlanmış sprint yoksa `409 WORK_SPRINT_NO_NEXT`. `to_backlog` ile sprintsiz bırakılır. Kapanan sprint yeniden açılmaz.
+- Yalnız planlanmış sprint silinir, görevleri sprintsiz kalır.
+- Burndown `work_sprint_log` tablosundan hesaplanır. `work_tasks` tetikleyicisi sprint, statü, story point ve silme değişikliklerini yazar. Günler UTC günüdür, gelecek günler dönmez, kapanış anı ve sonrası sayılmaz. İptal edilen görev kapsamdan düşer. Story point ölçülü projede puan, diğerlerinde görev sayısı gösterilir.
+- Bir statünün kategorisini sonradan değiştirmek eski günlük kayıtlarını değiştirmez.
+

@@ -171,4 +171,33 @@ func TestOrganizationAuditLog(t *testing.T) {
 		strings.Count(body, "\n") != 2 || !strings.Contains(body, "invitations.created") || strings.Contains(body, "guest@example.com") {
 		t.Fatalf("export = %d %q", rr.Code, body)
 	}
+
+	// Several actors, comma separated (CF-274): list, count and CSV share the filter.
+	agentID := users["agent"].ID
+	rec.Record(inA, &agentID, "teams.updated", "tenant.teams", &target, map[string]any{"name": "L2"}, nil)
+	owner, agent := users["owner"].Uuid.String(), users["agent"].Uuid.String()
+	if p := list("owner", orgA.Slug, "/v1/tenant/audit?actor="+agent); p.Data.Total != 1 || len(p.Data.Items) != 1 ||
+		p.Data.Items[0].Actor == nil || p.Data.Items[0].Actor.UUID != users["agent"].Uuid {
+		t.Fatalf("single actor = %d %+v", p.Data.Total, p.Data.Items)
+	}
+	if p := list("owner", orgA.Slug, "/v1/tenant/audit?actor="+owner+","+agent+"&limit=2"); p.Data.Total != 3 || len(p.Data.Items) != 2 {
+		t.Fatalf("two actors = %d (%d items)", p.Data.Total, len(p.Data.Items))
+	}
+	if p := list("owner", orgA.Slug, "/v1/tenant/audit?actor="+agent+",%20"+users["other"].Uuid.String()); p.Data.Total != 1 {
+		t.Fatalf("agent + outsider = %d", p.Data.Total)
+	}
+	for _, bad := range []string{"nope", owner + ",nope", owner + "," + strings.Repeat(agent+",", audit.MaxFilterValues)} {
+		if rr := call("owner", orgA.Slug, "/v1/tenant/audit?actor="+bad); rr.Code != http.StatusBadRequest ||
+			!strings.Contains(rr.Body.String(), `"actor"`) {
+			t.Fatalf("bad actor %.40q = %d %s", bad, rr.Code, rr.Body.String())
+		}
+		if rr := call("owner", orgA.Slug, "/v1/tenant/audit/export?actor="+bad); rr.Code != http.StatusBadRequest {
+			t.Fatalf("bad actor export = %d", rr.Code)
+		}
+	}
+	rr = call("owner", orgA.Slug, "/v1/tenant/audit/export?resource=tenant.teams&actor="+owner+","+agent)
+	body = rr.Body.String()
+	if rr.Code != http.StatusOK || strings.Count(body, "\n") != 3 || !strings.Contains(body, "teams.updated") || !strings.Contains(body, "teams.created") {
+		t.Fatalf("export two actors = %d %q", rr.Code, body)
+	}
 }

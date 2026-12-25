@@ -135,6 +135,12 @@ export type WorkTaskTime = components["schemas"]["WorkTaskTime"];
 export type WorkProjectTime = components["schemas"]["WorkProjectTime"];
 export type WorkTimeInput = components["schemas"]["WorkTimeEntryPatch"];
 
+export type WorkSprint = Schemas["WorkSprint"];
+export type WorkSprintList = Schemas["WorkSprintList"];
+export type WorkSprintDetail = Schemas["WorkSprintDetail"];
+export type WorkSprintCreate = Schemas["WorkSprintCreate"];
+export type WorkSprintPatch = Schemas["WorkSprintPatch"];
+export type WorkSprintCloseResult = Schemas["WorkSprintCloseResult"];
 export type WorkAuditEvent = Schemas["WorkAuditEvent"];
 export type WorkAuditPage = Schemas["WorkAuditPage"];
 export type WorkAuditVerification = Schemas["WorkAuditVerification"];
