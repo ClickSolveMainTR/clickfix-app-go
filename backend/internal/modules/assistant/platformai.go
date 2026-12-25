@@ -67,11 +67,10 @@ func (p *PlatformAI) Run(ctx context.Context, c Call) (ai.Result, error) {
 	// A turn that only calls tools (a proposed action card, suggestions)
 	// legitimately has no prose; the assistant adds a short lead-in. Only a
 	// turn with neither text nor calls is an invalid answer.
-	if err == nil && res.Text == "" && len(res.Calls) == 0 {
-		err = ai.ErrInvalidOutput
-	}
+	// Tool calls are allowed and no schema is checked here: the provider
+	// already validated structured drafts (Drafter).
 	if err == nil {
-		err = ai.Guard(res.Text)
+		err = ai.CheckAnswer(res, ai.AnswerRules{ToolCalls: true})
 	}
 	status, code := "completed", ""
 	if err != nil {
@@ -81,12 +80,7 @@ func (p *PlatformAI) Run(ctx context.Context, c Call) (ai.Result, error) {
 		}
 	}
 	in, out := max(res.InputTokens, 0), max(res.OutputTokens, 0)
-	if res.Provider == "" {
-		res.Provider = route.ProviderName
-	}
-	if res.Model == "" {
-		res.Model = route.Model
-	}
+	route.Label(&res)
 	// Usage must be recorded even when the request was cancelled.
 	recCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
