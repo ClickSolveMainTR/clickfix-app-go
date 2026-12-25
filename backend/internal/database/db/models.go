@@ -331,6 +331,25 @@ type AiToolCall struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type AiUsage struct {
+	ID                int64              `json:"id"`
+	OrganizationID    pgtype.Int8        `json:"organization_id"`
+	TraceID           string             `json:"trace_id"`
+	Purpose           string             `json:"purpose"`
+	Provider          string             `json:"provider"`
+	Model             string             `json:"model"`
+	Stream            bool               `json:"stream"`
+	InputTokens       int64              `json:"input_tokens"`
+	OutputTokens      int64              `json:"output_tokens"`
+	CacheReadTokens   int64              `json:"cache_read_tokens"`
+	CacheCreateTokens int64              `json:"cache_create_tokens"`
+	FinalUsage        bool               `json:"final_usage"`
+	StopReason        string             `json:"stop_reason"`
+	LatencyMs         int64              `json:"latency_ms"`
+	ErrorKind         string             `json:"error_kind"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
 type AnalyticsConversation struct {
 	OrganizationID   int64              `json:"organization_id"`
 	ConversationID   int64              `json:"conversation_id"`
