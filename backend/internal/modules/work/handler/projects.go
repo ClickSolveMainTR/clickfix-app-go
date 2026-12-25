@@ -100,7 +100,7 @@ func (h *Projects) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	h.record(r, "created", p.UUID, map[string]any{"key": p.Key})
+	h.record(r, "created", p.UUID, map[string]any{"key": p.Key, "ai_enabled": p.EffectiveAIEnabled})
 	response.JSON(w, r, http.StatusCreated, p)
 }
 
@@ -135,7 +135,7 @@ func (h *Projects) Patch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	h.record(r, "updated", id, map[string]any{"key": p.Key})
+	h.record(r, "updated", id, map[string]any{"key": p.Key, "ai_enabled": p.EffectiveAIEnabled})
 	response.JSON(w, r, http.StatusOK, p)
 }
 

@@ -92,7 +92,7 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 		fallbackIn := price(prefix + "_FALLBACK_INPUT_PRICE_MICROS")
 		fallbackOut := price(prefix + "_FALLBACK_OUTPUT_PRICE_MICROS")
 		if route.InputPrice > 0 && route.OutputPrice > 0 && route.ProviderName == ai.ProviderAnthropic && fallbackModel != "" && openai.Key != "" && fallbackIn > 0 && fallbackOut > 0 {
-			route.Provider = &ai.Failover{Primary: anthropic, Secondary: openai, SecondaryModel: fallbackModel}
+			route.Provider = &ai.Failover{Primary: anthropic, Secondary: openai, SecondaryModel: fallbackModel, SecondaryName: ai.ProviderOpenAI}
 			route.InputPrice = max(route.InputPrice, fallbackIn)
 			route.OutputPrice = max(route.OutputPrice, fallbackOut)
 			// Fallback rates are effective upper bounds for either provider.

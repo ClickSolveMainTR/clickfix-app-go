@@ -207,7 +207,7 @@ func (q *Queries) DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTree
 }
 
 const getWorkProjectByID = `-- name: GetWorkProjectByID :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled FROM work_projects
 WHERE organization_id = $1 AND id = $2
 `
 
@@ -235,6 +235,7 @@ func (q *Queries) GetWorkProjectByID(ctx context.Context, arg GetWorkProjectByID
 		&i.UpdatedAt,
 		&i.LabelRequired,
 		&i.EstimationMeasure,
+		&i.AiEnabled,
 	)
 	return i, err
 }
