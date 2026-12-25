@@ -1,9 +1,9 @@
 -- Projects of the work management module (TMS-20).
 
 -- name: CreateWorkProject :one
-INSERT INTO work_projects (organization_id, owner_department_id, key, name, description, privacy, label_required, created_by)
+INSERT INTO work_projects (organization_id, owner_department_id, key, name, description, privacy, label_required, ai_enabled, created_by)
 VALUES (sqlc.arg(organization_id), sqlc.arg(owner_department_id), sqlc.arg(key), sqlc.arg(name),
-        sqlc.arg(description), sqlc.arg(privacy), sqlc.arg(label_required), sqlc.narg(created_by))
+        sqlc.arg(description), sqlc.arg(privacy), sqlc.arg(label_required), sqlc.narg(ai_enabled), sqlc.narg(created_by))
 RETURNING *;
 
 -- name: GetWorkProjectByUUID :one
@@ -36,7 +36,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 -- name: ListWorkProjects :many
 -- ids are the projects the caller may see (authz ListObjects).
 SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
-       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
+       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at, p.ai_enabled,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id
@@ -68,7 +68,7 @@ FOR UPDATE;
 UPDATE work_projects
 SET owner_department_id = sqlc.arg(owner_department_id), key = sqlc.arg(key), name = sqlc.arg(name),
     description = sqlc.arg(description), privacy = sqlc.arg(privacy), label_required = sqlc.arg(label_required),
-    estimation_measure = sqlc.narg(estimation_measure), version = version + 1
+    estimation_measure = sqlc.narg(estimation_measure), ai_enabled = sqlc.narg(ai_enabled), version = version + 1
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);
 
 -- name: TouchWorkProject :exec
@@ -170,7 +170,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 -- name: GetWorkProjectView :one
 -- Same columns as ListWorkProjects.
 SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
-       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
+       COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at, p.ai_enabled,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
 JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_department_id

@@ -658,6 +658,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	}
 	channelsmodule.RegisterRoutes(mux, channelsHandler, tokens, loader, tenantResolver)
 	aiCore := aisystem.New(deps.DB, billingRepository, entitlementService, cfg.Search)
+	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workusecase.NewAI(workProjects, aiCore.AI), activityRec), tokens, loader, tenantResolver)
 	categoriesSvc := categoriesusecase.New(deps.DB, deps.Queries, categoriesusecase.Options{Departments: departmentDirectory, Embedder: aiCore.RAG.Embedder, AI: aiCore.AI})
 	aiCore.KB.Fields = customFieldsSvc
 	// CF-221: contact page AI summary runs through the AI engine.

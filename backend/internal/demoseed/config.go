@@ -7,6 +7,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 )
 
 type demoConfigItem struct{ name, color, category string }
@@ -35,7 +36,12 @@ func (s *seeder) seedConfig(ctx context.Context) error {
 	if err := s.seedConfigSet(ctx, model.ConfigLabel, pgtype.Int8{}, demoLabels); err != nil {
 		return err
 	}
-	return s.seedConfigSet(ctx, model.ConfigStatus, i8(s.projects["MU"].ID), demoStatuses)
+	if err := s.seedConfigSet(ctx, model.ConfigStatus, i8(s.projects["MU"].ID), demoStatuses); err != nil {
+		return err
+	}
+	// AI may see our own text of projects that are not private (TMS-72).
+	_, err := s.q.SaveWorkAISettings(ctx, db.SaveWorkAISettingsParams{OrganizationID: s.org.ID, Enabled: true, Providers: []string{ai.ProviderAnthropic}})
+	return err
 }
 
 func (s *seeder) seedConfigSet(ctx context.Context, kind string, project pgtype.Int8, items []demoConfigItem) error {

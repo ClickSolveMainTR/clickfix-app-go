@@ -46,12 +46,15 @@ type Project struct {
 	// LabelRequired: every task needs at least one label (TMS-22).
 	LabelRequired bool `json:"label_required"`
 	// EstimationMeasure is the own setting, null when the department decides (TMS-30).
-	EstimationMeasure          *string    `json:"estimation_measure"`
-	EffectiveEstimationMeasure string     `json:"effective_estimation_measure"`
-	Version                    int64      `json:"version"`
-	ArchivedAt                 *time.Time `json:"archived_at"`
-	CreatedAt                  time.Time  `json:"created_at"`
-	UpdatedAt                  time.Time  `json:"updated_at"`
+	EstimationMeasure          *string `json:"estimation_measure"`
+	EffectiveEstimationMeasure string  `json:"effective_estimation_measure"`
+	// AIEnabled is the own setting, null when the privacy decides (TMS-72).
+	AIEnabled          *bool      `json:"ai_enabled"`
+	EffectiveAIEnabled bool       `json:"effective_ai_enabled"`
+	Version            int64      `json:"version"`
+	ArchivedAt         *time.Time `json:"archived_at"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
 // ProjectDetail is one project with its settings and what the caller may do.
@@ -78,6 +81,8 @@ type ProjectInput struct {
 	LabelRequired       *bool      `json:"label_required"`
 	// EstimationMeasure: null follows the department again.
 	EstimationMeasure Optional[string] `json:"estimation_measure"`
+	// AIEnabled: null follows the privacy again: closed when private (TMS-72).
+	AIEnabled Optional[bool] `json:"ai_enabled"`
 	// Replacements answer a ReplacementError of a new owner department.
 	Replacements []Replacement `json:"replacements"`
 }

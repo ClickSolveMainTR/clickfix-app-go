@@ -402,3 +402,9 @@ work_task_dispatches
 
 # TMS-62 requests for access to a project
 work_access_requests
+
+# TMS-26 saved views of the task list
+work_task_views
+
+# TMS-72 AI governance
+work_ai_settings

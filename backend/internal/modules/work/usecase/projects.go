@@ -157,6 +157,14 @@ func (s *Projects) List(ctx context.Context, org, user int64, f model.ProjectFil
 	return out, total, nil
 }
 
+// effectiveAI is WorkProjectAIEnabled for a row already read.
+func effectiveAI(privacy string, own pgtype.Bool) bool {
+	if own.Valid {
+		return own.Bool
+	}
+	return privacy != private
+}
+
 func toProject(r db.ListWorkProjectsRow) model.Project {
 	p := model.Project{
 		UUID: r.Uuid, Key: r.Key, Name: r.Name, Description: r.Description, Privacy: r.Privacy, LabelRequired: r.LabelRequired, Version: r.Version,
@@ -166,6 +174,10 @@ func toProject(r db.ListWorkProjectsRow) model.Project {
 	p.EffectiveEstimationMeasure = r.EffectiveEstimationMeasure
 	if r.EstimationMeasure.Valid {
 		p.EstimationMeasure = &r.EstimationMeasure.String
+	}
+	p.EffectiveAIEnabled = effectiveAI(r.Privacy, r.AiEnabled)
+	if r.AiEnabled.Valid {
+		p.AIEnabled = &r.AiEnabled.Bool
 	}
 	if r.ArchivedAt.Valid {
 		p.ArchivedAt = &r.ArchivedAt.Time
@@ -240,7 +252,7 @@ func (s *Projects) Create(ctx context.Context, org, user int64, in model.Project
 	err = s.withTx(ctx, func(q *db.Queries) error {
 		created, err = q.CreateWorkProject(ctx, db.CreateWorkProjectParams{
 			OrganizationID: org, OwnerDepartmentID: department, Key: next.Key, Name: next.Name,
-			Description: next.Description, Privacy: next.Privacy, LabelRequired: next.LabelRequired, CreatedBy: pgtype.Int8{Int64: user, Valid: true},
+			Description: next.Description, Privacy: next.Privacy, LabelRequired: next.LabelRequired, AiEnabled: next.AiEnabled, CreatedBy: pgtype.Int8{Int64: user, Valid: true},
 		})
 		if err != nil {
 			return mapDBError(err)
@@ -254,7 +266,7 @@ func (s *Projects) Create(ctx context.Context, org, user int64, in model.Project
 		if err := enqueue(ctx, q, events.WorkProjectCreated, org, user, created); err != nil {
 			return err
 		}
-		return audit.Append(ctx, q, org, projectAudit(user, "created", created.Uuid, map[string]any{"key": created.Key}))
+		return audit.Append(ctx, q, org, projectAudit(user, "created", created.Uuid, map[string]any{"key": created.Key, aiKind: effectiveAI(created.Privacy, created.AiEnabled)}))
 	})
 	if err != nil {
 		return model.ProjectDetail{}, err
@@ -315,6 +327,22 @@ func apply(p *db.WorkProject, in model.ProjectInput) ([]string, error) {
 			changed = append(changed, "estimation_measure")
 		}
 	}
+	// Work that becomes private does not keep going to AI because the project
+	// was open before; the manager decides again. Closed stays closed (TMS-72).
+	ai := p.AiEnabled
+	if slices.Contains(changed, "privacy") && p.Privacy == private && ai.Bool {
+		ai = pgtype.Bool{}
+	}
+	if in.AIEnabled.Set {
+		ai = pgtype.Bool{}
+		if v := in.AIEnabled.Value; v != nil {
+			ai = pgtype.Bool{Bool: *v, Valid: true}
+		}
+	}
+	if ai != p.AiEnabled {
+		p.AiEnabled = ai
+		changed = append(changed, aiKind)
+	}
 	return changed, nil
 }
 
@@ -351,9 +379,9 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 		}
 		mayOpen = err == nil
 	}
-	key := p.Key
+	payload := map[string]any{"key": p.Key}
 	entry := func() []audit.Entry {
-		return []audit.Entry{projectAudit(user, "updated", p.Uuid, map[string]any{"key": key})}
+		return []audit.Entry{projectAudit(user, "updated", p.Uuid, payload)}
 	}
 	update := func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
 		wasPrivate := cur.Privacy == private
@@ -362,7 +390,7 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 			return "", nil, err
 		}
 		// The form sends every field, so only real changes count.
-		if !manages && (slices.Contains(changed, "key") || slices.Contains(changed, "privacy") || slices.Contains(changed, "estimation_measure")) {
+		if !manages && (slices.Contains(changed, "key") || slices.Contains(changed, "privacy") || slices.Contains(changed, "estimation_measure") || slices.Contains(changed, aiKind)) {
 			return "", nil, model.ErrForbidden
 		}
 		if slices.Contains(changed, "key") {
@@ -401,11 +429,13 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 		if len(changed) == 0 {
 			return "", nil, nil
 		}
-		key = cur.Key
+		payload["key"] = cur.Key
+		// Who opened a private project to AI must be traceable (TMS-72).
+		payload[aiKind] = effectiveAI(cur.Privacy, cur.AiEnabled)
 		return events.WorkProjectUpdated, changed, mapDBError(q.UpdateWorkProject(ctx, db.UpdateWorkProjectParams{
 			OrganizationID: org, ID: cur.ID, OwnerDepartmentID: cur.OwnerDepartmentID, Key: cur.Key,
 			Name: cur.Name, Description: cur.Description, Privacy: cur.Privacy, LabelRequired: cur.LabelRequired,
-			EstimationMeasure: cur.EstimationMeasure,
+			EstimationMeasure: cur.EstimationMeasure, AiEnabled: cur.AiEnabled,
 		}))
 	}
 	err = s.withTx(ctx, func(q *db.Queries) error {

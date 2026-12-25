@@ -22,6 +22,12 @@ func (s *Service) Configured(task string) bool {
 	return ok && route.Provider != nil && route.InputPrice > 0 && route.OutputPrice > 0
 }
 
+// Approved reports whether the provider of task is one of providers.
+func (s *Service) Approved(task string, providers []string) bool {
+	_, ok := s.Routes[task].Restrict(providers)
+	return ok
+}
+
 // Availability checks the static preconditions of a reply run: platform
 // configuration, the organization policy and the plan. Credits and daily
 // limits are checked when a run is reserved (429 AI_CREDITS_EXHAUSTED /

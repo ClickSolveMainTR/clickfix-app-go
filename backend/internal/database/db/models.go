@@ -4861,6 +4861,15 @@ type WorkAccessRequest struct {
 	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 }
 
+type WorkAiSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	CustomerData   bool               `json:"customer_data"`
+	Providers      []string           `json:"providers"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkAuditEvent struct {
 	ID                   int64              `json:"id"`
 	Uuid                 uuid.UUID          `json:"uuid"`
@@ -5032,6 +5041,7 @@ type WorkProject struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	LabelRequired     bool               `json:"label_required"`
 	EstimationMeasure pgtype.Text        `json:"estimation_measure"`
+	AiEnabled         pgtype.Bool        `json:"ai_enabled"`
 }
 
 type WorkProjectCustomer struct {
@@ -5186,6 +5196,18 @@ type WorkTaskLabel struct {
 	TaskID         int64  `json:"task_id"`
 	LabelID        int64  `json:"label_id"`
 	LabelKind      string `json:"label_kind"`
+}
+
+type WorkTaskView struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	OwnerUserID    pgtype.Int8        `json:"owner_user_id"`
+	Name           string             `json:"name"`
+	Filters        []byte             `json:"filters"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type WorkTimeEntry struct {

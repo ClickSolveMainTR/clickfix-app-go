@@ -32,6 +32,8 @@ type Failover struct {
 	Primary        Provider
 	Secondary      Provider
 	SecondaryModel string
+	// SecondaryName is the provider name of Secondary, for Route.Restrict.
+	SecondaryName string
 }
 
 func canFailover(err error) bool {
