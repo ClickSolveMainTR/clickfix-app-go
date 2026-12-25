@@ -9,11 +9,15 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { PrivacyInventoryTab } from "@/features/work/components/privacy-inventory-tab";
 import { PrivacyNoticesTab } from "@/features/work/components/privacy-notices-tab";
+import { PrivacyRetentionTab } from "@/features/work/components/privacy-retention-tab";
 import { useLocale } from "@/providers/locale-provider";
 
-const TABS = ["employee", "customer", "inventory"] as const;
+const TABS = ["employee", "customer", "retention", "inventory"] as const;
 
-/** `/work/privacy`: privacy notices and the personal data inventory (`?tab=`, TMS-82). */
+/**
+ * `/work/privacy` (`?tab=`): privacy notices, the personal data inventory
+ * (TMS-82) and retention (TMS-83).
+ */
 export function WorkPrivacyPage() {
   const { t } = useLocale();
   const router = useRouter();
@@ -49,7 +53,7 @@ export function WorkPrivacyPage() {
         }
         className="space-y-4"
       >
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
           {TABS.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`work.privacy.tabs.${value}`)}
@@ -61,6 +65,9 @@ export function WorkPrivacyPage() {
         </TabsContent>
         <TabsContent value="customer">
           <PrivacyNoticesTab audience="customer" />
+        </TabsContent>
+        <TabsContent value="retention">
+          <PrivacyRetentionTab />
         </TabsContent>
         <TabsContent value="inventory">
           <PrivacyInventoryTab />

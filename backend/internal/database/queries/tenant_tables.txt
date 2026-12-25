@@ -413,3 +413,8 @@ work_ai_settings
 work_privacy_notices
 work_privacy_reads
 work_privacy_people
+
+# TMS-83 retention and destruction
+work_retention_policies
+work_destruction_reports
+work_departures

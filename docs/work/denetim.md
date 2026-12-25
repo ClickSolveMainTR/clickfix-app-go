@@ -37,7 +37,7 @@ return audit.Append(ctx, q, org, audit.Entry{
 
 ## Kişisel veri (KVKK)
 
-Satırlar sonradan temizlenemez. Bu yüzden payload'a yalnız uuid, rol, alan adı gibi değerler yazın; ad, e-posta, telefon ve serbest metin yazmayın. `Append` bilinen kişisel alanları anahtar adından tanıyıp atar, ama değerin içine bakmaz. IP adresi ve user agent tutulmaz. Kişinin adı okuma anında hesaptan gelir; silinen hesap "Silinmiş kullanıcı" görünür.
+Satırlar sonradan temizlenemez. Bu yüzden payload'a yalnız uuid, rol, alan adı gibi değerler yazın; ad, e-posta, telefon ve serbest metin yazmayın. `Append` bilinen kişisel alanları anahtar adından tanıyıp atar, ama değerin içine bakmaz. IP adresi ve user agent tutulmaz. Kişinin adı okuma anında hesaptan gelir; silinen hesap "Silinmiş kullanıcı" görünür. Organizasyondan ayrılıp anonimleştirilen kişinin ([saklama-imha.md](saklama-imha.md)) o ana kadarki kayıtlarında da ad ve e-posta gizlenir; `actor_id` satırda kalır, zincir değişmez.
 
 ## Okuma
 

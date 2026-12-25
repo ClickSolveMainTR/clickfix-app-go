@@ -169,5 +169,13 @@ export type WorkOwnPrivacyNotice =
 export type WorkPrivacyPerson = components["schemas"]["WorkPrivacyPerson"];
 export type WorkPrivacyPersonPage =
   components["schemas"]["WorkPrivacyPersonPage"];
+/** Retention periods and destruction reports (TMS-83). */
+export type WorkRetention = components["schemas"]["WorkRetention"];
+export type WorkRetentionPeriods =
+  components["schemas"]["WorkRetentionPeriods"];
+export type WorkDestructionReport =
+  components["schemas"]["WorkDestructionReport"];
+export type WorkDestructionReportPage =
+  components["schemas"]["WorkDestructionReportPage"];
 export type WorkPrivacyInventory =
   components["schemas"]["WorkPrivacyInventory"];

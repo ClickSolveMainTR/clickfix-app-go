@@ -131,6 +131,48 @@ func workBreakGlassStarted(lang string, v Vars, _ time.Time) Message {
 	}
 }
 
+// workRetentionScheduled tells the admins, a week before, what the periodic
+// destruction will delete (TMS-83).
+func workRetentionScheduled(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Veri imhası yaklaşıyor", "Data will be destroyed soon")
+	return Message{
+		Title: title,
+		Lead: t(lang, "Saklama süresi dolan İş Yönetimi verileri kalıcı olarak silinecek. Durdurmak için tarihten önce saklama süresini uzatın veya kapatın.",
+			"Work management data past its retention period will be deleted for good. To stop it, lengthen the period or turn it off before that day."),
+		Details: retentionDetails(lang, v, t(lang, "İmha tarihi", "Runs on"), t(lang, "Silinecek kayıt", "Records to delete")),
+		Actions: openRetention(v, t(lang, "Saklama sürelerini aç", "Open the retention periods")),
+		Push:    Push{Title: title, Body: t(lang, "Saklama süresi dolan veriler kalıcı olarak silinecek.", "Data past its retention period will be deleted for good.")},
+	}
+}
+
+// workRetentionCompleted tells the admins that the report is ready.
+func workRetentionCompleted(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Veri imhası tamamlandı", "Data was destroyed")
+	return Message{
+		Title: title,
+		Lead: t(lang, "Saklama süresi dolan İş Yönetimi verileri silindi. İmha tutanağı hazır.",
+			"Work management data past its retention period was deleted. The destruction report is ready."),
+		Details: retentionDetails(lang, v, t(lang, "Tamamlandı", "Finished"), t(lang, "Silinen kayıt", "Deleted records")),
+		Actions: openRetention(v, t(lang, "Tutanağı aç", "Open the report")),
+		Push:    Push{Title: title, Body: t(lang, "İmha tutanağı hazır.", "The destruction report is ready.")},
+	}
+}
+
+func retentionDetails(lang string, v Vars, when, count string) []Detail {
+	var d []Detail
+	if at, ok := parseTime(v["at"]); ok {
+		d = append(d, Detail{Label: when, Value: When(at, v["timezone"], lang)})
+	}
+	return append(d, Detail{Label: count, Value: v["count"]})
+}
+
+func openRetention(v Vars, label string) []Action {
+	if v["url"] == "" {
+		return nil
+	}
+	return []Action{{ID: ActionOpen, Label: label, URL: v["url"]}}
+}
+
 // workAccessRequestCreated tells who can decide that somebody asks for access
 // to a project (TMS-62). The pushes about requests name nobody and nothing.
 func workAccessRequestCreated(lang string, v Vars, _ time.Time) Message {

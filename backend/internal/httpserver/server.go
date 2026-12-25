@@ -610,12 +610,14 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
+		s.worker.Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workusecase.NewRetentionRun(deps.DB, deps.Queries, deps.Storage, activityRec).Run, log))
 	}
 	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	workmodule.RegisterAccessRequestRoutes(mux, workSvc, workhandler.NewAccessRequests(workusecase.NewAccessRequests(workProjects, workLimiter), activityRec), tokens, loader, tenantResolver)
 	workPortal := workhandler.NewPortal(workusecase.NewPortal(deps.DB, deps.Queries, notifSvc, log), activityRec, workLimiter)
 	workmodule.RegisterPortalRoutes(mux, workSvc, workPortal, tokens, loader, tenantResolver)
 	workmodule.RegisterPrivacyRoutes(mux, workSvc, workhandler.NewPrivacy(workusecase.NewPrivacy(deps.DB, deps.Queries), activityRec), workPortal, tokens, loader, tenantResolver)
+	workmodule.RegisterRetentionRoutes(mux, workSvc, workhandler.NewRetention(workusecase.NewRetention(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workCustomers := workusecase.NewCustomers(workProjects, notifSvc, workLimiter, cfg.Auth.FrontendURL, log)
 	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).

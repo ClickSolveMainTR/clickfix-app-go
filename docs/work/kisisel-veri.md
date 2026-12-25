@@ -25,6 +25,8 @@
 
 **Portal ekranı (TMS-47) son satırdaki uçları bağlamalıdır:** girişten sonra `must_read` doğruysa metni gösterir ve okumayı kaydeder. `409 PRIVACY_NOTICE_SUPERSEDED` gelirse metni yeniden ister. O ekran gelene kadar müşteri metni göremez.
 
+Verinin ne kadar saklandığı ve ayrılan kişilerin anonimleştirilmesi: [saklama-imha.md](saklama-imha.md).
+
 ## Envanter
 
 Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır. Amaçlar ve hukuki sebepler taslaktır; hukuk danışmanı doğrulamalıdır.

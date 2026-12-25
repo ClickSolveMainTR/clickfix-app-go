@@ -340,6 +340,8 @@ func main() {
 	historySvc.Log = log
 	// Temporary work management access that has ended (TMS-12).
 	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
+	// Destroys work management data whose period has ended (TMS-83).
+	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -413,6 +415,7 @@ func main() {
 			return nil
 		}).
 		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
+		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
 			if n, err := presenceSvc.SweepIdle(ctx); err != nil {
 				return err
