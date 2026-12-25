@@ -240,6 +240,7 @@ type AttachmentConfig struct {
 	MaxFileBytes  int64         // per file
 	OrgQuotaBytes int64         // total live bytes per organization; 0 = unlimited
 	SignedURLTTL  time.Duration // default lifetime of signed download URLs
+	ClamdAddr     string        // host:port of clamd; empty = files are not scanned
 }
 
 type StorageConfig struct {
@@ -366,6 +367,7 @@ func Load() (Config, error) {
 			MaxFileBytes:  getInt64("ATTACHMENT_MAX_FILE_BYTES", 25<<20),
 			OrgQuotaBytes: getInt64("ATTACHMENT_ORG_QUOTA_BYTES", 5<<30),
 			SignedURLTTL:  getDuration("ATTACHMENT_SIGNED_URL_TTL", 5*time.Minute),
+			ClamdAddr:     getEnv("CLAMD_ADDR", ""),
 		},
 		CORS: CORSConfig{
 			AllowedOrigins: splitCSV(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000")),
