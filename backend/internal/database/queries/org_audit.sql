@@ -9,7 +9,7 @@ SELECT e.id, e.uuid, e.action, e.resource, e.resource_uuid, e.payload, e.ip_addr
 FROM activity_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
 WHERE e.organization_id = sqlc.arg(organization_id)
-  AND (sqlc.narg(actor_uuid)::uuid IS NULL OR u.uuid = sqlc.narg(actor_uuid)::uuid)
+  AND (sqlc.narg(actors)::uuid[] IS NULL OR u.uuid = ANY(sqlc.narg(actors)::uuid[]))
   AND (sqlc.narg(resources)::text[] IS NULL OR e.resource = ANY(sqlc.narg(resources)::text[]))
   AND (sqlc.narg(actions)::text[] IS NULL OR e.action = ANY(sqlc.narg(actions)::text[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR e.created_at >= sqlc.narg(from_at)::timestamptz)
@@ -30,7 +30,7 @@ SELECT COUNT(*)::bigint
 FROM activity_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
 WHERE e.organization_id = sqlc.arg(organization_id)
-  AND (sqlc.narg(actor_uuid)::uuid IS NULL OR u.uuid = sqlc.narg(actor_uuid)::uuid)
+  AND (sqlc.narg(actors)::uuid[] IS NULL OR u.uuid = ANY(sqlc.narg(actors)::uuid[]))
   AND (sqlc.narg(resources)::text[] IS NULL OR e.resource = ANY(sqlc.narg(resources)::text[]))
   AND (sqlc.narg(actions)::text[] IS NULL OR e.action = ANY(sqlc.narg(actions)::text[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR e.created_at >= sqlc.narg(from_at)::timestamptz)
