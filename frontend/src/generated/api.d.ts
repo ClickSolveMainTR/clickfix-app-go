@@ -1221,6 +1221,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/estimate-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest how big a new task is
+         * @description Needs the right to edit the project. AI picks finished tasks of the project that are like the new one; the value is their median. Projects that ask for story points get story points, the others the time worked. With fewer than 3 finished tasks that have such a value no AI is called and `reason` is `not_enough_history`. Nothing is saved. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes), `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["suggestWorkTaskEstimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/config": {
         parameters: {
             query?: never;
@@ -34483,6 +34503,43 @@ export interface components {
             data: components["schemas"]["WorkAIAvailability"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkEstimateInput: {
+            title: string;
+            description?: string;
+        };
+        WorkEstimateSuggestion: {
+            /** @enum {string} */
+            kind: "story_points" | "time";
+            /** @description Set for the kind `story_points`. */
+            story_points: number | null;
+            /**
+             * Format: int64
+             * @description Set for the kind `time`: the time worked on the task by everybody together.
+             */
+            seconds: number | null;
+            /** @description The finished tasks the value comes from, the closest first. */
+            similar: components["schemas"]["WorkSimilarTask"][];
+            /**
+             * @description Why there is no value.
+             * @enum {string|null}
+             */
+            reason: "not_enough_history" | "no_similar" | null;
+        };
+        WorkSimilarTask: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            story_points: number | null;
+            /** Format: int64 */
+            seconds: number | null;
+        };
+        EnvelopeWorkEstimateSuggestion: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkEstimateSuggestion"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** @description Mirrors the query of `GET /v1/work/projects/{uuid}/tasks`. Items that are gone since then match nothing. */
         WorkTaskViewFilters: {
             q?: string;
@@ -38138,6 +38195,62 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    suggestWorkTaskEstimate: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEstimateInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEstimateSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getWorkProjectConfig: {

@@ -2,9 +2,6 @@ import { z } from "zod";
 
 import type { WorkConfig, WorkTaskInput } from "@/features/work/types";
 
-/** The API takes 0-999; people pick from this scale. */
-export const STORY_POINTS = ["1", "2", "3", "5", "8", "13", "21"];
-
 type Translate = (key: string) => string;
 
 /** Client checks mirror `POST /v1/work/projects/{uuid}/tasks` (TMS-22). */

@@ -69,5 +69,9 @@
   "codes.WORK_PROJECT_PRIVATE": "Tasks of a private project cannot be dispatched.",
   "codes.WORK_ACCESS_REQUEST_PENDING": "You already have a pending request for this project.",
   "codes.WORK_ACCESS_REQUEST_DECIDED": "This request is not pending any more. Refresh the list.",
-  "codes.WORK_ACCESS_ALREADY_HELD": "You already have this access."
+  "codes.WORK_ACCESS_ALREADY_HELD": "You already have this access.",
+  "codes.AI_GUARD_REJECTED": "The AI safety check rejected the text. Change the title or description and try again.",
+  "codes.WORK_AI_DISABLED": "AI is turned off for work management.",
+  "codes.WORK_AI_PROJECT_DISABLED": "AI is turned off for this project.",
+  "codes.WORK_AI_PROVIDER_NOT_APPROVED": "No AI provider is approved for work management."
 }

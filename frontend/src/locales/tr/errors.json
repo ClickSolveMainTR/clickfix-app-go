@@ -69,5 +69,9 @@
   "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez.",
   "codes.WORK_ACCESS_REQUEST_PENDING": "Bu proje için zaten bekleyen bir talebiniz var.",
   "codes.WORK_ACCESS_REQUEST_DECIDED": "Bu talep artık beklemiyor. Listeyi yenileyin.",
-  "codes.WORK_ACCESS_ALREADY_HELD": "Bu erişiminiz zaten var."
+  "codes.WORK_ACCESS_ALREADY_HELD": "Bu erişiminiz zaten var.",
+  "codes.AI_GUARD_REJECTED": "Metin yapay zekâ güvenlik denetimine takıldı. Başlığı veya açıklamayı değiştirip tekrar deneyin.",
+  "codes.WORK_AI_DISABLED": "İş Yönetimi'nde yapay zekâ kapalı.",
+  "codes.WORK_AI_PROJECT_DISABLED": "Bu projede yapay zekâ kapalı.",
+  "codes.WORK_AI_PROVIDER_NOT_APPROVED": "İş Yönetimi için onaylanmış bir yapay zekâ sağlayıcısı yok."
 }
