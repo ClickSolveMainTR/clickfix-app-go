@@ -277,19 +277,10 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 	if err == nil && options.ShortSources {
 		result.Text = resolveSources(result.Text, out.Citations)
 	}
-	if err == nil && len(options.Schema) > 0 {
-		err = ai.ValidateJSON(options.Schema, []byte(result.Text))
-	}
 	// Provider output never carries executable tools on the public run endpoint. Product
 	// agents can use platform/ai.Chat with their own scoped and approval-aware ToolRunner.
-	if providerErr == nil && len(result.Calls) == 0 && result.Text == "" {
-		err = ai.ErrInvalidOutput
-	}
-	if err == nil && len(result.Calls) > 0 && len(options.Tools) == 0 {
-		err = ai.ErrInjection
-	}
 	if err == nil {
-		err = ai.Guard(result.Text)
+		err = ai.CheckAnswer(result, ai.AnswerRules{Schema: options.Schema, ToolCalls: len(options.Tools) > 0})
 	}
 	if result.InputTokens < 0 || result.OutputTokens < 0 || result.InputTokens+result.OutputTokens > insert.ReservedTokens || (providerErr == nil && result.InputTokens+result.OutputTokens == 0) {
 		err = ai.ErrInvalidOutput
@@ -330,12 +321,7 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		c.Input = repository.JSON(map[string]any{"masked_arguments": ai.NewMasker().Mask(string(c.Input))})
 		calls = append(calls, c)
 	}
-	if result.Model == "" {
-		result.Model = route.Model
-	}
-	if result.Provider == "" {
-		result.Provider = route.ProviderName
-	}
+	route.Label(&result)
 	finish := db.AIFinishRunParams{Model: result.Model, Provider: result.Provider, OrganizationID: org, Uuid: out.UUID, Status: status, Output: safeText, ToolCalls: repository.JSON(calls), InputTokens: result.InputTokens, OutputTokens: result.OutputTokens, CostMicros: cost, ReservedCostMicros: reservedCost, ChargedCredits: charged, LatencyMs: time.Since(started).Milliseconds(), ErrorCode: code}
 	// Finalization must survive HTTP cancellation; failure leaves a visible running
 	// reservation, which is safer than granting a free/duplicate provider request.

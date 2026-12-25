@@ -30,4 +30,6 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	route("GET /v1/work/tasks/{uuid}", h.Get)
 	route("PATCH /v1/work/tasks/{uuid}", h.Patch)
 	route("DELETE /v1/work/tasks/{uuid}", h.Delete)
+	route("PUT /v1/work/tasks/{uuid}/dependencies/{task_uuid}", h.PutDependency)
+	route("DELETE /v1/work/tasks/{uuid}/dependencies/{task_uuid}", h.DeleteDependency)
 }

@@ -14,6 +14,18 @@ TMS-22. Kod: `usecase/tasks.go`, `usecase/task_move.go`; tablolar: `work_tasks`,
 - Silinen görevin alt görevleri de silinir. Kayıtlar veritabanında kalır (`deleted_at`).
 - Arşivli projede görevler salt okunurdur.
 
+## Bağımlılıklar
+
+TMS-23. Kod: `usecase/task_dependencies.go`; tablo: `work_task_dependencies` (migration 000264).
+
+- Bir görev, aynı projedeki başka bir görevi engeller (`blocks`) veya onu bekler (`blocked_by`). İkisi aynı kaydın iki yönüdür; iki görev arasında en çok bir kayıt vardır.
+- Döngü oluşturan bağımlılık reddedilir (`400`, kod `cycle`); arada başka görevler olsa da. Kontrol proje kilitliyken yapılır, aynı anda gelen iki istek döngü kuramaz.
+- Bitmiş veya iptal edilmiş görev artık engellemez. `open_blockers`, beklenen açık görevlerin sayısıdır.
+- Engelli görev ilerletilince (`todo` → `in_progress` → `in_review` → `done` yönünde) `409 WORK_TASK_BLOCKED` döner ve açık görevler `error.details` içindedir. Bu bir uyarıdır: istek `ignore_blockers: true` ile tekrarlanırsa geçer. Geri almak, iptal etmek ve aynı kategoride kalmak uyarı vermez.
+- Statü listesi değiştiği için taşınan görevlerde uyarı verilmez.
+- Silinen görevin bağımlılıkları da silinir.
+- Bağımlılık, görevin `version` değerini değiştirmez.
+
 ## Uçlar
 
 | Uç | Kim |
@@ -22,16 +34,15 @@ TMS-22. Kod: `usecase/tasks.go`, `usecase/task_move.go`; tablolar: `work_tasks`,
 | `POST /v1/work/projects/{uuid}/tasks` | Projede `can_edit` |
 | `GET /v1/work/tasks/{uuid}` | Projeyi görebilen |
 | `PATCH`, `DELETE /v1/work/tasks/{uuid}` | Projede `can_edit` |
+| `PUT`, `DELETE /v1/work/tasks/{uuid}/dependencies/{task_uuid}` | Projede `can_edit` |
 
 `PATCH` okunan `version`'ı ister; araya başka değişiklik girdiyse `409 WORK_TASK_CHANGED` döner. `null`, atananı, üst görevi ve tarihleri boşaltır.
 
 ## Olaylar
 
-`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
+`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
 
-Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated` ve `work.tasks.deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık ve açıklama yazılmaz.
-
-Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated` ve `work.tasks.deleted` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık ve açıklama yazılmaz.
+Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added` ve `work.tasks.dependency_removed` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık ve açıklama yazılmaz.
 
 ## Kilit sırası
 

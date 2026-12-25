@@ -20,6 +20,25 @@ var (
 	ErrTaskChanged = errors.New("the task was changed meanwhile; load it again")
 )
 
+// BlockedError: the task goes forward while tasks it waits for are still open
+// (TMS-23). It is a warning: with IgnoreBlockers the change goes through.
+type BlockedError struct{ Tasks []TaskRef }
+
+func (e *BlockedError) Error() string {
+	return "the task waits for open tasks; send ignore_blockers to go on"
+}
+
+// Types of a dependency, seen from the task it is set on.
+const (
+	DependencyBlocks    = "blocks"
+	DependencyBlockedBy = "blocked_by"
+)
+
+// DependencyInput sets a dependency between two tasks.
+type DependencyInput struct {
+	Type string `json:"type"`
+}
+
 // UserRef is a person shown on a task.
 type UserRef struct {
 	UUID    uuid.UUID `json:"uuid"`
@@ -32,6 +51,12 @@ type TaskRef struct {
 	UUID  uuid.UUID `json:"uuid"`
 	Code  string    `json:"code"`
 	Title string    `json:"title"`
+}
+
+// TaskLink is the other task of a dependency.
+type TaskLink struct {
+	TaskRef
+	Status ConfigItem `json:"status"`
 }
 
 // ProjectRef is the project of a task.
@@ -56,10 +81,12 @@ type Task struct {
 	StartDate *string `json:"start_date"`
 	DueDate   *string `json:"due_date"`
 	// Subtasks counts the tasks directly below this one.
-	Subtasks  int64     `json:"subtasks"`
-	Version   int64     `json:"version"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Subtasks int64 `json:"subtasks"`
+	// OpenBlockers counts the tasks it waits for that are not done or cancelled.
+	OpenBlockers int64     `json:"open_blockers"`
+	Version      int64     `json:"version"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // TaskDetail is one task.
@@ -69,6 +96,9 @@ type TaskDetail struct {
 	Description string     `json:"description"`
 	Project     ProjectRef `json:"project"`
 	CanEdit     bool       `json:"can_edit"`
+	// BlockedBy are the tasks this one waits for, Blocks those that wait for it.
+	BlockedBy []TaskLink `json:"blocked_by"`
+	Blocks    []TaskLink `json:"blocks"`
 }
 
 // Optional tells a field that was left out (Set is false) from one that is
@@ -98,6 +128,8 @@ type TaskInput struct {
 	ParentUUID   Optional[uuid.UUID] `json:"parent_uuid"`
 	StartDate    Optional[string]    `json:"start_date"`
 	DueDate      Optional[string]    `json:"due_date"`
+	// IgnoreBlockers answers a BlockedError. Changes only.
+	IgnoreBlockers bool `json:"ignore_blockers"`
 }
 
 // TaskFilter narrows the task list of a project.
