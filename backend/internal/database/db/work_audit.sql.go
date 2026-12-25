@@ -30,6 +30,27 @@ func (q *Queries) CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEv
 	return column_1, err
 }
 
+const countWorkTaskActivity = `-- name: CountWorkTaskActivity :one
+SELECT count(*)::bigint FROM work_audit_events e
+WHERE e.organization_id = $1 AND e.resource = 'work.tasks' AND e.resource_uuid = $2::uuid
+  AND ($3::boolean OR (
+      e.action NOT IN ('work.tasks.dependency_added', 'work.tasks.dependency_removed')
+      AND COALESCE(e.payload -> 'changed_fields', '[]') <> '["parent"]'))
+`
+
+type CountWorkTaskActivityParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	TaskUuid       uuid.UUID `json:"task_uuid"`
+	ShowProject    bool      `json:"show_project"`
+}
+
+func (q *Queries) CountWorkTaskActivity(ctx context.Context, arg CountWorkTaskActivityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countWorkTaskActivity, arg.OrganizationID, arg.TaskUuid, arg.ShowProject)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertWorkAuditEvent = `-- name: InsertWorkAuditEvent :exec
 
 INSERT INTO work_audit_events (
@@ -154,6 +175,73 @@ func (q *Queries) ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEven
 			&i.UserUuid,
 			&i.AccountUuid,
 			&i.ActorEmail,
+			&i.ActorName,
+			&i.ActorSurname,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkTaskActivity = `-- name: ListWorkTaskActivity :many
+SELECT e.uuid, e.created_at, e.action, COALESCE(e.payload -> 'changed_fields', '[]')::jsonb AS changed_fields,
+       u.uuid AS actor_uuid, u.name AS actor_name, u.surname AS actor_surname
+FROM work_audit_events e
+LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
+WHERE e.organization_id = $1 AND e.resource = 'work.tasks' AND e.resource_uuid = $2::uuid
+  AND ($3::boolean OR (
+      e.action NOT IN ('work.tasks.dependency_added', 'work.tasks.dependency_removed')
+      AND COALESCE(e.payload -> 'changed_fields', '[]') <> '["parent"]'))
+ORDER BY e.seq DESC
+LIMIT $5 OFFSET $4
+`
+
+type ListWorkTaskActivityParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	TaskUuid       uuid.UUID `json:"task_uuid"`
+	ShowProject    bool      `json:"show_project"`
+	OffsetCount    int32     `json:"offset_count"`
+	LimitCount     int32     `json:"limit_count"`
+}
+
+type ListWorkTaskActivityRow struct {
+	Uuid          uuid.UUID          `json:"uuid"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	Action        string             `json:"action"`
+	ChangedFields []byte             `json:"changed_fields"`
+	ActorUuid     pgtype.UUID        `json:"actor_uuid"`
+	ActorName     pgtype.Text        `json:"actor_name"`
+	ActorSurname  pgtype.Text        `json:"actor_surname"`
+}
+
+// What happened to one task (TMS-29), newest first. Without show_project,
+// records that tell about other tasks of the project are left out.
+func (q *Queries) ListWorkTaskActivity(ctx context.Context, arg ListWorkTaskActivityParams) ([]ListWorkTaskActivityRow, error) {
+	rows, err := q.db.Query(ctx, listWorkTaskActivity,
+		arg.OrganizationID,
+		arg.TaskUuid,
+		arg.ShowProject,
+		arg.OffsetCount,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkTaskActivityRow{}
+	for rows.Next() {
+		var i ListWorkTaskActivityRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.CreatedAt,
+			&i.Action,
+			&i.ChangedFields,
+			&i.ActorUuid,
 			&i.ActorName,
 			&i.ActorSurname,
 		); err != nil {

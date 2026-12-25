@@ -289,7 +289,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskCreated, taskID, &actor),
 			wantEvent:  "work.task.assigned",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "todo", "actor": "Ali Veli", "url": "/work"},
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "todo", "actor": "Ali Veli", "url": workTaskURL(taskID)},
 		},
 		{
 			name: "updated with assignee notifies assigned",
@@ -299,7 +299,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "assignee", "status"),
 			wantEvent:  "work.task.assigned",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "in_progress", "actor": "Ali Veli", "url": "/work"},
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "in_progress", "actor": "Ali Veli", "url": workTaskURL(taskID)},
 		},
 		{
 			name: "updated with status only notifies status_changed",
@@ -309,7 +309,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
 			wantEvent:  "work.task.status_changed",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "done", "actor": "Ali Veli", "url": "/work"},
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "done", "actor": "Ali Veli", "url": workTaskURL(taskID)},
 		},
 		{
 			name: "actor excluded",
@@ -338,7 +338,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
 			wantEvent:  "work.task.status_changed",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "Gizli görev", "private": "1", "url": "/work"},
+			wantVars:   map[string]string{"title": "Gizli görev", "private": "1", "url": workTaskURL(taskID)},
 		},
 		{
 			name:    "nil lookup notifies nobody",
@@ -377,8 +377,8 @@ func TestWorkTaskNotifications(t *testing.T) {
 			if len(in.UserIDs) != 1 || in.UserIDs[0] != tc.wantUserID {
 				t.Fatalf("UserIDs = %v, want [%d]", in.UserIDs, tc.wantUserID)
 			}
-			if in.ActionURL != "/work" {
-				t.Fatalf("ActionURL = %q, want /work", in.ActionURL)
+			if want := "/work/tasks/" + taskID.String(); in.ActionURL != want {
+				t.Fatalf("ActionURL = %q, want %q", in.ActionURL, want)
 			}
 			if len(in.Vars) != len(tc.wantVars) {
 				t.Fatalf("Vars = %v, want %v", in.Vars, tc.wantVars)

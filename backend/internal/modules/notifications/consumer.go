@@ -409,6 +409,9 @@ func csat(conv func(int64) (ConversationInfo, map[string]string, error), convers
 
 const workActionURL = "/work"
 
+// workTaskURL is the page of a task (TMS-29).
+func workTaskURL(task uuid.UUID) string { return workActionURL + "/tasks/" + task.String() }
+
 func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
 	if taskLookup == nil {
 		return nil, nil
@@ -451,8 +454,8 @@ func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup T
 	return &notifusecase.NotifyInput{
 		Event:     kind,
 		UserIDs:   []int64{assignee},
-		Vars:      taskVars(ctx, lookup, info, ev),
-		ActionURL: workActionURL,
+		Vars:      taskVars(ctx, lookup, info, p.EntityUUID, ev),
+		ActionURL: workTaskURL(p.EntityUUID),
 	}, nil
 }
 
@@ -490,19 +493,19 @@ func notifyCommentInput(ctx context.Context, org int64, lookup Lookup, taskLooku
 	if len(people) == 0 {
 		return nil, nil
 	}
-	vars := taskVars(ctx, lookup, info, ev)
+	vars := taskVars(ctx, lookup, info, p.TaskUUID, ev)
 	if !info.Private {
 		vars["preview"] = text
 	}
-	return &notifusecase.NotifyInput{Event: notifusecase.EventWorkTaskMentioned, UserIDs: people, Vars: vars, ActionURL: workActionURL}, nil
+	return &notifusecase.NotifyInput{Event: notifusecase.EventWorkTaskMentioned, UserIDs: people, Vars: vars, ActionURL: workTaskURL(p.TaskUUID)}, nil
 }
 
 // taskVars are the content facts of a task. A private project gives only the
 // title away.
-func taskVars(ctx context.Context, lookup Lookup, info TaskInfo, ev events.Event) map[string]string {
+func taskVars(ctx context.Context, lookup Lookup, info TaskInfo, task uuid.UUID, ev events.Event) map[string]string {
 	vars := map[string]string{
 		"title": info.Title,
-		"url":   workActionURL,
+		"url":   workTaskURL(task),
 	}
 	if info.Private {
 		vars["private"] = "1"

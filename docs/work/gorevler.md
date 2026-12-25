@@ -51,6 +51,17 @@ TMS-25. Kod: `usecase/task_attachments.go`. Ayrı tablo yoktur: dosyalar ortak `
 - Görev silinince alt görevleriyle birlikte ekleri de silinir. Arşivli projede ekler salt okunurdur.
 - Organizasyonun ek saklama süresi (`attachment_days`) açıksa görev ekleri de o süreyle silinir.
 
+## Detay ekranı ve etkinlik
+
+TMS-29. Ekran: `/work/tasks/{uuid}` (`features/work/components/task-detail-page.tsx`). Etkinlik: `usecase/task_activity.go`.
+
+- Alanlar tek tek, değiştiği anda kaydedilir. Başlık ve açıklama ayrı formdadır; yazarken metni başkası değiştirirse kullanıcı bir kez uyarılır.
+- Alt görev ağacında bir dal açılınca yüklenir.
+- Sevk edilen departman alt görevleri, bağımlılıkları, üst görevi ve zaman panelini görmez.
+- `GET /v1/work/tasks/{uuid}/activity` denetim defterinden okur, görevi görebilen herkese açıktır. Yalnız işlemi, değişen alan adlarını, kişiyi ve zamanı verir; eski ve yeni değerler defterde yoktur. Projeyi göremeyen departmana bağımlılık ve üst görev kayıtları dönmez.
+- Görev bildirimleri bu sayfaya götürür.
+- Başkasının değişikliği sayfa yenilenince görünür. Görev kanalına canlı yayın TMS-17'de tamamlanacaktır.
+
 ## Sevk
 
 TMS-61. Kod: `usecase/task_dispatches.go`; tablo: `work_task_dispatches` (migration 000271).
@@ -84,6 +95,7 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 | `PATCH /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan |
 | `DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan veya projede `can_manage` |
 | `GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits` | Görevi görebilen |
+| `GET /v1/work/tasks/{uuid}/activity` | Görevi görebilen |
 | `GET /v1/work/tasks/{uuid}/attachments` | Görevi görebilen |
 | `POST /v1/work/tasks/{uuid}/attachments` | Projede `can_edit` |
 | `POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url` | Görevi görebilen |
