@@ -198,5 +198,13 @@ export type WorkSubjectRequestInput =
   components["schemas"]["WorkSubjectRequestInput"];
 export type WorkSubjectRequestPage =
   components["schemas"]["WorkSubjectRequestPage"];
+/** Retention periods and destruction reports (TMS-83). */
+export type WorkRetention = components["schemas"]["WorkRetention"];
+export type WorkRetentionPeriods =
+  components["schemas"]["WorkRetentionPeriods"];
+export type WorkDestructionReport =
+  components["schemas"]["WorkDestructionReport"];
+export type WorkDestructionReportPage =
+  components["schemas"]["WorkDestructionReportPage"];
 export type WorkPrivacyInventory =
   components["schemas"]["WorkPrivacyInventory"];

@@ -1,4 +1,5 @@
 import type {
+  WorkDestructionReportPage,
   WorkOwnPrivacyNotice,
   WorkPrivacyAudience,
   WorkPrivacyInventory,
@@ -10,13 +11,15 @@ import type {
   WorkSubjectRequest,
   WorkSubjectRequestInput,
   WorkSubjectRequestPage,
+  WorkRetention,
+  WorkRetentionPeriods,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
 
 const header = (slug: string) => ({ "X-Organization": slug });
 const silent = { silent: true };
 
-/** Privacy notices and the personal data inventory (TMS-82). */
+/** Privacy notices, the personal data inventory (TMS-82) and retention (TMS-83). */
 export const privacyService = {
   own: async (slug: string) => {
     const result = await apiClient.GET("/v1/work/privacy/notice", {
@@ -98,5 +101,33 @@ export const privacyService = {
       { params: { header: header(slug), path: { uuid } }, parseAs: "blob" },
     );
     return unwrap<Blob>(result, silent);
+  },
+
+  retention: async (slug: string) => {
+    const result = await apiClient.GET("/v1/work/retention", {
+      params: { header: header(slug) },
+    });
+    return unwrap<WorkRetention>(result, silent);
+  },
+
+  saveRetention: async (slug: string, body: WorkRetentionPeriods) => {
+    const result = await apiClient.PUT("/v1/work/retention", {
+      params: { header: header(slug) },
+      body,
+      // The client repeats the request after a step-up; a sent body cannot be
+      // sent again, so a copy goes out first.
+      fetch: (request) => fetch(request.clone()),
+    });
+    return unwrap<WorkRetention>(result, silent);
+  },
+
+  destructionReports: async (
+    slug: string,
+    query: { limit: number; offset: number },
+  ) => {
+    const result = await apiClient.GET("/v1/work/retention/reports", {
+      params: { header: header(slug), query },
+    });
+    return unwrap<WorkDestructionReportPage>(result, silent);
   },
 };

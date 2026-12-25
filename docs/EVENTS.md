@@ -155,6 +155,11 @@ the portal.
 request of an employee (TMS-84), never the person. Only `created` has an actor;
 `cancelled` means that the person was a member again before the erasure ran.
 
+`work.retention.*` (TMS-83) is about destroying old data. `updated` and
+`scheduled` name the organization, `completed` the destruction report. The last
+two come from the daily job and have no actor. A destroyed row gets no event of
+its own.
+
 Work chat channels write `work.channel.created`, `work.channel.message_created`,
 `work.channel.message_updated`, and `work.channel.message_deleted`. Their
 payload carries only `entity_uuid` (the channel UUID) and, for message events,

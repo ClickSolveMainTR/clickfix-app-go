@@ -36,7 +36,7 @@ type alertRule struct {
 // alertRules are the defaults (TMS-86). An approved access request is not
 // counted: it writes member_set as well.
 var alertRules = []alertRule{
-	{model.AlertAuditExport, []string{"work.audit.exported"}, true, 1, 10},
+	{model.AlertAuditExport, []string{"work.audit.exported", "work.subject_requests.downloaded"}, true, 1, 10},
 	{model.AlertAuditRead, []string{"work.audit.read"}, true, 50, 10},
 	{model.AlertMassGrant, []string{"work.roles.granted", "work.projects.member_set", "work.projects.customer_invited"}, true, 20, 10},
 	{model.AlertMassDelete, []string{

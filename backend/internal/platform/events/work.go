@@ -114,6 +114,15 @@ const (
 	WorkAlertRuleUpdated  = "work.alert_rule.updated"
 )
 
+// Retention events (TMS-83). updated names the changed periods and scheduled
+// announces the next run: their entity is the organization. For completed it
+// is the report. The last two have no actor.
+const (
+	WorkRetentionUpdated   = "work.retention.updated"
+	WorkRetentionScheduled = "work.retention.scheduled"
+	WorkRetentionCompleted = "work.retention.completed"
+)
+
 // Access request events (TMS-62): the entity is the request. An approval also
 // writes work.project.member_set for the project.
 const (

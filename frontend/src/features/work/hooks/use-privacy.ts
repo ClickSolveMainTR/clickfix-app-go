@@ -8,6 +8,7 @@ import { privacyService } from "@/features/work/services/privacy.service";
 import type {
   WorkPrivacyAudience,
   WorkPrivacyNoticeInput,
+  WorkRetentionPeriods,
   WorkSubjectRequestInput,
 } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
@@ -105,6 +106,43 @@ export function usePrivacyPeople(
     queryKey: [...privacyKeys.all(slug), "people", uuid, params],
     queryFn: () => privacyService.people(slug, uuid, params),
     enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
+export function useRetention() {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...privacyKeys.all(slug), "retention"],
+    queryFn: () => privacyService.retention(slug),
+    enabled: Boolean(slug),
+    retry,
+  });
+}
+
+export function useSaveRetention() {
+  const slug = useSlug();
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkRetentionPeriods) =>
+      privacyService.saveRetention(slug, body),
+    onSuccess: (data) => {
+      queryClient.setQueryData([...privacyKeys.all(slug), "retention"], data);
+      appToast.success(t("work.privacy.retention.saved"));
+    },
+  });
+}
+
+export function useDestructionReports(params: {
+  limit: number;
+  offset: number;
+}) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...privacyKeys.all(slug), "reports", params],
+    queryFn: () => privacyService.destructionReports(slug, params),
+    enabled: Boolean(slug),
     retry,
   });
 }

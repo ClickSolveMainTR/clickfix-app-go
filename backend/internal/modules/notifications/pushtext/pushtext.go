@@ -191,6 +191,14 @@ var catalog = map[string]pair{
 		tr: Text{"Şüpheli erişim alarmı", "İş Yönetimi'nde incelenmesi gereken bir alarm var."},
 		en: Text{"Suspicious access alarm", "There is an alarm to review in work management."},
 	},
+	"work.retention.scheduled": {
+		tr: Text{"Veri imhası yaklaşıyor", "Saklama süresi dolan veriler kalıcı olarak silinecek."},
+		en: Text{"Data will be destroyed soon", "Data past its retention period will be deleted for good."},
+	},
+	"work.retention.completed": {
+		tr: Text{"Veri imhası tamamlandı", "İmha tutanağı hazır."},
+		en: Text{"Data was destroyed", "The destruction report is ready."},
+	},
 	"work.break_glass.started": {
 		tr: Text{"Acil durum erişimi açıldı", "Bir üye kendini süreli olarak yönetici yaptı."},
 		en: Text{"Break-glass access opened", "A member made themselves a temporary manager."},

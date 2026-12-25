@@ -73,6 +73,37 @@ func TestAlertNotice(t *testing.T) {
 
 // The other admins hear who opened break-glass access, until when and why; the
 // push says neither who nor why (TMS-13).
+func (fakeLookup) RetentionDue(context.Context, int64) (RetentionInfo, error) {
+	return RetentionInfo{At: time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC), Count: 12, Timezone: "Europe/Istanbul", AdminIDs: []int64{3, 4}}, nil
+}
+
+func (fakeLookup) Destroyed(context.Context, int64, uuid.UUID) (RetentionInfo, error) {
+	return RetentionInfo{At: time.Date(2027, 1, 8, 3, 0, 0, 0, time.UTC), Count: 11, Timezone: "Europe/Istanbul", AdminIDs: []int64{3}}, nil
+}
+
+// Everybody with tenant.work.admin hears of a run before and after it (TMS-83).
+func TestRetentionNotices(t *testing.T) {
+	for name, want := range map[string]struct {
+		users []int64
+		count string
+	}{
+		events.WorkRetentionScheduled: {[]int64{3, 4}, "12"},
+		events.WorkRetentionCompleted: {[]int64{3}, "11"},
+	} {
+		ev, err := events.NewDomain(name, 1, events.WorkPayload{EntityUUID: uuid.New()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+		if err != nil || in == nil || !slices.Equal(in.UserIDs, want.users) || in.Vars["count"] != want.count || in.ActionURL != workRetentionURL {
+			t.Errorf("%s: %+v, %v", name, in, err)
+		}
+		if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, name) {
+			t.Errorf("%s is not consumed", name)
+		}
+	}
+}
+
 func TestBreakGlassNotice(t *testing.T) {
 	ev, err := events.NewDomain(events.WorkBreakGlassStarted, 1, events.WorkPayload{EntityUUID: uuid.New()})
 	if err != nil {

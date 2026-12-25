@@ -1589,6 +1589,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retention periods and the next destruction run
+         * @description Needs tenant.work.admin. `due` is what the next run would destroy as things are now.
+         */
+        get: operations["getWorkRetention"];
+        /**
+         * Set the retention periods
+         * @description Needs tenant.work.admin and a recent step-up (`403 STEP_UP_REQUIRED`): what a run destroys does not come back. Null, or a missing field, keeps that type of data forever. A period that starts or gets shorter puts the next run at least seven days off and announces it to the admins again.
+         */
+        put: operations["saveWorkRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/retention/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Destruction reports, newest first
+         * @description Needs tenant.work.admin. One report per run; it names nobody.
+         */
+        get: operations["listWorkDestructionReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/privacy/notices/{uuid}/reads": {
         parameters: {
             query?: never;
@@ -35229,6 +35273,94 @@ export interface components {
             data: components["schemas"]["WorkPrivacyInventory"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** @description Null keeps that type of data forever. */
+        WorkRetentionPeriods: {
+            /**
+             * Format: int32
+             * @description Days after a task or its file was deleted.
+             */
+            deleted_task_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a time entry ended.
+             */
+            time_entry_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a decided access request or break-glass access ended.
+             */
+            access_record_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a channel message was sent.
+             */
+            channel_message_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after somebody left the organization; their records are then anonymized.
+             */
+            departed_member_days?: number | null;
+        };
+        WorkRetentionCounts: {
+            /** Format: int64 */
+            deleted_tasks: number;
+            /** Format: int64 */
+            task_files: number;
+            /** Format: int64 */
+            time_entries: number;
+            /** Format: int64 */
+            access_records: number;
+            /** Format: int64 */
+            channel_messages: number;
+            /** Format: int64 */
+            departed_members: number;
+        };
+        WorkRetention: {
+            periods: components["schemas"]["WorkRetentionPeriods"];
+            /**
+             * Format: date-time
+             * @description Null while every period is.
+             */
+            next_run_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the admins were told about the next run.
+             */
+            notified_at: string | null;
+            due: components["schemas"]["WorkRetentionCounts"];
+        };
+        WorkDestructionReport: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Null while the run goes on.
+             */
+            finished_at: string | null;
+            periods: components["schemas"]["WorkRetentionPeriods"];
+            destroyed: components["schemas"]["WorkRetentionCounts"];
+        };
+        WorkDestructionReportPage: {
+            items: components["schemas"]["WorkDestructionReport"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkRetention: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRetention"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkDestructionReportPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkDestructionReportPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** @enum {string} */
         WorkAIProvider: "anthropic" | "openai";
         WorkAISettings: {
@@ -40173,6 +40305,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRetention"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveWorkRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRetentionPeriods"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRetention"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkDestructionReports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDestructionReportPage"];
                 };
             };
             400: components["responses"]["BadRequest"];

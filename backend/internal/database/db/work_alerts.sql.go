@@ -223,10 +223,13 @@ func (q *Queries) ListWorkAlertRules(ctx context.Context, organizationID int64) 
 const listWorkAlerts = `-- name: ListWorkAlerts :many
 SELECT a.uuid, a.rule, a.actor_type, a.first_seq, a.last_seq, a.first_at, a.last_at, a.event_count, a.broken_seq, a.created_at, a.acknowledged_at,
        u.uuid AS user_uuid, p.uuid AS account_uuid,
-       COALESCE(u.email, '')::text AS actor_email, COALESCE(u.name, '')::text AS actor_name, COALESCE(u.surname, '')::text AS actor_surname,
+       (CASE WHEN d.user_id IS NULL THEN COALESCE(u.email, '') ELSE '' END)::text AS actor_email,
+       (CASE WHEN d.user_id IS NULL THEN COALESCE(u.name, '') ELSE 'Silinmiş kullanıcı' END)::text AS actor_name,
+       (CASE WHEN d.user_id IS NULL THEN COALESCE(u.surname, '') ELSE '' END)::text AS actor_surname,
        k.uuid AS acknowledger_uuid, COALESCE(k.name, '')::text AS acknowledger_name, COALESCE(k.surname, '')::text AS acknowledger_surname
 FROM work_alerts a
 LEFT JOIN users u ON a.actor_type = 'user' AND u.id = a.actor_id
+LEFT JOIN work_departures d ON d.organization_id = a.organization_id AND d.user_id = u.id AND d.anonymized_at >= a.last_at
 LEFT JOIN work_portal_accounts p ON a.actor_type = 'customer' AND p.id = a.actor_id AND p.organization_id = a.organization_id
 LEFT JOIN users k ON k.id = a.acknowledged_by
 WHERE a.organization_id = $1
@@ -266,7 +269,8 @@ type ListWorkAlertsRow struct {
 	AcknowledgerSurname string             `json:"acknowledger_surname"`
 }
 
-// Newest first. The name is that of the account now.
+// Newest first. The name is that of the account now; who left and was
+// anonymized since (TMS-83) shows none.
 func (q *Queries) ListWorkAlerts(ctx context.Context, arg ListWorkAlertsParams) ([]ListWorkAlertsRow, error) {
 	rows, err := q.db.Query(ctx, listWorkAlerts,
 		arg.OrganizationID,

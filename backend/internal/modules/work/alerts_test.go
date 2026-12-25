@@ -121,7 +121,8 @@ func TestAlertRules(t *testing.T) {
 	a.expect("scanned again", want...)
 
 	// An open alarm grows and tells nobody again; a reviewed one does not grow.
-	a.did("sales", "work.audit.exported", 2, nil)
+	a.did("sales", "work.audit.exported", 1, nil)
+	a.did("sales", "work.subject_requests.downloaded", 1, nil)
 	want[3] = "audit_export sales 3"
 	a.expect("more of the same", want...)
 	first := a.call(200, "admin", "a/reader", "GET", "alerts", nil)["items"].([]any)[3].(obj)
@@ -219,6 +220,19 @@ func TestAlertAccess(t *testing.T) {
 	}
 	a.call(404, "admin", "b/reader", "POST", "alerts/"+id+"/acknowledge", nil)
 	a.call(400, "admin", "a/reader", "GET", "alerts?status=x", nil)
+
+	// The name goes when the person is anonymized (TMS-83), as in the log.
+	actor := func() obj {
+		return a.call(200, "admin", "a/reader", "GET", "alerts", nil)["items"].([]any)[0].(obj)["actor"].(obj)
+	}
+	if got := actor(); got["email"] != a.users["agent"].Email {
+		t.Errorf("before = %v", got)
+	}
+	_, err := a.pool.Exec(context.Background(), "INSERT INTO work_departures (organization_id, user_id, anonymized_at) VALUES ($1, $2, now()) ON CONFLICT (organization_id, user_id) DO UPDATE SET left_at = NULL, anonymized_at = now()", a.a.ID, a.users["agent"].ID)
+	a.must(err)
+	if got := actor(); got["email"] != "" || got["name"] != "Silinmiş kullanıcı" || got["surname"] != "" {
+		t.Errorf("after = %v", got)
+	}
 }
 
 // The members who may read the audit log hear of an alarm.

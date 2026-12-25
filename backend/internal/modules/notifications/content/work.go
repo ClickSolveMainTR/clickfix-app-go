@@ -142,8 +142,8 @@ func workAlertRaised(lang string, v Vars, _ time.Time) Message {
 	var rule, lead string
 	switch v["rule"] {
 	case "audit_export":
-		rule = t(lang, "Denetim kaydı dışa aktarıldı", "Audit log exported")
-		lead = t(lang, actor+", İş Yönetimi denetim kaydını dışa aktardı.", actor+" exported the audit log of work management.")
+		rule = t(lang, "Hassas veri dışa aktarıldı", "Sensitive data exported")
+		lead = t(lang, actor+", denetim kaydını veya bir çalışanın verisini indirdi.", actor+" downloaded the audit log or the data of an employee.")
 	case "audit_read":
 		rule = t(lang, "Denetim kaydı çok okundu", "Audit log read many times")
 		lead = t(lang, actor+", denetim kaydını kısa sürede çok kez okudu.", actor+" read the audit log many times in a short time.")
@@ -175,6 +175,48 @@ func workAlertRaised(lang string, v Vars, _ time.Time) Message {
 		Title: withSuffix(title, rule), Lead: lead, Details: d, Actions: actions,
 		Push: Push{Title: title, Body: t(lang, "İş Yönetimi'nde incelenmesi gereken bir alarm var.", "There is an alarm to review in work management.")},
 	}
+}
+
+// workRetentionScheduled tells the admins, a week before, what the periodic
+// destruction will delete (TMS-83).
+func workRetentionScheduled(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Veri imhası yaklaşıyor", "Data will be destroyed soon")
+	return Message{
+		Title: title,
+		Lead: t(lang, "Saklama süresi dolan İş Yönetimi verileri kalıcı olarak silinecek. Durdurmak için tarihten önce saklama süresini uzatın veya kapatın.",
+			"Work management data past its retention period will be deleted for good. To stop it, lengthen the period or turn it off before that day."),
+		Details: retentionDetails(lang, v, t(lang, "İmha tarihi", "Runs on"), t(lang, "Silinecek kayıt", "Records to delete")),
+		Actions: openRetention(v, t(lang, "Saklama sürelerini aç", "Open the retention periods")),
+		Push:    Push{Title: title, Body: t(lang, "Saklama süresi dolan veriler kalıcı olarak silinecek.", "Data past its retention period will be deleted for good.")},
+	}
+}
+
+// workRetentionCompleted tells the admins that the report is ready.
+func workRetentionCompleted(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Veri imhası tamamlandı", "Data was destroyed")
+	return Message{
+		Title: title,
+		Lead: t(lang, "Saklama süresi dolan İş Yönetimi verileri silindi. İmha tutanağı hazır.",
+			"Work management data past its retention period was deleted. The destruction report is ready."),
+		Details: retentionDetails(lang, v, t(lang, "Tamamlandı", "Finished"), t(lang, "Silinen kayıt", "Deleted records")),
+		Actions: openRetention(v, t(lang, "Tutanağı aç", "Open the report")),
+		Push:    Push{Title: title, Body: t(lang, "İmha tutanağı hazır.", "The destruction report is ready.")},
+	}
+}
+
+func retentionDetails(lang string, v Vars, when, count string) []Detail {
+	var d []Detail
+	if at, ok := parseTime(v["at"]); ok {
+		d = append(d, Detail{Label: when, Value: When(at, v["timezone"], lang)})
+	}
+	return append(d, Detail{Label: count, Value: v["count"]})
+}
+
+func openRetention(v Vars, label string) []Action {
+	if v["url"] == "" {
+		return nil
+	}
+	return []Action{{ID: ActionOpen, Label: label, URL: v["url"]}}
 }
 
 // workAccessRequestCreated tells who can decide that somebody asks for access

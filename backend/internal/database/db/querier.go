@@ -179,11 +179,17 @@ type Querier interface {
 	AddWorkConfigItem(ctx context.Context, arg AddWorkConfigItemParams) error
 	// Version 0 is a set that has not been saved yet.
 	AddWorkConfigSet(ctx context.Context, arg AddWorkConfigSetParams) error
+	AddWorkDestroyed(ctx context.Context, arg AddWorkDestroyedParams) error
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
 	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
 	AnalyticsDashboard(ctx context.Context, arg AnalyticsDashboardParams) ([]byte, error)
 	AnalyticsTimezone(ctx context.Context, id int64) (string, error)
+	// Moves everything of work management that points to the person to somebody
+	// else, and returns how many rows that were. What belongs to the membership
+	// (roles, assignments, own views and requests) went with it. The audit log is
+	// not touched. A test compares the columns with the database.
+	AnonymizeWorkRecords(ctx context.Context, arg AnonymizeWorkRecordsParams) (int64, error)
 	AnswerCacheCount(ctx context.Context, organizationID int64) (int64, error)
 	// A cached row is valid only while its unit exists (source changes delete it)
 	// and still passes the audience's visibility rule. While re-embedding runs
@@ -843,6 +849,7 @@ type Querier interface {
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
 	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
+	CountWorkDestructionReports(ctx context.Context, organizationID int64) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkPortalRequests(ctx context.Context, arg CountWorkPortalRequestsParams) (int64, error)
 	CountWorkPrivacyNotices(ctx context.Context, arg CountWorkPrivacyNoticesParams) (int64, error)
@@ -852,11 +859,17 @@ type Querier interface {
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	// The total of ListWorkRequests.
 	CountWorkRequests(ctx context.Context, arg CountWorkRequestsParams) (int64, error)
+	// What a run at that time would destroy.
+	CountWorkRetentionDue(ctx context.Context, arg CountWorkRetentionDueParams) (CountWorkRetentionDueRow, error)
 	CountWorkRoles(ctx context.Context, arg CountWorkRolesParams) (int64, error)
 	CountWorkTaskActivity(ctx context.Context, arg CountWorkTaskActivityParams) (int64, error)
 	CountWorkTaskAttachments(ctx context.Context, arg CountWorkTaskAttachmentsParams) (int64, error)
 	// Same filters as ListWorkTasks.
 	CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) (int64, error)
+	// Takes the place of one person who left, as ComplianceAnonymousContact does
+	// for a contact. Whose place it is, is stored nowhere. It looks like an erased
+	// account (AccountDeletionAnonymize).
+	CreateAnonymousUser(ctx context.Context) (int64, error)
 	CreateAutomationRule(ctx context.Context, arg CreateAutomationRuleParams) (AutomationRule, error)
 	CreateBrand(ctx context.Context, arg CreateBrandParams) (Brand, error)
 	CreateBulkJob(ctx context.Context, arg CreateBulkJobParams) (BulkJob, error)
@@ -931,6 +944,7 @@ type Querier interface {
 	// TMS-45: customers of a project and their invitations.
 	CreateWorkProjectCustomer(ctx context.Context, arg CreateWorkProjectCustomerParams) (WorkProjectCustomer, error)
 	CreateWorkProjectEnvironment(ctx context.Context, arg CreateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
+	CreateWorkRetentionPolicy(ctx context.Context, organizationID int64) error
 	// Custom roles of departments (TMS-9). Every query is scoped by organization_id.
 	CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) (WorkRole, error)
 	// Sprints of work management (TMS-32).
@@ -1205,6 +1219,8 @@ type Querier interface {
 	FinishIntegrationRequest(ctx context.Context, arg FinishIntegrationRequestParams) error
 	FinishOrganizationOnboarding(ctx context.Context, organizationID int64) (int64, error)
 	FinishOutboundDelivery(ctx context.Context, arg FinishOutboundDeliveryParams) error
+	FinishWorkDeparture(ctx context.Context, arg FinishWorkDepartureParams) error
+	FinishWorkDestructionReport(ctx context.Context, arg FinishWorkDestructionReportParams) (WorkDestructionReport, error)
 	// The form a channel offers: the first active form (by position) listing it.
 	FirstActiveRequestFormForChannel(ctx context.Context, arg FirstActiveRequestFormForChannelParams) (RequestForm, error)
 	ForumAccept(ctx context.Context, arg ForumAcceptParams) error
@@ -1472,6 +1488,10 @@ type Querier interface {
 	// Same columns as ListWorkProjects.
 	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GetWorkRequest(ctx context.Context, arg GetWorkRequestParams) (WorkRequest, error)
+	// Retention of work management and its destruction job (TMS-83). A period
+	// counts back from at (the start of a run); a NULL period matches nothing,
+	// because at - NULL is NULL.
+	GetWorkRetentionPolicy(ctx context.Context, organizationID int64) (WorkRetentionPolicy, error)
 	GetWorkRole(ctx context.Context, arg GetWorkRoleParams) (WorkRole, error)
 	GetWorkSprint(ctx context.Context, arg GetWorkSprintParams) (WorkSprint, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
@@ -2103,10 +2123,12 @@ type Querier interface {
 	// without them the user's own.
 	ListWorkAccessRequests(ctx context.Context, arg ListWorkAccessRequestsParams) ([]ListWorkAccessRequestsRow, error)
 	ListWorkAlertRules(ctx context.Context, organizationID int64) ([]WorkAlertRule, error)
-	// Newest first. The name is that of the account now.
+	// Newest first. The name is that of the account now; who left and was
+	// anonymized since (TMS-83) shows none.
 	ListWorkAlerts(ctx context.Context, arg ListWorkAlertsParams) ([]ListWorkAlertsRow, error)
 	// CountWorkAuditEvents has the same filters. hide_reads leaves out the records
-	// about reading the log itself.
+	// about reading the log itself. Who left and was anonymized (TMS-83) keeps the
+	// uuid, but not the name.
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
 	// Distinct resource / action pairs of the organization (filter options).
 	ListWorkAuditFacets(ctx context.Context, organizationID int64) ([]ListWorkAuditFacetsRow, error)
@@ -2121,6 +2143,7 @@ type Querier interface {
 	// Comments on tasks (TMS-24).
 	// Newest first. With id only that comment.
 	ListWorkComments(ctx context.Context, arg ListWorkCommentsParams) ([]ListWorkCommentsRow, error)
+	ListWorkDestructionReports(ctx context.Context, arg ListWorkDestructionReportsParams) ([]WorkDestructionReport, error)
 	// Finished tasks of a project that have points or, with by_time, recorded
 	// time; newest first (TMS-75). Cancelled tasks say nothing about size.
 	ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error)
@@ -2207,11 +2230,14 @@ type Querier interface {
 	LockWorkConfigSet(ctx context.Context, arg LockWorkConfigSetParams) (WorkConfigSet, error)
 	// Held by a task write: the sets it reads stay as they are.
 	LockWorkConfigShared(ctx context.Context, organizationID int64) error
+	// One batch at a time. No row: another worker finished the run.
+	LockWorkDestructionReport(ctx context.Context, arg LockWorkDestructionReportParams) (int64, error)
 	// Read again under the project's lock: the link may have been used, renewed or
 	// withdrawn in the meantime.
 	LockWorkPortalInvitation(ctx context.Context, arg LockWorkPortalInvitationParams) (WorkProjectCustomer, error)
 	// Serializes changes of one project until the transaction ends.
 	LockWorkProject(ctx context.Context, arg LockWorkProjectParams) (WorkProject, error)
+	LockWorkRetentionPolicy(ctx context.Context, organizationID int64) (WorkRetentionPolicy, error)
 	// Waits for grants of the role that are being written, see ShareWorkRole.
 	LockWorkRole(ctx context.Context, arg LockWorkRoleParams) (WorkRole, error)
 	// Time tracking of work management (TMS-31). Seconds are whole seconds per
@@ -2348,9 +2374,13 @@ type Querier interface {
 	NextRequestFormPosition(ctx context.Context, organizationID int64) (int32, error)
 	NextRoutingRulePosition(ctx context.Context, organizationID int64) (int32, error)
 	NextSLAPolicyPosition(ctx context.Context, organizationID int64) (int32, error)
+	// Somebody who comes back meanwhile waits for this lock.
+	NextWorkDeparture(ctx context.Context, arg NextWorkDepartureParams) (int64, error)
 	// What a conversation notification says about it (CF-157): customer,
 	// channel, last message, SLA deadlines and the organization's time zone.
 	NotificationConversationContext(ctx context.Context, arg NotificationConversationContextParams) (NotificationConversationContextRow, error)
+	// The run is at least seven days away from the notice.
+	NotifyWorkRetention(ctx context.Context, arg NotifyWorkRetentionParams) (WorkRetentionPolicy, error)
 	// Internal operational aggregate: no org labels or customer text are exposed.
 	ObservabilityAICost(ctx context.Context) ([]ObservabilityAICostRow, error)
 	OnboardingCountAIRunsSince(ctx context.Context, arg OnboardingCountAIRunsSinceParams) (int64, error)
@@ -2455,6 +2485,7 @@ type Querier interface {
 	OncallUpdateMonitor(ctx context.Context, arg OncallUpdateMonitorParams) (UptimeMonitor, error)
 	OncallUpdatePolicy(ctx context.Context, arg OncallUpdatePolicyParams) (EscalationPolicy, error)
 	OncallUpdateRota(ctx context.Context, arg OncallUpdateRotaParams) (OncallRota, error)
+	OpenWorkDestructionReport(ctx context.Context, organizationID int64) (WorkDestructionReport, error)
 	OpsTranscript(ctx context.Context, arg OpsTranscriptParams) ([]OpsTranscriptRow, error)
 	OrganizationCounts(ctx context.Context, since pgtype.Timestamptz) (OrganizationCountsRow, error)
 	OrganizationMemberUserUUIDs(ctx context.Context, arg OrganizationMemberUserUUIDsParams) ([]uuid.UUID, error)
@@ -2487,6 +2518,15 @@ type Querier interface {
 	// Sign-in methods, sessions and codes; nothing else can reach the account.
 	PurgeUserSignInData(ctx context.Context, userID int64) error
 	PurgeWidgetSessions(ctx context.Context) error
+	// Decided ones, once the access they gave has ended too.
+	PurgeWorkAccessRequests(ctx context.Context, arg PurgeWorkAccessRequestsParams) (int64, error)
+	// Only what the audit log already says has ended.
+	PurgeWorkBreakGlass(ctx context.Context, arg PurgeWorkBreakGlassParams) (int64, error)
+	// Direct and group chats are not part of work management.
+	PurgeWorkChannelMessages(ctx context.Context, arg PurgeWorkChannelMessagesParams) (int64, error)
+	// Empties deleted tasks. Their rows keep the number.
+	PurgeWorkTasks(ctx context.Context, arg PurgeWorkTasksParams) (int64, error)
+	PurgeWorkTimeEntries(ctx context.Context, arg PurgeWorkTimeEntriesParams) (int64, error)
 	QAAcknowledge(ctx context.Context, arg QAAcknowledgeParams) (int64, error)
 	QAAutoCards(ctx context.Context, organizationID int64) ([]QaScorecard, error)
 	QACountReviews(ctx context.Context, arg QACountReviewsParams) (int64, error)
@@ -2700,6 +2740,7 @@ type Querier interface {
 	SaveEmailIMAPCursor(ctx context.Context, arg SaveEmailIMAPCursorParams) error
 	SaveKnowledgeArticleAudience(ctx context.Context, arg SaveKnowledgeArticleAudienceParams) error
 	SaveWorkAISettings(ctx context.Context, arg SaveWorkAISettingsParams) (WorkAiSetting, error)
+	SaveWorkRetentionPolicy(ctx context.Context, arg SaveWorkRetentionPolicyParams) (WorkRetentionPolicy, error)
 	ScheduleAvailable(ctx context.Context, arg ScheduleAvailableParams) (bool, error)
 	ScheduleCancelLeave(ctx context.Context, arg ScheduleCancelLeaveParams) (int64, error)
 	ScheduleCreateShift(ctx context.Context, arg ScheduleCreateShiftParams) (AgentShift, error)
@@ -2707,6 +2748,8 @@ type Querier interface {
 	ScheduleDeleteShift(ctx context.Context, arg ScheduleDeleteShiftParams) (int64, error)
 	ScheduleLockMember(ctx context.Context, arg ScheduleLockMemberParams) (int64, error)
 	ScheduleMember(ctx context.Context, arg ScheduleMemberParams) (int64, error)
+	// Not when a change of the periods has already chosen another day.
+	ScheduleNextWorkRetention(ctx context.Context, arg ScheduleNextWorkRetentionParams) error
 	ScheduleOverlap(ctx context.Context, arg ScheduleOverlapParams) (bool, error)
 	ScheduleRequestLeave(ctx context.Context, arg ScheduleRequestLeaveParams) (AgentTimeOff, error)
 	ScheduleReviewLeave(ctx context.Context, arg ScheduleReviewLeaveParams) (AgentTimeOff, error)
@@ -2716,6 +2759,8 @@ type Querier interface {
 	ScheduleTemplate(ctx context.Context, arg ScheduleTemplateParams) (ShiftTemplate, error)
 	ScheduleTemplates(ctx context.Context, organizationID int64) ([]ShiftTemplate, error)
 	ScheduleTimeOff(ctx context.Context, arg ScheduleTimeOffParams) ([]ScheduleTimeOffRow, error)
+	// The copy of the audit log in activity_events may change, and does.
+	ScrubDepartedWorkActivity(ctx context.Context, arg ScrubDepartedWorkActivityParams) error
 	SearchCompanyDocs(ctx context.Context, arg SearchCompanyDocsParams) ([]SearchCompanyDocsRow, error)
 	// Merged (CF-84) and deleted contacts are not indexed.
 	SearchContactDocs(ctx context.Context, arg SearchContactDocsParams) ([]SearchContactDocsRow, error)
@@ -2822,6 +2867,7 @@ type Querier interface {
 	// get more tries than the limit.
 	SpendWorkPortalCodeAttempt(ctx context.Context, arg SpendWorkPortalCodeAttemptParams) (string, error)
 	StartWorkBreakGlass(ctx context.Context, arg StartWorkBreakGlassParams) (WorkBreakGlass, error)
+	StartWorkDestructionReport(ctx context.Context, organizationID int64) (WorkDestructionReport, error)
 	StartWorkSprint(ctx context.Context, arg StartWorkSprintParams) error
 	StatusAddUpdate(ctx context.Context, arg StatusAddUpdateParams) (uuid.UUID, error)
 	StatusComponents(ctx context.Context, organizationID int64) ([]byte, error)
@@ -3155,6 +3201,7 @@ type Querier interface {
 	WorkCountRoles(ctx context.Context, arg WorkCountRolesParams) (int64, error)
 	// Every tuple that names the record, as object or as subject.
 	WorkDeleteObjectTuples(ctx context.Context, arg WorkDeleteObjectTuplesParams) error
+	WorkDestructionNotice(ctx context.Context, arg WorkDestructionNoticeParams) (WorkDestructionNoticeRow, error)
 	// Platform-wide worker: marks what has expired, so it is reported once.
 	WorkExpireBreakGlass(ctx context.Context, limitCount int32) ([]WorkExpireBreakGlassRow, error)
 	// Lock the project first, as every other change of its members does.
@@ -3218,6 +3265,14 @@ type Querier interface {
 	// Platform-wide worker (TMS-12).
 	WorkProjectsWithExpiredMembers(ctx context.Context) ([]WorkProjectsWithExpiredMembersRow, error)
 	WorkRemoveTuple(ctx context.Context, arg WorkRemoveTupleParams) (int64, error)
+	// Platform-wide worker: announced runs whose day has come, and unfinished ones.
+	WorkRetentionDue(ctx context.Context) ([]int64, error)
+	// Files of tasks that were deleted, alone or with their task.
+	WorkRetentionFiles(ctx context.Context, arg WorkRetentionFilesParams) ([]Attachment, error)
+	// What the notification about the next run says.
+	WorkRetentionNotice(ctx context.Context, organizationID int64) (WorkRetentionNoticeRow, error)
+	// Platform-wide worker: runs in the next seven days nobody was told about.
+	WorkRetentionToNotify(ctx context.Context) ([]int64, error)
 	// Where the role is given, now or once it starts.
 	WorkRoleObjects(ctx context.Context, arg WorkRoleObjectsParams) ([]WorkRoleObjectsRow, error)
 	WorkStatusCategory(ctx context.Context, arg WorkStatusCategoryParams) (pgtype.Text, error)

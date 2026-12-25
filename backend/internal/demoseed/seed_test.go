@@ -76,6 +76,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass, accessRequests int
 		comments, commentMentions, commentEdits, taskViews, requests                      int
 		privacyNotices, privacyReads, subjectRequests, alerts, openAlerts                 int
+		retentionPolicies, destructionReports                                             int
 	}
 	read := func() counts {
 		var c counts
@@ -130,8 +131,10 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_privacy_reads WHERE organization_id = o.id),
 			       (SELECT count(*) FROM data_subject_requests WHERE organization_id = o.id AND user_id IS NOT NULL),
 			       (SELECT count(*) FROM work_alerts WHERE organization_id = o.id),
-			       (SELECT count(*) FROM work_alerts WHERE organization_id = o.id AND acknowledged_at IS NULL)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.requests, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts)
+			       (SELECT count(*) FROM work_alerts WHERE organization_id = o.id AND acknowledged_at IS NULL),
+			       (SELECT count(*) FROM work_retention_policies WHERE organization_id = o.id AND next_run_at > now()),
+			       (SELECT count(*) FROM work_destruction_reports WHERE organization_id = o.id AND finished_at < now())
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.requests, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,6 +199,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.privacyNotices != 2 || a.privacyReads != a.members-2+a.portalAccounts-1 {
 		t.Fatalf("unexpected privacy notices: %+v", a)
+	}
+	if a.retentionPolicies != 1 || a.destructionReports != 1 {
+		t.Fatalf("unexpected retention: %+v", a)
 	}
 	version := accessVersion()
 

@@ -126,7 +126,9 @@ func TestSubjectRequestRoutes(t *testing.T) {
 		send(code, post, requests, org, body(ali, "export"), nil)
 		send(code, get, requests+"/"+uuid.NewString()+"/download", org, "", nil)
 	}
-	var people struct{ Items []complianceuc.EmployeeSubject }
+	var people struct {
+		Items []complianceuc.EmployeeSubject
+	}
 	send(200, get, subjects+"?q=ali", "a/full", "", &people)
 	if len(people.Items) != 1 || people.Items[0].UUID != ali || !people.Items[0].Member {
 		t.Errorf("subjects = %+v", people.Items)

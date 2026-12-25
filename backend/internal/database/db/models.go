@@ -5023,6 +5023,32 @@ type WorkDepartmentSetting struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkDeparture struct {
+	OrganizationID int64              `json:"organization_id"`
+	UserID         int64              `json:"user_id"`
+	LeftAt         pgtype.Timestamptz `json:"left_at"`
+	AnonymizedAt   pgtype.Timestamptz `json:"anonymized_at"`
+}
+
+type WorkDestructionReport struct {
+	ID                 int64              `json:"id"`
+	Uuid               uuid.UUID          `json:"uuid"`
+	OrganizationID     int64              `json:"organization_id"`
+	StartedAt          pgtype.Timestamptz `json:"started_at"`
+	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	DeletedTaskDays    pgtype.Int4        `json:"deleted_task_days"`
+	TimeEntryDays      pgtype.Int4        `json:"time_entry_days"`
+	AccessRecordDays   pgtype.Int4        `json:"access_record_days"`
+	ChannelMessageDays pgtype.Int4        `json:"channel_message_days"`
+	DepartedMemberDays pgtype.Int4        `json:"departed_member_days"`
+	DeletedTasks       int64              `json:"deleted_tasks"`
+	TaskFiles          int64              `json:"task_files"`
+	TimeEntries        int64              `json:"time_entries"`
+	AccessRecords      int64              `json:"access_records"`
+	ChannelMessages    int64              `json:"channel_messages"`
+	DepartedMembers    int64              `json:"departed_members"`
+}
+
 type WorkPortalAccount struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -5189,6 +5215,19 @@ type WorkRequest struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkRetentionPolicy struct {
+	OrganizationID     int64              `json:"organization_id"`
+	DeletedTaskDays    pgtype.Int4        `json:"deleted_task_days"`
+	TimeEntryDays      pgtype.Int4        `json:"time_entry_days"`
+	AccessRecordDays   pgtype.Int4        `json:"access_record_days"`
+	ChannelMessageDays pgtype.Int4        `json:"channel_message_days"`
+	DepartedMemberDays pgtype.Int4        `json:"departed_member_days"`
+	NextRunAt          pgtype.Timestamptz `json:"next_run_at"`
+	NotifiedAt         pgtype.Timestamptz `json:"notified_at"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkRole struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -5254,6 +5293,7 @@ type WorkTask struct {
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 	StoryPoints    pgtype.Int2        `json:"story_points"`
 	SprintID       pgtype.Int8        `json:"sprint_id"`
+	PurgedAt       pgtype.Timestamptz `json:"purged_at"`
 }
 
 type WorkTaskDependency struct {

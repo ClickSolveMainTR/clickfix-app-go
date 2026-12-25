@@ -10,7 +10,7 @@ Bu belge iki şeyi anlatır: denetim kaydından üretilen şüpheli erişim alar
 
 | Kural | Saydığı işlemler | Varsayılan |
 | --- | --- | --- |
-| `audit_export` | Denetim kaydını CSV indirme | 1 kez |
+| `audit_export` | Denetim kaydını CSV, çalışan başvurusunun verisini (TMS-84) ZIP olarak indirme | 1 kez |
 | `audit_read` | Denetim kaydını okuma (her sayfa bir okumadır) | 10 dakikada 50 |
 | `mass_grant` | Rol verme, proje üyesi ekleme veya rolünü değiştirme, müşteri daveti | 10 dakikada 20 |
 | `mass_delete` | Görev, görev dosyası, görev yorumu, kanal mesajı, süre kaydı ve portal hesabı silme. Görev silinince alt görevleri de sayılır | 10 dakikada 20 |

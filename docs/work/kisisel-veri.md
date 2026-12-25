@@ -25,6 +25,8 @@
 
 **Portal ekranı (TMS-47) son satırdaki uçları bağlamalıdır:** girişten sonra `must_read` doğruysa metni gösterir ve okumayı kaydeder. `409 PRIVACY_NOTICE_SUPERSEDED` gelirse metni yeniden ister. O ekran gelene kadar müşteri metni göremez.
 
+Verinin ne kadar saklandığı ve ayrılan kişilerin anonimleştirilmesi: [saklama-imha.md](saklama-imha.md).
+
 ## Envanter
 
 Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır. Amaçlar ve hukuki sebepler taslaktır; hukuk danışmanı doğrulamalıdır.
@@ -53,6 +55,8 @@ Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır.
 
 Hesabı başka bir yer kullanmıyorsa kapatılır ve `AUTH_ACCOUNT_DELETION_GRACE` sonunda anonimleşir; bu sürede platform yöneticisi geri açabilir. Ad, eski kayıtlardan ancak o zaman kalkar. Başkalarının yazdığı metinlerde geçen ad bulunamaz; elle aranmalıdır. Destek tarafındaki kişisel hazır yanıtlar, konuşma görünümleri ve hatırlatıcılar silinmez.
 
-`Service.EraseEmployee` çağıranın transaction'ında çalışır; ayrılan kişiyi süreli imha edecek iş (TMS-83) de onu çağırmalıdır. Organizasyon satırını kilitler: transaction bitmeden `activity.Record` çağırmayın, kendi kilidini bekler.
+`Service.EraseEmployee` çağıranın transaction'ında çalışır; başka işler de onu çağırabilir. Organizasyon satırını kilitler: transaction bitmeden `activity.Record` çağırmayın, kendi kilidini bekler.
+
+Süreli imha (TMS-83) bu fonksiyonu çağırmaz ve daha dar çalışır: ayrılan kişinin İş Yönetimi kayıtlarını adsız bir hesaba bağlar, asıl hesaba dokunmaz ([saklama-imha.md](saklama-imha.md)). İkisi aynı kişiye hangi sırayla uygulanırsa uygulansın zararsızdır.
 
 30 günlük süre ve silinenlerin kapsamı hukuk danışmanınca doğrulanmalıdır.

@@ -19,13 +19,17 @@ INSERT INTO work_audit_events (
 
 -- name: ListWorkAuditEvents :many
 -- CountWorkAuditEvents has the same filters. hide_reads leaves out the records
--- about reading the log itself.
+-- about reading the log itself. Who left and was anonymized (TMS-83) keeps the
+-- uuid, but not the name.
 SELECT e.uuid, e.seq, e.created_at, e.actor_type, e.impersonator_user_uuid, e.via_support, e.client, e.request_id,
        e.action, e.resource, e.resource_uuid, e.payload, e.hash,
        u.uuid AS user_uuid, a.uuid AS account_uuid,
-       COALESCE(u.email, '')::text AS actor_email, COALESCE(u.name, '')::text AS actor_name, COALESCE(u.surname, '')::text AS actor_surname
+       (CASE WHEN d.user_id IS NULL THEN COALESCE(u.email, '') ELSE '' END)::text AS actor_email,
+       (CASE WHEN d.user_id IS NULL THEN COALESCE(u.name, '') ELSE 'Silinmiş kullanıcı' END)::text AS actor_name,
+       (CASE WHEN d.user_id IS NULL THEN COALESCE(u.surname, '') ELSE '' END)::text AS actor_surname
 FROM work_audit_events e
 LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
+LEFT JOIN work_departures d ON d.organization_id = e.organization_id AND d.user_id = u.id AND d.anonymized_at >= e.created_at
 LEFT JOIN work_portal_accounts a ON e.actor_type = 'customer' AND a.id = e.actor_id AND a.organization_id = e.organization_id
 WHERE e.organization_id = sqlc.arg(organization_id)
   AND (sqlc.narg(max_seq)::bigint IS NULL OR e.seq <= sqlc.narg(max_seq)::bigint)
@@ -70,6 +74,7 @@ SELECT e.uuid, e.created_at, e.action, COALESCE(e.payload -> 'changed_fields', '
        u.uuid AS actor_uuid, u.name AS actor_name, u.surname AS actor_surname
 FROM work_audit_events e
 LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
+  AND NOT EXISTS (SELECT 1 FROM work_departures d WHERE d.organization_id = e.organization_id AND d.user_id = u.id AND d.anonymized_at >= e.created_at)
 WHERE e.organization_id = sqlc.arg(organization_id) AND e.resource = 'work.tasks' AND e.resource_uuid = sqlc.arg(task_uuid)::uuid
   AND (sqlc.arg(show_project)::boolean OR (
       e.action NOT IN ('work.tasks.dependency_added', 'work.tasks.dependency_removed')

@@ -27,6 +27,10 @@ type Lookup interface {
 	UserName(ctx context.Context, userID int64) string
 	BreakGlass(ctx context.Context, organizationID int64, id uuid.UUID) (BreakGlassInfo, error)
 	Alert(ctx context.Context, organizationID int64, id uuid.UUID) (AlertInfo, error)
+	// RetentionDue is about the next destruction run, Destroyed about a
+	// finished one.
+	RetentionDue(ctx context.Context, organizationID int64) (RetentionInfo, error)
+	Destroyed(ctx context.Context, organizationID int64, report uuid.UUID) (RetentionInfo, error)
 }
 
 // AlertInfo is what the notification about an alarm needs.
@@ -40,6 +44,15 @@ type AlertInfo struct {
 	Timezone string
 	// ReaderIDs may read the audit log.
 	ReaderIDs []int64
+}
+
+// RetentionInfo is what the notifications about destroying old data need. At
+// is when the run is or was, Count how many records it is about.
+type RetentionInfo struct {
+	At       time.Time
+	Count    int64
+	Timezone string
+	AdminIDs []int64
 }
 
 // BreakGlassInfo is what the notification about break-glass access needs.
@@ -203,6 +216,39 @@ func (l DBLookup) Alert(ctx context.Context, organizationID int64, id uuid.UUID)
 	return out, err
 }
 
+// RetentionDue loads the next destruction run (TMS-83).
+func (l DBLookup) RetentionDue(ctx context.Context, organizationID int64) (RetentionInfo, error) {
+	p, err := l.Q.WorkRetentionNotice(ctx, organizationID)
+	if err != nil {
+		return RetentionInfo{}, err
+	}
+	n, err := l.Q.CountWorkRetentionDue(ctx, db.CountWorkRetentionDueParams{
+		OrganizationID: organizationID, At: p.NextRunAt, DeletedTaskDays: p.DeletedTaskDays, TimeEntryDays: p.TimeEntryDays,
+		AccessRecordDays: p.AccessRecordDays, ChannelMessageDays: p.ChannelMessageDays, DepartedMemberDays: p.DepartedMemberDays,
+	})
+	if err != nil {
+		return RetentionInfo{}, err
+	}
+	admins, err := l.Q.WorkAdminUserIDs(ctx, organizationID)
+	return RetentionInfo{
+		At: p.NextRunAt.Time, Timezone: p.Timezone, AdminIDs: admins,
+		Count: n.DeletedTasks + n.TaskFiles + n.TimeEntries + n.AccessRecords + n.ChannelMessages + n.DepartedMembers,
+	}, err
+}
+
+// Destroyed loads the report of a destruction run.
+func (l DBLookup) Destroyed(ctx context.Context, organizationID int64, report uuid.UUID) (RetentionInfo, error) {
+	r, err := l.Q.WorkDestructionNotice(ctx, db.WorkDestructionNoticeParams{OrganizationID: organizationID, Uuid: report})
+	if err != nil {
+		return RetentionInfo{}, err
+	}
+	admins, err := l.Q.WorkAdminUserIDs(ctx, organizationID)
+	return RetentionInfo{
+		At: r.FinishedAt.Time, Timezone: r.Timezone, AdminIDs: admins,
+		Count: r.DeletedTasks + r.TaskFiles + r.TimeEntries + r.AccessRecords + r.ChannelMessages + r.DepartedMembers,
+	}, err
+}
+
 func conversationURL(id uuid.UUID) string {
 	return "/inbox?c=" + id.String()
 }
@@ -217,6 +263,7 @@ var consumedEvents = []string{
 	events.MessagesReceived, events.SurveyResponded,
 	events.WorkTaskCreated, events.WorkTaskUpdated,
 	events.WorkBreakGlassStarted, events.WorkAlertRaised,
+	events.WorkRetentionScheduled, events.WorkRetentionCompleted,
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
 }
@@ -423,6 +470,26 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: to, ActionURL: workAlertsURL, Vars: map[string]string{
 			"rule": a.Rule, "actor": a.UserName, "count": strconv.FormatInt(a.Count, 10), "at": a.At.UTC().Format(time.RFC3339), "timezone": a.Timezone, "url": workAlertsURL,
 		}}, nil
+	case events.WorkRetentionScheduled, events.WorkRetentionCompleted:
+		p, err := events.DecodePayload[events.WorkPayload](ev)
+		if err != nil {
+			return nil, err
+		}
+		var info RetentionInfo
+		if ev.Name == events.WorkRetentionScheduled {
+			info, err = lookup.RetentionDue(ctx, org)
+			if err == nil && info.At.IsZero() {
+				return nil, nil // turned off meanwhile
+			}
+		} else {
+			info, err = lookup.Destroyed(ctx, org, p.EntityUUID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: info.AdminIDs, ActionURL: workRetentionURL, Vars: map[string]string{
+			"at": info.At.UTC().Format(time.RFC3339), "timezone": info.Timezone, "count": strconv.FormatInt(info.Count, 10), "url": workRetentionURL,
+		}}, nil
 	case events.CompanyHealthDropped:
 		p, err := events.DecodePayload[events.CompanyHealthPayload](ev)
 		if err != nil {
@@ -489,6 +556,9 @@ const workActionURL = "/work"
 
 // workAlertsURL opens the alarms about suspicious access (TMS-86).
 const workAlertsURL = workActionURL + "/audit?tab=alerts"
+
+// workRetentionURL opens the retention periods and reports (TMS-83).
+const workRetentionURL = workActionURL + "/privacy?tab=retention"
 
 // Tabs of the approvals page: what waits for a decision, and one's own
 // requests (TMS-63).
