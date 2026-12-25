@@ -368,5 +368,10 @@
   "resources.work.audit": "Work management audit log",
   "actions.work.privacy_notices.published": "Privacy notice published",
   "actions.work.privacy_notices.read": "Privacy notice read",
-  "resources.work.privacy_notices": "Privacy notices"
+  "resources.work.privacy_notices": "Privacy notices",
+  "actions.work.subject_requests.created": "Employee request recorded",
+  "actions.work.subject_requests.completed": "Employee request completed",
+  "actions.work.subject_requests.cancelled": "Employee request cancelled",
+  "actions.work.subject_requests.downloaded": "Employee data downloaded",
+  "resources.work.subject_requests": "Employee requests"
 }

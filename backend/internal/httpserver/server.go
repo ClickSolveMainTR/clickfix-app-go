@@ -745,8 +745,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		return ok
 	})
 	reportsmodule.RegisterRoutes(operationsRouter, reportsSvc)
-	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec}
+	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	compliancemodule.RegisterRoutes(operationsRouter, complianceSvc)
+	workmodule.RegisterSubjectRequestRoutes(mux, workSvc, workhandler.NewSubjectRequests(complianceSvc, activityRec), tokens, loader, tenantResolver)
 	compliancemodule.RegisterMetaRoutes(mux, complianceSvc, cfg.Channels.Meta.AppSecret, cfg.Channels.Meta.InstagramAppSecret)
 	ssomodule.RegisterRoutes(operationsRouter, ssoSvc)
 	if s.worker != nil {

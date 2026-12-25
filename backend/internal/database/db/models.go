@@ -2199,7 +2199,7 @@ type DataSubjectRequest struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
 	OrganizationID int64              `json:"organization_id"`
-	ContactID      int64              `json:"contact_id"`
+	ContactID      pgtype.Int8        `json:"contact_id"`
 	RequestedBy    pgtype.Int8        `json:"requested_by"`
 	Kind           string             `json:"kind"`
 	Status         string             `json:"status"`
@@ -2209,6 +2209,8 @@ type DataSubjectRequest struct {
 	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	UserID         pgtype.Int8        `json:"user_id"`
+	ReceivedOn     pgtype.Date        `json:"received_on"`
 }
 
 type Department struct {

@@ -6,6 +6,10 @@ import type {
   WorkPrivacyNoticeInput,
   WorkPrivacyNoticePage,
   WorkPrivacyPersonPage,
+  WorkPrivacySubject,
+  WorkSubjectRequest,
+  WorkSubjectRequestInput,
+  WorkSubjectRequestPage,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
 
@@ -64,5 +68,35 @@ export const privacyService = {
       params: { header: header(slug) },
     });
     return unwrap<WorkPrivacyInventory>(result, silent);
+  },
+
+  subjects: async (slug: string, q: string) => {
+    const result = await apiClient.GET("/v1/work/privacy/subjects", {
+      params: { header: header(slug), query: { q } },
+    });
+    return unwrap<{ items: WorkPrivacySubject[] }>(result, silent);
+  },
+
+  requests: async (slug: string, query: { limit: number; offset: number }) => {
+    const result = await apiClient.GET("/v1/work/privacy/requests", {
+      params: { header: header(slug), query },
+    });
+    return unwrap<WorkSubjectRequestPage>(result, silent);
+  },
+
+  createRequest: async (slug: string, body: WorkSubjectRequestInput) => {
+    const result = await apiClient.POST("/v1/work/privacy/requests", {
+      params: { header: header(slug) },
+      body,
+    });
+    return unwrap<WorkSubjectRequest>(result);
+  },
+
+  downloadRequest: async (slug: string, uuid: string) => {
+    const result = await apiClient.GET(
+      "/v1/work/privacy/requests/{uuid}/download",
+      { params: { header: header(slug), path: { uuid } }, parseAs: "blob" },
+    );
+    return unwrap<Blob>(result, silent);
   },
 };

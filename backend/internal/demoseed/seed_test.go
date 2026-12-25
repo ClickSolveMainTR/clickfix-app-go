@@ -75,7 +75,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		labels, projectStatuses, workDefaults, auditEvents                                int
 		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass, accessRequests int
 		comments, commentMentions, commentEdits, taskViews                                int
-		privacyNotices, privacyReads                                                      int
+		privacyNotices, privacyReads, subjectRequests                                     int
 	}
 	read := func() counts {
 		var c counts
@@ -126,8 +126,9 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_comment_edits WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_task_views WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_privacy_notices WHERE organization_id = o.id),
-			       (SELECT count(*) FROM work_privacy_reads WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.privacyNotices, &c.privacyReads)
+			       (SELECT count(*) FROM work_privacy_reads WHERE organization_id = o.id),
+			       (SELECT count(*) FROM data_subject_requests WHERE organization_id = o.id AND user_id IS NOT NULL)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.privacyNotices, &c.privacyReads, &c.subjectRequests)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,6 +182,9 @@ func TestRunIsIdempotent(t *testing.T) {
 		t.Fatalf("unexpected work tasks: %+v", a)
 	}
 	// Two employees and one customer have not read their notice.
+	if a.subjectRequests != 1 {
+		t.Errorf("subject requests = %d, want 1", a.subjectRequests)
+	}
 	if a.privacyNotices != 2 || a.privacyReads != a.members-2+a.portalAccounts-1 {
 		t.Fatalf("unexpected privacy notices: %+v", a)
 	}

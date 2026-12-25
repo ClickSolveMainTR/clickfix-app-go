@@ -139,6 +139,10 @@ contact gets no event of its own.
 (TMS-82). `read` has the user as its actor, and none when a customer read it in
 the portal.
 
+`work.subject_request.*` (`created`, `completed`, `cancelled`) names a data subject
+request of an employee (TMS-84), never the person. Only `created` has an actor;
+`cancelled` means that the person was a member again before the erasure ran.
+
 Work chat channels write `work.channel.created`, `work.channel.message_created`,
 `work.channel.message_updated`, and `work.channel.message_deleted`. Their
 payload carries only `entity_uuid` (the channel UUID) and, for message events,

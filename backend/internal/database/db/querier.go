@@ -576,6 +576,7 @@ type Querier interface {
 	CalibrationScore(ctx context.Context, arg CalibrationScoreParams) (CalibrationScoreRow, error)
 	CalibrationScores(ctx context.Context, arg CalibrationScoresParams) ([]CalibrationScoresRow, error)
 	CancelConversationReminder(ctx context.Context, arg CancelConversationReminderParams) (int64, error)
+	CancelEmployeeRequest(ctx context.Context, arg CancelEmployeeRequestParams) error
 	CaseMemoryConversation(ctx context.Context, arg CaseMemoryConversationParams) (CaseMemoryConversationRow, error)
 	CaseMemoryCount(ctx context.Context, arg CaseMemoryCountParams) (int64, error)
 	CaseMemoryExists(ctx context.Context, arg CaseMemoryExistsParams) (bool, error)
@@ -673,6 +674,9 @@ type Querier interface {
 	ClearWorkConfigDefault(ctx context.Context, arg ClearWorkConfigDefaultParams) error
 	ClearWorkProjectDepartments(ctx context.Context, arg ClearWorkProjectDepartmentsParams) error
 	ClearWorkSprintTasks(ctx context.Context, arg ClearWorkSprintTasksParams) error
+	// Closes the account when nothing else needs it: no membership anywhere, no
+	// rights on the platform. The hourly account purge anonymizes it when due.
+	CloseErasedAccount(ctx context.Context, arg CloseErasedAccountParams) (int64, error)
 	// now() is the same moment for the tasks moved in this transaction, so the
 	// burndown, which stops before closed_at, does not see them leave.
 	CloseWorkSprint(ctx context.Context, arg CloseWorkSprintParams) error
@@ -703,6 +707,7 @@ type Querier interface {
 	ComplianceEraseContact(ctx context.Context, arg ComplianceEraseContactParams) error
 	ComplianceEraseIdentities(ctx context.Context, arg ComplianceEraseIdentitiesParams) error
 	ComplianceExpiredExports(ctx context.Context) ([]DataSubjectRequest, error)
+	// Customers only: requests of employees need tenant.work.admin too (TMS-84).
 	ComplianceGetRequest(ctx context.Context, arg ComplianceGetRequestParams) (DataSubjectRequest, error)
 	ComplianceListRequests(ctx context.Context, arg ComplianceListRequestsParams) ([]ComplianceListRequestsRow, error)
 	ComplianceLockRequest(ctx context.Context, arg ComplianceLockRequestParams) (DataSubjectRequest, error)
@@ -782,6 +787,7 @@ type Querier interface {
 	CountDepartmentMembers(ctx context.Context, arg CountDepartmentMembersParams) (int64, error)
 	CountDepartments(ctx context.Context, arg CountDepartmentsParams) (int64, error)
 	CountDesktopReleases(ctx context.Context, arg CountDesktopReleasesParams) (int64, error)
+	CountEmployeeRequests(ctx context.Context, organizationID int64) (int64, error)
 	CountExportJobsForActor(ctx context.Context, actorID int64) (int64, error)
 	CountFinishedWorkTimeEntries(ctx context.Context, arg CountFinishedWorkTimeEntriesParams) (int64, error)
 	CountImportJobsForActor(ctx context.Context, actorID int64) (int64, error)
@@ -864,6 +870,7 @@ type Querier interface {
 	CreateDepartmentShare(ctx context.Context, arg CreateDepartmentShareParams) (DepartmentKnowledgeShare, error)
 	// Masaüstü sürümleri (CF-240). Platform tablosu: organization_id yoktur.
 	CreateDesktopRelease(ctx context.Context, arg CreateDesktopReleaseParams) (DesktopRelease, error)
+	CreateEmployeeRequest(ctx context.Context, arg CreateEmployeeRequestParams) (DataSubjectRequest, error)
 	CreateExportJob(ctx context.Context, arg CreateExportJobParams) (ExportJob, error)
 	CreateImportJob(ctx context.Context, arg CreateImportJobParams) (ImportJob, error)
 	CreateIntegrationKey(ctx context.Context, arg CreateIntegrationKeyParams) (PublicApiKey, error)
@@ -1105,10 +1112,37 @@ type Querier interface {
 	// prompt is the consent). An existing preference row is left untouched.
 	EnsureNotificationPreferencesPushDefault(ctx context.Context, userID int64) error
 	EraseConversationReplaySessions(ctx context.Context, arg EraseConversationReplaySessionsParams) error
+	// What belongs to the person alone goes; free text about them is emptied. The
+	// hours stay, and so does everything they wrote for the organization.
+	EraseEmployeeWorkData(ctx context.Context, arg EraseEmployeeWorkDataParams) error
 	ExpiredWidgetReplayChunks(ctx context.Context) ([]WidgetReplayChunk, error)
 	// Keyset page of the training set (CF-219): masked text, vector, old and
 	// new category, who and when.
 	ExportCategoryLabels(ctx context.Context, arg ExportCategoryLabelsParams) ([]ExportCategoryLabelsRow, error)
+	ExportEmployeeAccessRequests(ctx context.Context, arg ExportEmployeeAccessRequestsParams) ([]ExportEmployeeAccessRequestsRow, error)
+	ExportEmployeeAccount(ctx context.Context, id int64) (ExportEmployeeAccountRow, error)
+	ExportEmployeeActivity(ctx context.Context, arg ExportEmployeeActivityParams) ([]ExportEmployeeActivityRow, error)
+	ExportEmployeeAudit(ctx context.Context, arg ExportEmployeeAuditParams) ([]ExportEmployeeAuditRow, error)
+	ExportEmployeeBreakGlass(ctx context.Context, arg ExportEmployeeBreakGlassParams) ([]ExportEmployeeBreakGlassRow, error)
+	// Only what the person wrote.
+	ExportEmployeeChat(ctx context.Context, arg ExportEmployeeChatParams) ([]ExportEmployeeChatRow, error)
+	ExportEmployeeComments(ctx context.Context, arg ExportEmployeeCommentsParams) ([]ExportEmployeeCommentsRow, error)
+	// Only what the person wrote, without the customer or the addresses.
+	ExportEmployeeCustomerMessages(ctx context.Context, arg ExportEmployeeCustomerMessagesParams) ([]ExportEmployeeCustomerMessagesRow, error)
+	// Files that may leave the server: clean, or never scanned by choice.
+	ExportEmployeeFiles(ctx context.Context, arg ExportEmployeeFilesParams) ([]ExportEmployeeFilesRow, error)
+	// No row once the person has left.
+	ExportEmployeeMembership(ctx context.Context, arg ExportEmployeeMembershipParams) ([]ExportEmployeeMembershipRow, error)
+	ExportEmployeeMentions(ctx context.Context, arg ExportEmployeeMentionsParams) ([]ExportEmployeeMentionsRow, error)
+	ExportEmployeePrivacyReads(ctx context.Context, arg ExportEmployeePrivacyReadsParams) ([]ExportEmployeePrivacyReadsRow, error)
+	ExportEmployeeProjects(ctx context.Context, arg ExportEmployeeProjectsParams) ([]ExportEmployeeProjectsRow, error)
+	ExportEmployeeSprints(ctx context.Context, arg ExportEmployeeSprintsParams) ([]ExportEmployeeSprintsRow, error)
+	// Tasks the person has or opened. The description only when they opened it.
+	ExportEmployeeTasks(ctx context.Context, arg ExportEmployeeTasksParams) ([]ExportEmployeeTasksRow, error)
+	ExportEmployeeTeams(ctx context.Context, arg ExportEmployeeTeamsParams) ([]ExportEmployeeTeamsRow, error)
+	ExportEmployeeTime(ctx context.Context, arg ExportEmployeeTimeParams) ([]ExportEmployeeTimeRow, error)
+	ExportEmployeeViews(ctx context.Context, arg ExportEmployeeViewsParams) ([]ExportEmployeeViewsRow, error)
+	ExportEmployeeWorkRoles(ctx context.Context, arg ExportEmployeeWorkRolesParams) ([]ExportEmployeeWorkRolesRow, error)
 	ExtensionExists(ctx context.Context, extname string) (bool, error)
 	FeedbackComment(ctx context.Context, arg FeedbackCommentParams) (uuid.UUID, error)
 	FeedbackCommentCount(ctx context.Context, arg FeedbackCommentCountParams) (int64, error)
@@ -1636,6 +1670,7 @@ type Querier interface {
 	IntegrationTriggerOldest(ctx context.Context, organizationID int64) (int64, error)
 	IntegrationWidgetRejections(ctx context.Context, organizationID int64) ([]IntegrationWidgetRejectionsRow, error)
 	InvalidateActiveOTPs(ctx context.Context, arg InvalidateActiveOTPsParams) error
+	IsOrganizationMember(ctx context.Context, arg IsOrganizationMemberParams) (bool, error)
 	KnowledgeArticle(ctx context.Context, arg KnowledgeArticleParams) (KnowledgeArticle, error)
 	// CF-196: article audiences (catalog conditions by option id).
 	KnowledgeArticleAudience(ctx context.Context, arg KnowledgeArticleAudienceParams) (KnowledgeArticleAudienceRow, error)
@@ -1845,6 +1880,15 @@ type Querier interface {
 	ListDomainEventLogByOrganization(ctx context.Context, arg ListDomainEventLogByOrganizationParams) ([]DomainEventLog, error)
 	ListDuePushTickets(ctx context.Context, arg ListDuePushTicketsParams) ([]ListDuePushTicketsRow, error)
 	ListEmailInstances(ctx context.Context, organizationID int64) ([]ListEmailInstancesRow, error)
+	ListEmployeeExportFiles(ctx context.Context, arg ListEmployeeExportFilesParams) ([]ListEmployeeExportFilesRow, error)
+	// Newest first; with uuid only that request. A deleted account has no name or address here.
+	ListEmployeeRequests(ctx context.Context, arg ListEmployeeRequestsParams) ([]ListEmployeeRequestsRow, error)
+	// TMS-84: data subject requests of employees. Exports name their columns, so
+	// that a new column (a secret, somebody else's data) never slips in.
+	// Members, and people who left but still have data here. Those who left are
+	// found by at least two letters of their name or address, or by uuid.
+	// will_close: nothing else needs the account, so an erasure closes it.
+	ListEmployeeSubjects(ctx context.Context, arg ListEmployeeSubjectsParams) ([]ListEmployeeSubjectsRow, error)
 	ListEnabledLogPurgeRules(ctx context.Context) ([]LogPurgeRule, error)
 	// retention worker enumerates expired attachment keys; object deletion and metadata updates use each row organization_id
 	ListExpiredDiagnosticAttachments(ctx context.Context) ([]ListExpiredDiagnosticAttachmentsRow, error)

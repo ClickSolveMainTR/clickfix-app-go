@@ -76,5 +76,6 @@
   "codes.AI_GUARD_REJECTED": "Metin yapay zekâ güvenlik denetimine takıldı. Başlığı veya açıklamayı değiştirip tekrar deneyin.",
   "codes.WORK_AI_DISABLED": "İş Yönetimi'nde yapay zekâ kapalı.",
   "codes.WORK_AI_PROJECT_DISABLED": "Bu projede yapay zekâ kapalı.",
-  "codes.WORK_AI_PROVIDER_NOT_APPROVED": "İş Yönetimi için onaylanmış bir yapay zekâ sağlayıcısı yok."
+  "codes.WORK_AI_PROVIDER_NOT_APPROVED": "İş Yönetimi için onaylanmış bir yapay zekâ sağlayıcısı yok.",
+  "codes.SUBJECT_IS_MEMBER": "Bu kişi hâlâ organizasyonun üyesi. Önce organizasyondan çıkarın."
 }

@@ -39,6 +39,8 @@ return audit.Append(ctx, q, org, audit.Entry{
 
 Satırlar sonradan temizlenemez. Bu yüzden payload'a yalnız uuid, rol, alan adı gibi değerler yazın; ad, e-posta, telefon ve serbest metin yazmayın. `Append` bilinen kişisel alanları anahtar adından tanıyıp atar, ama değerin içine bakmaz. IP adresi ve user agent tutulmaz. Kişinin adı okuma anında hesaptan gelir; silinen hesap "Silinmiş kullanıcı" görünür.
 
+Çalışanın silme başvurusu (TMS-84) bu deftere dokunmaz, zincir geçerli kalır. Başvurular `work.subject_requests.created`, `.completed`, `.cancelled` ve `.downloaded` olarak yazılır; payload'da yalnız tür bulunur, kişi yazılmaz. `completed` ve `cancelled` kayıtlarının aktörü sistemdir.
+
 ## Okuma
 
 `tenant.work.admin` ve `tenant.audit.read` birlikte gerekir. Dışa aktarmak için ayrıca `tenant.audit.export` gerekir.

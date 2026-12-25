@@ -178,7 +178,7 @@ SELECT r.uuid, r.kind, r.status, r.created_at, r.completed_at, r.expires_at,
        COALESCE(TRIM(u.name || ' ' || u.surname), '')::text AS requested_by_name
 FROM data_subject_requests r
 LEFT JOIN users u ON u.id = r.requested_by
-WHERE r.organization_id = $1 AND r.contact_id = $2
+WHERE r.organization_id = sqlc.arg(organization_id) AND r.contact_id = sqlc.arg(contact_id)::bigint
 ORDER BY r.created_at DESC
 LIMIT 20;
 

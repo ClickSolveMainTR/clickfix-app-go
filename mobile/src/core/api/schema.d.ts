@@ -1396,6 +1396,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/privacy/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People a data subject request can be about
+         * @description Members, and people who left the organization and still have data here; those are found by at least two letters of `q`. At most 20. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["listWorkPrivacySubjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data subject requests of employees
+         * @description Newest first. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["listWorkSubjectRequests"];
+        put?: never;
+        /**
+         * Record a data subject request of an employee
+         * @description The worker carries it out. `erase` is for people who have left: `409 SUBJECT_IS_MEMBER`. It also closes the account when no other organization or platform role needs it. Needs tenant.work.admin and tenant.settings.write.
+         */
+        post: operations["createWorkSubjectRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/requests/{uuid}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Archive of an export request
+         * @description Available for 7 days. Every download is audited. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["downloadWorkSubjectRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/privacy/notice": {
         parameters: {
             query?: never;
@@ -34755,6 +34819,87 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkPrivacySubject: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            email: string;
+            /** @description Members cannot be erased. */
+            member: boolean;
+            /** @description An erasure also closes the account: no other organization or platform role needs it. */
+            account_will_close: boolean;
+        };
+        WorkSubjectRequestInput: {
+            /** Format: uuid */
+            user_uuid: string;
+            /** @enum {string} */
+            kind: "export" | "erase";
+            /**
+             * Format: date
+             * @description The day the person asked; not in the future.
+             */
+            received_on: string;
+        };
+        WorkSubjectRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            kind: "export" | "erase";
+            /**
+             * @description cancelled: the person was a member again before the erasure ran.
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "completed" | "cancelled";
+            /** Format: date */
+            received_on: string;
+            /**
+             * Format: date
+             * @description 30 days after received_on.
+             */
+            due_on: string;
+            subject: {
+                /** Format: uuid */
+                uuid: string;
+                /** @description Empty when the account was deleted. */
+                name: string;
+                email: string;
+            };
+            requested_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            downloadable: boolean;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        WorkSubjectRequestPage: {
+            items: components["schemas"]["WorkSubjectRequest"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkPrivacySubjects: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkPrivacySubject"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSubjectRequest: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSubjectRequest"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSubjectRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSubjectRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** @enum {string} */
         WorkPrivacyAudience: "employee" | "customer";
         WorkPrivacyNotice: {
@@ -39124,6 +39269,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkPrivacyPersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacySubjects: {
+        parameters: {
+            query?: {
+                /** @description Name or e-mail address. */
+                q?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacySubjects"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkSubjectRequests: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSubjectRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkSubjectRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSubjectRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSubjectRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    downloadWorkSubjectRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ZIP archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             400: components["responses"]["BadRequest"];

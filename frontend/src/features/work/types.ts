@@ -169,5 +169,11 @@ export type WorkOwnPrivacyNotice =
 export type WorkPrivacyPerson = components["schemas"]["WorkPrivacyPerson"];
 export type WorkPrivacyPersonPage =
   components["schemas"]["WorkPrivacyPersonPage"];
+export type WorkPrivacySubject = components["schemas"]["WorkPrivacySubject"];
+export type WorkSubjectRequest = components["schemas"]["WorkSubjectRequest"];
+export type WorkSubjectRequestInput =
+  components["schemas"]["WorkSubjectRequestInput"];
+export type WorkSubjectRequestPage =
+  components["schemas"]["WorkSubjectRequestPage"];
 export type WorkPrivacyInventory =
   components["schemas"]["WorkPrivacyInventory"];

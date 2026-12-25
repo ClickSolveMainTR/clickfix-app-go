@@ -11,9 +11,10 @@ SELECT * FROM retention_policies ORDER BY organization_id;
 SELECT * FROM contacts WHERE organization_id=$1 AND uuid=$2 FOR UPDATE;
 -- name: ComplianceRequest :one
 INSERT INTO data_subject_requests(organization_id,contact_id,requested_by,kind,request_id)
-VALUES($1,$2,$3,$4,$5) RETURNING *;
+VALUES(sqlc.arg(organization_id),sqlc.arg(contact_id)::bigint,sqlc.arg(requested_by),sqlc.arg(kind),sqlc.arg(request_id)) RETURNING *;
 -- name: ComplianceGetRequest :one
-SELECT * FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2;
+-- Customers only: requests of employees need tenant.work.admin too (TMS-84).
+SELECT * FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2 AND contact_id IS NOT NULL;
 -- name: ComplianceListRequests :many
 SELECT r.*,c.uuid AS contact_uuid,c.name AS contact_name,c.email AS contact_email,c.erased_at AS contact_erased_at,
 COALESCE(u.name,'')::text AS requester_name,COALESCE(u.surname,'')::text AS requester_surname
@@ -21,7 +22,7 @@ FROM data_subject_requests r JOIN contacts c ON c.organization_id=r.organization
 LEFT JOIN users u ON u.id=r.requested_by
 WHERE r.organization_id=$1 ORDER BY r.created_at DESC,r.id DESC LIMIT $2 OFFSET $3;
 -- name: ComplianceRequestCount :one
-SELECT count(*) FROM data_subject_requests WHERE organization_id=$1;
+SELECT count(*) FROM data_subject_requests WHERE organization_id=$1 AND contact_id IS NOT NULL;
 -- name: ComplianceLockRequest :one
 SELECT * FROM data_subject_requests WHERE organization_id=$1 AND uuid=$2 FOR UPDATE;
 -- name: ComplianceClaimRequest :exec
@@ -30,7 +31,7 @@ UPDATE data_subject_requests SET status='processing' WHERE organization_id=$1 AN
 UPDATE data_subject_requests SET status='completed',object_key=$3,completed_at=now(),expires_at=now()+interval '7 days'
 WHERE organization_id=$1 AND uuid=$2;
 -- name: CompliancePendingRequests :many
-SELECT organization_id,uuid,request_id FROM data_subject_requests WHERE status<>'completed' ORDER BY id LIMIT 200;
+SELECT organization_id,uuid,request_id FROM data_subject_requests WHERE status IN ('pending','processing') ORDER BY id LIMIT 200;
 -- name: ComplianceExpiredExports :many
 SELECT * FROM data_subject_requests WHERE object_key<>'' AND expires_at < now() ORDER BY id LIMIT 200;
 -- name: ComplianceClearExport :exec
@@ -107,7 +108,7 @@ threads AS (UPDATE internal_threads SET title='Silindi' WHERE organization_id=$1
 internal AS (UPDATE internal_messages m SET body='Silindi' WHERE m.organization_id=$1 AND m.thread_id IN(SELECT t.id FROM internal_threads t WHERE t.organization_id=$1 AND t.conversation_id=$2))
 UPDATE ai_tool_calls a SET error_code='' WHERE a.organization_id=$1 AND a.conversation_id=$2;
 -- name: ComplianceSubjectExports :many
-SELECT * FROM data_subject_requests WHERE organization_id=$1 AND contact_id=$2 AND object_key<>'';
+SELECT * FROM data_subject_requests WHERE organization_id=sqlc.arg(organization_id) AND contact_id=sqlc.arg(contact_id)::bigint AND object_key<>'';
 -- name: ComplianceConversationPublicID :one
 SELECT uuid FROM conversations WHERE organization_id=$1 AND id=$2;
 -- name: ComplianceConversationMessageIDs :many

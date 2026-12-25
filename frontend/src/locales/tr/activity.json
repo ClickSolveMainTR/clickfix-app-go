@@ -368,5 +368,10 @@
   "resources.work.audit": "İş Yönetimi denetim kaydı",
   "actions.work.privacy_notices.published": "Aydınlatma metni yayınlandı",
   "actions.work.privacy_notices.read": "Aydınlatma metni okundu",
-  "resources.work.privacy_notices": "Aydınlatma metinleri"
+  "resources.work.privacy_notices": "Aydınlatma metinleri",
+  "actions.work.subject_requests.created": "Çalışan başvurusu kaydedildi",
+  "actions.work.subject_requests.completed": "Çalışan başvurusu tamamlandı",
+  "actions.work.subject_requests.cancelled": "Çalışan başvurusu iptal edildi",
+  "actions.work.subject_requests.downloaded": "Çalışan verisi indirildi",
+  "resources.work.subject_requests": "Çalışan başvuruları"
 }

@@ -125,6 +125,15 @@ const (
 	WorkPrivacyNoticeRead      = "work.privacy_notice.read"
 )
 
+// Data subject request events of employees (TMS-84): the entity is the
+// request; who it is about is not in the payload. completed and cancelled have
+// no actor.
+const (
+	WorkSubjectRequestCreated   = "work.subject_request.created"
+	WorkSubjectRequestCompleted = "work.subject_request.completed"
+	WorkSubjectRequestCancelled = "work.subject_request.cancelled"
+)
+
 // Channel events (TMS-39): EntityUUID is the channel (thread) UUID; MessageUUID
 // is set for message_created/updated/deleted. Identifiers only, never content.
 const (

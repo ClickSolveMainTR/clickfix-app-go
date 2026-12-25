@@ -332,7 +332,7 @@ func main() {
 		systemsLimiter = ratelimit.New(inboxRedis, cfg.App.Env)
 	}
 	agentSvc.Systems = systemsusecase.New(queries, agentBox, systemsLimiter)
-	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(pool, queries), Store: store, Jobs: queueClient, Activity: activityRec}
+	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(pool, queries), Store: store, Jobs: queueClient, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	accountRepo := authrepo.NewPostgres(pool, queries)
 	accountRepo.SetDeletionSearch(searchClient)
 	// History pipeline (CF-217): runs, raw-file retention and the nightly run.
