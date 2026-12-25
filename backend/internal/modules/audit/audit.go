@@ -37,6 +37,9 @@ const Resource = "tenant.audit"
 // MaxExportRows bounds a CSV export.
 const MaxExportRows = 10000
 
+// MaxFilterValues bounds the values of one multi-value filter (actor).
+const MaxFilterValues = 100
+
 // Actor is the person behind an event (joined at read time; never stored in
 // the payload).
 type Actor struct {
@@ -66,7 +69,7 @@ type Facet struct {
 
 // Filter narrows the list.
 type Filter struct {
-	ActorUUID uuid.UUID
+	Actors    []uuid.UUID
 	Resources []string
 	Actions   []string
 	From, To  *time.Time
@@ -85,7 +88,7 @@ func NewService(q *db.Queries) *Service { return &Service{q: q} }
 // List returns one page of the organization's events.
 func (s *Service) List(ctx context.Context, orgID int64, f Filter) ([]Event, int64, error) {
 	rows, err := s.q.ListOrganizationAuditEvents(ctx, db.ListOrganizationAuditEventsParams{
-		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, ActorUuid: pgUUID(f.ActorUUID), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
+		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, Actors: nilIfEmpty(f.Actors), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
 		FromAt: pgTime(f.From), ToAt: pgTime(f.To), Q: pgText(f.Q), SortDesc: f.Desc,
 		LimitCount: f.Limit, OffsetCount: f.Offset,
 	})
@@ -93,7 +96,7 @@ func (s *Service) List(ctx context.Context, orgID int64, f Filter) ([]Event, int
 		return nil, 0, err
 	}
 	total, err := s.q.CountOrganizationAuditEvents(ctx, db.CountOrganizationAuditEventsParams{
-		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, ActorUuid: pgUUID(f.ActorUUID), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
+		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, Actors: nilIfEmpty(f.Actors), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
 		FromAt: pgTime(f.From), ToAt: pgTime(f.To), Q: pgText(f.Q),
 	})
 	if err != nil {
@@ -286,13 +289,15 @@ func parseFilter(w http.ResponseWriter, r *http.Request) (Filter, apiquery.Query
 	if len(q.Sort) > 0 {
 		f.Desc = q.Sort[0].Desc
 	}
-	if raw := strings.TrimSpace(values.Get("actor")); raw != "" {
+	// actor: one user uuid or several, comma separated (CF-274).
+	actors := apiquery.SplitCSV(values.Get("actor"))
+	for _, raw := range actors {
 		id, err := uuid.Parse(raw)
-		if err != nil {
-			response.ValidationError(w, r, []response.Detail{{Field: "actor", Message: "actor must be a user uuid", Code: "invalid"}})
+		if err != nil || len(actors) > MaxFilterValues {
+			response.ValidationError(w, r, []response.Detail{{Field: "actor", Message: "actor must be user uuids", Code: "invalid"}})
 			return Filter{}, q, false
 		}
-		f.ActorUUID = id
+		f.Actors = append(f.Actors, id)
 	}
 	for _, p := range []struct {
 		key string
@@ -333,13 +338,6 @@ func ParseTime(raw string, end bool) (time.Time, error) {
 	return d, nil
 }
 
-func pgUUID(id uuid.UUID) pgtype.UUID {
-	if id == uuid.Nil {
-		return pgtype.UUID{}
-	}
-	return pgtype.UUID{Bytes: id, Valid: true}
-}
-
 func pgTime(t *time.Time) pgtype.Timestamptz {
 	if t == nil {
 		return pgtype.Timestamptz{}
@@ -355,7 +353,7 @@ func pgText(v string) pgtype.Text {
 	return pgtype.Text{String: v, Valid: true}
 }
 
-func nilIfEmpty(v []string) []string {
+func nilIfEmpty[T any](v []T) []T {
 	if len(v) == 0 {
 		return nil
 	}

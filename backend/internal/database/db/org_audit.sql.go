@@ -18,7 +18,7 @@ SELECT COUNT(*)::bigint
 FROM activity_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
 WHERE e.organization_id = $1
-  AND ($2::uuid IS NULL OR u.uuid = $2::uuid)
+  AND ($2::uuid[] IS NULL OR u.uuid = ANY($2::uuid[]))
   AND ($3::text[] IS NULL OR e.resource = ANY($3::text[]))
   AND ($4::text[] IS NULL OR e.action = ANY($4::text[]))
   AND ($5::timestamptz IS NULL OR e.created_at >= $5::timestamptz)
@@ -32,7 +32,7 @@ WHERE e.organization_id = $1
 
 type CountOrganizationAuditEventsParams struct {
 	OrganizationID pgtype.Int8        `json:"organization_id"`
-	ActorUuid      pgtype.UUID        `json:"actor_uuid"`
+	Actors         []uuid.UUID        `json:"actors"`
 	Resources      []string           `json:"resources"`
 	Actions        []string           `json:"actions"`
 	FromAt         pgtype.Timestamptz `json:"from_at"`
@@ -43,7 +43,7 @@ type CountOrganizationAuditEventsParams struct {
 func (q *Queries) CountOrganizationAuditEvents(ctx context.Context, arg CountOrganizationAuditEventsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countOrganizationAuditEvents,
 		arg.OrganizationID,
-		arg.ActorUuid,
+		arg.Actors,
 		arg.Resources,
 		arg.Actions,
 		arg.FromAt,
@@ -65,7 +65,7 @@ SELECT e.id, e.uuid, e.action, e.resource, e.resource_uuid, e.payload, e.ip_addr
 FROM activity_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
 WHERE e.organization_id = $1
-  AND ($2::uuid IS NULL OR u.uuid = $2::uuid)
+  AND ($2::uuid[] IS NULL OR u.uuid = ANY($2::uuid[]))
   AND ($3::text[] IS NULL OR e.resource = ANY($3::text[]))
   AND ($4::text[] IS NULL OR e.action = ANY($4::text[]))
   AND ($5::timestamptz IS NULL OR e.created_at >= $5::timestamptz)
@@ -84,7 +84,7 @@ LIMIT $10 OFFSET $9
 
 type ListOrganizationAuditEventsParams struct {
 	OrganizationID pgtype.Int8        `json:"organization_id"`
-	ActorUuid      pgtype.UUID        `json:"actor_uuid"`
+	Actors         []uuid.UUID        `json:"actors"`
 	Resources      []string           `json:"resources"`
 	Actions        []string           `json:"actions"`
 	FromAt         pgtype.Timestamptz `json:"from_at"`
@@ -114,7 +114,7 @@ type ListOrganizationAuditEventsRow struct {
 func (q *Queries) ListOrganizationAuditEvents(ctx context.Context, arg ListOrganizationAuditEventsParams) ([]ListOrganizationAuditEventsRow, error) {
 	rows, err := q.db.Query(ctx, listOrganizationAuditEvents,
 		arg.OrganizationID,
-		arg.ActorUuid,
+		arg.Actors,
 		arg.Resources,
 		arg.Actions,
 		arg.FromAt,
