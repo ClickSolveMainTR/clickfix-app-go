@@ -11,7 +11,10 @@ import {
   EntityToolbar,
   useServerListState,
 } from "@/components/entity";
+import { UserPlus } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
@@ -19,7 +22,10 @@ import { MemberSkillsDrawer } from "@/features/teams/components/member-skills-dr
 import { MemberAccessDrawer } from "@/features/tenant-members/components/member-access-drawer";
 import type { MemberRowActionHandlers } from "@/features/tenant-members/components/member-row-actions";
 import { useMembersColumns } from "@/features/tenant-members/components/members-columns";
-import { TenantInvitationsTab } from "@/features/tenant-members/components/tenant-invitations-tab";
+import {
+  TenantInvitationsTab,
+  TenantInviteDrawer,
+} from "@/features/tenant-members/components/tenant-invitations-tab";
 import {
   useRemoveTenantMember,
   useTenantMembersList,
@@ -71,6 +77,7 @@ export function MembersPage() {
   const [editing, setEditing] = useState<TenantMember | null>(null);
   const [removing, setRemoving] = useState<TenantMember | null>(null);
   const [skillsOf, setSkillsOf] = useState<TenantMember | null>(null);
+  const [inviting, setInviting] = useState(false);
 
   const listParams = useMemo<ListTenantMembersParams>(() => {
     const column = (id: string) =>
@@ -122,14 +129,22 @@ export function MembersPage() {
       description={t("tenant_members.description")}
       permission={permissions.tenant.members.read}
       actions={
-        seats ? (
-          <Badge variant="outline" className="tabular-nums">
-            {t("tenant_members.seats", {
-              billable: seats.billable,
-              total: seats.total,
-            })}
-          </Badge>
-        ) : null
+        <>
+          {seats ? (
+            <Badge variant="outline" className="tabular-nums">
+              {t("tenant_members.seats", {
+                billable: seats.billable,
+                total: seats.total,
+              })}
+            </Badge>
+          ) : null}
+          {can(permissions.tenant.members.write) ? (
+            <Button size="sm" onClick={() => setInviting(true)}>
+              <UserPlus className="size-4" aria-hidden />
+              {t("invitations.create.title")}
+            </Button>
+          ) : null}
+        </>
       }
       forbiddenFallback={
         <ErrorState
@@ -197,6 +212,8 @@ export function MembersPage() {
           if (!open) setEditing(null);
         }}
       />
+
+      <TenantInviteDrawer open={inviting} onOpenChange={setInviting} />
 
       <MemberSkillsDrawer
         member={skillsOf}

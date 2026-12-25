@@ -108,3 +108,8 @@ break-glass access (TMS-13). The payload has neither the reason nor the person;
 `work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
 accounts of customers. An account that goes with its deleted, merged or erased
 contact gets no event of its own.
+
+Work chat channels write `work.channel.created`, `work.channel.message_created`,
+`work.channel.message_updated`, and `work.channel.message_deleted`. Their
+payload carries only `entity_uuid` (the channel UUID) and, for message events,
+`message_uuid`, never message content.

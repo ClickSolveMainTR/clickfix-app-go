@@ -484,5 +484,18 @@
   "reason.not_delivered": "Cevap gönderilemedi: ekip araya girdi veya kanal kapalıydı.",
   "reason.draft_ready": "Taslak ekibin onayını bekliyor.",
   "reason.interrupted": "İş yarıda kesildi.",
-  "reason.other": "Neden kaydedilmemiş."
+  "reason.other": "Neden kaydedilmemiş.",
+  "unsaved.title": "Kaydedilmemiş değişiklikler var",
+  "unsaved.description": "Bu sekmede kaydetmediğiniz değişiklikler kaybolacak. Yine de geçilsin mi?",
+  "unsaved.confirm": "Kaydetmeden geç",
+  "security.daily_calls_invalid": "1 ile 100.000 arasında bir tam sayı girin ya da boş bırakın.",
+  "security.concurrency_invalid": "1 ile 20 arasında bir tam sayı girin ya da boş bırakın.",
+  "tags.duplicate": "\"{{value}}\" zaten ekli.",
+  "unsaved.close_description": "Kaydetmediğiniz değişiklikler kaybolacak. Yine de kapatılsın mı?",
+  "unsaved.close_confirm": "Kaydetmeden kapat",
+  "unsaved.keep_editing": "Düzenlemeye devam et",
+  "procedures.intent_required": "Niyet anahtarını yazın (en fazla 100 karakter).",
+  "procedures.title_required": "Başlık yazın (en fazla 200 karakter).",
+  "procedures.steps_invalid": "Her adımı doldurun; boş adımları silin. Toplam en fazla {{max}} karakter.",
+  "procedures.fix_errors": "Kaydetmeden önce işaretli alanları düzeltin."
 }

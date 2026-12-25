@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -106,6 +107,49 @@ func (t fakeTasks) TaskProjectID(_ context.Context, orgID int64, task uuid.UUID)
 	return id, ok, nil
 }
 
+type fakeChannels struct {
+	scopes map[orgEntityKey]ChannelScope
+	err    error
+}
+
+func (c fakeChannels) ChannelScope(_ context.Context, orgID int64, channel uuid.UUID) (ChannelScope, bool, error) {
+	if c.err != nil {
+		return ChannelScope{}, false, c.err
+	}
+	s, ok := c.scopes[orgEntityKey{orgID: orgID, id: channel}]
+	return s, ok, nil
+}
+
+type memberChecker struct {
+	base    authz.Checker
+	members map[authz.Object]map[int64]bool
+}
+
+func (m memberChecker) Check(ctx context.Context, orgID int64, subject authz.Subject, relation string, object authz.Object) (bool, error) {
+	return m.base.Check(ctx, orgID, subject, relation, object)
+}
+
+func (m memberChecker) SubjectLabels(_ context.Context, _ int64, subject authz.Subject) ([]string, error) {
+	if subject != authz.User(subject.ID) {
+		return nil, fmt.Errorf("%w: cannot ask about %+v", authz.ErrInvalid, subject)
+	}
+	var out []string
+	for obj, users := range m.members {
+		if users[subject.ID] {
+			out = append(out, fmt.Sprintf("%s:%d#%s", obj.Type, obj.ID, authz.Member))
+		}
+	}
+	return out, nil
+}
+
+func (m memberChecker) CheckUntil(ctx context.Context, orgID int64, subject authz.Subject, relation string, object authz.Object, until time.Time) (bool, error) {
+	return m.base.CheckUntil(ctx, orgID, subject, relation, object, until)
+}
+
+func (m memberChecker) ListObjects(ctx context.Context, orgID int64, subject authz.Subject, relation, objectType string) ([]int64, error) {
+	return m.base.ListObjects(ctx, orgID, subject, relation, objectType)
+}
+
 type errChecker struct{ err error }
 
 func (c errChecker) Check(context.Context, int64, authz.Subject, string, authz.Object) (bool, error) {
@@ -131,11 +175,17 @@ func TestAuthorizerCanSubscribeChannel(t *testing.T) {
 	const viewerID, noAccessID, noPermID, nonMemberID int64 = 101, 102, 103, 104
 
 	projUUID, unknownProjUUID := uuid.New(), uuid.New()
-	const projID int64 = 500
-	taskUUID, chatUUID := uuid.New(), uuid.New()
+	const projID, deptID, teamID int64 = 500, 600, 700
+	taskUUID, projChatUUID, deptChatUUID, teamChatUUID, unknownChatUUID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 
-	checker := authztest.New()
-	if err := checker.Write(ctx, nil, org1ID, []authz.Tuple{
+	checker := memberChecker{
+		base: authztest.New(),
+		members: map[authz.Object]map[int64]bool{
+			{Type: authz.TypeDepartment, ID: deptID}: {viewerID: true},
+			{Type: authz.TypeTeam, ID: teamID}:       {viewerID: true},
+		},
+	}
+	if err := checker.base.(*authztest.Fake).Write(ctx, nil, org1ID, []authz.Tuple{
 		{Object: authz.Object{Type: authz.TypeProject, ID: projID}, Relation: authz.Viewer, Subject: authz.User(viewerID)},
 	}, nil); err != nil {
 		t.Fatalf("seed checker: %v", err)
@@ -155,6 +205,11 @@ func TestAuthorizerCanSubscribeChannel(t *testing.T) {
 	}
 	projects := fakeProjects{ids: map[orgEntityKey]int64{{orgID: org1ID, id: projUUID}: projID}}
 	tasks := fakeTasks{projectIDs: map[orgEntityKey]int64{{orgID: org1ID, id: taskUUID}: projID}}
+	channels := fakeChannels{scopes: map[orgEntityKey]ChannelScope{
+		{orgID: org1ID, id: projChatUUID}: {ObjectType: authz.TypeProject, ObjectID: projID, Relation: authz.CanView},
+		{orgID: org1ID, id: deptChatUUID}: {ObjectType: authz.TypeDepartment, ObjectID: deptID, Relation: authz.Member},
+		{orgID: org1ID, id: teamChatUUID}: {ObjectType: authz.TypeTeam, ObjectID: teamID, Relation: authz.Member},
+	}}
 	workOn := usecase.New(fakeEntitlement{enabled: map[int64]bool{org1ID: true, org2ID: true}})
 	workOff := usecase.New(fakeEntitlement{enabled: map[int64]bool{}})
 
@@ -165,6 +220,7 @@ func TestAuthorizerCanSubscribeChannel(t *testing.T) {
 		Checker:  checker,
 		Projects: projects,
 		Tasks:    tasks,
+		Channels: channels,
 	}
 
 	checkerBoom := errors.New("checker failed")
@@ -286,10 +342,58 @@ func TestAuthorizerCanSubscribeChannel(t *testing.T) {
 			wantErr:  checkerBoom,
 		},
 		{
-			name:     "chat channel always denied",
+			name:     "allowed viewer on project chat channel",
 			authz:    func(next realtime.ChannelAuthorizer) Authorizer { a := base; a.Next = next; return a },
 			userUUID: viewerUUID,
-			channel:  realtime.WorkChatChannel(org1UUID, chatUUID),
+			channel:  realtime.WorkChatChannel(org1UUID, projChatUUID),
+			wantOK:   true,
+		},
+		{
+			name:     "allowed member on department chat channel",
+			authz:    func(next realtime.ChannelAuthorizer) Authorizer { a := base; a.Next = next; return a },
+			userUUID: viewerUUID,
+			channel:  realtime.WorkChatChannel(org1UUID, deptChatUUID),
+			wantOK:   true,
+		},
+		{
+			name:     "allowed member on team chat channel",
+			authz:    func(next realtime.ChannelAuthorizer) Authorizer { a := base; a.Next = next; return a },
+			userUUID: viewerUUID,
+			channel:  realtime.WorkChatChannel(org1UUID, teamChatUUID),
+			wantOK:   true,
+		},
+		{
+			name:     "non-member denied on chat channel",
+			authz:    func(next realtime.ChannelAuthorizer) Authorizer { a := base; a.Next = next; return a },
+			userUUID: noAccessUUID,
+			channel:  realtime.WorkChatChannel(org1UUID, deptChatUUID),
+			wantOK:   false,
+		},
+		{
+			name:         "super admin without membership denied on chat channel",
+			authz:        func(next realtime.ChannelAuthorizer) Authorizer { a := base; a.Next = next; return a },
+			userUUID:     noAccessUUID,
+			isSuperAdmin: true,
+			channel:      realtime.WorkChatChannel(org1UUID, teamChatUUID),
+			wantOK:       false,
+		},
+		{
+			name:     "unknown chat channel denied",
+			authz:    func(next realtime.ChannelAuthorizer) Authorizer { a := base; a.Next = next; return a },
+			userUUID: viewerUUID,
+			channel:  realtime.WorkChatChannel(org1UUID, unknownChatUUID),
+			wantOK:   false,
+		},
+		{
+			name: "nil channel resolver denied",
+			authz: func(next realtime.ChannelAuthorizer) Authorizer {
+				a := base
+				a.Next = next
+				a.Channels = nil
+				return a
+			},
+			userUUID: viewerUUID,
+			channel:  realtime.WorkChatChannel(org1UUID, deptChatUUID),
 			wantOK:   false,
 		},
 		{

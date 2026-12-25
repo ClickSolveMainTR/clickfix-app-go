@@ -40,6 +40,7 @@ import { formatMinor } from "@/features/billing/lib/money";
 import type { BillingInvoiceSummary } from "@/features/billing/types";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { appToast } from "@/providers/toast-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 const MAX_RECEIPT = 10 * 1024 * 1024;
@@ -60,10 +61,15 @@ function CopyField({ label, value }: { label: string; value: string }) {
         size="icon"
         className="size-8 shrink-0"
         aria-label={t("billing.portal.pay.copy", { label })}
-        onClick={() => {
-          void navigator.clipboard?.writeText(value.replace(/\s/g, ""));
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1500);
+        onClick={async () => {
+          try {
+            if (!navigator.clipboard) throw new Error("clipboard unavailable");
+            await navigator.clipboard.writeText(value.replace(/\s/g, ""));
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          } catch {
+            appToast.error(t("billing.portal.pay.copy_failed"));
+          }
         }}
       >
         {copied ? <Check className="size-4" /> : <Copy className="size-4" />}

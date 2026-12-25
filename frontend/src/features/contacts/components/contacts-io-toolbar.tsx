@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { triggerBrowserDownload } from "@/lib/api/platform-form-request";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
@@ -380,6 +381,7 @@ function RecentImport({
   onRolledBack: () => void;
 }) {
   const { t, locale } = useLocale();
+  const { confirm } = useDialogs();
   const { org } = useContactsScope();
   const qc = useQueryClient();
   const [pending, setPending] = useState(false);
@@ -403,6 +405,13 @@ function RecentImport({
           className="ml-auto h-7"
           disabled={pending}
           onClick={async () => {
+            const ok = await confirm({
+              title: t("contacts.io.rollback_confirm"),
+              description: t("contacts.io.rollback_confirm_body"),
+              confirmLabel: t("contacts.io.rollback_confirm_action"),
+              variant: "destructive",
+            });
+            if (!ok) return;
             setPending(true);
             try {
               await contactsIOService.rollback(org, job.uuid);

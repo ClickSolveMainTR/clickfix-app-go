@@ -81,6 +81,9 @@ function Stepper({ current }: { current: Step }) {
             )}
           >
             {t(`signup.steps.${step}`)}
+            {i < index ? (
+              <span className="sr-only"> ({t("common.completed")})</span>
+            ) : null}
           </span>
           {i < STEPS.length - 1 ? (
             <span className="bg-border hidden h-px flex-1 sm:block" />
@@ -103,6 +106,7 @@ function Consent() {
         className={link}
       >
         {t("signup.form.consent_terms")}
+        <span className="sr-only"> {t("common.opens_in_new_tab")}</span>
       </Link>
       {t("signup.form.consent_middle")}
       <Link
@@ -111,6 +115,7 @@ function Consent() {
         className={link}
       >
         {t("signup.form.consent_kvkk")}
+        <span className="sr-only"> {t("common.opens_in_new_tab")}</span>
       </Link>
       {t("signup.form.consent_suffix")}
     </p>
@@ -142,7 +147,13 @@ export function RegisterForm() {
   const codeSchema = useMemo(() => createSignupCodeSchema(t), [t]);
   const started = account !== null || pending;
 
-  const { data: appConfig, isLoading } = useQuery({
+  const {
+    data: appConfig,
+    isLoading,
+    isError: configError,
+    refetch: refetchConfig,
+    isFetching: configFetching,
+  } = useQuery({
     queryKey: ["app", "config", locale],
     queryFn: () => fetchAppPublicConfig(locale),
   });
@@ -198,6 +209,27 @@ export function RegisterForm() {
       <div className="text-muted-foreground text-center text-sm">
         {t("common.loading")}
       </div>
+    );
+  }
+
+  // A failed config request is not "sign-up closed": say so and offer retry.
+  if (!isLoading && step === "account" && configError && !appConfig) {
+    return (
+      <AuthCard
+        title={t("common.error_generic")}
+        description={t("common.error_server")}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={configFetching}
+          onClick={() => void refetchConfig()}
+        >
+          {configFetching ? <Loader2 className="animate-spin" /> : <RotateCw />}
+          {t("common.retry")}
+        </Button>
+      </AuthCard>
     );
   }
 
@@ -400,9 +432,11 @@ export function RegisterForm() {
                     : t("signup.verify.resend")}
                 </Button>
               ) : null}
-              <button
+              <Button
                 type="button"
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+                variant="link"
+                size="sm"
+                className="text-muted-foreground hover:text-foreground"
                 disabled={pending}
                 onClick={() => {
                   setFormError(null);
@@ -410,7 +444,7 @@ export function RegisterForm() {
                 }}
               >
                 {t("signup.verify.later")}
-              </button>
+              </Button>
             </div>
           </FieldGroup>
         </AppForm>
@@ -566,7 +600,7 @@ export function RegisterForm() {
                   name="password"
                   label={t("auth.register.password")}
                   autoComplete="new-password"
-                  placeholder={t("auth.placeholders.new_password")}
+                  description={t("auth.placeholders.new_password")}
                 />
                 <Field>
                   <Button type="submit" disabled={authPending}>

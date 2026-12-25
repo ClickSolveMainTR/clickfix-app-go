@@ -6,6 +6,7 @@ import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import {
+  AppCombobox,
   AppForm,
   AppInput,
   AppRadioGroup,
@@ -19,6 +20,7 @@ import {
   isValidTCKN,
   isValidVKN,
 } from "@/features/tenant-settings/lib/tax-number";
+import { COUNTRIES, displayName } from "@/features/tenant-settings/constants";
 import { useLocale } from "@/providers/locale-provider";
 
 function createSchema(t: (key: string) => string) {
@@ -100,12 +102,24 @@ function toForm(p: BillingProfile | null | undefined): Values {
 }
 
 function Fields({ disabled }: { disabled: boolean }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { control } = useFormContext<Values>();
   const kind = useWatch({ control, name: "kind" });
   const country = useWatch({ control, name: "country_code" });
   const emails = useFieldArray({ control, name: "emails" });
   const foreign = (country ?? "").toUpperCase() !== "TR";
+  // A saved code outside the list stays selectable.
+  const countryOptions = useMemo(() => {
+    const saved = (country ?? "").toUpperCase();
+    const codes: readonly string[] =
+      saved && !COUNTRIES.includes(saved as (typeof COUNTRIES)[number])
+        ? [saved, ...COUNTRIES]
+        : COUNTRIES;
+    return codes.map((code) => ({
+      value: code,
+      label: `${displayName(locale, "region", code)} (${code})`,
+    }));
+  }, [country, locale]);
   return (
     <div className="space-y-4">
       <AppRadioGroup
@@ -131,12 +145,13 @@ function Fields({ disabled }: { disabled: boolean }) {
         autoComplete={kind === "company" ? "organization" : "name"}
       />
       <div className="grid gap-4 sm:grid-cols-3">
-        <AppInput
+        <AppCombobox
           name="country_code"
           disabled={disabled}
           label={t("billing.portal.profile.country")}
-          maxLength={2}
-          className="uppercase"
+          options={countryOptions}
+          placeholder={t("tenant_settings.fields.country_placeholder")}
+          searchPlaceholder={t("tenant_settings.fields.country_search")}
         />
         <AppInput
           name="tax_id"

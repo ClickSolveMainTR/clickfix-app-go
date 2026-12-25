@@ -87,13 +87,16 @@ export function ResetPasswordForm() {
             name="code"
             label={t("auth.fields.code")}
             autoComplete="one-time-code"
-            placeholder={t("auth.placeholders.code")}
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="000000"
+            className="[&_input]:text-center [&_input]:font-mono [&_input]:text-lg [&_input]:tracking-[0.4em]"
           />
           <AppPassword
             name="password"
             label={t("auth.fields.new_password")}
             autoComplete="new-password"
-            placeholder={t("auth.placeholders.new_password")}
+            description={t("auth.placeholders.new_password")}
           />
           <AppPassword
             name="confirm_password"

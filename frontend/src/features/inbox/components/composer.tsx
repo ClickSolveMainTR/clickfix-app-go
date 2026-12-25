@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -20,11 +21,11 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn, fileSize } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import {
   ClosingTextPicker,
@@ -90,7 +91,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   { conversation, canReply, canNote, onTypingChange, canCopilot = canReply },
   ref,
 ) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isApple = useIsApplePlatform();
   const uuid = conversation.uuid;
   const draft = useDrafts((s) => s.drafts[uuid]);
   const saveDraft = useDrafts((s) => s.set);
@@ -195,7 +197,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     copilot.close();
     pendingCaret.current = next.length;
     if (previous.trim() && how === "replace") {
-      toast(t("inbox.copilot.replaced"), {
+      appToast.message(t("inbox.copilot.replaced"), {
         action: {
           label: t("inbox.copilot.undo"),
           onClick: () => {
@@ -269,6 +271,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     const used = mentions
       .filter((a) => content.includes(`@${a.name}`))
       .map((a) => a.uuid);
+    const sentUploads = ready;
     send.mutate(
       {
         client_id: crypto.randomUUID(),
@@ -283,6 +286,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       {
         onError: () => {
           setText((cur) => (cur.trim() ? cur : content));
+          // Give the uploaded files back too, so they need not be re-sent.
+          setUploads((cur) => (cur.length > 0 ? cur : sentUploads));
         },
       },
     );
@@ -449,7 +454,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           setUploads((u) =>
             u.map((x) => (x.id === id ? { ...x, failed: true } : x)),
           );
-          toast.error(t("inbox.composer.upload_failed", { name: file.name }));
+          appToast.error(
+            t("inbox.composer.upload_failed", { name: file.name }),
+          );
         });
     }
   };
@@ -559,7 +566,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 {t("inbox.composer.window_until", {
                   time: new Date(
                     conversation.window_ends_at,
-                  ).toLocaleTimeString([], {
+                  ).toLocaleTimeString(locale === "tr" ? "tr-TR" : "en-US", {
                     hour: "2-digit",
                     minute: "2-digit",
                   }),
@@ -575,20 +582,24 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             <span className="flex-1">
               {t("inbox.composer.new_message_warning")}
             </span>
-            <button
+            <Button
               type="button"
-              className="font-semibold underline-offset-2 hover:underline"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs font-semibold text-inherit"
               onClick={submit}
             >
               {t("inbox.composer.send_anyway")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="opacity-70 hover:opacity-100"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs text-inherit opacity-70 hover:opacity-100"
               onClick={() => setConfirmNew(false)}
             >
               {t("inbox.composer.review")}
-            </button>
+            </Button>
           </div>
         )}
         {(windowClosed || noChannel) && (
@@ -671,6 +682,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         {mentionQuery != null && mentionCandidates.length > 0 && (
           <div
             role="listbox"
+            aria-label={t("inbox.composer.mention_list")}
             className="bg-popover absolute bottom-full left-3 z-20 mb-1 w-64 overflow-hidden rounded-lg border p-1 shadow-lg"
           >
             {mentionCandidates.map((a, i) => (
@@ -718,11 +730,12 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 <button
                   type="button"
                   aria-label={t("inbox.composer.remove_file")}
+                  className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
                   onClick={() =>
                     setUploads((x) => x.filter((y) => y.id !== u.id))
                   }
                 >
-                  <X className="size-3" />
+                  <X className="size-3" aria-hidden />
                 </button>
               </span>
             ))}
@@ -778,7 +791,11 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             />
           ) : null}
           <span className="text-muted-foreground ml-auto hidden text-[11px] sm:inline">
-            {t("inbox.composer.send_hint")}
+            {t(
+              isApple
+                ? "inbox.composer.send_hint"
+                : "inbox.composer.send_hint_ctrl",
+            )}
           </span>
           <Button
             type="button"
@@ -859,4 +876,15 @@ function useAgentDraft(conversation: ConversationDetail, enabled: boolean) {
     draft: pickAgentDraft(jobs.data, conversation, messages.items),
     note: pickAgentNote(jobs.data, conversation, messages.items),
   };
+}
+
+const noSubscribe = () => () => {};
+
+/** Mac and iOS show ⌘, everything else Ctrl (server render assumes ⌘). */
+function useIsApplePlatform() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => /Mac|iPod|iPhone|iPad/.test(navigator.platform),
+    () => true,
+  );
 }

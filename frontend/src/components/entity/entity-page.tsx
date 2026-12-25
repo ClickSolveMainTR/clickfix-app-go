@@ -20,6 +20,8 @@ type EntityPageProps = {
 
 /**
  * Standard entity list/detail page shell: header + optional permission gate.
+ * Header to content is `gap-6`; blocks inside the body are `gap-4`
+ * (docs/EKRAN-DUZENI.md).
  */
 export function EntityPage({
   title,
@@ -32,15 +34,15 @@ export function EntityPage({
   children,
 }: EntityPageProps) {
   const body = (
-    <>
+    <div className="flex min-w-0 flex-col gap-6">
       <PageHeader
         title={title}
         description={description}
         breadcrumbs={breadcrumbs}
         actions={actions}
       />
-      {children}
-    </>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+    </div>
   );
 
   if (!permission) return body;

@@ -10,17 +10,21 @@ import {
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
 import { BRAND_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { useOnboarding, useOnboardingActions } from "../hooks/use-onboarding";
 import { stepIcon } from "../lib/steps";
@@ -63,9 +67,31 @@ function StepPanel({
   slug: string;
 }) {
   const { t } = useLocale();
+  const { confirm } = useDialogs();
   const { skipStep, refresh } = useOnboardingActions(slug);
+  const [checking, setChecking] = useState(false);
   const step = state.steps.find((s) => s.key === stepKey);
   if (!step) return null;
+
+  const checkAgain = async () => {
+    setChecking(true);
+    try {
+      await refresh();
+      appToast.success(t("onboarding.wizard.checked"));
+    } catch {
+      appToast.error(t("onboarding.wizard.check_failed"));
+    } finally {
+      setChecking(false);
+    }
+  };
+  const skip = async () => {
+    const ok = await confirm({
+      title: t("onboarding.wizard.skip_confirm_title"),
+      description: t("onboarding.wizard.skip_confirm_body"),
+      confirmLabel: t("onboarding.wizard.skip"),
+    });
+    if (ok) skipStep.mutate(stepKey);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -144,8 +170,13 @@ function StepPanel({
             </Link>
           </Button>
         ))}
-        <Button variant="ghost" className="w-fit" onClick={refresh}>
-          <RefreshCw />
+        <Button
+          variant="ghost"
+          className="w-fit"
+          disabled={checking}
+          onClick={() => void checkAgain()}
+        >
+          <RefreshCw className={cn(checking && "animate-spin")} />
           {t("onboarding.wizard.check_again")}
         </Button>
         {!step.done && !step.skipped ? (
@@ -153,7 +184,7 @@ function StepPanel({
             variant="ghost"
             className="text-muted-foreground w-fit"
             disabled={skipStep.isPending}
-            onClick={() => skipStep.mutate(stepKey)}
+            onClick={() => void skip()}
           >
             {skipStep.isPending ? <Loader2 className="animate-spin" /> : null}
             {t("onboarding.wizard.skip")}
@@ -174,7 +205,8 @@ export function SetupWizardPage() {
   const router = useRouter();
   const params = useSearchParams();
   const wantsNew = params.get("yeni") === "1";
-  const { slug, organization, data, isLoading, isError } = useOnboarding();
+  const { slug, organization, data, isLoading, isError, refetch } =
+    useOnboarding();
   const { finish } = useOnboardingActions(slug);
 
   const header = (
@@ -195,9 +227,9 @@ export function SetupWizardPage() {
 
   if (!organization || wantsNew) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {header}
-        <section className="bg-card rounded-xl border p-6 shadow-sm">
+        <section className="bg-card w-full max-w-3xl rounded-xl border p-6 shadow-sm">
           <h2 className="font-display mb-1 text-lg font-semibold tracking-tight">
             {t("onboarding.create.title")}
           </h2>
@@ -214,16 +246,29 @@ export function SetupWizardPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {header}
         <Skeleton className="h-80 w-full rounded-xl" />
       </div>
     );
   }
 
-  if (isError || !data || data.steps.length === 0 || !data.active) {
+  if (isError && !data) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+        {header}
+        <ErrorState
+          title={t("common.error_generic")}
+          description={t("common.error_server")}
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!data || data.steps.length === 0 || !data.active) {
+    return (
+      <div className="flex flex-col gap-6">
         {header}
         <EmptyState
           title={
@@ -260,7 +305,7 @@ export function SetupWizardPage() {
     router.replace(`${routes.cms.onboarding}?adim=${key}`, { scroll: false });
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {header}
       <SmartSetupBanner />
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -270,6 +315,7 @@ export function SetupWizardPage() {
         >
           <div className="flex items-center gap-3 px-1">
             <ProgressRing
+              decorative
               value={data.completed}
               total={data.total}
               className="size-12"
@@ -318,6 +364,14 @@ export function SetupWizardPage() {
                     </span>
                     <span className="min-w-0 flex-1 truncate">
                       {t(`onboarding.steps.${step.key}_title`)}
+                      {step.done || step.skipped ? (
+                        <span className="sr-only">
+                          {" "}
+                          (
+                          {t(step.done ? "common.completed" : "common.skipped")}
+                          )
+                        </span>
+                      ) : null}
                     </span>
                     <Icon
                       className="text-muted-foreground size-4 shrink-0"

@@ -20,7 +20,10 @@ const NONE = "__none__";
 export function OwnerPicker({
   value,
   onChange,
+  id,
 }: {
+  /** Ties a `<Label htmlFor>` to the trigger. */
+  id?: string;
   value: string | null;
   onChange: (uuid: string | null) => void;
 }) {
@@ -37,7 +40,7 @@ export function OwnerPicker({
       value={value ?? NONE}
       onValueChange={(v) => onChange(v === NONE ? null : v)}
     >
-      <SelectTrigger className="w-full">
+      <SelectTrigger id={id} className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

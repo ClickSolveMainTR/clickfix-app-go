@@ -443,5 +443,22 @@
   "edit.done.not_sent": "Message edited; it will be sent with the new text",
   "edit.error.window": "The edit window (15 minutes) has passed.",
   "edit.error.not_editable": "This message cannot be edited right now. Reload and try again.",
-  "edit.error.generic": "The message could not be edited. Try again."
+  "edit.error.generic": "The message could not be edited. Try again.",
+  "list.error_title": "Conversations could not be loaded",
+  "list.error_description": "Check your connection and try again. Your waiting conversations are not lost.",
+  "list.filtered_empty_title": "No matching conversations",
+  "list.filtered_empty_description": "No conversation matches the search or filters.",
+  "list.clear_all_filters": "Clear filters",
+  "views_saved.delete_confirm": "Delete the \"{{name}}\" view?",
+  "views_saved.delete_confirm_shared": "This view is shared with the organization; deleting it removes it for everyone.",
+  "views_saved.delete_confirm_personal": "The view is removed from your list only; conversations are not affected.",
+  "header.priority_label": "Priority: {{value}}",
+  "conversation.not_found_hint": "The conversation may have been deleted, merged, or your access removed.",
+  "conversation.load_failed": "The conversation could not be loaded",
+  "conversation.load_failed_hint": "Check your connection and try again.",
+  "conversation.loading": "Loading conversation",
+  "header.resolved_toast": "#{{number}} resolved",
+  "header.reopened_toast": "#{{number}} reopened",
+  "composer.send_hint_ctrl": "Ctrl + Enter to send",
+  "composer.mention_list": "Agent to mention"
 }

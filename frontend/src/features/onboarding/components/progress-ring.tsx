@@ -5,10 +5,13 @@ export function ProgressRing({
   value,
   total,
   className,
+  decorative = false,
 }: {
   value: number;
   total: number;
   className?: string;
+  /** Hide from assistive tech when the same count is written next to it. */
+  decorative?: boolean;
 }) {
   const r = 22;
   const c = 2 * Math.PI * r;
@@ -16,8 +19,9 @@ export function ProgressRing({
   return (
     <span
       className={cn("relative inline-flex size-14 shrink-0", className)}
-      role="img"
-      aria-label={`${value}/${total}`}
+      {...(decorative
+        ? { "aria-hidden": true }
+        : { role: "img", "aria-label": `${value}/${total}` })}
     >
       <svg viewBox="0 0 56 56" className="size-full -rotate-90">
         <circle

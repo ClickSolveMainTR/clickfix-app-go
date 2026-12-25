@@ -31,6 +31,7 @@ import {
 } from "../services/ai-settings.service";
 import { QueryState, SettingRow } from "./parts";
 import type { AISettingsTabProps } from "./tab-registry";
+import { ReportUnsavedTab } from "./unsaved-tab";
 
 export const policyKey = (slug: string) =>
   ["tenant", slug, "ai", "policy"] as const;
@@ -199,8 +200,10 @@ export function SecurityTab({ slug, canWrite }: AISettingsTabProps) {
     daily_budget_micros: budgetMicros,
     batch_share_percent: shareValue,
   };
+  // An invalid value is still an unsaved change: Discard stays available,
+  // only Save is blocked by `invalid`.
   const dirty =
-    JSON.stringify(next) !== JSON.stringify(toInput(query.data)) && !invalid;
+    invalid || JSON.stringify(next) !== JSON.stringify(toInput(query.data));
   const platform = query.data.platform_limits;
   const effective = query.data.effective_limits;
   const batch = query.data.batch_limits;
@@ -247,6 +250,7 @@ export function SecurityTab({ slug, canWrite }: AISettingsTabProps) {
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <ReportUnsavedTab dirty={dirty && !readOnly} />
       <div className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
@@ -310,7 +314,9 @@ export function SecurityTab({ slug, canWrite }: AISettingsTabProps) {
             <SettingRow
               label={t("ai_settings.security.daily_calls")}
               hint={limitHint(
-                t("ai_settings.security.daily_calls_hint"),
+                errors.calls
+                  ? t("ai_settings.security.daily_calls_invalid")
+                  : t("ai_settings.security.daily_calls_hint"),
                 "daily_calls",
               )}
               htmlFor="ai-daily-calls"
@@ -330,7 +336,9 @@ export function SecurityTab({ slug, canWrite }: AISettingsTabProps) {
             <SettingRow
               label={t("ai_settings.security.concurrency")}
               hint={limitHint(
-                t("ai_settings.security.concurrency_hint"),
+                errors.concurrency
+                  ? t("ai_settings.security.concurrency_invalid")
+                  : t("ai_settings.security.concurrency_hint"),
                 "concurrency",
               )}
               htmlFor="ai-concurrency"

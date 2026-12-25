@@ -278,3 +278,66 @@ func TestEventConsumer(t *testing.T) {
 		})
 	}
 }
+
+func TestChannelEventConsumer(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	const orgID int64 = 42
+	orgUUID := uuid.New()
+	chUUID := uuid.New()
+	msgUUID := uuid.New()
+	chID := int64(77)
+
+	orgs := fakeOrgLookup{
+		orgs: map[int64]db.Organization{
+			orgID: {ID: orgID, Uuid: orgUUID},
+		},
+	}
+
+	makeChannelEvent := func(name string, withMsg bool) events.Event {
+		var m *uuid.UUID
+		if withMsg {
+			m = &msgUUID
+		}
+		ev, err := events.NewDomain(name, orgID, events.WorkPayload{
+			EntityUUID:  chUUID,
+			MessageUUID: m,
+		})
+		if err != nil {
+			t.Fatalf("NewDomain(%s): %v", name, err)
+		}
+		return ev.WithEntity("work_channel", &chID, &chUUID)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		withMsg bool
+	}{
+		{name: events.WorkChannelCreated, withMsg: false},
+		{name: events.WorkChannelMessageCreated, withMsg: true},
+		{name: events.WorkChannelMessageUpdated, withMsg: true},
+		{name: events.WorkChannelMessageDeleted, withMsg: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pub := &fakePublisher{}
+			consumer := ChannelEventConsumer(pub, orgs)
+			if err := consumer.Handle(ctx, makeChannelEvent(tc.name, tc.withMsg)); err != nil {
+				t.Fatalf("Handle(%s): %v", tc.name, err)
+			}
+			want := []publishedCall{{
+				channel: realtime.WorkChatChannel(orgUUID, chUUID),
+				msg: realtime.Message{
+					Type: EventWorkChannelChanged,
+					Data: map[string]any{
+						"channel_uuid": chUUID.String(),
+						"event":        tc.name,
+					},
+				},
+			}}
+			if !reflect.DeepEqual(pub.calls, want) {
+				t.Fatalf("calls = %#v, want %#v", pub.calls, want)
+			}
+		})
+	}
+}

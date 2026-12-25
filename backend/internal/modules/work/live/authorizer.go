@@ -5,6 +5,8 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
@@ -63,18 +65,72 @@ type TaskResolver interface {
 	TaskProjectID(ctx context.Context, orgID int64, task uuid.UUID) (int64, bool, error)
 }
 
-// Authorizer grants work:{org}:project:{project} and work:{org}:task:{task} to
-// organization members who hold tenant.work.access, have the work module
-// enabled, and hold authz.CanView on the project. Chat channels are always
-// denied until TMS-39. Non-work channels are delegated to Next.
+// ChannelScope describes the underlying work entity and required authz relation
+// for a work chat channel.
+type ChannelScope struct {
+	ObjectType string
+	ObjectID   int64
+	Relation   string
+}
+
+// ChannelResolver resolves a work chat channel UUID in an organization to its
+// underlying department, team, or project scope.
+type ChannelResolver interface {
+	ChannelScope(ctx context.Context, orgID int64, channel uuid.UUID) (ChannelScope, bool, error)
+}
+
+// DBChannelResolver resolves work chat channels from the work_channels table.
+type DBChannelResolver struct {
+	Queries *db.Queries
+}
+
+// ChannelScope implements ChannelResolver.
+func (r DBChannelResolver) ChannelScope(ctx context.Context, orgID int64, channel uuid.UUID) (ChannelScope, bool, error) {
+	if r.Queries == nil {
+		return ChannelScope{}, false, nil
+	}
+	ch, err := r.Queries.GetWorkChannelByUUID(ctx, db.GetWorkChannelByUUIDParams{
+		OrganizationID: orgID,
+		Uuid:           channel,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ChannelScope{}, false, nil
+	}
+	if err != nil {
+		return ChannelScope{}, false, err
+	}
+	switch {
+	case ch.DepartmentID.Valid:
+		return ChannelScope{ObjectType: authz.TypeDepartment, ObjectID: ch.DepartmentID.Int64, Relation: authz.Member}, true, nil
+	case ch.TeamID.Valid:
+		return ChannelScope{ObjectType: authz.TypeTeam, ObjectID: ch.TeamID.Int64, Relation: authz.Member}, true, nil
+	case ch.ProjectID.Valid:
+		return ChannelScope{ObjectType: authz.TypeProject, ObjectID: ch.ProjectID.Int64, Relation: authz.CanView}, true, nil
+	default:
+		return ChannelScope{}, false, nil
+	}
+}
+
+// SubjectLabeler returns the visibility labels a user carries (e.g.
+// "team:3#member", "department:2#member"). *authz.Service satisfies this.
+type SubjectLabeler interface {
+	SubjectLabels(ctx context.Context, orgID int64, subject authz.Subject) ([]string, error)
+}
+
+// Authorizer grants work:{org}:project:{project}, work:{org}:task:{task}, and
+// work:{org}:channel:{channel} to organization members who hold
+// tenant.work.access, have the work module enabled, and hold the required
+// authz relation on the underlying scope. Non-work channels are delegated to Next.
 type Authorizer struct {
 	Next     realtime.ChannelAuthorizer
 	Resolver orgctx.Resolver
 	Queries  UserLookup
 	Work     Gate
 	Checker  authz.Checker
+	Labels   SubjectLabeler
 	Projects ProjectResolver
 	Tasks    TaskResolver
+	Channels ChannelResolver
 }
 
 // CanSubscribeChannel implements realtime.ChannelAuthorizer.
@@ -87,14 +143,12 @@ func (a Authorizer) CanSubscribeChannel(ctx context.Context, userUUID uuid.UUID,
 		return a.Next.CanSubscribeChannel(ctx, userUUID, isSuperAdmin, channel)
 	}
 
-	// Chat channels are named now and always denied until TMS-39.
-	if _, _, ok := realtime.ParseWorkChatChannel(trimmed); ok {
-		return false, nil
-	}
-
 	var orgUUID, targetUUID uuid.UUID
-	var isTask bool
-	if o, p, ok := realtime.ParseWorkProjectChannel(trimmed); ok {
+	var isTask, isChannel bool
+	if o, c, ok := realtime.ParseWorkChatChannel(trimmed); ok {
+		orgUUID, targetUUID = o, c
+		isChannel = true
+	} else if o, p, ok := realtime.ParseWorkProjectChannel(trimmed); ok {
 		orgUUID, targetUUID = o, p
 	} else if o, t, ok := realtime.ParseWorkTaskChannel(trimmed); ok {
 		orgUUID, targetUUID = o, t
@@ -120,6 +174,34 @@ func (a Authorizer) CanSubscribeChannel(ctx context.Context, userUUID uuid.UUID,
 			return false, nil
 		}
 		return false, err
+	}
+
+	if isChannel {
+		if a.Channels == nil {
+			return false, nil
+		}
+		cs, found, err := a.Channels.ChannelScope(ctx, scope.ID, targetUUID)
+		if err != nil {
+			return false, err
+		}
+		if !found {
+			return false, nil
+		}
+		if cs.Relation == authz.Member {
+			labeler := a.Labels
+			if labeler == nil {
+				labeler, _ = a.Checker.(SubjectLabeler)
+			}
+			if labeler == nil {
+				return false, nil
+			}
+			labels, err := labeler.SubjectLabels(ctx, scope.ID, authz.User(user.ID))
+			if err != nil {
+				return false, err
+			}
+			return slices.Contains(labels, fmt.Sprintf("%s:%d#%s", cs.ObjectType, cs.ObjectID, authz.Member)), nil
+		}
+		return a.Checker.Check(ctx, scope.ID, authz.User(user.ID), cs.Relation, authz.Object{Type: cs.ObjectType, ID: cs.ObjectID})
 	}
 
 	var projectID int64

@@ -9,7 +9,7 @@ import { Loading } from "@/components/common/loading";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { permissions } from "@/config/permissions";
-import { SettingsPageHeader } from "@/features/settings/components/settings-page-header";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   marketingService,
   type MarketingSources,
@@ -133,7 +133,7 @@ export function MarketingSourcesPage() {
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
+      <PageHeader
         title={t("settings.marketing.sources_title")}
         description={t("settings.marketing.sources_description")}
       />

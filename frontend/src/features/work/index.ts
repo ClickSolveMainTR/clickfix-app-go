@@ -1,8 +1,14 @@
 export { PortalInvitationPage } from "./components/portal-invitation-page";
 export { ProjectCreatePage } from "./components/project-create-page";
 export { ProjectDetailPage } from "./components/project-detail-page";
+export { WorkChannelsPage } from "./components/work-channels-page";
 export { WorkPage } from "./components/work-page";
 export { WorkSettingsPage } from "./components/work-settings-page";
 export { useWorkOverview } from "./hooks/use-work";
 export { workService, type WorkOverview } from "./services/work.service";
-export type { WorkProject } from "./types";
+export type {
+  WorkChannel,
+  WorkChannelAvailableScope,
+  WorkChannelMessage,
+  WorkProject,
+} from "./types";

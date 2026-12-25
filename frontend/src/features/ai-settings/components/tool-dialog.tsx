@@ -29,7 +29,7 @@ import {
   type AIToolInput,
   type AIToolView,
 } from "../services/ai-settings.service";
-import { SettingRow } from "./parts";
+import { SettingRow, useConfirmDiscard } from "./parts";
 
 const NAME_PATTERN = /^[a-z][a-z0-9_]{2,49}$/;
 const MAX_SCHEMA_BYTES = 16000;
@@ -128,6 +128,21 @@ export function ToolDialog({
   const [keepAuth, setKeepAuth] = useState(Boolean(tool?.has_auth));
   const [bearer, setBearer] = useState("");
   const [hmac, setHmac] = useState("");
+  const confirmDiscard = useConfirmDiscard();
+  const snapshot = JSON.stringify([
+    name,
+    description,
+    url,
+    schemaText,
+    requiresApproval,
+    enabled,
+    dailyLimit,
+    keepAuth,
+    bearer,
+    hmac,
+  ]);
+  const [initialSnapshot] = useState(snapshot);
+  const dirty = snapshot !== initialSnapshot;
 
   const schema = checkSchema(schemaText, t);
   const nameError = !NAME_PATTERN.test(name)
@@ -179,7 +194,12 @@ export function ToolDialog({
   });
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) void confirmDiscard(dirty).then((ok) => ok && onClose());
+      }}
+    >
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>

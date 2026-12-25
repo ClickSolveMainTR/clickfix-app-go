@@ -91,5 +91,7 @@
   "auto_replies.text_tr": "Türkçe metin",
   "auto_replies.text_en": "İngilizce metin",
   "auto_replies.eta_hint": "Boş bırakılan metin varsayılana döner. Metinler organizasyon dilinde gönderilir.",
-  "auto_replies.saved": "Otomatik yanıtlar kaydedildi."
+  "auto_replies.saved": "Otomatik yanıtlar kaydedildi.",
+  "auto_replies.load_failed": "Otomatik yanıtlar yüklenemedi.",
+  "auto_replies.default_hint": "Boş bırakırsanız gri görünen varsayılan metin gönderilir."
 }

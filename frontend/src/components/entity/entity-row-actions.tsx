@@ -20,6 +20,11 @@ export type EntityRowAction = {
   permission?: string | string[];
   variant?: "default" | "destructive";
   disabled?: boolean;
+  /**
+   * Why the action is disabled. Shown as the tooltip; the button then stays
+   * focusable (aria-disabled) so pointer and keyboard users can read it.
+   */
+  disabledReason?: string;
   separatorBefore?: boolean;
   onSelect: () => void;
 };
@@ -31,6 +36,7 @@ type EntityRowActionsProps = {
 
 function ActionIconButton({ action }: { action: EntityRowAction }) {
   const Icon = action.icon;
+  const blocked = Boolean(action.disabled && action.disabledReason);
 
   const button = (
     <Tooltip>
@@ -43,15 +49,23 @@ function ActionIconButton({ action }: { action: EntityRowAction }) {
             "size-8 shrink-0",
             action.variant === "destructive" &&
               "text-destructive hover:bg-destructive/10 hover:text-destructive",
+            blocked && "cursor-not-allowed opacity-50 hover:bg-transparent",
           )}
-          disabled={action.disabled}
-          aria-label={action.label}
-          onClick={() => action.onSelect()}
+          disabled={action.disabled && !action.disabledReason}
+          aria-disabled={blocked || undefined}
+          aria-label={
+            blocked ? `${action.label}: ${action.disabledReason}` : action.label
+          }
+          onClick={() => {
+            if (!blocked) action.onSelect();
+          }}
         >
           {Icon ? <Icon className="size-4" /> : action.label}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="top">{action.label}</TooltipContent>
+      <TooltipContent side="top" className={cn(blocked && "max-w-64")}>
+        {blocked ? action.disabledReason : action.label}
+      </TooltipContent>
     </Tooltip>
   );
 

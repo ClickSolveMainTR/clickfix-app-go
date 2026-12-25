@@ -17,6 +17,8 @@ export const RealtimeChannels = {
     realtimeConfig.channels.inboxUser(orgUuid, userUuid),
   workProject: (orgUuid: string, projectUuid: string) =>
     realtimeConfig.channels.workProject(orgUuid, projectUuid),
+  workChannel: (orgUuid: string, channelUuid: string) =>
+    realtimeConfig.channels.workChannel(orgUuid, channelUuid),
   /** @deprecated Prefer `tenant` — kept for transitional imports */
   dealer: (dealerId: number | string) =>
     realtimeConfig.channels.tenant(String(dealerId)),
@@ -35,5 +37,6 @@ export function isAuthorizedChannelShape(channel: string): boolean {
   if (/^inbox:[0-9a-fA-F-]+$/.test(channel)) return true;
   if (/^inbox:[0-9a-fA-F-]+:[0-9a-fA-F-]+$/.test(channel)) return true;
   if (/^work:[0-9a-fA-F-]+:project:[0-9a-fA-F-]+$/.test(channel)) return true;
+  if (/^work:[0-9a-fA-F-]+:channel:[0-9a-fA-F-]+$/.test(channel)) return true;
   return false;
 }

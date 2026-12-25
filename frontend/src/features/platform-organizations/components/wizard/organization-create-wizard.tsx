@@ -416,7 +416,7 @@ export function OrganizationCreateWizard() {
         <form
           noValidate
           onSubmit={onSubmit}
-          className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[260px_minmax(0,1fr)]"
+          className="grid w-full gap-6 lg:grid-cols-[260px_minmax(0,1fr)]"
         >
           <aside className="lg:sticky lg:top-20 lg:self-start">
             <Stepper

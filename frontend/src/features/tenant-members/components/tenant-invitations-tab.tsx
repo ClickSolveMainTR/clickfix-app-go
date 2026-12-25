@@ -15,7 +15,6 @@ import { usePermission } from "@/providers/permission-provider";
 
 /** "Davetler" tab of the members page (`/v1/tenant/invitations`). */
 export function TenantInvitationsTab({ active }: { active: boolean }) {
-  const { t } = useLocale();
   const { slug } = useTenant();
   const { can } = usePermission();
   const canWrite = can(permissions.tenant.members.write);
@@ -24,7 +23,36 @@ export function TenantInvitationsTab({ active }: { active: boolean }) {
     () => ({ kind: "tenant", slug }),
     [slug],
   );
-  const rolesQuery = useAllTenantRoles(inviting);
+
+  return (
+    <>
+      <InvitationsTable
+        scope={scope}
+        canWrite={canWrite}
+        onInvite={() => setInviting(true)}
+        persistKey="tenant-invitations-v1"
+        enabled={active}
+      />
+      <TenantInviteDrawer open={inviting} onOpenChange={setInviting} />
+    </>
+  );
+}
+
+/** Invite drawer of the current organization, with its role options. */
+export function TenantInviteDrawer({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useLocale();
+  const { slug } = useTenant();
+  const scope = useMemo<InvitationScope>(
+    () => ({ kind: "tenant", slug }),
+    [slug],
+  );
+  const rolesQuery = useAllTenantRoles(open);
 
   const roleOptions = useMemo<MultiComboboxOption[]>(
     () =>
@@ -39,20 +67,16 @@ export function TenantInvitationsTab({ active }: { active: boolean }) {
   );
 
   return (
-    <>
-      <InvitationsTable
-        scope={scope}
-        canWrite={canWrite}
-        onInvite={() => setInviting(true)}
-        persistKey="tenant-invitations-v1"
-        enabled={active}
-      />
-      <InviteDrawer
-        open={inviting}
-        onOpenChange={setInviting}
-        scope={scope}
-        roleOptions={roleOptions}
-      />
-    </>
+    <InviteDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      scope={scope}
+      roleOptions={roleOptions}
+      rolesStatus={{
+        isLoading: rolesQuery.isLoading,
+        isError: rolesQuery.isError,
+        onRetry: () => void rolesQuery.refetch(),
+      }}
+    />
   );
 }
