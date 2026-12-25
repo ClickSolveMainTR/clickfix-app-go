@@ -301,17 +301,20 @@ paths:
       tags: [Work]
       operationId: getWorkAudit
       summary: Append-only audit log
-      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account."
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account. There is no text search: the filters are recorded, and the log cannot be cleaned."
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/XOrganization"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
-        - name: max_seq
-          in: query
-          description: Leave out records with a higher `seq`
-          schema: { type: integer, format: int64, minimum: 1 }
+        - $ref: "#/components/parameters/WorkAuditMaxSeq"
+        - $ref: "#/components/parameters/WorkAuditActor"
+        - $ref: "#/components/parameters/WorkAuditResource"
+        - $ref: "#/components/parameters/WorkAuditAction"
+        - $ref: "#/components/parameters/WorkAuditFrom"
+        - $ref: "#/components/parameters/WorkAuditTo"
+        - $ref: "#/components/parameters/WorkAuditHideReads"
       responses:
         "200":
           description: Success
@@ -319,6 +322,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeWorkAuditPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/audit/facets:
+    get:
+      tags: [Work]
+      operationId: getWorkAuditFacets
+      summary: Audit log filter values
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-81). Resources in the log of the organization with their actions."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeAuditFacetItems"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/audit/export:
+    get:
+      tags: [Work]
+      operationId: getWorkAuditExport
+      summary: Export the audit log (CSV)
+      description: "`tenant.work.admin`, `tenant.audit.read` and `tenant.audit.export` (TMS-81). Same filters as the list; a CSV attachment (UTF-8 with BOM) of the newest 10 000 records. The export is recorded as `work.audit.exported`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/WorkAuditMaxSeq"
+        - $ref: "#/components/parameters/WorkAuditActor"
+        - $ref: "#/components/parameters/WorkAuditResource"
+        - $ref: "#/components/parameters/WorkAuditAction"
+        - $ref: "#/components/parameters/WorkAuditFrom"
+        - $ref: "#/components/parameters/WorkAuditTo"
+        - $ref: "#/components/parameters/WorkAuditHideReads"
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TenantForbidden" }
@@ -46060,6 +46111,41 @@ components:
     mcpOAuth: {"type": "oauth2", "flows": {"authorizationCode": {"authorizationUrl": "/oauth/authorize", "tokenUrl": "/oauth/token", "scopes": {"mcp:read": "Read organization support data", "mcp:write": "Mutate organization support data"}}}}
 
   parameters:
+    WorkAuditMaxSeq:
+      name: max_seq
+      in: query
+      description: Leave out records with a higher `seq`
+      schema: { type: integer, format: int64, minimum: 1 }
+    WorkAuditActor:
+      name: actor
+      in: query
+      description: User uuids, comma separated
+      schema: { type: string }
+    WorkAuditResource:
+      name: resource
+      in: query
+      description: Resource slugs, comma separated (`work.tasks`)
+      schema: { type: string }
+    WorkAuditAction:
+      name: action
+      in: query
+      description: Action slugs, comma separated (`work.tasks.created`)
+      schema: { type: string }
+    WorkAuditFrom:
+      name: from
+      in: query
+      description: RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day)
+      schema: { type: string }
+    WorkAuditTo:
+      name: to
+      in: query
+      description: RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included)
+      schema: { type: string }
+    WorkAuditHideReads:
+      name: hide_reads
+      in: query
+      description: Leave out the records about reading, verifying and exporting the log
+      schema: { type: boolean, default: false }
     HelpOrganizationSlug:
       name: organization_slug
       in: path

@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, KeyRound, Settings2 } from "lucide-react";
+import { ClipboardCheck, KeyRound, ScrollText, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -27,6 +27,7 @@ import { routes } from "@/config/routes";
 import { useDepartmentOptions } from "@/features/departments";
 import { BreakGlassBanner } from "@/features/work/components/break-glass-banner";
 import { useProjectsColumns } from "@/features/work/components/projects-columns";
+import { useMayReadAudit } from "@/features/work/hooks/use-audit";
 import { useProjectsList } from "@/features/work/hooks/use-projects";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
 import type { ListWorkProjectsParams } from "@/features/work/types";
@@ -61,6 +62,7 @@ export function WorkPage() {
   const listQuery = useProjectsList(listParams);
   const columns = useProjectsColumns();
   const overview = useWorkOverview();
+  const mayReadAudit = useMayReadAudit();
 
   // The API answers 404 when the organization has the module off.
   if (
@@ -115,6 +117,14 @@ export function WorkPage() {
               {t("work.approvals.page_title")}
             </Link>
           </Button>
+          {mayReadAudit ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={routes.cms.workAudit}>
+                <ScrollText className="size-4" />
+                {t("work.audit.page_title")}
+              </Link>
+            </Button>
+          ) : null}
           {overview.data?.can_create_projects ? (
             <EntityCreateButton
               onClick={() => router.push(routes.cms.workProjectCreate)}

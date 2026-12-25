@@ -4,6 +4,7 @@ export { ProjectDetailPage } from "./components/project-detail-page";
 export { TaskDetailPage } from "./components/task-detail-page";
 export { WorkAccessPage } from "./components/work-access-page";
 export { WorkApprovalsPage } from "./components/work-approvals-page";
+export { WorkAuditPage } from "./components/work-audit-page";
 export { WorkChannelsPage } from "./components/work-channels-page";
 export { WorkPage } from "./components/work-page";
 export { WorkSettingsPage } from "./components/work-settings-page";

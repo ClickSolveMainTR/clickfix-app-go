@@ -140,3 +140,19 @@ export type WorkSprintDetail = Schemas["WorkSprintDetail"];
 export type WorkSprintCreate = Schemas["WorkSprintCreate"];
 export type WorkSprintPatch = Schemas["WorkSprintPatch"];
 export type WorkSprintCloseResult = Schemas["WorkSprintCloseResult"];
+export type WorkAuditEvent = Schemas["WorkAuditEvent"];
+export type WorkAuditPage = Schemas["WorkAuditPage"];
+export type WorkAuditVerification = Schemas["WorkAuditVerification"];
+export type WorkAuditFacet = Schemas["AuditFacet"];
+/** Filters shared by the audit log and its CSV export. */
+export type WorkAuditFilters = {
+  /** Comma-separated user uuids. */
+  actor?: string;
+  /** Comma-separated slugs. */
+  resource?: string;
+  action?: string;
+  /** Instants; `to` is not included. */
+  from?: string;
+  to?: string;
+  hide_reads?: true;
+};

@@ -18,6 +18,8 @@ INSERT INTO work_audit_events (
 );
 
 -- name: ListWorkAuditEvents :many
+-- CountWorkAuditEvents has the same filters. hide_reads leaves out the records
+-- about reading the log itself.
 SELECT e.uuid, e.seq, e.created_at, e.actor_type, e.impersonator_user_uuid, e.via_support, e.client, e.request_id,
        e.action, e.resource, e.resource_uuid, e.payload, e.hash,
        u.uuid AS user_uuid, a.uuid AS account_uuid,
@@ -27,13 +29,32 @@ LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
 LEFT JOIN work_portal_accounts a ON e.actor_type = 'customer' AND a.id = e.actor_id AND a.organization_id = e.organization_id
 WHERE e.organization_id = sqlc.arg(organization_id)
   AND (sqlc.narg(max_seq)::bigint IS NULL OR e.seq <= sqlc.narg(max_seq)::bigint)
+  AND (sqlc.narg(actors)::uuid[] IS NULL OR (e.actor_type = 'user' AND e.actor_id IN (SELECT f.id FROM users f WHERE f.uuid = ANY(sqlc.narg(actors)::uuid[]))))
+  AND (sqlc.narg(resources)::text[] IS NULL OR e.resource = ANY(sqlc.narg(resources)::text[]))
+  AND (sqlc.narg(actions)::text[] IS NULL OR e.action = ANY(sqlc.narg(actions)::text[]))
+  AND (sqlc.narg(from_at)::timestamptz IS NULL OR e.created_at >= sqlc.narg(from_at)::timestamptz)
+  AND (sqlc.narg(to_at)::timestamptz IS NULL OR e.created_at < sqlc.narg(to_at)::timestamptz)
+  AND (NOT sqlc.arg(hide_reads)::boolean OR e.resource <> 'work.audit')
 ORDER BY e.seq DESC
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 
 -- name: CountWorkAuditEvents :one
 SELECT count(*)::bigint FROM work_audit_events e
 WHERE e.organization_id = sqlc.arg(organization_id)
-  AND (sqlc.narg(max_seq)::bigint IS NULL OR e.seq <= sqlc.narg(max_seq)::bigint);
+  AND (sqlc.narg(max_seq)::bigint IS NULL OR e.seq <= sqlc.narg(max_seq)::bigint)
+  AND (sqlc.narg(actors)::uuid[] IS NULL OR (e.actor_type = 'user' AND e.actor_id IN (SELECT f.id FROM users f WHERE f.uuid = ANY(sqlc.narg(actors)::uuid[]))))
+  AND (sqlc.narg(resources)::text[] IS NULL OR e.resource = ANY(sqlc.narg(resources)::text[]))
+  AND (sqlc.narg(actions)::text[] IS NULL OR e.action = ANY(sqlc.narg(actions)::text[]))
+  AND (sqlc.narg(from_at)::timestamptz IS NULL OR e.created_at >= sqlc.narg(from_at)::timestamptz)
+  AND (sqlc.narg(to_at)::timestamptz IS NULL OR e.created_at < sqlc.narg(to_at)::timestamptz)
+  AND (NOT sqlc.arg(hide_reads)::boolean OR e.resource <> 'work.audit');
+
+-- name: ListWorkAuditFacets :many
+-- Distinct resource / action pairs of the organization (filter options).
+SELECT DISTINCT e.resource, e.action
+FROM work_audit_events e
+WHERE e.organization_id = sqlc.arg(organization_id)
+ORDER BY e.resource, e.action;
 
 -- name: VerifyWorkAudit :one
 -- One statement, so all three values see the same rows. broken_seq is 0 when

@@ -18,7 +18,7 @@ func RegisterAuditRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Au
 	if resolver == nil {
 		return
 	}
-	route := func(pattern string, fn http.HandlerFunc) {
+	route := func(pattern string, fn http.Handler) {
 		mux.Handle(pattern, middleware.Chain(fn,
 			middleware.Authenticate(tokens, loader),
 			middleware.RequireOrganization(resolver),
@@ -27,6 +27,8 @@ func RegisterAuditRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Au
 			middleware.RequireTenantPermission(rbac.PermTenantAuditRead),
 		))
 	}
-	route("GET /v1/work/audit", h.List)
-	route("GET /v1/work/audit/verify", h.Verify)
+	route("GET /v1/work/audit", http.HandlerFunc(h.List))
+	route("GET /v1/work/audit/facets", http.HandlerFunc(h.Facets))
+	route("GET /v1/work/audit/verify", http.HandlerFunc(h.Verify))
+	route("GET /v1/work/audit/export", middleware.RequireTenantPermission(rbac.PermTenantAuditExport)(http.HandlerFunc(h.Export)))
 }

@@ -179,9 +179,49 @@ export interface paths {
         };
         /**
          * Append-only audit log
-         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account.
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account. There is no text search: the filters are recorded, and the log cannot be cleaned.
          */
         get: operations["getWorkAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit log filter values
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-81). Resources in the log of the organization with their actions.
+         */
+        get: operations["getWorkAuditFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the audit log (CSV)
+         * @description `tenant.work.admin`, `tenant.audit.read` and `tenant.audit.export` (TMS-81). Same filters as the list; a CSV attachment (UTF-8 with BOM) of the newest 10 000 records. The export is recorded as `work.audit.exported`.
+         */
+        get: operations["getWorkAuditExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -35998,6 +36038,20 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Leave out records with a higher `seq` */
+        WorkAuditMaxSeq: number;
+        /** @description User uuids, comma separated */
+        WorkAuditActor: string;
+        /** @description Resource slugs, comma separated (`work.tasks`) */
+        WorkAuditResource: string;
+        /** @description Action slugs, comma separated (`work.tasks.created`) */
+        WorkAuditAction: string;
+        /** @description RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day) */
+        WorkAuditFrom: string;
+        /** @description RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included) */
+        WorkAuditTo: string;
+        /** @description Leave out the records about reading, verifying and exporting the log */
+        WorkAuditHideReads: boolean;
         /** @description Organization slug (the help center address). */
         HelpOrganizationSlug: string;
         HelpArticleSlug: string;
@@ -36365,7 +36419,19 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
                 /** @description Leave out records with a higher `seq` */
-                max_seq?: number;
+                max_seq?: components["parameters"]["WorkAuditMaxSeq"];
+                /** @description User uuids, comma separated */
+                actor?: components["parameters"]["WorkAuditActor"];
+                /** @description Resource slugs, comma separated (`work.tasks`) */
+                resource?: components["parameters"]["WorkAuditResource"];
+                /** @description Action slugs, comma separated (`work.tasks.created`) */
+                action?: components["parameters"]["WorkAuditAction"];
+                /** @description RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day) */
+                from?: components["parameters"]["WorkAuditFrom"];
+                /** @description RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included) */
+                to?: components["parameters"]["WorkAuditTo"];
+                /** @description Leave out the records about reading, verifying and exporting the log */
+                hide_reads?: components["parameters"]["WorkAuditHideReads"];
             };
             header: {
                 /**
@@ -36386,6 +36452,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkAuditPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAuditFacets: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAuditFacetItems"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAuditExport: {
+        parameters: {
+            query?: {
+                /** @description Leave out records with a higher `seq` */
+                max_seq?: components["parameters"]["WorkAuditMaxSeq"];
+                /** @description User uuids, comma separated */
+                actor?: components["parameters"]["WorkAuditActor"];
+                /** @description Resource slugs, comma separated (`work.tasks`) */
+                resource?: components["parameters"]["WorkAuditResource"];
+                /** @description Action slugs, comma separated (`work.tasks.created`) */
+                action?: components["parameters"]["WorkAuditAction"];
+                /** @description RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day) */
+                from?: components["parameters"]["WorkAuditFrom"];
+                /** @description RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included) */
+                to?: components["parameters"]["WorkAuditTo"];
+                /** @description Leave out the records about reading, verifying and exporting the log */
+                hide_reads?: components["parameters"]["WorkAuditHideReads"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             400: components["responses"]["BadRequest"];

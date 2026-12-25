@@ -2031,7 +2031,11 @@ type Querier interface {
 	// Newest first. With project_ids those of other people on these projects,
 	// without them the user's own.
 	ListWorkAccessRequests(ctx context.Context, arg ListWorkAccessRequestsParams) ([]ListWorkAccessRequestsRow, error)
+	// CountWorkAuditEvents has the same filters. hide_reads leaves out the records
+	// about reading the log itself.
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
+	// Distinct resource / action pairs of the organization (filter options).
+	ListWorkAuditFacets(ctx context.Context, organizationID int64) ([]ListWorkAuditFacetsRow, error)
 	// Newest first; user_id and uuid narrow the list.
 	ListWorkBreakGlass(ctx context.Context, arg ListWorkBreakGlassParams) ([]ListWorkBreakGlassRow, error)
 	ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error)
