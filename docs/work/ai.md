@@ -1,0 +1,45 @@
+# AI yönetişimi (TMS-72)
+
+İş Yönetimi verisinin hangi koşulda bir AI sağlayıcısına gidebileceği burada belirlenir. Kod: `usecase/ai.go`; tablo: `work_ai_settings`, proje kolonu: `work_projects.ai_enabled` (migration 000275).
+
+**İş Yönetimi verisi bir modele yalnız `usecase.AI.Run` ile gider.** Asistana, MCP'ye veya otomasyona eklenecek araçlar da buna uyar; `aicore` doğrudan çağrılmaz.
+
+## Kurallar
+
+Hepsi sağlanmalıdır:
+
+| Kural | Varsayılan | Kod |
+| --- | --- | --- |
+| Şirketin AI politikası, planı ve platform yapılandırması uygun | AI kapalı | `AI_*` |
+| İş Yönetimi'nde AI açık (`enabled`) | açık | `WORK_AI_DISABLED` |
+| Projede AI açık (`ai_enabled`) | gizli projede kapalı, diğerlerinde açık | `WORK_AI_PROJECT_DISABLED` |
+| Müşteri metni gönderilebilir (`customer_data`), yalnız böyle bir metin varsa | kapalı | `WORK_AI_CUSTOMER_DATA_DISABLED` |
+| Sağlayıcı onaylı (`providers`) | liste boş, hiçbiri onaylı değil | `WORK_AI_PROVIDER_NOT_APPROVED` |
+
+- `ai_enabled` `null` ise gizlilik belirler. Proje gizli yapılınca `true` değeri `null`'a döner, `false` kalır; aynı istekte `ai_enabled` gönderilirse o geçerlidir.
+- **Gizli projede AI'ı açmak, projenin verisini dış sağlayıcıya göndermek demektir.** Yalnız `can_manage` sahibi açar; projenin açılışı ve her güncellemesi geçerli AI durumunu denetim kaydına yazar.
+- Onaylı olmayan yedek sağlayıcıya geçilmez. Yalnız yedek onaylıysa AI kapalıdır.
+- Bilinen kişisel veriler (e-posta, telefon, TCKN, TR IBAN, kart) şirketin `mask_pii` ayarından bağımsız olarak hep maskelenir. Ad ve adres güvenilir biçimde maskelenmez.
+- Girdi ve cevap `ai_runs`'a yazılmaz, çünkü AI kayıtlarını projeyi göremeyenler de okur. Token, maliyet ve durum yazılır.
+
+## Uçlar
+
+| Uç | Kim |
+| --- | --- |
+| `GET /v1/work/ai/settings` | İş Yönetimi kullanıcısı |
+| `PUT /v1/work/ai/settings` | `tenant.work.admin` |
+| `GET /v1/work/projects/{uuid}/ai` | Projeyi görebilen |
+| `PATCH /v1/work/projects/{uuid}` (`ai_enabled`) | Projede `can_manage` |
+
+`PUT` ayarların tamamını alır. Değişiklik `work.config.updated` olayını `changed_fields: ["ai"]` ile yazar. Ekranı henüz yoktur.
+
+Proje ucu `reply` görevinin sağlayıcısına bakar. `triage` ve `complex` için başka sağlayıcı ayarlanmışsa kesin cevabı çağrının kendisi verir.
+
+## Yeni bir AI özelliği eklerken
+
+- Kişinin görevi veya projeyi görebildiğini siz kontrol edin; `Run` yalnız verinin çıkıp çıkamayacağına bakar.
+- `Content` zorunludur. Girdide müşterinin yazdığı tek bir satır bile varsa `AIContentCustomer` verin; emin değilseniz de öyle.
+- Görev veya müşteri metnini `Instructions`'a koymayın; orası maskelenmez.
+- Bilgi bankası araması (`Retrieve`) yoktur, çünkü metni ayrıca embedding sağlayıcısına gönderir.
+- Hataları `handler.writeAIError` ile cevaplayın.
+- Ayar kapatılınca başlamış çağrı durmaz, sonraki reddedilir.

@@ -52,13 +52,14 @@ WHERE t.organization_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
        OR p.key || '-' || t.number = upper($3::text))
   AND (NOT $4::boolean OR t.parent_id IS NULL)
   AND ($5::uuid IS NULL OR a.uuid = $5::uuid)
-  AND ($6::uuid IS NULL OR s.uuid = $6::uuid)
-  AND ($7::uuid IS NULL OR r.uuid = $7::uuid)
-  AND ($8::uuid IS NULL OR u.uuid = $8::uuid)
-  AND ($9::uuid IS NULL OR EXISTS (
+  AND ($6::uuid[] IS NULL OR s.uuid = ANY($6::uuid[]))
+  AND ($7::uuid[] IS NULL OR r.uuid = ANY($7::uuid[]))
+  AND (NOT $8::boolean OR u.uuid = ANY($9::uuid[])
+       OR ($10::boolean AND t.assignee_user_id IS NULL))
+  AND ($11::uuid[] IS NULL OR EXISTS (
        SELECT 1 FROM work_task_labels tl
        JOIN work_config_items l ON l.organization_id = tl.organization_id AND l.id = tl.label_id
-       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = $9::uuid))
+       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = ANY($11::uuid[])))
 `
 
 type CountWorkTasksParams struct {
@@ -67,10 +68,12 @@ type CountWorkTasksParams struct {
 	Search         string      `json:"search"`
 	Root           bool        `json:"root"`
 	Parent         pgtype.UUID `json:"parent"`
-	Status         pgtype.UUID `json:"status"`
-	Priority       pgtype.UUID `json:"priority"`
-	Assignee       pgtype.UUID `json:"assignee"`
-	Label          pgtype.UUID `json:"label"`
+	Statuses       []uuid.UUID `json:"statuses"`
+	Priorities     []uuid.UUID `json:"priorities"`
+	ByAssignee     bool        `json:"by_assignee"`
+	Assignees      []uuid.UUID `json:"assignees"`
+	Unassigned     bool        `json:"unassigned"`
+	Labels         []uuid.UUID `json:"labels"`
 }
 
 // Same filters as ListWorkTasks.
@@ -81,10 +84,12 @@ func (q *Queries) CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) 
 		arg.Search,
 		arg.Root,
 		arg.Parent,
-		arg.Status,
-		arg.Priority,
-		arg.Assignee,
-		arg.Label,
+		arg.Statuses,
+		arg.Priorities,
+		arg.ByAssignee,
+		arg.Assignees,
+		arg.Unassigned,
+		arg.Labels,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -207,7 +212,7 @@ func (q *Queries) DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTree
 }
 
 const getWorkProjectByID = `-- name: GetWorkProjectByID :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled FROM work_projects
 WHERE organization_id = $1 AND id = $2
 `
 
@@ -235,6 +240,7 @@ func (q *Queries) GetWorkProjectByID(ctx context.Context, arg GetWorkProjectByID
 		&i.UpdatedAt,
 		&i.LabelRequired,
 		&i.EstimationMeasure,
+		&i.AiEnabled,
 	)
 	return i, err
 }
@@ -350,15 +356,43 @@ WHERE t.organization_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
        OR p.key || '-' || t.number = upper($4::text))
   AND (NOT $5::boolean OR t.parent_id IS NULL)
   AND ($6::uuid IS NULL OR a.uuid = $6::uuid)
-  AND ($7::uuid IS NULL OR s.uuid = $7::uuid)
-  AND ($8::uuid IS NULL OR r.uuid = $8::uuid)
-  AND ($9::uuid IS NULL OR u.uuid = $9::uuid)
-  AND ($10::uuid IS NULL OR EXISTS (
+  AND ($7::uuid[] IS NULL OR s.uuid = ANY($7::uuid[]))
+  AND ($8::uuid[] IS NULL OR r.uuid = ANY($8::uuid[]))
+  AND (NOT $9::boolean OR u.uuid = ANY($10::uuid[])
+       OR ($11::boolean AND t.assignee_user_id IS NULL))
+  AND ($12::uuid[] IS NULL OR EXISTS (
        SELECT 1 FROM work_task_labels tl
        JOIN work_config_items l ON l.organization_id = tl.organization_id AND l.id = tl.label_id
-       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = $10::uuid))
-ORDER BY t.number DESC
-LIMIT $12 OFFSET $11
+       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = ANY($12::uuid[])))
+ORDER BY
+  CASE WHEN NOT $13::boolean THEN CASE $14::text
+      WHEN 'code' THEN t.number
+      WHEN 'status' THEN array_position(ARRAY['todo', 'in_progress', 'in_review', 'done', 'cancelled'], s.category::text) * 100000 + s.sort_order
+      WHEN 'priority' THEN r.sort_order
+      WHEN 'story_points' THEN t.story_points
+      WHEN 'start_date' THEN t.start_date - DATE '1970-01-01'
+      WHEN 'due_date' THEN t.due_date - DATE '1970-01-01'
+    END END ASC NULLS LAST,
+  CASE WHEN $13::boolean THEN CASE $14::text
+      WHEN 'code' THEN t.number
+      WHEN 'status' THEN array_position(ARRAY['todo', 'in_progress', 'in_review', 'done', 'cancelled'], s.category::text) * 100000 + s.sort_order
+      WHEN 'priority' THEN r.sort_order
+      WHEN 'story_points' THEN t.story_points
+      WHEN 'start_date' THEN t.start_date - DATE '1970-01-01'
+      WHEN 'due_date' THEN t.due_date - DATE '1970-01-01'
+    END END DESC NULLS LAST,
+  CASE WHEN NOT $13::boolean THEN CASE $14::text
+      WHEN 'title' THEN lower(t.title)
+      WHEN 'assignee' THEN lower(u.name || ' ' || u.surname)
+    END END ASC NULLS LAST,
+  CASE WHEN $13::boolean THEN CASE $14::text
+      WHEN 'title' THEN lower(t.title)
+      WHEN 'assignee' THEN lower(u.name || ' ' || u.surname)
+    END END DESC NULLS LAST,
+  CASE WHEN NOT $13::boolean THEN CASE WHEN $14::text = 'updated_at' THEN t.updated_at END END ASC NULLS LAST,
+  CASE WHEN $13::boolean THEN CASE WHEN $14::text = 'updated_at' THEN t.updated_at END END DESC NULLS LAST,
+  t.number DESC
+LIMIT $16 OFFSET $15
 `
 
 type ListWorkTasksParams struct {
@@ -368,10 +402,14 @@ type ListWorkTasksParams struct {
 	Search         string      `json:"search"`
 	Root           bool        `json:"root"`
 	Parent         pgtype.UUID `json:"parent"`
-	Status         pgtype.UUID `json:"status"`
-	Priority       pgtype.UUID `json:"priority"`
-	Assignee       pgtype.UUID `json:"assignee"`
-	Label          pgtype.UUID `json:"label"`
+	Statuses       []uuid.UUID `json:"statuses"`
+	Priorities     []uuid.UUID `json:"priorities"`
+	ByAssignee     bool        `json:"by_assignee"`
+	Assignees      []uuid.UUID `json:"assignees"`
+	Unassigned     bool        `json:"unassigned"`
+	Labels         []uuid.UUID `json:"labels"`
+	SortDesc       bool        `json:"sort_desc"`
+	SortField      string      `json:"sort_field"`
 	OffsetCount    int32       `json:"offset_count"`
 	LimitCount     int32       `json:"limit_count"`
 }
@@ -406,7 +444,8 @@ type ListWorkTasksRow struct {
 	OpenBlockers      int64              `json:"open_blockers"`
 }
 
-// Newest first. With ids only those tasks; root leaves subtasks out.
+// Newest first, or by sort_field with empty values last. With ids only those
+// tasks; root leaves subtasks out.
 func (q *Queries) ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error) {
 	rows, err := q.db.Query(ctx, listWorkTasks,
 		arg.OrganizationID,
@@ -415,10 +454,14 @@ func (q *Queries) ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([
 		arg.Search,
 		arg.Root,
 		arg.Parent,
-		arg.Status,
-		arg.Priority,
-		arg.Assignee,
-		arg.Label,
+		arg.Statuses,
+		arg.Priorities,
+		arg.ByAssignee,
+		arg.Assignees,
+		arg.Unassigned,
+		arg.Labels,
+		arg.SortDesc,
+		arg.SortField,
 		arg.OffsetCount,
 		arg.LimitCount,
 	)

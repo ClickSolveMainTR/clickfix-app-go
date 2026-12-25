@@ -908,6 +908,7 @@ type Querier interface {
 	// The caller holds the lock of the project, so the next number is free.
 	// Deleted tasks count: their numbers are not given again.
 	CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) (WorkTask, error)
+	CreateWorkTaskView(ctx context.Context, arg CreateWorkTaskViewParams) (WorkTaskView, error)
 	CreateWorkTimeEntry(ctx context.Context, arg CreateWorkTimeEntryParams) (WorkTimeEntry, error)
 	CustomFieldsOfCompany(ctx context.Context, arg CustomFieldsOfCompanyParams) (CustomFieldsOfCompanyRow, error)
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
@@ -999,6 +1000,7 @@ type Querier interface {
 	DeleteWorkTaskAttachments(ctx context.Context, arg DeleteWorkTaskAttachmentsParams) ([]Attachment, error)
 	// The task and everything below it.
 	DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTreeParams) ([]DeleteWorkTaskTreeRow, error)
+	DeleteWorkTaskView(ctx context.Context, arg DeleteWorkTaskViewParams) (int64, error)
 	DeleteWorkTimeEntry(ctx context.Context, arg DeleteWorkTimeEntryParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
@@ -1383,6 +1385,8 @@ type Querier interface {
 	GetWidgetReplayChunk(ctx context.Context, arg GetWidgetReplayChunkParams) (WidgetReplayChunk, error)
 	GetWidgetSession(ctx context.Context, arg GetWidgetSessionParams) (WidgetSession, error)
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
+	// AI governance of work management (TMS-72).
+	GetWorkAISettings(ctx context.Context, organizationID int64) (WorkAiSetting, error)
 	// user_uuid is who asks. Nothing for a closed account: nobody decides on it.
 	GetWorkAccessRequest(ctx context.Context, arg GetWorkAccessRequestParams) (GetWorkAccessRequestRow, error)
 	GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error)
@@ -1406,6 +1410,7 @@ type Querier interface {
 	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GetWorkRole(ctx context.Context, arg GetWorkRoleParams) (WorkRole, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
+	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
 	GuideByKey(ctx context.Context, arg GuideByKeyParams) (Guide, error)
@@ -2055,7 +2060,11 @@ type Querier interface {
 	// The open dispatches of one task.
 	ListWorkTaskDispatches(ctx context.Context, arg ListWorkTaskDispatchesParams) ([]ListWorkTaskDispatchesRow, error)
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
-	// Newest first. With ids only those tasks; root leaves subtasks out.
+	// Saved views of the task list of a project (TMS-26). One without an owner is
+	// shared; a personal one is read by its owner only.
+	ListWorkTaskViews(ctx context.Context, arg ListWorkTaskViewsParams) ([]WorkTaskView, error)
+	// Newest first, or by sort_field with empty values last. With ids only those
+	// tasks; root leaves subtasks out.
 	ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error)
 	// Entries of one task, newest first; with id only that entry.
 	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
@@ -2563,6 +2572,7 @@ type Querier interface {
 	SaveBrandEmailTemplate(ctx context.Context, arg SaveBrandEmailTemplateParams) (BrandEmailTemplate, error)
 	SaveEmailIMAPCursor(ctx context.Context, arg SaveEmailIMAPCursorParams) error
 	SaveKnowledgeArticleAudience(ctx context.Context, arg SaveKnowledgeArticleAudienceParams) error
+	SaveWorkAISettings(ctx context.Context, arg SaveWorkAISettingsParams) (WorkAiSetting, error)
 	ScheduleAvailable(ctx context.Context, arg ScheduleAvailableParams) (bool, error)
 	ScheduleCancelLeave(ctx context.Context, arg ScheduleCancelLeaveParams) (int64, error)
 	ScheduleCreateShift(ctx context.Context, arg ScheduleCreateShiftParams) (AgentShift, error)
@@ -2839,6 +2849,7 @@ type Querier interface {
 	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)
 	UpdateWorkRole(ctx context.Context, arg UpdateWorkRoleParams) (WorkRole, error)
 	UpdateWorkTask(ctx context.Context, arg UpdateWorkTaskParams) error
+	UpdateWorkTaskView(ctx context.Context, arg UpdateWorkTaskViewParams) (WorkTaskView, error)
 	UpdateWorkTimeEntry(ctx context.Context, arg UpdateWorkTimeEntryParams) error
 	UpsertAgentPresence(ctx context.Context, arg UpsertAgentPresenceParams) (AgentPresence, error)
 	UpsertAutoReplySettings(ctx context.Context, arg UpsertAutoReplySettingsParams) error
@@ -3033,6 +3044,8 @@ type Querier interface {
 	// their access window have no portal.
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
 	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
+	// The setting of the project, or its privacy when it has none.
+	WorkProjectAIEnabled(ctx context.Context, arg WorkProjectAIEnabledParams) (bool, error)
 	// Who may be told about a request on the project, nearest first: 1 managers of
 	// the project, 2 those of its owner department or with a custom role there
 	// that manages members, 3 owners of the organization. These are candidates;
