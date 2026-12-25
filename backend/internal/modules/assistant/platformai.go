@@ -62,18 +62,8 @@ func (p *PlatformAI) Run(ctx context.Context, c Call) (ai.Result, error) {
 		c.Req.MaxTokens = 2048
 	}
 	started := time.Now()
-	ctx = ai.WithCallScope(ctx, c.Org, "assistant:"+c.Kind)
-	var (
-		res ai.Result
-		err error
-	)
-	if c.Emit != nil {
-		res, err = ai.ChatStream(ctx, route.Provider, c.Req, c.Rounds, c.Runner, c.Emit)
-	} else if len(c.Req.Tools) > 0 {
-		res, err = ai.Chat(ctx, route.Provider, c.Req, c.Rounds, c.Runner)
-	} else {
-		res, err = route.Provider.Generate(ctx, c.Req)
-	}
+	res, err := ai.Invoke(ctx, ai.Call{Provider: route.Provider, Req: c.Req, Organization: c.Org, Purpose: "assistant:" + c.Kind,
+		Rounds: c.Rounds, Runner: c.Runner, Emit: c.Emit})
 	// A turn that only calls tools (a proposed action card, suggestions)
 	// legitimately has no prose; the assistant adds a short lead-in. Only a
 	// turn with neither text nor calls is an invalid answer.
