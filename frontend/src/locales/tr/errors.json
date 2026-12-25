@@ -66,5 +66,9 @@
   "codes.FILE_QUARANTINED": "Dosya karantinada, açılamaz.",
   "codes.SCAN_UNAVAILABLE": "Dosya taraması şu an çalışmıyor. Biraz sonra yeniden deneyin.",
   "codes.WORK_TASK_CLOSED": "Kapalı görev sevk edilemez.",
-  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez."
+  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez.",
+  "codes.AI_GUARD_REJECTED": "Metin yapay zekâ güvenlik denetimine takıldı. Başlığı veya açıklamayı değiştirip tekrar deneyin.",
+  "codes.WORK_AI_DISABLED": "İş Yönetimi'nde yapay zekâ kapalı.",
+  "codes.WORK_AI_PROJECT_DISABLED": "Bu projede yapay zekâ kapalı.",
+  "codes.WORK_AI_PROVIDER_NOT_APPROVED": "İş Yönetimi için onaylanmış bir yapay zekâ sağlayıcısı yok."
 }

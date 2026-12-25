@@ -35,11 +35,16 @@ Hepsi sağlanmalıdır:
 
 Proje ucu `reply` görevinin sağlayıcısına bakar. `triage` ve `complex` için başka sağlayıcı ayarlanmışsa kesin cevabı çağrının kendisi verir.
 
+## Kullanan özellikler
+
+- Tahmin önerisi (TMS-75, [gorevler.md](gorevler.md#tahmin-önerisi-tms-75)): yeni görevin ve bitmiş görevlerin başlığını ve açıklamasını gönderir. Görevleri yalnız üyeler yazdığı için `AIContentInternal` kullanır. Müşterinin yazdığı metinden görev açılmaya başlarsa o görevler geçmişten çıkarılmalı veya çağrı `AIContentCustomer` olmalıdır.
+
 ## Yeni bir AI özelliği eklerken
 
 - Kişinin görevi veya projeyi görebildiğini siz kontrol edin; `Run` yalnız verinin çıkıp çıkamayacağına bakar.
 - `Content` zorunludur. Girdide müşterinin yazdığı tek bir satır bile varsa `AIContentCustomer` verin; emin değilseniz de öyle.
 - Görev veya müşteri metnini `Instructions`'a koymayın; orası maskelenmez.
 - Bilgi bankası araması (`Retrieve`) yoktur, çünkü metni ayrıca embedding sağlayıcısına gönderir.
+- `triage` ve `complex` görevleri şirketin iç bağlam metinlerini de çağrıya ekler; `reply` eklemez.
 - Hataları `handler.writeAIError` ile cevaplayın.
 - Ayar kapatılınca başlamış çağrı durmaz, sonraki reddedilir.

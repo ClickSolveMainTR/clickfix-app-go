@@ -2031,6 +2031,9 @@ type Querier interface {
 	// Comments on tasks (TMS-24).
 	// Newest first. With id only that comment.
 	ListWorkComments(ctx context.Context, arg ListWorkCommentsParams) ([]ListWorkCommentsRow, error)
+	// Finished tasks of a project that have points or, with by_time, recorded
+	// time; newest first (TMS-75). Cancelled tasks say nothing about size.
+	ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The name is the contact's, known once the invitation is accepted.

@@ -23,7 +23,7 @@ import {
   useTaskPeople,
   useUpdateTask,
 } from "@/features/work/hooks/use-tasks";
-import { STORY_POINTS } from "@/features/work/schemas/task-form";
+import { pointOptions } from "@/features/work/lib/story-points";
 import type {
   WorkConfigItem,
   WorkProjectDetail,
@@ -220,12 +220,9 @@ export function TaskFieldsCard({
               <SelectItem value={NONE}>
                 {t("work.tasks.fields.story_points_placeholder")}
               </SelectItem>
-              {(points === NONE || STORY_POINTS.includes(points)
-                ? STORY_POINTS
-                : [points, ...STORY_POINTS]
-              ).map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
+              {pointOptions(points === NONE ? "" : points, t).map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
                 </SelectItem>
               ))}
             </SelectContent>

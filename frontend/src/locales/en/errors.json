@@ -66,5 +66,9 @@
   "codes.FILE_QUARANTINED": "The file is quarantined and cannot be opened.",
   "codes.SCAN_UNAVAILABLE": "File scanning is not available right now. Try again shortly.",
   "codes.WORK_TASK_CLOSED": "A closed task cannot be dispatched.",
-  "codes.WORK_PROJECT_PRIVATE": "Tasks of a private project cannot be dispatched."
+  "codes.WORK_PROJECT_PRIVATE": "Tasks of a private project cannot be dispatched.",
+  "codes.AI_GUARD_REJECTED": "The AI safety check rejected the text. Change the title or description and try again.",
+  "codes.WORK_AI_DISABLED": "AI is turned off for work management.",
+  "codes.WORK_AI_PROJECT_DISABLED": "AI is turned off for this project.",
+  "codes.WORK_AI_PROVIDER_NOT_APPROVED": "No AI provider is approved for work management."
 }
