@@ -31,7 +31,7 @@ Her görev şunlarla biter; issue'larda tekrar yazılmaz:
 2. OpenAPI uçları; `cd frontend && pnpm api:generate` ve `cd mobile && npm ci && npm run api:generate` çalıştırılmış.
 3. Organizasyon kapsamı: başka organizasyonun verisi hiçbir uçta dönmez.
 4. Her uçta yetki kontrolü (F2.1 hazır olana kadar organizasyon izni).
-5. Değişiklik yapan her işlem denetim kaydına yazılır ([denetim.md](denetim.md)).
+5. Değişiklik yapan her işlem denetim kaydına yazılır ([denetim.md](denetim.md)). Toplu silme veya yetki verme sayılacak bir işlemse alarm kuralına da eklenir ([veri-ihlali.md](veri-ihlali.md)).
 6. Her değişiklik outbox'a alan olayı yazar: id, sürüm, değişen alanlar; hassas alan taşımaz.
 7. Tüm metinler TR ve EN; `pnpm i18n:check` geçer.
 8. Testler: usecase birim testleri ve en az bir organizasyon izolasyonu testi.

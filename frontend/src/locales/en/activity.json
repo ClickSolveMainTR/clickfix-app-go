@@ -378,5 +378,10 @@
   "actions.work.requests.linked": "Conversation linked to a project",
   "actions.work.requests.updated": "Request updated",
   "actions.work.requests.unlinked": "Conversation removed from a project",
-  "resources.work.requests": "Requests"
+  "resources.work.requests": "Requests",
+  "actions.work.alerts.raised": "Suspicious access alarm raised",
+  "actions.work.alerts.acknowledged": "Alarm marked as reviewed",
+  "resources.work.alerts": "Suspicious access alarms",
+  "actions.work.alert_rules.updated": "Alarm rule changed",
+  "resources.work.alert_rules": "Alarm rules"
 }

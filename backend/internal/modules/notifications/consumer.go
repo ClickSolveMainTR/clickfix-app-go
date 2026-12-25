@@ -26,6 +26,20 @@ type Lookup interface {
 	Conversation(ctx context.Context, organizationID, conversationID int64) (ConversationInfo, error)
 	UserName(ctx context.Context, userID int64) string
 	BreakGlass(ctx context.Context, organizationID int64, id uuid.UUID) (BreakGlassInfo, error)
+	Alert(ctx context.Context, organizationID int64, id uuid.UUID) (AlertInfo, error)
+}
+
+// AlertInfo is what the notification about an alarm needs.
+type AlertInfo struct {
+	Rule string
+	// UserID is who the alarm is about, when that is a user.
+	UserID   *int64
+	UserName string
+	Count    int64
+	At       time.Time
+	Timezone string
+	// ReaderIDs may read the audit log.
+	ReaderIDs []int64
 }
 
 // BreakGlassInfo is what the notification about break-glass access needs.
@@ -172,6 +186,23 @@ func (l DBLookup) BreakGlass(ctx context.Context, organizationID int64, id uuid.
 	return BreakGlassInfo{UserID: b.UserID, UserName: b.UserName, Reason: b.Reason, ExpiresAt: b.ExpiresAt.Time, Timezone: b.Timezone, AdminIDs: admins}, err
 }
 
+// Alert loads an alarm about suspicious access and who hears about it.
+func (l DBLookup) Alert(ctx context.Context, organizationID int64, id uuid.UUID) (AlertInfo, error) {
+	a, err := l.Q.WorkAlertNotice(ctx, db.WorkAlertNoticeParams{OrganizationID: organizationID, Uuid: id})
+	if err != nil {
+		return AlertInfo{}, err
+	}
+	out := AlertInfo{Rule: a.Rule, UserName: a.UserName, Count: a.EventCount, At: a.CreatedAt.Time, Timezone: a.Timezone}
+	if a.LastAt.Valid {
+		out.At = a.LastAt.Time
+	}
+	if a.UserID.Valid {
+		out.UserID = &a.UserID.Int64
+	}
+	out.ReaderIDs, err = l.Q.WorkAuditReaderIDs(ctx, organizationID)
+	return out, err
+}
+
 func conversationURL(id uuid.UUID) string {
 	return "/inbox?c=" + id.String()
 }
@@ -185,7 +216,7 @@ var consumedEvents = []string{
 	events.CompanyHealthDropped, events.CSATSubmitted,
 	events.MessagesReceived, events.SurveyResponded,
 	events.WorkTaskCreated, events.WorkTaskUpdated,
-	events.WorkBreakGlassStarted,
+	events.WorkBreakGlassStarted, events.WorkAlertRaised,
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
 }
@@ -373,6 +404,25 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: without(b.AdminIDs, b.UserID), ActionURL: workActionURL, Vars: map[string]string{
 			"actor": b.UserName, "preview": b.Reason, "end": b.ExpiresAt.UTC().Format(time.RFC3339), "timezone": b.Timezone, "url": workActionURL,
 		}}, nil
+	case events.WorkAlertRaised:
+		p, err := events.DecodePayload[events.WorkPayload](ev)
+		if err != nil {
+			return nil, err
+		}
+		a, err := lookup.Alert(ctx, org, p.EntityUUID)
+		if err != nil {
+			return nil, err
+		}
+		// The person it is about hears of it only when nobody else would.
+		to := a.ReaderIDs
+		if a.UserID != nil {
+			if others := without(to, *a.UserID); len(others) > 0 {
+				to = others
+			}
+		}
+		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: to, ActionURL: workAlertsURL, Vars: map[string]string{
+			"rule": a.Rule, "actor": a.UserName, "count": strconv.FormatInt(a.Count, 10), "at": a.At.UTC().Format(time.RFC3339), "timezone": a.Timezone, "url": workAlertsURL,
+		}}, nil
 	case events.CompanyHealthDropped:
 		p, err := events.DecodePayload[events.CompanyHealthPayload](ev)
 		if err != nil {
@@ -436,6 +486,9 @@ func csat(conv func(int64) (ConversationInfo, map[string]string, error), convers
 }
 
 const workActionURL = "/work"
+
+// workAlertsURL opens the alarms about suspicious access (TMS-86).
+const workAlertsURL = workActionURL + "/audit?tab=alerts"
 
 // Tabs of the approvals page: what waits for a decision, and one's own
 // requests (TMS-63).

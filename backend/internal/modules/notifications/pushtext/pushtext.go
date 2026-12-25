@@ -187,6 +187,10 @@ var catalog = map[string]pair{
 		tr: Text{"Erişim talebiniz reddedildi", "Bir projeye erişim talebiniz reddedildi."},
 		en: Text{"Your access request was rejected", "Your request for access to a project was rejected."},
 	},
+	"work.alert.raised": {
+		tr: Text{"Şüpheli erişim alarmı", "İş Yönetimi'nde incelenmesi gereken bir alarm var."},
+		en: Text{"Suspicious access alarm", "There is an alarm to review in work management."},
+	},
 	"work.break_glass.started": {
 		tr: Text{"Acil durum erişimi açıldı", "Bir üye kendini süreli olarak yönetici yaptı."},
 		en: Text{"Break-glass access opened", "A member made themselves a temporary manager."},

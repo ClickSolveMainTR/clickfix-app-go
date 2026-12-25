@@ -166,6 +166,8 @@ type Querier interface {
 	AccountDeletionScrubAudit(ctx context.Context, actorUserID pgtype.Int8) error
 	AccountDeletionSearchMessages(ctx context.Context, senderUserID pgtype.Int8) ([]AccountDeletionSearchMessagesRow, error)
 	AccountDeletionSoleOwner(ctx context.Context, arg AccountDeletionSoleOwnerParams) (bool, error)
+	// No row: unknown, or acknowledged before.
+	AcknowledgeWorkAlert(ctx context.Context, arg AcknowledgeWorkAlertParams) (WorkAlert, error)
 	// Participants, reads, mentions -------------------------------------------------
 	AddConversationParticipant(ctx context.Context, arg AddConversationParticipantParams) (int64, error)
 	AddConversationTag(ctx context.Context, arg AddConversationTagParams) (int64, error)
@@ -835,6 +837,7 @@ type Querier interface {
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
 	CountWorkAccessRequests(ctx context.Context, arg CountWorkAccessRequestsParams) (int64, error)
+	CountWorkAlerts(ctx context.Context, arg CountWorkAlertsParams) (int64, error)
 	CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error)
 	CountWorkBreakGlass(ctx context.Context, arg CountWorkBreakGlassParams) (int64, error)
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
@@ -912,6 +915,7 @@ type Querier interface {
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
 	// Requests for temporary access to a project (TMS-62).
 	CreateWorkAccessRequest(ctx context.Context, arg CreateWorkAccessRequestParams) (WorkAccessRequest, error)
+	CreateWorkAlert(ctx context.Context, arg CreateWorkAlertParams) (WorkAlert, error)
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
@@ -1150,6 +1154,7 @@ type Querier interface {
 	ExportEmployeeTime(ctx context.Context, arg ExportEmployeeTimeParams) ([]ExportEmployeeTimeRow, error)
 	ExportEmployeeViews(ctx context.Context, arg ExportEmployeeViewsParams) ([]ExportEmployeeViewsRow, error)
 	ExportEmployeeWorkRoles(ctx context.Context, arg ExportEmployeeWorkRolesParams) ([]ExportEmployeeWorkRolesRow, error)
+	ExtendWorkAlert(ctx context.Context, arg ExtendWorkAlertParams) error
 	ExtensionExists(ctx context.Context, extname string) (bool, error)
 	FeedbackComment(ctx context.Context, arg FeedbackCommentParams) (uuid.UUID, error)
 	FeedbackCommentCount(ctx context.Context, arg FeedbackCommentCountParams) (int64, error)
@@ -1757,6 +1762,8 @@ type Querier interface {
 	LastSideMessageExternalID(ctx context.Context, arg LastSideMessageExternalIDParams) (string, error)
 	LatestMessageID(ctx context.Context, arg LatestMessageIDParams) (int64, error)
 	LatestWidgetVersion(ctx context.Context, arg LatestWidgetVersionParams) (int32, error)
+	// The last alarm of a rule about somebody; about nobody for broken_chain.
+	LatestWorkAlert(ctx context.Context, arg LatestWorkAlertParams) (WorkAlert, error)
 	// A new company adopts the organization's contacts whose e-mail is on its
 	// domain and that have no company yet.
 	LinkContactsToCompanyByDomain(ctx context.Context, arg LinkContactsToCompanyByDomainParams) (int64, error)
@@ -2095,6 +2102,9 @@ type Querier interface {
 	// Newest first. With project_ids those of other people on these projects,
 	// without them the user's own.
 	ListWorkAccessRequests(ctx context.Context, arg ListWorkAccessRequestsParams) ([]ListWorkAccessRequestsRow, error)
+	ListWorkAlertRules(ctx context.Context, organizationID int64) ([]WorkAlertRule, error)
+	// Newest first. The name is that of the account now.
+	ListWorkAlerts(ctx context.Context, arg ListWorkAlertsParams) ([]ListWorkAlertsRow, error)
 	// CountWorkAuditEvents has the same filters. hide_reads leaves out the records
 	// about reading the log itself.
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
@@ -2187,6 +2197,8 @@ type Querier interface {
 	LockTeamTree(ctx context.Context, organizationID int64) error
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
+	// One worker at a time reads the log of an organization.
+	LockWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error)
 	// Tasks of the work management module (TMS-22).
 	// Held by a change of any set and by a project that changes its department:
 	// no task is written meanwhile. Take it before the lock of a project.
@@ -2623,6 +2635,9 @@ type Querier interface {
 	RevokeWidgetTokensForDevice(ctx context.Context, arg RevokeWidgetTokensForDeviceParams) (int64, error)
 	// user_id limits it to the person's own access. No row: unknown, or ended.
 	RevokeWorkBreakGlass(ctx context.Context, arg RevokeWorkBreakGlassParams) (WorkBreakGlass, error)
+	// Back to the end of a log that became shorter, so what is written from now on
+	// is read. No row: it did not.
+	RewindWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error)
 	RoadmapCount(ctx context.Context, arg RoadmapCountParams) (int64, error)
 	RoadmapCreate(ctx context.Context, arg RoadmapCreateParams) (RoadmapEntry, error)
 	RoadmapList(ctx context.Context, arg RoadmapListParams) ([]RoadmapListRow, error)
@@ -2770,6 +2785,9 @@ type Querier interface {
 	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
+	SetWorkAlertCursor(ctx context.Context, arg SetWorkAlertCursorParams) error
+	// No row changes when the rule is like that already.
+	SetWorkAlertRule(ctx context.Context, arg SetWorkAlertRuleParams) (int64, error)
 	// Makes the people the comment mentions equal to user_ids.
 	SetWorkCommentMentions(ctx context.Context, arg SetWorkCommentMentionsParams) error
 	SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDepartmentEstimationParams) error
@@ -3099,6 +3117,26 @@ type Querier interface {
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
 	// The active members with tenant.work.admin.
 	WorkAdminUserIDs(ctx context.Context, organizationID int64) ([]int64, error)
+	// Where the chain of an organization does not hold; 0 when it is intact. A log
+	// shorter than what the job has already read is broken at its end, even when
+	// the head was removed or rewritten with the records.
+	WorkAlertBrokenSeq(ctx context.Context, organizationID int64) (int64, error)
+	// Platform-wide worker: every log there is, also one whose head is gone.
+	WorkAlertChains(ctx context.Context) ([]int64, error)
+	// The records a rule counts, of everybody with a new one (after_seq < seq <=
+	// upto_seq), as far back as the window reaches. Deleting a task counts the
+	// tasks below it too.
+	WorkAlertEvents(ctx context.Context, arg WorkAlertEventsParams) ([]WorkAlertEventsRow, error)
+	// What the notification about an alarm says.
+	WorkAlertNotice(ctx context.Context, arg WorkAlertNoticeParams) (WorkAlertNoticeRow, error)
+	// The last record of the next batch; the cursor itself when there is none.
+	WorkAlertUpTo(ctx context.Context, arg WorkAlertUpToParams) (int64, error)
+	// Alarms about suspicious access from the audit log (TMS-86).
+	// Platform-wide worker: the organizations whose log has records it has not read.
+	WorkAlertsBehind(ctx context.Context) ([]int64, error)
+	// The active members who may read the audit log: tenant.work.admin and
+	// tenant.audit.read.
+	WorkAuditReaderIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	// Work management access (TMS-7). Every query is scoped by organization_id.
 	// version is 0 until the organization's access data changes for the first time.
 	// boundary is the last start or end of temporary access that has passed (in

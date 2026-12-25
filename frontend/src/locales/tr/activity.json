@@ -378,5 +378,10 @@
   "actions.work.requests.linked": "Konuşma projeye bağlandı",
   "actions.work.requests.updated": "Talep güncellendi",
   "actions.work.requests.unlinked": "Konuşma projeden ayrıldı",
-  "resources.work.requests": "Talepler"
+  "resources.work.requests": "Talepler",
+  "actions.work.alerts.raised": "Şüpheli erişim alarmı oluştu",
+  "actions.work.alerts.acknowledged": "Alarm incelendi olarak işaretlendi",
+  "resources.work.alerts": "Şüpheli erişim alarmları",
+  "actions.work.alert_rules.updated": "Alarm kuralı değiştirildi",
+  "resources.work.alert_rules": "Alarm kuralları"
 }

@@ -600,6 +600,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterAccessRoutes(mux, workSvc, workhandler.NewAccess(workAccessUC), tokens, loader, tenantResolver)
 	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterBreakGlassRoutes(mux, workSvc, workhandler.NewBreakGlass(workusecase.NewBreakGlass(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
+	workmodule.RegisterAlertRoutes(mux, workSvc, workhandler.NewAlerts(workusecase.NewAlerts(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, workAccess, workAccess)
 	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workProjects, activityRec), tokens, loader, tenantResolver)
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess)
@@ -610,6 +611,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
+		workAlerts := workusecase.NewAlertScan(deps.DB, deps.Queries, activityRec)
+		s.worker.Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log))
+		s.worker.Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log))
 	}
 	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	workmodule.RegisterAccessRequestRoutes(mux, workSvc, workhandler.NewAccessRequests(workusecase.NewAccessRequests(workProjects, workLimiter), activityRec), tokens, loader, tenantResolver)

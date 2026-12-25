@@ -32,6 +32,45 @@ func (fakeLookup) BreakGlass(context.Context, int64, uuid.UUID) (BreakGlassInfo,
 	}, nil
 }
 
+func (f fakeLookup) Alert(_ context.Context, org int64, _ uuid.UUID) (AlertInfo, error) {
+	about := int64(3)
+	info := AlertInfo{Rule: "mass_delete", UserID: &about, UserName: "Ali Veli", Count: 24, At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC), Timezone: "Europe/Istanbul", ReaderIDs: []int64{3, 4, 5}}
+	if org == 2 {
+		info.ReaderIDs = []int64{3}
+	}
+	return info, nil
+}
+
+// Whoever reads the audit log hears of an alarm, but the person it is about
+// only when there is nobody else; the push names nobody (TMS-86).
+func TestAlertNotice(t *testing.T) {
+	for org, want := range map[int64][]int64{1: {4, 5}, 2: {3}} {
+		ev, err := events.NewDomain(events.WorkAlertRaised, org, events.WorkPayload{EntityUUID: uuid.New()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+		if err != nil || in == nil || !slices.Equal(in.UserIDs, want) || in.ActionURL != "/work/audit?tab=alerts" {
+			t.Fatalf("input = %+v, %v", in, err)
+		}
+		for _, lang := range []string{"tr", "en"} {
+			for _, rule := range []string{"audit_export", "audit_read", "mass_grant", "mass_delete", "broken_chain"} {
+				in.Vars["rule"] = rule
+				m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+				if !ok || strings.Contains(m.Lead, "Ali Veli") != (rule != "broken_chain") || !strings.Contains(m.Title, "·") || len(m.Details) != 2 || len(m.Actions) != 1 {
+					t.Errorf("%s %s: message = %+v", lang, rule, m)
+				}
+				if push := m.Push.Title + m.Push.Body; push == "" || strings.Contains(push, "Ali Veli") {
+					t.Errorf("%s: push = %+v", lang, m.Push)
+				}
+			}
+		}
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkAlertRaised) {
+		t.Error("the consumer does not listen")
+	}
+}
+
 // The other admins hear who opened break-glass access, until when and why; the
 // push says neither who nor why (TMS-13).
 func TestBreakGlassNotice(t *testing.T) {

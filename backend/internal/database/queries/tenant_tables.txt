@@ -416,3 +416,8 @@ work_requests
 work_privacy_notices
 work_privacy_reads
 work_privacy_people
+
+# TMS-86 alarms from the audit log
+work_alert_rules
+work_alerts
+work_alert_cursors
