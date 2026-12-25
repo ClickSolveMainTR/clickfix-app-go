@@ -78,8 +78,9 @@ type Task struct {
 	Assignee *UserRef     `json:"assignee"`
 	Parent   *TaskRef     `json:"parent"`
 	// StartDate and DueDate are calendar days (2026-12-24) or null.
-	StartDate *string `json:"start_date"`
-	DueDate   *string `json:"due_date"`
+	StartDate   *string `json:"start_date"`
+	DueDate     *string `json:"due_date"`
+	StoryPoints *int16  `json:"story_points"`
 	// Subtasks counts the tasks directly below this one.
 	Subtasks int64 `json:"subtasks"`
 	// OpenBlockers counts the tasks it waits for that are not done or cancelled.
@@ -128,6 +129,7 @@ type TaskInput struct {
 	ParentUUID   Optional[uuid.UUID] `json:"parent_uuid"`
 	StartDate    Optional[string]    `json:"start_date"`
 	DueDate      Optional[string]    `json:"due_date"`
+	StoryPoints  Optional[int]       `json:"story_points"`
 	// IgnoreBlockers answers a BlockedError. Changes only.
 	IgnoreBlockers bool `json:"ignore_blockers"`
 }

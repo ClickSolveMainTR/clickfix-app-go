@@ -899,6 +899,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/departments/{uuid}/estimation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the estimation measure a department gives its projects */
+        get: operations["getWorkDepartmentEstimation"];
+        /**
+         * Set the estimation measure a department gives its projects
+         * @description Needs can_manage on the department or tenant.work.admin. null removes the default.
+         */
+        put: operations["setWorkDepartmentEstimation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/config": {
         parameters: {
             query?: never;
@@ -33711,6 +33732,7 @@ export interface components {
             start_date: string | null;
             /** Format: date */
             due_date: string | null;
+            story_points: number | null;
             /**
              * Format: int64
              * @description Tasks directly below this one.
@@ -33774,6 +33796,8 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
+            /** @description When the project measures in story points, a task cannot be closed without. */
+            story_points?: number | null;
         };
         WorkTaskPatch: {
             /** Format: int64 */
@@ -33797,6 +33821,8 @@ export interface components {
              * @description Not before start_date.
              */
             due_date?: string | null;
+            /** @description When the project measures in story points, a task cannot be closed without. */
+            story_points?: number | null;
             /** @description Answers `409 WORK_TASK_BLOCKED`. */
             ignore_blockers?: boolean;
         };
@@ -33816,6 +33842,21 @@ export interface components {
                 limit: number;
                 offset: number;
             };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkEstimation: {
+            /** @enum {string|null} */
+            measure: "none" | "story_points" | null;
+            can_manage: boolean;
+        };
+        WorkEstimationInput: {
+            /** @enum {string|null} */
+            measure: "none" | "story_points" | null;
+        };
+        EnvelopeWorkEstimation: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkEstimation"];
             meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkConfig: {
@@ -34214,6 +34255,13 @@ export interface components {
             owner_department: components["schemas"]["WorkDepartmentRef"];
             /** @description Every new task needs at least one label. */
             label_required: boolean;
+            /**
+             * @description Own setting, null follows the owner department.
+             * @enum {string|null}
+             */
+            estimation_measure: "none" | "story_points" | null;
+            /** @enum {string} */
+            effective_estimation_measure: "none" | "story_points";
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -34234,6 +34282,13 @@ export interface components {
             owner_department: components["schemas"]["WorkDepartmentRef"];
             /** @description Every new task needs at least one label. */
             label_required: boolean;
+            /**
+             * @description Own setting, null follows the owner department.
+             * @enum {string|null}
+             */
+            estimation_measure: "none" | "story_points" | null;
+            /** @enum {string} */
+            effective_estimation_measure: "none" | "story_points";
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -34307,6 +34362,11 @@ export interface components {
             owner_department_uuid?: string;
             /** @description Every new task needs at least one label. Older tasks without one may still change. */
             label_required?: boolean;
+            /**
+             * @description Needs can_manage. null follows the owner department.
+             * @enum {string|null}
+             */
+            estimation_measure?: "none" | "story_points" | null;
             /** @description Only with a new owner department whose statuses do not match. */
             replacements?: components["schemas"]["WorkConfigReplacement"][];
         };
@@ -36357,6 +36417,73 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkDepartmentEstimation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEstimation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkDepartmentEstimation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEstimationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEstimation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
         };
     };

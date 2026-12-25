@@ -40,10 +40,17 @@ TMS-23. Kod: `usecase/task_dependencies.go`; tablo: `work_task_dependencies` (mi
 
 ## Olaylar
 
-`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
+`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
 
 Denetim defterine ([denetim.md](denetim.md)) `work.tasks.created`, `work.tasks.updated`, `work.tasks.deleted`, `work.tasks.dependency_added` ve `work.tasks.dependency_removed` yazılır. Kayıtta görev kodu, değişen alan adları ve silinen görev sayısı bulunur; başlık ve açıklama yazılmaz.
 
 ## Kilit sırası
 
 Görev yazan işlem önce `LockWorkConfigShared`, sonra proje kilidini alır. Liste değiştiren veya projeyi başka departmana geçiren işlem `LockWorkConfig` ile başlar. Böylece bir görev, o sırada kalkan bir statüye yazılamaz.
+
+## Tahmin ölçüsü (TMS-30)
+
+- Ölçü `none` veya `story_points` olur. Projede boşsa sahip departmanın varsayılanı geçerlidir, o da yoksa hiçbir şey istenmez. Zaman takibi TMS-31 ile eklenir.
+- `story_points` isteyen projede görev, `story_points` (0-999) girilmeden `done` kategorisine geçemez, orada açılamaz ve oradayken puanı silinemez. Statü listesi değişikliği de puansız görevi `done`a taşıyamaz. `cancelled` serbesttir.
+- Ayar açılmadan önce kapanmış görevler düzenlenebilir.
+- Proje ayarı `PATCH /v1/work/projects/{uuid}` içindeki `estimation_measure` alanıdır ve `can_manage` ister. Departman varsayılanı `GET`, `PUT /v1/work/departments/{uuid}/estimation` uçlarındadır. Yazmak için departmanda `can_manage` veya `tenant.work.admin` gerekir.

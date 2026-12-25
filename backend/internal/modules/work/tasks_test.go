@@ -543,6 +543,49 @@ func TestTasks(t *testing.T) {
 		t.Fatalf("events = %d, audit = %d", ev, audit)
 	}
 
+	// TMS-30: the department asks for story points, so nothing is closed without.
+	estimation := "/departments/" + sales.String() + "/estimation"
+	call("eda", "a", put, estimation, obj{"measure": "story_points"}, 403, nil)
+	call("lead", "a", put, estimation, obj{"measure": "hours"}, 400, nil)
+	call("lead", "a", put, estimation, obj{"measure": "story_points"}, 200, nil)
+	var projectConfig model.Config
+	call("lead", "a", get, "/projects/"+mob.UUID.String()+"/config", nil, 200, &projectConfig)
+	statuses := projectConfig.Statuses.Items
+	k := slices.IndexFunc(statuses, func(it model.ConfigItem) bool { return it.Category != nil && *it.Category == model.CategoryDone })
+	done := statuses[k].UUID
+	open := create(mob, obj{"title": "estimate me"})
+	// ali has left, so read with lead.
+	estimate := func(task model.TaskDetail, body obj, want int) (out model.TaskDetail) {
+		t.Helper()
+		var cur model.TaskDetail
+		call("lead", "a", get, path(task), nil, 200, &cur)
+		body["version"] = cur.Version
+		var dst any
+		if want == 200 {
+			dst = &out
+		}
+		call("lead", "a", patch, path(task), body, want, dst)
+		return out
+	}
+	call("lead", "a", post, list(mob), obj{"title": "born done", "status_uuid": done}, 400, nil)
+	estimate(open, obj{"status_uuid": done}, 400)
+	estimate(open, obj{"story_points": 1000}, 400)
+	closed := estimate(open, obj{"status_uuid": done, "story_points": 3}, 200)
+	if closed.StoryPoints == nil || *closed.StoryPoints != 3 {
+		t.Fatalf("story points = %v", closed.StoryPoints)
+	}
+	estimate(open, obj{"story_points": nil}, 400)
+	var detail model.ProjectDetail
+	call("lead", "a", patch, "/projects/"+mob.UUID.String(), obj{"estimation_measure": "none"}, 200, &detail)
+	if detail.EffectiveEstimationMeasure != "none" || detail.EstimationMeasure == nil {
+		t.Fatalf("own measure = %+v", detail.Project)
+	}
+	create(mob, obj{"title": "no estimate needed", "status_uuid": done})
+	call("lead", "a", patch, "/projects/"+mob.UUID.String(), obj{"estimation_measure": nil}, 200, &detail)
+	if detail.EffectiveEstimationMeasure != "story_points" || detail.EstimationMeasure != nil {
+		t.Fatalf("inherited measure = %+v", detail.Project)
+	}
+
 	// An archived project is read-only.
 	if _, _, err := projects.SetArchived(ctx, orgs["a"], users["lead"].ID, mob.UUID, true); err != nil {
 		t.Fatal(err)

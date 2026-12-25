@@ -274,5 +274,15 @@
   "channels.delete_description": "Bu mesaj kanaldan kalıcı olarak kaldırılacak.",
   "channels.action_failed": "İşlem tamamlanamadı. Tekrar deneyin.",
   "channels.today": "Bugün",
-  "channels.yesterday": "Dün"
+  "channels.yesterday": "Dün",
+  "estimation.title": "Tahmin ölçüsü",
+  "estimation.description": "Bu departmanın projelerinde bir görevi kapatmak için ne girilmesi gerektiği. Proje kendi ayarını seçebilir.",
+  "estimation.unset": "Belirlenmedi (zorunlu değil)",
+  "estimation.inherit": "Departmana uy",
+  "estimation.none": "Zorunlu değil",
+  "estimation.story_points": "Story point",
+  "estimation.effective": "Şu an geçerli: {{measure}}",
+  "estimation.saved": "Tahmin ölçüsü kaydedildi",
+  "tasks.fields.story_points_hint": "Görev, story point girilmeden kapatılamaz.",
+  "tasks.validation.story_points": "0 ile 999 arasında tam sayı girin"
 }

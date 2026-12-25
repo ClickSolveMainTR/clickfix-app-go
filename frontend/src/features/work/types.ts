@@ -58,3 +58,6 @@ export type WorkChannelMessageEditInput =
   Schemas["WorkChannelMessageEditInput"];
 export type WorkChannelAvailableScope = Schemas["WorkChannelAvailableScope"];
 export type WorkChannelAvailableList = Schemas["WorkChannelAvailableList"];
+
+/** The estimation default of a department (TMS-30). */
+export type WorkEstimation = components["schemas"]["WorkEstimation"];

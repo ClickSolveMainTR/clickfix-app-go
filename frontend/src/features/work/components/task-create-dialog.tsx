@@ -149,6 +149,15 @@ function TaskForm({
             name="due_date"
             label={t("work.tasks.fields.due_date")}
           />
+          {project.effective_estimation_measure === "story_points" ? (
+            <AppInput
+              name="story_points"
+              label={t("work.estimation.story_points")}
+              description={t("work.tasks.fields.story_points_hint")}
+              inputMode="numeric"
+              maxLength={3}
+            />
+          ) : null}
           <AppMultiCombobox
             name="label_uuids"
             label={t("work.tasks.fields.labels")}

@@ -51,6 +51,7 @@ channel_email_domains
 # Work chat channels (TMS-39)
 work_channels
 work_channel_reads
+work_department_settings
 
 # CRM
 contacts
