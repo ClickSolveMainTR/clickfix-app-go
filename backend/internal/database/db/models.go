@@ -5020,6 +5020,13 @@ type WorkPortalSession struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkPortalVisibleRequest struct {
+	OrganizationID int64       `json:"organization_id"`
+	AccountID      pgtype.Int8 `json:"account_id"`
+	ProjectID      int64       `json:"project_id"`
+	ConversationID int64       `json:"conversation_id"`
+}
+
 type WorkPrivateProject struct {
 	OrganizationID int64 `json:"organization_id"`
 	ProjectID      int64 `json:"project_id"`
@@ -5103,6 +5110,19 @@ type WorkRelationTuple struct {
 	StartsAt        pgtype.Timestamptz `json:"starts_at"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 	RoleID          pgtype.Int8        `json:"role_id"`
+}
+
+type WorkRequest struct {
+	ConversationID int64              `json:"conversation_id"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	StatusID       pgtype.Int8        `json:"status_id"`
+	CategoryID     pgtype.Int8        `json:"category_id"`
+	StatusKind     string             `json:"status_kind"`
+	CategoryKind   string             `json:"category_kind"`
+	LinkedBy       pgtype.Int8        `json:"linked_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type WorkRole struct {

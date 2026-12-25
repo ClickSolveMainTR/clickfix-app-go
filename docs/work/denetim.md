@@ -11,6 +11,7 @@ Modül dışındaki bir işlemin İş Yönetimi verisine yan etkisi bu deftere d
 - Organizasyondan çıkarılan üyenin, silinen ekip veya departmanın yetkileri trigger ile silinir.
 - Kişi verisi silinince (KVKK) açık portal davetleri de silinir.
 - Hesap kapanınca biten süreli yetkiler (TMS-5) `work.roles.expired` ve `work.projects.member_expired` olarak, sistem aktörüyle görünür; hesabı kimin kapattığı görünmez.
+- Gelen kutusunda birleştirilen veya bölünen konuşmanın proje bağı (TMS-46) kendi kaydını yazmaz; gelen kutusunun birleştirme ve bölme olayları gösterir.
 
 Görev kapanınca veya silinince biten sevk (TMS-61) ayrı kayıt yazmaz; görevin kendi kaydı ve `work_task_dispatches` satırındaki `ended_at` ile `end_reason` gösterir.
 

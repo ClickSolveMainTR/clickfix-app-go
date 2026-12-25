@@ -160,6 +160,14 @@ func (s *Service) Merge(ctx context.Context, orgID int64, actor Actor, targetID,
 			func() error {
 				return tx.Q.MoveSideConversations(ctx, db.MoveSideConversationsParams{OrganizationID: orgID, IntoID: target.ID, FromID: source.ID})
 			},
+			// TMS-46: the project comes along, unless the target has one.
+			func() error {
+				return tx.Q.CopyWorkRequest(ctx, db.CopyWorkRequestParams{OrganizationID: orgID, IntoID: target.ID, FromID: source.ID})
+			},
+			func() error {
+				_, err := tx.Q.DeleteWorkRequest(ctx, db.DeleteWorkRequestParams{OrganizationID: orgID, ConversationID: source.ID})
+				return err
+			},
 			func() error {
 				return tx.Q.MoveConversationLinks(ctx, db.MoveConversationLinksParams{OrganizationID: orgID, ID: source.ID})
 			},
@@ -273,6 +281,10 @@ func (s *Service) Split(ctx context.Context, in SplitInput) (db.Conversation, er
 		if _, err := tx.Q.InsertConversationLink(ctx, db.InsertConversationLinkParams{
 			OrganizationID: in.OrganizationID, FromID: src.ID, ToID: child.ID, Kind: linkParent, CreatedBy: pgInt8(actor.ID),
 		}); err != nil {
+			return err
+		}
+		// TMS-46: both halves belong to the same project.
+		if err := tx.Q.CopyWorkRequest(ctx, db.CopyWorkRequestParams{OrganizationID: in.OrganizationID, IntoID: child.ID, FromID: src.ID}); err != nil {
 			return err
 		}
 		if _, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: in.OrganizationID, ID: src.ID}); err != nil {

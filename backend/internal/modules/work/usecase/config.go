@@ -29,12 +29,17 @@ const (
 )
 
 var (
-	configKinds      = []string{model.ConfigStatus, model.ConfigLabel, model.ConfigPriority}
-	statusCategories = []string{model.CategoryTodo, model.CategoryInProgress, model.CategoryInReview, model.CategoryDone, model.CategoryCancelled}
-	colorRE          = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+	configKinds = []string{model.ConfigStatus, model.ConfigLabel, model.ConfigPriority, model.ConfigRequestStatus, model.ConfigRequestCategory}
+	// kindCategories are the categories of the kinds that have them.
+	kindCategories = map[string][]string{
+		model.ConfigStatus:        {model.CategoryTodo, model.CategoryInProgress, model.CategoryInReview, model.CategoryDone, model.CategoryCancelled},
+		model.ConfigRequestStatus: {model.CategoryOpen, model.CategoryPending, model.CategoryResolved},
+	}
+	colorRE = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 )
 
-// Config is the use case of statuses, labels and priorities (TMS-21). A set
+// Config is the use case of statuses, labels and priorities (TMS-21), of tasks
+// and of requests (TMS-46). A set
 // belongs to the organization, a department or a project. A scope without a set
 // of its own inherits the nearest one above it, as a whole.
 type Config struct {
@@ -263,6 +268,10 @@ func (s *Config) read(ctx context.Context, scope configScope, manage bool) (mode
 			out.Labels = view
 		case model.ConfigPriority:
 			out.Priorities = view
+		case model.ConfigRequestStatus:
+			out.RequestStatuses = view
+		case model.ConfigRequestCategory:
+			out.RequestCategories = view
 		}
 	}
 	return out, nil
@@ -314,9 +323,9 @@ func normalizeConfig(kind string, in []model.ConfigItemInput) ([]model.ConfigIte
 			}
 			ids[*it.UUID] = true
 		}
-		if kind == model.ConfigStatus {
-			if it.Category == nil || !slices.Contains(statusCategories, *it.Category) {
-				return nil, invalid(field("category"), "invalid", "one of "+strings.Join(statusCategories, ", "))
+		if allowed := kindCategories[kind]; allowed != nil {
+			if it.Category == nil || !slices.Contains(allowed, *it.Category) {
+				return nil, invalid(field("category"), "invalid", "one of "+strings.Join(allowed, ", "))
 			}
 			categories[*it.Category] = true
 		} else if it.Category != nil {
@@ -332,6 +341,9 @@ func normalizeConfig(kind string, in []model.ConfigItemInput) ([]model.ConfigIte
 	switch {
 	case kind == model.ConfigStatus && (!categories[model.CategoryTodo] || !categories[model.CategoryDone]):
 		return nil, invalid("items", "category_required", "at least one todo and one done status")
+	// Whatever state a conversation gets into, its request needs a status.
+	case kind == model.ConfigRequestStatus && len(categories) != len(kindCategories[kind]):
+		return nil, invalid("items", "category_required", "at least one open, one pending and one resolved status")
 	case kind == model.ConfigPriority && defaults != 1:
 		return nil, invalid("items", "default_required", "exactly one default priority")
 	}

@@ -5,13 +5,13 @@ import type {
   WorkStatusCategory,
 } from "@/features/work/types";
 
-export const STATUS_CATEGORIES = [
-  "todo",
-  "in_progress",
-  "in_review",
-  "done",
-  "cancelled",
-] as const;
+/** The categories of the kinds that have them. */
+export const KIND_CATEGORIES: Partial<
+  Record<WorkConfigKind, readonly WorkStatusCategory[]>
+> = {
+  status: ["todo", "in_progress", "in_review", "done", "cancelled"],
+  request_status: ["open", "pending", "resolved"],
+};
 
 export const CONFIG_NAME_MAX = 60;
 export const CONFIG_ITEMS_MAX = 100;
@@ -46,7 +46,12 @@ export function newRow(kind: WorkConfigKind, id: string): ConfigRow {
     id,
     name: "",
     color: "#3b82f6",
-    category: kind === "status" ? "in_progress" : null,
+    category:
+      kind === "status"
+        ? "in_progress"
+        : kind === "request_status"
+          ? "open"
+          : null,
     is_default: false,
   };
 }
@@ -70,6 +75,7 @@ export type ConfigProblem =
   | "name_taken"
   | "todo_required"
   | "done_required"
+  | "request_states_required"
   | "default_required";
 
 /** The first rule of the API that the rows break. */
@@ -84,6 +90,13 @@ export function findProblem(
     if (!rows.some((row) => row.category === "todo")) return "todo_required";
     if (!rows.some((row) => row.category === "done")) return "done_required";
   }
+  if (
+    kind === "request_status" &&
+    !KIND_CATEGORIES.request_status?.every((category) =>
+      rows.some((row) => row.category === category),
+    )
+  )
+    return "request_states_required";
   if (kind === "priority" && !rows.some((row) => row.is_default))
     return "default_required";
   return null;

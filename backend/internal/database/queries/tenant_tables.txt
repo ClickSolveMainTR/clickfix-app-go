@@ -404,3 +404,6 @@ work_task_views
 
 # TMS-72 AI governance
 work_ai_settings
+
+# TMS-46 requests: conversations of a project
+work_requests

@@ -40,9 +40,9 @@ import {
   CONFIG_NAME_MAX,
   type ConfigRow,
   findProblem,
+  KIND_CATEGORIES,
   newRow,
   sameRows,
-  STATUS_CATEGORIES,
   toInput,
   toRows,
 } from "@/features/work/lib/config-draft";
@@ -84,6 +84,7 @@ function EditableRow({
     isDragging,
   } = useSortable({ id: row.id });
   const name = row.name || t("work.config.new_item");
+  const categories = KIND_CATEGORIES[kind];
 
   return (
     <li
@@ -119,7 +120,7 @@ function EditableRow({
         aria-label={t("work.config.name")}
         onChange={(event) => onChange({ name: event.target.value })}
       />
-      {kind === "status" ? (
+      {categories ? (
         <Select
           value={row.category ?? undefined}
           onValueChange={(next) =>
@@ -133,7 +134,7 @@ function EditableRow({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {STATUS_CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <SelectItem key={category} value={category}>
                 {t(`work.config.categories.${category}`)}
               </SelectItem>

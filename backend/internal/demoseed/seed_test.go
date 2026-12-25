@@ -74,7 +74,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		environments, portalAccounts, projectCustomers                                    int
 		labels, projectStatuses, workDefaults, auditEvents                                int
 		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass, accessRequests int
-		comments, commentMentions, commentEdits, taskViews                                int
+		comments, commentMentions, commentEdits, taskViews, requests                      int
 	}
 	read := func() counts {
 		var c counts
@@ -123,8 +123,9 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_comments WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_comment_mentions WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_comment_edits WHERE organization_id = o.id),
-			       (SELECT count(*) FROM work_task_views WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews)
+			       (SELECT count(*) FROM work_task_views WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_requests r JOIN work_portal_visible_requests v ON v.conversation_id = r.conversation_id JOIN work_portal_accounts a ON a.id = v.account_id AND a.role = 'all' WHERE r.organization_id = o.id)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.requests)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +171,10 @@ func TestRunIsIdempotent(t *testing.T) {
 	if a.portalAccounts != 4 || a.projectCustomers != 6 {
 		t.Fatalf("unexpected portal accounts: %+v", a)
 	}
-	if a.labels != len(demoLabels) || a.projectStatuses != len(demoStatuses) || a.workDefaults != 9 {
+	if a.requests == 0 {
+		t.Error("the portal accounts have no requests")
+	}
+	if a.labels != len(demoLabels) || a.projectStatuses != len(demoStatuses) || a.workDefaults != 16 {
 		t.Fatalf("unexpected work configuration: %+v", a)
 	}
 	if a.tasks != len(demoTasks) || a.subtasks != 4 || a.taskLabels == 0 || a.dependencies != len(demoDependencies) || a.dispatches != len(demoDispatches) ||

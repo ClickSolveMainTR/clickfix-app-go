@@ -365,5 +365,10 @@
   "actions.work.audit.read": "Audit log read",
   "actions.work.audit.verified": "Audit log verified",
   "actions.work.audit.exported": "Audit log exported",
-  "resources.work.audit": "Work management audit log"
+  "resources.work.audit": "Work management audit log",
+  "actions.work.requests.created": "Request opened for a customer",
+  "actions.work.requests.linked": "Conversation linked to a project",
+  "actions.work.requests.updated": "Request updated",
+  "actions.work.requests.unlinked": "Conversation removed from a project",
+  "resources.work.requests": "Requests"
 }

@@ -69,6 +69,11 @@ func moveTasks(ctx context.Context, q *db.Queries, org int64, kind string, proje
 	for _, it := range items {
 		ids = append(ids, it.ID)
 	}
+	// Requests ask nobody: without a match they have the first status of their
+	// state and no category.
+	if kind == model.ConfigRequestStatus || kind == model.ConfigRequestCategory {
+		return q.MoveWorkRequestItems(ctx, db.MoveWorkRequestItemsParams{OrganizationID: org, Kind: kind, ProjectIds: projects, ItemIds: ids})
+	}
 	left, err := q.WorkTaskItemsLeft(ctx, db.WorkTaskItemsLeftParams{Kind: kind, OrganizationID: org, ProjectIds: projects, ItemIds: ids})
 	if err != nil {
 		return err

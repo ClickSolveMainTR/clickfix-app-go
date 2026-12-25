@@ -14,6 +14,9 @@ const (
 	ConfigStatus   = "status"
 	ConfigLabel    = "label"
 	ConfigPriority = "priority"
+	// Of requests (TMS-46).
+	ConfigRequestStatus   = "request_status"
+	ConfigRequestCategory = "request_category"
 )
 
 // Status categories. They are fixed: a status is named freely, and the rest of
@@ -26,9 +29,17 @@ const (
 	CategoryCancelled  = "cancelled"
 )
 
+// Categories of request statuses: the states of a conversation. A snoozed one is
+// pending, a closed one resolved.
+const (
+	CategoryOpen     = "open"
+	CategoryPending  = "pending"
+	CategoryResolved = "resolved"
+)
+
 // Configuration errors.
 var (
-	// ErrConfigKindNotFound is a kind other than status, label and priority.
+	// ErrConfigKindNotFound is an unknown kind of set.
 	ErrConfigKindNotFound = errors.New("configuration kind not found")
 	// ErrConfigChanged: the set is not the version the caller has seen.
 	ErrConfigChanged = errors.New("the set was changed meanwhile; load it again")
@@ -51,7 +62,7 @@ type Replacement struct {
 	Name string    `json:"name"`
 }
 
-// ConfigItem is one status, label or priority.
+// ConfigItem is one item of a set, such as a status or label.
 type ConfigItem struct {
 	UUID  uuid.UUID `json:"uuid"`
 	Name  string    `json:"name"`
@@ -77,7 +88,10 @@ type Config struct {
 	Statuses   ConfigSet `json:"statuses"`
 	Labels     ConfigSet `json:"labels"`
 	Priorities ConfigSet `json:"priorities"`
-	CanManage  bool      `json:"can_manage"`
+	// Of requests (TMS-46).
+	RequestStatuses   ConfigSet `json:"request_statuses"`
+	RequestCategories ConfigSet `json:"request_categories"`
+	CanManage         bool      `json:"can_manage"`
 }
 
 // ConfigItemInput is an item of a saved set. With UUID it is an existing item

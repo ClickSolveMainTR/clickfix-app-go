@@ -36,7 +36,8 @@ export type WorkConfigItem = Schemas["WorkConfigItem"];
 export type WorkConfigItemInput = Schemas["WorkConfigItemInput"];
 export type WorkConfigSetInput = Schemas["WorkConfigSetInput"];
 export type WorkConfigReplacement = Schemas["WorkConfigReplacement"];
-export type WorkConfigKind = "status" | "label" | "priority";
+export type WorkConfigKind =
+  "status" | "label" | "priority" | "request_status" | "request_category";
 export type WorkStatusCategory = NonNullable<WorkConfigItem["category"]>;
 export type WorkConfigScope = { type: WorkConfigSet["source"]; uuid: string };
 /** Tasks and subtasks (TMS-22). */
@@ -149,4 +150,21 @@ export type WorkAuditFilters = {
   from?: string;
   to?: string;
   hide_reads?: true;
+};
+
+/** A conversation that belongs to a project (TMS-46). */
+export type WorkRequest = Schemas["WorkRequest"];
+export type WorkRequestPage = Schemas["WorkRequestPage"];
+export type WorkRequestLink = Schemas["WorkRequestLink"];
+export type WorkRequestInput = Schemas["WorkRequestInput"];
+export type WorkRequestPatch = Schemas["WorkRequestPatch"];
+
+/** List query of `GET /v1/work/projects/{uuid}/requests`. */
+export type ListWorkRequestsParams = {
+  limit: number;
+  offset: number;
+  q?: string;
+  /** Uuids separated by commas. */
+  status?: string;
+  category?: string;
 };

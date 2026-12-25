@@ -851,6 +851,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests of a project
+         * @description A request is a conversation that belongs to the project (TMS-46). Only those the caller also sees in the inbox are listed and counted; `404` when they may not see the project. The latest activity comes first. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["listWorkRequests"];
+        put?: never;
+        /**
+         * Open a request for a customer
+         * @description Opens a conversation assigned to the caller that belongs to the project from the start. Nothing is sent to the customer; the first message or note goes through the inbox. Project editors only; `409 PROJECT_ARCHIVED` on an archived project. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        post: operations["createWorkRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the project of a conversation
+         * @description `project` and `request` are null when it belongs to none. `hidden` tells that it belongs to a project the caller may not see, which is not named. `404` when they do not see the conversation in the inbox. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["getWorkRequest"];
+        /**
+         * Put a conversation in a project
+         * @description Moves it when it belongs to another project; its status starts over there. Nothing changes when it is in the project already. Editors of the project, and of the one it leaves. Nobody new gets to see the conversation. `409`: `WORK_REQUEST_LINKED` when it belongs to a project the caller may not see, `WORK_REQUEST_MERGED` when it was merged into another conversation, `WORK_REQUEST_CHANGED` when somebody was faster, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        put: operations["linkWorkRequest"];
+        post?: never;
+        /**
+         * Take a conversation out of its project
+         * @description The conversation stays as it is. Project editors only. `409`: `WORK_REQUEST_CHANGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        delete: operations["unlinkWorkRequest"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the status or category of a request
+         * @description Fields left out stay as they are. A status of another category also changes the state of the conversation, by the rules of the inbox: `400` on `status_uuid` when it may not be resolved yet. Project editors only. `409`: `WORK_REQUEST_CHANGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        patch: operations["updateWorkRequest"];
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The projects of the customer */
+        get: operations["listWorkPortalProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/projects/{uuid}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The requests of the customer in a project
+         * @description Their own ones, newest first; with the role `all` also those of their company, never of another one. A project that is not theirs is answered like one that does not exist.
+         */
+        get: operations["listWorkPortalRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/requests/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One request of the customer
+         * @description A request they may not see is answered like one that does not exist.
+         */
+        get: operations["getWorkPortalRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/requests/{uuid}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messages of a request
+         * @description Newest first. Never internal notes, events, replies that were not sent or who of the team replied.
+         */
+        get: operations["listWorkPortalMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/customers": {
         parameters: {
             query?: never;
@@ -1311,13 +1444,13 @@ export interface paths {
         get?: never;
         /**
          * Save a set of a project
-         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default, a request status set at least one `open`, one `pending` and one `resolved` status (TMS-46). At most 100 items; names are unique in the set. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         put: operations["putWorkProjectConfig"];
         post?: never;
         /**
          * Inherit a set again
-         * @description Removes the project's own set; nothing changes when it has none. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         * @description Removes the project's own set; nothing changes when it has none. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         delete: operations["deleteWorkProjectConfig"];
         options?: never;
@@ -1695,13 +1828,13 @@ export interface paths {
         get?: never;
         /**
          * Save a set of the organization or a department
-         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default. At most 100 items; names are unique in the set. Needs `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default, a request status set at least one `open`, one `pending` and one `resolved` status (TMS-46). At most 100 items; names are unique in the set. Needs `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         put: operations["putWorkScopeConfig"];
         post?: never;
         /**
          * Let a department inherit a set again
-         * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
          */
         delete: operations["deleteWorkScopeConfig"];
         options?: never;
@@ -34272,10 +34405,10 @@ export interface components {
             name: string;
             color: string;
             /**
-             * @description Null except on statuses. The first status of a category is its default.
+             * @description Null except on statuses: open, pending and resolved on those of requests, the others on those of tasks. The first status of a category is its default.
              * @enum {string|null}
              */
-            category: "todo" | "in_progress" | "in_review" | "done" | "cancelled" | null;
+            category: "todo" | "in_progress" | "in_review" | "done" | "cancelled" | "open" | "pending" | "resolved" | null;
             /** @description The priority of a new task; false on statuses and labels. */
             is_default: boolean;
         };
@@ -34297,6 +34430,8 @@ export interface components {
             statuses: components["schemas"]["WorkConfigSet"];
             labels: components["schemas"]["WorkConfigSet"];
             priorities: components["schemas"]["WorkConfigSet"];
+            request_statuses: components["schemas"]["WorkConfigSet"];
+            request_categories: components["schemas"]["WorkConfigSet"];
             can_manage: boolean;
         };
         WorkConfigItemInput: {
@@ -34305,10 +34440,10 @@ export interface components {
             name: string;
             color: string;
             /**
-             * @description Required on statuses, not allowed on other kinds.
+             * @description Required on statuses, not allowed on other kinds. open, pending and resolved are for request statuses.
              * @enum {string}
              */
-            category?: "todo" | "in_progress" | "in_review" | "done" | "cancelled";
+            category?: "todo" | "in_progress" | "in_review" | "done" | "cancelled" | "open" | "pending" | "resolved";
             /** @description Priorities only. */
             is_default?: boolean;
         };
@@ -34976,7 +35111,7 @@ export interface components {
             uuid: string;
             email: string;
             /**
-             * @description own: the customer's own requests; all: all requests.
+             * @description own: the customer's own requests; all: also those of their company.
              * @enum {string}
              */
             role: "own" | "all";
@@ -35003,14 +35138,14 @@ export interface components {
             contact_uuid: string;
             email?: string;
             /**
-             * @description own: the customer's own requests; all: all requests.
+             * @description own: the customer's own requests; all: also those of their company.
              * @enum {string}
              */
             role?: "own" | "all";
         };
         WorkPortalAccountPatch: {
             /**
-             * @description own: the customer's own requests; all: all requests.
+             * @description own: the customer's own requests; all: also those of their company.
              * @enum {string}
              */
             role?: "own" | "all";
@@ -35028,7 +35163,7 @@ export interface components {
             name: string;
             email: string;
             /**
-             * @description own: the customer's own requests; all: all requests.
+             * @description own: the customer's own requests; all: also those of their company.
              * @enum {string}
              */
             role: "own" | "all";
@@ -35068,6 +35203,176 @@ export interface components {
             data: components["schemas"]["WorkPortalSession"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkNamedRef: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkProjectRef: {
+            /** Format: uuid */
+            uuid: string;
+            key: string;
+            name: string;
+        };
+        WorkRequest: {
+            /**
+             * Format: uuid
+             * @description Also the uuid of the conversation.
+             */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            status: components["schemas"]["WorkConfigItem"];
+            category: components["schemas"]["WorkConfigItem"] | null;
+            /** @enum {string} */
+            conversation_status: "open" | "pending" | "snoozed" | "resolved" | "closed";
+            /** @enum {string} */
+            priority: "low" | "normal" | "high" | "urgent";
+            channel_type: string;
+            contact: components["schemas"]["WorkNamedRef"];
+            company: components["schemas"]["WorkNamedRef"] | null;
+            assignee: components["schemas"]["WorkTaskPerson"] | null;
+            department: components["schemas"]["WorkDepartmentRef"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_message_at: string | null;
+        };
+        WorkRequestPage: {
+            items: components["schemas"]["WorkRequest"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkRequestLink: {
+            project: components["schemas"]["WorkProjectRef"] | null;
+            request: components["schemas"]["WorkRequest"] | null;
+            /** @description It belongs to a project the caller may not see. */
+            hidden: boolean;
+            /** @description May change the request, move it and take it out of the project. */
+            can_edit: boolean;
+        };
+        WorkRequestInput: {
+            /** Format: uuid */
+            contact_uuid: string;
+            /** Format: uuid */
+            inbox_uuid: string;
+            subject: string;
+            /** Format: uuid */
+            category_uuid?: string;
+        };
+        WorkRequestLinkInput: {
+            /** Format: uuid */
+            project_uuid: string;
+            /** Format: uuid */
+            category_uuid?: string;
+        };
+        WorkRequestPatch: {
+            /** Format: uuid */
+            status_uuid?: string;
+            /**
+             * Format: uuid
+             * @description Null: no category.
+             */
+            category_uuid?: string | null;
+        };
+        WorkPortalProject: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /**
+             * @description own: the customer's own requests; all: also those of their company.
+             * @enum {string}
+             */
+            role: "own" | "all";
+        };
+        WorkPortalProjectList: {
+            items: components["schemas"]["WorkPortalProject"][];
+        };
+        WorkPortalLabel: {
+            name: string;
+            color: string;
+        };
+        WorkPortalRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            project: components["schemas"]["WorkNamedRef"];
+            status: {
+                name: string;
+                color: string;
+                /** @enum {string} */
+                category: "open" | "pending" | "resolved";
+            };
+            category: components["schemas"]["WorkPortalLabel"] | null;
+            contact_name: string;
+            /** @description The customer opened it themselves. */
+            own: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkPortalRequestPage: {
+            items: components["schemas"]["WorkPortalRequest"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPortalMessage: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            sender: "customer" | "support";
+            /** @description Of a customer; replies name nobody. */
+            sender_name: string | null;
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+        };
+        WorkPortalMessagePage: {
+            items: components["schemas"]["WorkPortalMessage"][];
+            has_more: boolean;
+        };
+        EnvelopeWorkRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkRequestLink: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestLink"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalProjectList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalProjectList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalRequest: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalRequest"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalMessagePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalMessagePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkProjectCustomer: {
             /** Format: uuid */
             uuid: string;
@@ -35075,7 +35380,7 @@ export interface components {
             /** @description Empty until the invitation is accepted. */
             name: string;
             /**
-             * @description In this project: own reaches the customer's own requests, all reaches all requests.
+             * @description In this project: own reaches the customer's own requests, all also those of their company.
              * @enum {string}
              */
             role: "own" | "all";
@@ -35103,7 +35408,7 @@ export interface components {
         WorkProjectCustomerInput: {
             email: string;
             /**
-             * @description In this project: own reaches the customer's own requests, all reaches all requests.
+             * @description In this project: own reaches the customer's own requests, all also those of their company.
              * @enum {string}
              */
             role?: "own" | "all";
@@ -37391,6 +37696,339 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listWorkRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the subject or of the name of the contact, or the number. */
+                q?: string;
+                /** @description Uuids of request statuses, separated by commas; at most 50. */
+                status?: string;
+                /** @description Uuids of request categories, separated by commas; at most 50. */
+                category?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPortalProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalProjectList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPortalRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkPortalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPortalMessages: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listWorkProjectCustomers: {
         parameters: {
             query?: {
@@ -38438,7 +39076,7 @@ export interface operations {
             };
             path: {
                 uuid: string;
-                kind: "status" | "label" | "priority";
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
             };
             cookie?: never;
         };
@@ -38476,7 +39114,7 @@ export interface operations {
             };
             path: {
                 uuid: string;
-                kind: "status" | "label" | "priority";
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
             };
             cookie?: never;
         };
@@ -39486,7 +40124,7 @@ export interface operations {
             path: {
                 scope: "organization" | "department";
                 uuid: string;
-                kind: "status" | "label" | "priority";
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
             };
             cookie?: never;
         };
@@ -39525,7 +40163,7 @@ export interface operations {
             path: {
                 scope: "organization" | "department";
                 uuid: string;
-                kind: "status" | "label" | "priority";
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
             };
             cookie?: never;
         };
