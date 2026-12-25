@@ -48,6 +48,10 @@ x-backend-environment: &backend-environment
   ATTACHMENT_MAX_FILE_BYTES: ${ATTACHMENT_MAX_FILE_BYTES:-26214400}
   ATTACHMENT_ORG_QUOTA_BYTES: ${ATTACHMENT_ORG_QUOTA_BYTES:-5368709120}
   ATTACHMENT_SIGNED_URL_TTL: ${ATTACHMENT_SIGNED_URL_TTL:-5m}
+  # Virus scan of uploads (TMS-25) through the clamav service below. Uploads
+  # are refused while clamd is unreachable; set CLAMD_ADDR to an empty value in
+  # Dokploy to turn scanning off.
+  CLAMD_ADDR: ${CLAMD_ADDR-clamav.${APP_NETWORK_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-app}:3310}
   CENTRIFUGO_API_URL: http://centrifugo.${APP_NETWORK_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-app}:8000
   CENTRIFUGO_API_KEY: ${CENTRIFUGO_API_KEY:?CENTRIFUGO_API_KEY is required}
   CENTRIFUGO_TOKEN_HMAC_SECRET: ${CENTRIFUGO_TOKEN_HMAC_SECRET:?CENTRIFUGO_TOKEN_HMAC_SECRET is required}
@@ -266,6 +270,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - app
+
+  # clamd for the attachment scanner (TMS-25). App network only. The first
+  # start downloads the signature database, so it can take a few minutes to
+  # turn healthy; about 1.1 GB of memory once loaded.
+  clamav:
+    image: clamav/clamav:1.4
+    container_name: ${NAME_PREFIX:?NAME_PREFIX is required}-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav_data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
     networks:
       - app
 
@@ -640,6 +662,8 @@ volumes:
     name: ${SEAWEEDFS_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-seaweedfs}
   meili_data:
     name: ${MEILI_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-meilisearch}
+  clamav_data:
+    name: ${CLAMAV_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-clamav}
 
 networks:
   # Created by Compose for this app only.
