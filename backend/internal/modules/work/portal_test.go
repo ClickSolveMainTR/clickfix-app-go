@@ -107,7 +107,7 @@ func TestPortalRoutes(t *testing.T) {
 	portal := usecase.NewPortal(pool, q, box, nil)
 	work.RegisterPortalRoutes(mux, svc, handler.NewPortal(portal, rec, ratelimit.New(nil, "test")), tokens, ids, scopes)
 	// The rest of the module's panel, to try a portal token on.
-	work.RegisterRoutes(mux, svc, tokens, ids, scopes)
+	work.RegisterRoutes(mux, svc, nil, tokens, ids, scopes)
 	access, err := authz.New(pool, q, nil, "test")
 	must(err)
 	work.RegisterProjectRoutes(mux, svc, handler.NewProjects(usecase.NewProjects(pool, q, access, access), rec), tokens, ids, scopes)

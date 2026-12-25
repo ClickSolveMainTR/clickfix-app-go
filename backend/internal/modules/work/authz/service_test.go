@@ -10,6 +10,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 )
 
 // memStore is a store over a list of tuples that counts snapshots.
@@ -35,6 +37,13 @@ func (s *memStore) lasting(_ context.Context, _ int64, _ time.Time, fn func(read
 		return s.err
 	}
 	return fn(s.read)
+}
+
+func (s *memStore) explain(_ context.Context, _ int64, fn func(readTuples, readGrants) error) error {
+	if s.err != nil {
+		return s.err
+	}
+	return fn(s.read, func(context.Context, int64, []int64, []int64) ([]db.WorkAccessGrantsRow, error) { return nil, nil })
 }
 
 func (s *memStore) read(_ context.Context, typ string, ids []int64) ([]Tuple, error) {

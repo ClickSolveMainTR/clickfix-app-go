@@ -8,6 +8,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/middleware"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
@@ -16,10 +17,12 @@ import (
 )
 
 // RegisterRoutes mounts the work module routes.
-// A nil resolver (tenancy off) mounts nothing.
+// A nil resolver (tenancy off) mounts nothing. Without access (tests) the
+// overview does not say what the caller may do.
 func RegisterRoutes(
 	mux *http.ServeMux,
 	svc *usecase.Service,
+	access *usecase.Access,
 	tokens *jwt.Manager,
 	loader middleware.IdentityLoader,
 	resolver orgctx.Resolver,
@@ -29,6 +32,9 @@ func RegisterRoutes(
 	}
 	overview := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		out, err := svc.Overview(r.Context(), orgctx.Must(r.Context()))
+		if err == nil && access != nil {
+			out.CanCreateProjects, out.CanManageRoles, err = access.May(r.Context(), orgctx.Must(r.Context()), authctx.MustPrincipal(r.Context()).UserInternal)
+		}
 		if err != nil {
 			if errors.Is(err, entitlement.ErrDenied) {
 				response.NotFound(w, r, "")

@@ -148,6 +148,8 @@ export const routes = {
     workChannels: "/work/channels",
     workProjectCreate: "/work/projects/create",
     workSettings: "/work/settings",
+    /** Who can see what and why, roles, break-glass access (TMS-14); tabs in `?tab=`. */
+    workAccess: "/work/access",
     workProject: (uuid: string) => `/work/projects/${uuid}`,
     teams: {
       root: "/teams",

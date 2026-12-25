@@ -14,7 +14,6 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -91,7 +90,7 @@ func TestTemporaryAccess(t *testing.T) {
 	svc := usecase.New(stubEntitlements{enabled: map[int64]bool{a.ID: true, b.ID: true}})
 	rec := activity.NewRecorder(q, nil)
 	work.RegisterRoleRoutes(mux, svc, handler.NewRoles(usecase.NewRoles(pool, q, access), rec), tokens, ids, scopes)
-	work.RegisterProjectRoutes(mux, svc, handler.NewProjects(usecase.NewProjects(pool, q, authztemp.New(access), access), rec), tokens, ids, scopes)
+	work.RegisterProjectRoutes(mux, svc, handler.NewProjects(usecase.NewProjects(pool, q, access, access), rec), tokens, ids, scopes)
 
 	type obj = map[string]any
 	call := func(want int, as, org, method, path string, body any) obj {
@@ -171,7 +170,9 @@ func TestTemporaryAccess(t *testing.T) {
 	// Projects: opening and moving one gives lasting access.
 	newProject := func(key, dept string) obj { return obj{"key": key, "name": key, "owner_department_uuid": dept} }
 	call(403, "temp", "a/member", post, "projects", newProject("NOPE", ops))
+	call(200, "admin", "a/admin", put, role(ops, "manager", "admin"), nil)
 	id := "projects/" + call(201, "admin", "a/admin", post, "projects", newProject("TMP", ops))["uuid"].(string)
+	call(200, "admin", "a/admin", del, role(ops, "manager", "admin"), nil)
 	member := func(name string) string { return id + "/members/" + users[name].Uuid.String() }
 	in := func(role string, temporary any) obj { return obj{"role": role, "temporary": temporary} }
 	ends := func(d time.Duration) obj { return obj{"expires_at": time.Now().Add(d)} }

@@ -77,6 +77,11 @@ func (h Held) Has(relation string, object Object) bool {
 	return slices.Contains(h.all[reachKey(object.Type, relation)], object.ID)
 }
 
+// Any reports whether the person has the relation on any object of a type.
+func (h Held) Any(relation, objectType string) bool {
+	return len(h.all[reachKey(objectType, relation)]) > 0
+}
+
 // Holding reads what a person has now, in the caller's transaction.
 func Holding(ctx context.Context, q *db.Queries, orgID, userID int64) (Held, error) {
 	return holding(ctx, q, orgID, userID, pgtype.Timestamptz{})

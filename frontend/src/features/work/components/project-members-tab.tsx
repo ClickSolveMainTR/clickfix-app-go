@@ -3,7 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { UserMinus, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
@@ -21,13 +21,18 @@ import {
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { personName } from "@/features/teams/types";
-import { tenantMembersService } from "@/features/tenant-members/services/tenant-members.service";
-import { useTenant } from "@/features/tenant/components/tenant-provider";
+import { PeriodField } from "@/features/work/components/period-field";
 import {
   useProjectMembers,
   useRemoveProjectMember,
   useSetProjectMember,
 } from "@/features/work/hooks/use-projects";
+import { useSearchPeople } from "@/features/work/hooks/use-search-people";
+import {
+  emptyPeriod,
+  periodProblem,
+  periodToTemporary,
+} from "@/features/work/lib/temporary";
 import type {
   WorkProjectDetail,
   WorkProjectMember,
@@ -83,7 +88,6 @@ export function ProjectMembersTab({
   canManage: boolean;
 }) {
   const { t, locale } = useLocale();
-  const { slug } = useTenant();
   const { user } = useAuth();
   const { can } = usePermission();
   const router = useRouter();
@@ -92,6 +96,7 @@ export function ProjectMembersTab({
   const removeMember = useRemoveProjectMember(project.uuid);
   const [picked, setPicked] = useState("");
   const [role, setRole] = useState<WorkProjectRole>("viewer");
+  const [period, setPeriod] = useState(() => emptyPeriod());
   const [removing, setRemoving] = useState<WorkProjectMember | null>(null);
   const members = useMemo(() => query.data ?? [], [query.data]);
   const memberIds = useMemo(() => members.map((m) => m.uuid), [members]);
@@ -108,22 +113,7 @@ export function ProjectMembersTab({
   const busy = setMember.isPending || removeMember.isPending;
   const removingSelf = removing?.uuid === user?.uuid;
 
-  const searchPeople = useCallback(
-    async (q: string) => {
-      const page = await tenantMembersService.list(slug, {
-        limit: 50,
-        offset: 0,
-        sort: "name",
-        q: q || undefined,
-      });
-      return page.items.map((m) => ({
-        value: m.user.uuid,
-        label: personName(m.user),
-        description: m.user.email,
-      }));
-    },
-    [slug],
-  );
+  const searchPeople = useSearchPeople();
 
   const columns = useMemo(
     () =>
@@ -239,7 +229,7 @@ export function ProjectMembersTab({
     >
       <div className="space-y-4">
         {canManage && can(permissions.tenant.members.read) ? (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
             <AsyncCombobox
               value={picked}
               onValueChange={setPicked}
@@ -257,13 +247,20 @@ export function ProjectMembersTab({
               onChange={setRole}
               label={t("work.projects.members.role")}
             />
+            <PeriodField value={period} onChange={setPeriod} />
             <Button
               type="button"
+              className="h-9"
               size="sm"
-              disabled={!picked || busy || !query.isSuccess}
+              disabled={
+                !picked ||
+                busy ||
+                !query.isSuccess ||
+                Boolean(periodProblem(period))
+              }
               onClick={() =>
                 setMember.mutate(
-                  { user: picked, role },
+                  { user: picked, role, temporary: periodToTemporary(period) },
                   { onSuccess: () => setPicked("") },
                 )
               }

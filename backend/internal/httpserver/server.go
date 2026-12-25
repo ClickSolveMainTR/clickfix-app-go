@@ -211,7 +211,6 @@ import (
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
 	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
-	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authztemp"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
@@ -591,15 +590,17 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workSvc := workusecase.New(entitlementService)
 	orgSvc.SetDepartureGuard(workSvc)
 	repo.SetDepartureGuard(workSvc)
-	workmodule.RegisterRoutes(mux, workSvc, tokens, loader, tenantResolver)
 	workmodule.RegisterAuditRoutes(mux, workSvc, workhandler.NewAudit(workusecase.NewAudit(deps.DB, deps.Queries)), tokens, loader, tenantResolver)
 	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
 	if err != nil {
 		return nil, err
 	}
+	workAccessUC := workusecase.NewAccess(deps.DB, deps.Queries, workAccess)
+	workmodule.RegisterRoutes(mux, workSvc, workAccessUC, tokens, loader, tenantResolver)
+	workmodule.RegisterAccessRoutes(mux, workSvc, workhandler.NewAccess(workAccessUC), tokens, loader, tenantResolver)
 	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterBreakGlassRoutes(mux, workSvc, workhandler.NewBreakGlass(workusecase.NewBreakGlass(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
-	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, authztemp.New(workAccess), workAccess)
+	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, workAccess, workAccess)
 	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workProjects, activityRec), tokens, loader, tenantResolver)
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess)
 	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)

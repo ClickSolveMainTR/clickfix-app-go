@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import {
   AppInput,
   AppMultiCombobox,
@@ -37,6 +38,7 @@ import type {
   WorkConfigReplacement,
   WorkProjectDetail,
 } from "@/features/work/types";
+import { isApiError } from "@/lib/api/client";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -117,6 +119,8 @@ export function ProjectForm({
 
   // Statuses of tasks that the new owner department does not have.
   const [unmatched, setUnmatched] = useState<UnmatchedItem[] | null>(null);
+  // Waits for the confirmation that the project becomes private.
+  const [closing, setClosing] = useState(false);
 
   useUnsavedChangesGuard(isDirty && !isSubmitting);
 
@@ -139,6 +143,14 @@ export function ProjectForm({
       const items = unmatchedItems(error);
       setUnmatched(items);
       if (items) return;
+      // The caller opens projects somewhere, but not in this department.
+      if (!project && isApiError(error) && error.isForbidden) {
+        setError("owner_department_uuid", {
+          type: "server",
+          message: t("work.projects.validation.department_forbidden"),
+        });
+        return;
+      }
       showFormError(
         error,
         setError,
@@ -148,7 +160,17 @@ export function ProjectForm({
       );
     }
   };
-  const submit = form.handleSubmit((values) => save(values));
+  const submit = form.handleSubmit((values) => {
+    if (
+      project &&
+      project.privacy !== "private" &&
+      values.privacy === "private"
+    ) {
+      setClosing(true);
+      return;
+    }
+    return save(values);
+  });
 
   return (
     <FormProvider {...form}>
@@ -290,6 +312,17 @@ export function ProjectForm({
           }
         />
       ) : null}
+      <ConfirmDialog
+        open={closing}
+        title={t("work.projects.private_confirm_title")}
+        description={t("work.projects.private_confirm_description")}
+        confirmLabel={t("work.projects.private_confirm")}
+        onCancel={() => setClosing(false)}
+        onConfirm={() => {
+          setClosing(false);
+          void form.handleSubmit((values) => save(values))();
+        }}
+      />
     </FormProvider>
   );
 }

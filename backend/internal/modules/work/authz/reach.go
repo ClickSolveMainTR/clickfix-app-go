@@ -26,11 +26,28 @@ type held struct {
 // has only unions: every step adds, cycles end by themselves and the order
 // does not matter.
 func (m model) reach(ctx context.Context, subject Subject, read readTuples) (reached, error) {
+	return m.follow(ctx, subject, read, nil)
+}
+
+// step is one way to a relation: from what the person already had, or straight
+// from the person (zero from). grant is the tuple that gave it, nil when the
+// relation follows from another one on the same object or above it.
+type step struct {
+	from  held
+	grant *Tuple
+}
+
+// follow is reach that also tells note, when set, every step it takes.
+func (m model) follow(ctx context.Context, subject Subject, read readTuples, note func(to held, by step)) (reached, error) {
 	seen := map[held]bool{}
 	bySubject := map[Object][]Tuple{}
 	next := []held{}
-	add := func(object Object, relation string) {
-		if h := (held{object, relation}); !seen[h] {
+	add := func(object Object, relation string, by step) {
+		h := held{object, relation}
+		if note != nil {
+			note(h, by)
+		}
+		if !seen[h] {
 			seen[h] = true
 			next = append(next, h)
 		}
@@ -66,7 +83,7 @@ func (m model) reach(ctx context.Context, subject Subject, read readTuples) (rea
 	}
 	for _, t := range bySubject[start] {
 		if t.Subject.Relation == "" {
-			add(t.Object, t.Relation)
+			add(t.Object, t.Relation, step{grant: &t})
 		}
 	}
 	for len(next) > 0 {
@@ -82,19 +99,19 @@ func (m model) reach(ctx context.Context, subject Subject, read readTuples) (rea
 		for _, h := range round {
 			for name, def := range m[h.object.Type] {
 				if slices.Contains(def.computed, h.relation) {
-					add(h.object, name)
+					add(h.object, name, step{from: h})
 				}
 			}
 			for _, t := range bySubject[h.object] {
 				if t.Subject.Relation == h.relation {
-					add(t.Object, t.Relation)
+					add(t.Object, t.Relation, step{from: h, grant: &t})
 				}
 				if t.Subject.Relation != "" {
 					continue
 				}
 				for name, def := range m[t.Object.Type] {
 					if slices.Contains(def.from, fromRef{h.relation, t.Relation}) {
-						add(t.Object, name)
+						add(t.Object, name, step{from: h})
 					}
 				}
 			}

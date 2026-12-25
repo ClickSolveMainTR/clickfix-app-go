@@ -35,7 +35,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: ListWorkProjects :many
 -- ids are the projects the caller may see (authz ListObjects).
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
        COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p
@@ -169,7 +169,7 @@ WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(proj
 
 -- name: GetWorkProjectView :one
 -- Same columns as ListWorkProjects.
-SELECT p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
+SELECT p.id, p.uuid, p.key, p.name, p.description, p.privacy, p.label_required, p.estimation_measure,
        COALESCE(p.estimation_measure, ds.estimation_measure, 'none')::text AS effective_estimation_measure, p.version, p.archived_at, p.created_at, p.updated_at,
        d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
 FROM work_projects p

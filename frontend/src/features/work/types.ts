@@ -59,5 +59,30 @@ export type WorkChannelMessageEditInput =
 export type WorkChannelAvailableScope = Schemas["WorkChannelAvailableScope"];
 export type WorkChannelAvailableList = Schemas["WorkChannelAvailableList"];
 
+/** What a person can view and why, roles and break-glass access (TMS-14). */
+export type WorkMemberAccess = Schemas["WorkMemberAccess"];
+export type WorkProjectAccess = Schemas["WorkProjectAccess"];
+export type WorkAccessReason = Schemas["WorkAccessReason"];
+export type WorkRoleAssignment = Schemas["WorkRoleAssignment"];
+export type WorkRolePage = Schemas["EnvelopeWorkRolePage"]["data"];
+export type WorkCustomRole = Schemas["WorkCustomRole"];
+export type WorkCustomRolePage = Schemas["WorkCustomRolePage"];
+export type WorkCustomRoleMeta = Schemas["WorkCustomRoleMeta"];
+export type WorkCustomRoleCreateInput = Schemas["WorkCustomRoleCreateInput"];
+export type WorkRolePermission = Schemas["WorkRolePermission"];
+export type WorkBreakGlass = Schemas["WorkBreakGlass"];
+export type WorkBreakGlassPage = Schemas["WorkBreakGlassPage"];
+export type WorkBreakGlassInput = Schemas["WorkBreakGlassInput"];
+export type WorkRoleScope = {
+  type: "organization" | "department" | "team";
+  uuid: string;
+};
+/** One role given on a scope; `role` is a system role or the uuid of a custom one. */
+export type WorkRoleRef = {
+  scope: WorkRoleScope;
+  role: string;
+  subject: Pick<WorkRoleAssignment["subject"], "type" | "uuid">;
+};
+
 /** The estimation default of a department (TMS-30). */
 export type WorkEstimation = components["schemas"]["WorkEstimation"];
