@@ -99,5 +99,25 @@ func writeAIError(w http.ResponseWriter, r *http.Request, err error) {
 	if apierror.Write(w, r, err) {
 		return
 	}
-	writeError(w, r, err)
+	writeTaskError(w, r, err)
+}
+
+// SuggestEstimate serves POST /v1/work/projects/{uuid}/estimate-suggestion.
+func (h *AI) SuggestEstimate(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	var in model.EstimateInput
+	if !decode(w, r, &in) {
+		return
+	}
+	org, user := caller(r)
+	out, err := h.svc.SuggestEstimate(r.Context(), org, user, id, in)
+	if err != nil {
+		writeAIError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	response.JSON(w, r, http.StatusOK, out)
 }

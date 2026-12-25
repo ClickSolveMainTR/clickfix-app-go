@@ -143,6 +143,21 @@ Görev yazan işlem önce `LockWorkConfigShared`, sonra proje kilidini alır. Li
 - Ayar açılmadan önce kapanmış görevler düzenlenebilir.
 - Proje ayarı `PATCH /v1/work/projects/{uuid}` içindeki `estimation_measure` alanıdır ve `can_manage` ister. Departman varsayılanı `GET`, `PUT /v1/work/departments/{uuid}/estimation` uçlarındadır. Yazmak için departmanda `can_manage` veya `tenant.work.admin` gerekir.
 
+## Tahmin önerisi (TMS-75)
+
+Kod: `usecase/estimate_suggestion.go`; ekran: görev oluşturma penceresi (`estimate-suggestion.tsx`).
+
+- "Tahmin öner" butonu, projedeki benzer bitmiş görevlere bakıp yeni görev için bir tahmin gösterir. `story_points` ölçüsündeki projede story point, diğerlerinde çalışma süresi önerilir.
+- Benzer görevleri AI seçer, en çok 5. Değeri AI üretmez: seçilen görevlerin gerçek değerlerinin ortancasıdır (iki ortanca varsa büyüğü).
+- Geçmiş, aynı projede `done` kategorisindeki, değeri olan en yeni 100 görevdir. 3'ten azsa AI çağrılmaz (`not_enough_history`). Hiçbiri benzemiyorsa `no_similar` döner.
+- Süre, görevde herkesin çalıştığı toplam süredir; teslim tarihi değildir. Görevde tahmini süre alanı yoktur, bu yüzden yalnız gösterilir.
+- Hiçbir şey kaydedilmez, denetim ve olay kaydı yoktur. Puanı kullanıcı "Uygula" ile forma alır.
+- Puan adları (5 · Orta) yalnız arayüzdedir: `lib/story-points.ts`.
+
+| Uç | Kim |
+| --- | --- |
+| `POST /v1/work/projects/{uuid}/estimate-suggestion` | Projede `can_edit`; [AI kuralları](ai.md) da geçerlidir |
+
 ## Zaman takibi (TMS-31)
 
 Kod: `usecase/time.go`; tablo: `work_time_entries` (migration 000272). Zaman takibi her projede açıktır. Tahmin ölçüsü yalnız görev kapatmak için zorunlu olup olmadığını belirler.

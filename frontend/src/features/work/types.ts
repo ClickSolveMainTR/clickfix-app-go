@@ -94,6 +94,19 @@ export type WorkRolePermission = Schemas["WorkRolePermission"];
 export type WorkBreakGlass = Schemas["WorkBreakGlass"];
 export type WorkBreakGlassPage = Schemas["WorkBreakGlassPage"];
 export type WorkBreakGlassInput = Schemas["WorkBreakGlassInput"];
+/** Requests for temporary access to a project (TMS-62). */
+export type WorkAccessRequest = Schemas["WorkAccessRequest"];
+export type WorkAccessRequestPage = Schemas["WorkAccessRequestPage"];
+export type WorkAccessRequestInput = Schemas["WorkAccessRequestInput"];
+export type WorkAccessApproval = Schemas["WorkAccessApproval"];
+export type WorkAccessRejection = Schemas["WorkAccessRejection"];
+export type WorkAccessRequestBox = "to_decide" | "mine";
+export type ListWorkAccessRequestsParams = {
+  box: WorkAccessRequestBox;
+  status?: WorkAccessRequest["status"];
+  limit: number;
+  offset: number;
+};
 export type WorkRoleScope = {
   type: "organization" | "department" | "team";
   uuid: string;
@@ -107,6 +120,12 @@ export type WorkRoleRef = {
 
 /** The estimation default of a department (TMS-30). */
 export type WorkEstimation = components["schemas"]["WorkEstimation"];
+
+/** What similar finished tasks say about a new one (TMS-75). */
+export type WorkEstimateInput = components["schemas"]["WorkEstimateInput"];
+export type WorkEstimateSuggestion =
+  components["schemas"]["WorkEstimateSuggestion"];
+export type WorkAIAvailability = components["schemas"]["WorkAIAvailability"];
 
 /** Time tracking (TMS-31). */
 export type WorkTimeEntry = components["schemas"]["WorkTimeEntry"];

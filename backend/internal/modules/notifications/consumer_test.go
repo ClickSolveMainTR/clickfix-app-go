@@ -242,7 +242,14 @@ func TestAccessRequestNotifications(t *testing.T) {
 		if in == nil || !slices.Equal(in.UserIDs, c.people) {
 			t.Fatalf("%s: input = %+v", c.name, in)
 		}
+		url := "/work/approvals"
+		if c.event != created {
+			url += "?tab=mine"
+		}
 		m, ok := content.Build(in.Event, "tr", in.Vars, time.Now())
+		if in.ActionURL != url || len(m.Actions) != 1 || m.Actions[0].URL != url || m.Actions[0].Label != "Talebi aç" {
+			t.Errorf("%s: opens %q, actions = %+v", c.name, in.ActionURL, m.Actions)
+		}
 		text := m.Title + m.Lead + m.Quote
 		for _, d := range m.Details {
 			text += d.Value

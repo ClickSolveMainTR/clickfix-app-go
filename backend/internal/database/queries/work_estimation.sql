@@ -37,3 +37,20 @@ WHERE t.organization_id = sqlc.arg(organization_id) AND t.project_id = ANY(sqlc.
               WHERE e.organization_id = t.organization_id AND e.task_id = t.id AND e.ended_at IS NOT NULL)
           ELSE false
       END;
+
+-- name: ListWorkEstimationHistory :many
+-- Finished tasks of a project that have points or, with by_time, recorded
+-- time; newest first (TMS-75). Cancelled tasks say nothing about size.
+SELECT t.uuid, t.number, t.title, left(t.description, 300)::text AS description, t.story_points,
+       COALESCE(e.seconds, 0)::bigint AS seconds
+FROM work_tasks t
+JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id AND s.category = 'done'
+LEFT JOIN LATERAL (
+    SELECT SUM(floor(EXTRACT(EPOCH FROM w.ended_at - w.started_at)))::bigint AS seconds
+    FROM work_time_entries w
+    WHERE w.organization_id = t.organization_id AND w.project_id = t.project_id AND w.task_id = t.id AND w.ended_at IS NOT NULL
+) e ON true
+WHERE t.organization_id = sqlc.arg(organization_id) AND t.project_id = sqlc.arg(project_id) AND t.deleted_at IS NULL
+  AND CASE WHEN sqlc.arg(by_time)::boolean THEN e.seconds > 0 ELSE t.story_points IS NOT NULL END
+ORDER BY t.number DESC
+LIMIT 100;

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useMemo } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
@@ -25,15 +25,16 @@ import {
 } from "@/components/ui/dialog";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { personName } from "@/features/teams/types";
+import { EstimateSuggestion } from "@/features/work/components/estimate-suggestion";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useProjectMembers } from "@/features/work/hooks/use-projects";
 import { useCreateTask } from "@/features/work/hooks/use-tasks";
 import { showFormError } from "@/features/work/lib/form-errors";
+import { pointOptions } from "@/features/work/lib/story-points";
 import {
   createTaskSchema,
   emptyTaskForm,
   formToTaskInput,
-  STORY_POINTS,
   type TaskFormValues,
 } from "@/features/work/schemas/task-form";
 import { tasksService } from "@/features/work/services/tasks.service";
@@ -78,6 +79,7 @@ function TaskForm({
     resolver: zodResolver(schema),
     defaultValues,
   });
+  const points = useWatch({ control: form.control, name: "story_points" });
   const searchTasks = useCallback(
     async (q: string) => {
       const page = await tasksService.list(slug, project.uuid, {
@@ -121,6 +123,7 @@ function TaskForm({
           label={t("work.tasks.fields.description")}
           rows={4}
         />
+        <EstimateSuggestion project={project.uuid} />
         <div className="grid gap-4 sm:grid-cols-2">
           <AppSelect
             name="status_uuid"
@@ -172,7 +175,7 @@ function TaskForm({
                   value: "none",
                   label: t("work.tasks.fields.story_points_placeholder"),
                 },
-                ...STORY_POINTS.map((value) => ({ value, label: value })),
+                ...pointOptions(points === "none" ? "" : points, t),
               ]}
             />
           ) : null}
