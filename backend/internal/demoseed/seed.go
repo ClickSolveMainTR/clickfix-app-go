@@ -222,6 +222,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"companies", s.seedCompanies},
 			{"portal accounts", s.seedPortalAccounts},
 			{"project customers", s.seedProjectCustomers},
+			{"work alarms", s.seedAlerts},
 			{"conversations", func(ctx context.Context) error { return s.seedConversations(ctx, tx) }},
 			{"macros", s.seedMacros},
 			{"views", s.seedViews},

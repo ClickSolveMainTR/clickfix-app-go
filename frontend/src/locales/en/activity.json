@@ -365,5 +365,10 @@
   "actions.work.audit.read": "Audit log read",
   "actions.work.audit.verified": "Audit log verified",
   "actions.work.audit.exported": "Audit log exported",
-  "resources.work.audit": "Work management audit log"
+  "resources.work.audit": "Work management audit log",
+  "actions.work.alerts.raised": "Suspicious access alarm raised",
+  "actions.work.alerts.acknowledged": "Alarm marked as reviewed",
+  "resources.work.alerts": "Suspicious access alarms",
+  "actions.work.alert_rules.updated": "Alarm rule changed",
+  "resources.work.alert_rules": "Alarm rules"
 }

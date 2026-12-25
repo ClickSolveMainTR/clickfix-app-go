@@ -250,6 +250,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alarms about suspicious access
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). A job makes them from the audit log every minute, newest first. An open alarm counts further records of the same person for 24 hours after its last one.
+         */
+        get: operations["getWorkAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alerts/{uuid}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an alarm as reviewed
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). An alarm that was reviewed before is returned as it is. Later records of the same person start a new alarm.
+         */
+        post: operations["acknowledgeWorkAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rules of the alarms
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). Every rule as it applies to the organization. `broken_chain` checks the audit log once a night; it has no numbers and cannot be changed.
+         */
+        get: operations["getWorkAlertRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alert-rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a rule
+         * @description `tenant.work.admin`, `tenant.audit.read` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused (TMS-86). `404` for an unknown rule and for `broken_chain`. The change is written to the audit log.
+         */
+        put: operations["setWorkAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/break-glass": {
         parameters: {
             query?: never;
@@ -35349,6 +35429,96 @@ export interface components {
             data: components["schemas"]["WorkAccessRequestPage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkAlertPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkAlert: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete" | "broken_chain";
+            /** @description Who did it; null for broken_chain */
+            actor: components["schemas"]["WorkAuditActor"] | null;
+            /**
+             * Format: int64
+             * @description How much was counted; deleting a task counts the tasks below it too
+             */
+            event_count: number;
+            /**
+             * Format: int64
+             * @description First counted record of the audit log
+             */
+            first_seq: number | null;
+            /** Format: int64 */
+            last_seq: number | null;
+            /** Format: date-time */
+            first_at: string | null;
+            /** Format: date-time */
+            last_at: string | null;
+            /**
+             * Format: int64
+             * @description First number where the chain does not hold; only for broken_chain
+             */
+            broken_seq: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            acknowledged_by: components["schemas"]["WorkAlertPerson"] | null;
+        };
+        WorkAlertPage: {
+            items: components["schemas"]["WorkAlert"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAlertRule: {
+            /** @enum {string} */
+            rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete" | "broken_chain";
+            enabled: boolean;
+            /** @description An alarm is raised for this many actions of one person */
+            threshold: number | null;
+            /** @description Within this many minutes */
+            window_minutes: number | null;
+            default_threshold: number | null;
+            default_window_minutes: number | null;
+        };
+        WorkAlertRuleItems: {
+            items: components["schemas"]["WorkAlertRule"][];
+        };
+        WorkAlertRuleInput: {
+            enabled: boolean;
+            threshold: number;
+            window_minutes: number;
+        };
+        EnvelopeWorkAlertPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlert: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlert"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlertRuleItems: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertRuleItems"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlertRule: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertRule"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkBreakGlassInput: {
             /** @description Shown to the admins; not written to the audit log */
             reason: string;
@@ -36327,6 +36497,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkAuditVerification"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAlerts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "open" | "acknowledged";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acknowledgeWorkAlert: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlert"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAlertRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertRuleItems"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkAlertRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertRule"];
                 };
             };
             400: components["responses"]["BadRequest"];

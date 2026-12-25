@@ -1,4 +1,8 @@
 import type {
+  WorkAlert,
+  WorkAlertPage,
+  WorkAlertRule,
+  WorkAlertRuleInput,
   WorkAuditFacet,
   WorkAuditFilters,
   WorkAuditPage,
@@ -55,4 +59,47 @@ export const auditService = {
       ),
     };
   },
+
+  alerts: async (
+    slug: string,
+    query: {
+      limit: number;
+      offset: number;
+      status?: "open" | "acknowledged";
+    },
+  ) =>
+    unwrap<WorkAlertPage>(
+      await apiClient.GET("/v1/work/alerts", {
+        params: { header: header(slug), query },
+      }),
+      silent,
+    ),
+
+  acknowledgeAlert: async (slug: string, uuid: string) =>
+    unwrap<WorkAlert>(
+      await apiClient.POST("/v1/work/alerts/{uuid}/acknowledge", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+    ),
+
+  alertRules: async (slug: string) =>
+    unwrap<{ items: WorkAlertRule[] }>(
+      await apiClient.GET("/v1/work/alert-rules", {
+        params: { header: header(slug) },
+      }),
+      silent,
+    ),
+
+  setAlertRule: async (
+    slug: string,
+    rule: Exclude<WorkAlertRule["rule"], "broken_chain">,
+    body: WorkAlertRuleInput,
+  ) =>
+    unwrap<WorkAlertRule>(
+      await apiClient.PUT("/v1/work/alert-rules/{rule}", {
+        params: { header: header(slug), path: { rule } },
+        body,
+      }),
+      silent,
+    ),
 };

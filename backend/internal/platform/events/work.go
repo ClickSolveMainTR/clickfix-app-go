@@ -86,6 +86,15 @@ const (
 	WorkBreakGlassExpired = "work.break_glass.expired"
 )
 
+// Alarm events (TMS-86): the entity is the alarm. raised has no actor, and the
+// payload does not say whom it is about. For alert_rule.updated the entity is
+// the organization, and changed_fields names the rule.
+const (
+	WorkAlertRaised       = "work.alert.raised"
+	WorkAlertAcknowledged = "work.alert.acknowledged"
+	WorkAlertRuleUpdated  = "work.alert_rule.updated"
+)
+
 // Access request events (TMS-62): the entity is the request. An approval also
 // writes work.project.member_set for the project.
 const (

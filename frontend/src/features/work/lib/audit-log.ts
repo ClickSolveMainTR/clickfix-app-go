@@ -34,3 +34,41 @@ export function maxSeqOf(
 ): number | undefined {
   return offset > 0 && anchor?.filters === filters ? anchor.seq : undefined;
 }
+
+/** Filters the records open with, as they are in the address. */
+export type AuditRecordsLink = {
+  actor?: string;
+  from?: string;
+  to?: string;
+  /** Set: the records about reading the log are shown too. */
+  reads?: string;
+};
+
+/** The local day (`yyyy-MM-dd`) of an instant. */
+function dayOf(instant: string): string {
+  const date = new Date(instant);
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/**
+ * The query that opens the records of an alarm: those of the person on the
+ * days it counted. Only users can be filtered by; a broken chain opens
+ * everything.
+ */
+export function alertRecordsQuery(alert: {
+  rule: string;
+  actor: { type: string; uuid: string | null } | null;
+  first_at: string | null;
+  last_at: string | null;
+}): string {
+  const link: AuditRecordsLink = {};
+  if (alert.actor?.type === "user" && alert.actor.uuid) {
+    link.actor = alert.actor.uuid;
+  }
+  if (alert.first_at) link.from = dayOf(alert.first_at);
+  if (alert.last_at) link.to = dayOf(alert.last_at);
+  if (alert.rule.startsWith("audit_")) link.reads = "1";
+  const query = new URLSearchParams(link).toString();
+  return query ? `?${query}` : "";
+}

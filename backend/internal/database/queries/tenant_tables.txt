@@ -404,3 +404,8 @@ work_task_views
 
 # TMS-72 AI governance
 work_ai_settings
+
+# TMS-86 alarms from the audit log
+work_alert_rules
+work_alerts
+work_alert_cursors

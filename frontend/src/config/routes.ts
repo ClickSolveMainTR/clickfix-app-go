@@ -152,7 +152,7 @@ export const routes = {
     workAccess: "/work/access",
     /** Approvals to give and own requests (TMS-63); `?tab=mine`. */
     workApprovals: "/work/approvals",
-    /** Append-only audit log and its verification (TMS-81). */
+    /** Append-only audit log and its verification (TMS-81), alarms (TMS-86); tabs in `?tab=`. */
     workAudit: "/work/audit",
     workProject: (uuid: string) => `/work/projects/${uuid}`,
     /** One task with everything on it (TMS-29). */

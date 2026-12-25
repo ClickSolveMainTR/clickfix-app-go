@@ -365,5 +365,10 @@
   "actions.work.audit.read": "Denetim kaydı okundu",
   "actions.work.audit.verified": "Denetim kaydı doğrulandı",
   "actions.work.audit.exported": "Denetim kaydı dışa aktarıldı",
-  "resources.work.audit": "İş Yönetimi denetim kaydı"
+  "resources.work.audit": "İş Yönetimi denetim kaydı",
+  "actions.work.alerts.raised": "Şüpheli erişim alarmı oluştu",
+  "actions.work.alerts.acknowledged": "Alarm incelendi olarak işaretlendi",
+  "resources.work.alerts": "Şüpheli erişim alarmları",
+  "actions.work.alert_rules.updated": "Alarm kuralı değiştirildi",
+  "resources.work.alert_rules": "Alarm kuralları"
 }

@@ -395,6 +395,101 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/alerts:
+    get:
+      tags: [Work]
+      operationId: getWorkAlerts
+      summary: Alarms about suspicious access
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-86). A job makes them from the audit log every minute, newest first. An open alarm counts further records of the same person for 24 hours after its last one."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged] } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAlertPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/alerts/{uuid}/acknowledge:
+    post:
+      tags: [Work]
+      operationId: acknowledgeWorkAlert
+      summary: Mark an alarm as reviewed
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-86). An alarm that was reviewed before is returned as it is. Later records of the same person start a new alarm."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAlert"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/alert-rules:
+    get:
+      tags: [Work]
+      operationId: getWorkAlertRules
+      summary: Rules of the alarms
+      description: "`tenant.work.admin` and `tenant.audit.read` (TMS-86). Every rule as it applies to the organization. `broken_chain` checks the audit log once a night; it has no numbers and cannot be changed."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAlertRuleItems"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/alert-rules/{rule}:
+    put:
+      tags: [Work]
+      operationId: setWorkAlertRule
+      summary: Change a rule
+      description: "`tenant.work.admin`, `tenant.audit.read` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused (TMS-86). `404` for an unknown rule and for `broken_chain`. The change is written to the audit log."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: rule, in: path, required: true, schema: { type: string, enum: [audit_export, audit_read, mass_grant, mass_delete] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkAlertRuleInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAlertRule"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/work/break-glass:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -69252,6 +69347,94 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkAccessRequestPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkAlertPerson:
+      type: object
+      required: [uuid, name, surname]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        surname: { type: string }
+    WorkAlert:
+      type: object
+      required: [uuid, rule, actor, event_count, first_seq, last_seq, first_at, last_at, broken_seq, created_at, acknowledged_at, acknowledged_by]
+      properties:
+        uuid: { type: string, format: uuid }
+        rule: { type: string, enum: [audit_export, audit_read, mass_grant, mass_delete, broken_chain] }
+        actor:
+          description: Who did it; null for broken_chain
+          oneOf:
+            - $ref: "#/components/schemas/WorkAuditActor"
+            - type: "null"
+        event_count: { type: integer, format: int64, description: "How much was counted; deleting a task counts the tasks below it too" }
+        first_seq: { type: ["integer", "null"], format: int64, description: First counted record of the audit log }
+        last_seq: { type: ["integer", "null"], format: int64 }
+        first_at: { type: ["string", "null"], format: date-time }
+        last_at: { type: ["string", "null"], format: date-time }
+        broken_seq: { type: ["integer", "null"], format: int64, description: First number where the chain does not hold; only for broken_chain }
+        created_at: { type: string, format: date-time }
+        acknowledged_at: { type: ["string", "null"], format: date-time }
+        acknowledged_by:
+          oneOf:
+            - $ref: "#/components/schemas/WorkAlertPerson"
+            - type: "null"
+    WorkAlertPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAlert" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkAlertRule:
+      type: object
+      required: [rule, enabled, threshold, window_minutes, default_threshold, default_window_minutes]
+      properties:
+        rule: { type: string, enum: [audit_export, audit_read, mass_grant, mass_delete, broken_chain] }
+        enabled: { type: boolean }
+        threshold: { type: ["integer", "null"], description: An alarm is raised for this many actions of one person }
+        window_minutes: { type: ["integer", "null"], description: Within this many minutes }
+        default_threshold: { type: ["integer", "null"] }
+        default_window_minutes: { type: ["integer", "null"] }
+    WorkAlertRuleItems:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAlertRule" } }
+    WorkAlertRuleInput:
+      type: object
+      required: [enabled, threshold, window_minutes]
+      properties:
+        enabled: { type: boolean }
+        threshold: { type: integer, minimum: 1, maximum: 1000 }
+        window_minutes: { type: integer, minimum: 1, maximum: 1440 }
+    EnvelopeWorkAlertPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAlertPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAlert:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAlert" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAlertRuleItems:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAlertRuleItems" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAlertRule:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAlertRule" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkBreakGlassInput:
       type: object

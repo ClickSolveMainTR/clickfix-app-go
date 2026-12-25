@@ -4870,6 +4870,39 @@ type WorkAiSetting struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkAlert struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	Rule           string             `json:"rule"`
+	ActorType      pgtype.Text        `json:"actor_type"`
+	ActorID        pgtype.Int8        `json:"actor_id"`
+	FirstSeq       pgtype.Int8        `json:"first_seq"`
+	LastSeq        pgtype.Int8        `json:"last_seq"`
+	FirstAt        pgtype.Timestamptz `json:"first_at"`
+	LastAt         pgtype.Timestamptz `json:"last_at"`
+	EventCount     int64              `json:"event_count"`
+	BrokenSeq      pgtype.Int8        `json:"broken_seq"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	AcknowledgedAt pgtype.Timestamptz `json:"acknowledged_at"`
+	AcknowledgedBy pgtype.Int8        `json:"acknowledged_by"`
+}
+
+type WorkAlertCursor struct {
+	OrganizationID int64 `json:"organization_id"`
+	Seq            int64 `json:"seq"`
+}
+
+type WorkAlertRule struct {
+	OrganizationID int64              `json:"organization_id"`
+	Rule           string             `json:"rule"`
+	Enabled        bool               `json:"enabled"`
+	Threshold      int32              `json:"threshold"`
+	WindowMinutes  int32              `json:"window_minutes"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkAuditEvent struct {
 	ID                   int64              `json:"id"`
 	Uuid                 uuid.UUID          `json:"uuid"`

@@ -1,8 +1,8 @@
-# Denetim kaydı (TMS-11, TMS-81)
+# Denetim kaydı (TMS-11, TMS-81, TMS-86)
 
 `/v1/work` uçlarında veri değiştiren her işlem ve süresi dolan yetkiler `work_audit_events` tablosuna yazılır. Tabloya yalnız satır eklenir; `UPDATE`, `DELETE` ve `TRUNCATE` veritabanında `WORK_AUDIT_APPEND_ONLY` hatasıyla reddedilir. Her organizasyonun kayıtları kendi hash zincirini oluşturur.
 
-`activity_events` ayrıca yazılmaya devam eder; Ayarlar > Denetim ekranı onu okur. Bu defterin ekranı `/work/audit`'tir.
+`activity_events` ayrıca yazılmaya devam eder; Ayarlar > Denetim ekranı onu okur. Bu defterin ekranı `/work/audit`'tir. Defterden üretilen alarmlar ve ihlal çalışma kitabı: [veri-ihlali.md](veri-ihlali.md).
 
 ## Henüz yazılmayanlar
 
@@ -56,7 +56,7 @@ Filtreler: `actor`, `resource`, `action` (virgülle birden çok), `from`, `to`, 
 
 ## Ekran
 
-`/work/audit` (`features/work/components/work-audit-page.tsx`), `/work` sayfasındaki "Denetim kaydı" butonuyla açılır.
+`/work/audit` (`features/work/components/work-audit-page.tsx`), `/work` sayfasındaki "Denetim kaydı" butonuyla açılır. Sekmeleri (`?tab=`) Kayıtlar, Alarmlar ve Kurallar'dır.
 
 - Doğrulama sayfa her açıldığında bir kez, sonra yalnız "Yeniden doğrula" ile çalışır. Defterin tamamını okur; defter çok büyürse açılış yavaşlar.
 - Okuma, doğrulama ve dışa aktarma kayıtları gizli başlar (`hide_reads`); "Okuma kayıtlarını göster" ile açılır.
@@ -65,4 +65,4 @@ Filtreler: `actor`, `resource`, `action` (virgülle birden çok), `from`, `to`, 
 
 ## Korumanın sınırı
 
-Uygulama veritabanına tabloların sahibi olarak bağlanır; bu rol trigger'ı bilerek kapatabilir. Kapatıp satır değiştirir veya silerse doğrulama bunu gösterir. Zincirin tamamını ve `work_audit_heads` satırını yeniden hesaplarsa veya ikisini de tümüyle silerse göstermez. Bunu yakalamak için zincirin son hash'ini veritabanı dışında saklamak gerekir; henüz yapılmıyor.
+Uygulama veritabanına tabloların sahibi olarak bağlanır; bu rol trigger'ı bilerek kapatabilir. Kapatıp satır değiştirir veya silerse doğrulama bunu gösterir. Zincirin tamamını ve `work_audit_heads` satırını yeniden hesaplarsa göstermez. Bunu yakalamak için zincirin son hash'ini veritabanı dışında saklamak gerekir; henüz yapılmıyor. Defterin sonundan veya tümünden kayıt silinirse, alarm işi (TMS-86) okuduğu son sırayı bildiği için gece doğrulaması yine de alarm verir.

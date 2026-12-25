@@ -121,6 +121,11 @@ of its own.
 break-glass access (TMS-13). The payload has neither the reason nor the person;
 `expired` has no actor and follows the end like the events above.
 
+`work.alert.raised` and `work.alert.acknowledged` name an alarm about suspicious
+access (TMS-86), not whom it is about; `raised` has no actor.
+`work.alert_rule.updated` names the organization, with the rule in
+`changed_fields`.
+
 `work.access_request.*` (`created`, `approved`, `rejected`, `cancelled`) names a
 request for access to a project (TMS-62), with neither the reasons nor the
 people. The request may name a project that does not exist. An approval also
