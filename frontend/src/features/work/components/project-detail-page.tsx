@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, KeyRound, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -15,25 +15,32 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { AccessRequestDialog } from "@/features/work/components/access-request-dialogs";
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
+import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
 import { ProjectTimeTab } from "@/features/work/components/project-time-tab";
 import { TaskCreateDialog } from "@/features/work/components/task-create-dialog";
 import {
   projectsKeys,
   useArchiveProject,
   useProject,
+  useProjectMembers,
   useUpdateProject,
 } from "@/features/work/hooks/use-projects";
+import { useWorkOverview } from "@/features/work/hooks/use-work";
 import { useWorkLive } from "@/features/work/hooks/use-work-live";
+import { requestableRoles } from "@/features/work/lib/access-request";
 import { isApiError } from "@/lib/api/client";
 import { RealtimeChannels } from "@/lib/realtime";
+import { useAuth } from "@/providers/auth-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 const TABS = [
+  "tasks",
   "general",
   "members",
   "time",
@@ -42,7 +49,9 @@ const TABS = [
   "environments",
 ] as const;
 
-/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** `/work/projects/{uuid}`: Görevler, Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -58,9 +67,34 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const [formDirty, setFormDirty] = useState(false);
   const pendingDetailRefreshRef = useRef(false);
   const [creatingTask, setCreatingTask] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   // Access may end while the page is open: do not keep showing the project.
   const notFound = isApiError(query.error) && query.error.isNotFound;
   const project = notFound ? undefined : query.data;
+  const { user } = useAuth();
+  const overview = useWorkOverview();
+  const members = useProjectMembers(project ? uuid : "");
+  const own = members.data?.find((member) => member.uuid === user?.uuid);
+  // The same for every project the caller cannot see and for none at all; not
+  // when the module itself is off.
+  const roles = notFound
+    ? overview.isSuccess && UUID.test(uuid)
+      ? (["viewer", "editor"] as const).slice()
+      : []
+    : project && members.isSuccess
+      ? requestableRoles(project, own)
+      : [];
+  const requestButton = roles.length ? (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      onClick={() => setRequesting(true)}
+    >
+      <KeyRound className="size-4" />
+      {t(own ? "work.approvals.extend" : "work.approvals.ask")}
+    </Button>
+  ) : null;
 
   useWorkLive(
     active?.uuid && project
@@ -95,7 +129,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const tabs = TABS.filter(
     (value) => value !== "customers" || project?.can_manage,
   );
-  const tab = tabs.find((value) => value === param) ?? "general";
+  const tab = tabs.find((value) => value === param) ?? "tasks";
   const archived = Boolean(project?.archived_at);
   // Archived projects are read-only.
   const canManage = Boolean(project?.can_manage) && !archived;
@@ -126,8 +160,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
         { label: title },
       ]}
       actions={
-        project && (canEdit || project.can_manage) ? (
+        project && (canEdit || project.can_manage || requestButton) ? (
           <EntityActions>
+            {requestButton}
             {canEdit ? (
               <Button
                 type="button"
@@ -173,6 +208,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
           }
           onRetry={() => void query.refetch()}
           retryLabel={t("common.retry")}
+          action={notFound ? requestButton : null}
         />
       ) : null}
       {project ? (
@@ -189,7 +225,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             value={tab}
             onValueChange={(next) =>
               router.replace(
-                next === "general" ? pathname : `${pathname}?tab=${next}`,
+                next === "tasks" ? pathname : `${pathname}?tab=${next}`,
                 { scroll: false },
               )
             }
@@ -202,6 +238,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 </TabsTrigger>
               ))}
             </TabsList>
+            <TabsContent value="tasks">
+              <ProjectTasksTab
+                project={project}
+                canEdit={canEdit}
+                canShare={canEditSettings}
+              />
+            </TabsContent>
             <TabsContent value="general">
               <ProjectForm
                 project={project}
@@ -251,6 +294,14 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
           project={project}
           onClose={() => setCreatingTask(false)}
           onCreated={(task) => router.push(routes.cms.workTask(task.uuid))}
+        />
+      ) : null}
+      {requesting && roles.length ? (
+        <AccessRequestDialog
+          project={uuid}
+          roles={roles}
+          onClose={() => setRequesting(false)}
+          onSent={() => router.push(`${routes.cms.workApprovals}?tab=mine`)}
         />
       ) : null}
       <ConfirmDialog

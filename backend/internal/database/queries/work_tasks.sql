@@ -36,7 +36,8 @@ SELECT EXISTS (
 )::boolean;
 
 -- name: ListWorkTasks :many
--- Newest first. With ids only those tasks; root leaves subtasks out.
+-- Newest first, or by sort_field with empty values last. With ids only those
+-- tasks; root leaves subtasks out.
 SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.story_points, t.version, t.created_at, t.updated_at,
        s.uuid AS status_uuid, s.name AS status_name, s.color AS status_color, s.category AS status_category,
        r.uuid AS priority_uuid, r.name AS priority_name, r.color AS priority_color, r.is_default AS priority_is_default,
@@ -61,14 +62,42 @@ WHERE t.organization_id = sqlc.arg(organization_id) AND t.project_id = sqlc.arg(
        OR p.key || '-' || t.number = upper(sqlc.arg(search)::text))
   AND (NOT sqlc.arg(root)::boolean OR t.parent_id IS NULL)
   AND (sqlc.narg(parent)::uuid IS NULL OR a.uuid = sqlc.narg(parent)::uuid)
-  AND (sqlc.narg(status)::uuid IS NULL OR s.uuid = sqlc.narg(status)::uuid)
-  AND (sqlc.narg(priority)::uuid IS NULL OR r.uuid = sqlc.narg(priority)::uuid)
-  AND (sqlc.narg(assignee)::uuid IS NULL OR u.uuid = sqlc.narg(assignee)::uuid)
-  AND (sqlc.narg(label)::uuid IS NULL OR EXISTS (
+  AND (sqlc.narg(statuses)::uuid[] IS NULL OR s.uuid = ANY(sqlc.narg(statuses)::uuid[]))
+  AND (sqlc.narg(priorities)::uuid[] IS NULL OR r.uuid = ANY(sqlc.narg(priorities)::uuid[]))
+  AND (NOT sqlc.arg(by_assignee)::boolean OR u.uuid = ANY(sqlc.narg(assignees)::uuid[])
+       OR (sqlc.arg(unassigned)::boolean AND t.assignee_user_id IS NULL))
+  AND (sqlc.narg(labels)::uuid[] IS NULL OR EXISTS (
        SELECT 1 FROM work_task_labels tl
        JOIN work_config_items l ON l.organization_id = tl.organization_id AND l.id = tl.label_id
-       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = sqlc.narg(label)::uuid))
-ORDER BY t.number DESC
+       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = ANY(sqlc.narg(labels)::uuid[])))
+ORDER BY
+  CASE WHEN NOT sqlc.arg(sort_desc)::boolean THEN CASE sqlc.arg(sort_field)::text
+      WHEN 'code' THEN t.number
+      WHEN 'status' THEN array_position(ARRAY['todo', 'in_progress', 'in_review', 'done', 'cancelled'], s.category::text) * 100000 + s.sort_order
+      WHEN 'priority' THEN r.sort_order
+      WHEN 'story_points' THEN t.story_points
+      WHEN 'start_date' THEN t.start_date - DATE '1970-01-01'
+      WHEN 'due_date' THEN t.due_date - DATE '1970-01-01'
+    END END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_desc)::boolean THEN CASE sqlc.arg(sort_field)::text
+      WHEN 'code' THEN t.number
+      WHEN 'status' THEN array_position(ARRAY['todo', 'in_progress', 'in_review', 'done', 'cancelled'], s.category::text) * 100000 + s.sort_order
+      WHEN 'priority' THEN r.sort_order
+      WHEN 'story_points' THEN t.story_points
+      WHEN 'start_date' THEN t.start_date - DATE '1970-01-01'
+      WHEN 'due_date' THEN t.due_date - DATE '1970-01-01'
+    END END DESC NULLS LAST,
+  CASE WHEN NOT sqlc.arg(sort_desc)::boolean THEN CASE sqlc.arg(sort_field)::text
+      WHEN 'title' THEN lower(t.title)
+      WHEN 'assignee' THEN lower(u.name || ' ' || u.surname)
+    END END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_desc)::boolean THEN CASE sqlc.arg(sort_field)::text
+      WHEN 'title' THEN lower(t.title)
+      WHEN 'assignee' THEN lower(u.name || ' ' || u.surname)
+    END END DESC NULLS LAST,
+  CASE WHEN NOT sqlc.arg(sort_desc)::boolean THEN CASE WHEN sqlc.arg(sort_field)::text = 'updated_at' THEN t.updated_at END END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_desc)::boolean THEN CASE WHEN sqlc.arg(sort_field)::text = 'updated_at' THEN t.updated_at END END DESC NULLS LAST,
+  t.number DESC
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 
 -- name: CountWorkTasks :one
@@ -85,13 +114,14 @@ WHERE t.organization_id = sqlc.arg(organization_id) AND t.project_id = sqlc.arg(
        OR p.key || '-' || t.number = upper(sqlc.arg(search)::text))
   AND (NOT sqlc.arg(root)::boolean OR t.parent_id IS NULL)
   AND (sqlc.narg(parent)::uuid IS NULL OR a.uuid = sqlc.narg(parent)::uuid)
-  AND (sqlc.narg(status)::uuid IS NULL OR s.uuid = sqlc.narg(status)::uuid)
-  AND (sqlc.narg(priority)::uuid IS NULL OR r.uuid = sqlc.narg(priority)::uuid)
-  AND (sqlc.narg(assignee)::uuid IS NULL OR u.uuid = sqlc.narg(assignee)::uuid)
-  AND (sqlc.narg(label)::uuid IS NULL OR EXISTS (
+  AND (sqlc.narg(statuses)::uuid[] IS NULL OR s.uuid = ANY(sqlc.narg(statuses)::uuid[]))
+  AND (sqlc.narg(priorities)::uuid[] IS NULL OR r.uuid = ANY(sqlc.narg(priorities)::uuid[]))
+  AND (NOT sqlc.arg(by_assignee)::boolean OR u.uuid = ANY(sqlc.narg(assignees)::uuid[])
+       OR (sqlc.arg(unassigned)::boolean AND t.assignee_user_id IS NULL))
+  AND (sqlc.narg(labels)::uuid[] IS NULL OR EXISTS (
        SELECT 1 FROM work_task_labels tl
        JOIN work_config_items l ON l.organization_id = tl.organization_id AND l.id = tl.label_id
-       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = sqlc.narg(label)::uuid));
+       WHERE tl.organization_id = t.organization_id AND tl.task_id = t.id AND l.uuid = ANY(sqlc.narg(labels)::uuid[])));
 
 -- name: ListWorkTaskLabels :many
 SELECT tl.task_id, i.id, i.uuid, i.name, i.color

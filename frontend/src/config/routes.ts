@@ -150,6 +150,8 @@ export const routes = {
     workSettings: "/work/settings",
     /** Who can see what and why, roles, break-glass access (TMS-14); tabs in `?tab=`. */
     workAccess: "/work/access",
+    /** Approvals to give and own requests (TMS-63); `?tab=mine`. */
+    workApprovals: "/work/approvals",
     workProject: (uuid: string) => `/work/projects/${uuid}`,
     /** One task with everything on it (TMS-29). */
     workTask: (uuid: string) => `/work/tasks/${uuid}`,

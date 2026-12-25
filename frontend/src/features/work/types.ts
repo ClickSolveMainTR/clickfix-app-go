@@ -45,6 +45,13 @@ export type WorkTaskInput = Schemas["WorkTaskCreate"];
 export type WorkTaskPage = Schemas["EnvelopeWorkTaskPage"]["data"];
 export type WorkTask = Schemas["WorkTask"];
 export type WorkTaskPatch = Schemas["WorkTaskPatch"];
+/** Saved views and bulk changes of the task list (TMS-26). */
+export type WorkTaskView = Schemas["WorkTaskView"];
+export type WorkTaskViewCreate = Schemas["WorkTaskViewCreate"];
+export type WorkTaskViewPatch = Schemas["WorkTaskViewPatch"];
+export type WorkTaskViewFilters = Schemas["WorkTaskViewFilters"];
+export type WorkTaskBulkInput = Schemas["WorkTaskBulkInput"];
+export type WorkTaskBulkResult = Schemas["EnvelopeWorkTaskBulkResult"]["data"];
 export type WorkTaskLink = Schemas["WorkTaskLink"];
 export type WorkTaskPerson = Schemas["WorkTaskPerson"];
 export type WorkTaskDependencyType = Schemas["WorkTaskDependencyInput"]["type"];
@@ -87,6 +94,19 @@ export type WorkRolePermission = Schemas["WorkRolePermission"];
 export type WorkBreakGlass = Schemas["WorkBreakGlass"];
 export type WorkBreakGlassPage = Schemas["WorkBreakGlassPage"];
 export type WorkBreakGlassInput = Schemas["WorkBreakGlassInput"];
+/** Requests for temporary access to a project (TMS-62). */
+export type WorkAccessRequest = Schemas["WorkAccessRequest"];
+export type WorkAccessRequestPage = Schemas["WorkAccessRequestPage"];
+export type WorkAccessRequestInput = Schemas["WorkAccessRequestInput"];
+export type WorkAccessApproval = Schemas["WorkAccessApproval"];
+export type WorkAccessRejection = Schemas["WorkAccessRejection"];
+export type WorkAccessRequestBox = "to_decide" | "mine";
+export type ListWorkAccessRequestsParams = {
+  box: WorkAccessRequestBox;
+  status?: WorkAccessRequest["status"];
+  limit: number;
+  offset: number;
+};
 export type WorkRoleScope = {
   type: "organization" | "department" | "team";
   uuid: string;

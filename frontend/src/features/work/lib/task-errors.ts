@@ -25,3 +25,16 @@ export function taskErrorKey({ code, details }: Failure): string | null {
   }
   return null;
 }
+
+const BY_CODE: Record<string, string> = {
+  WORK_STORY_POINTS_REQUIRED: "errors.codes.WORK_STORY_POINTS_REQUIRED",
+  WORK_TIME_REQUIRED: "errors.codes.WORK_TIME_REQUIRED",
+  WORK_TASK_CHANGED: "work.tasks.bulk.changed",
+  NOT_FOUND: "work.tasks.bulk.not_found",
+  // The status and the priority are refused for all tasks at once.
+  VALIDATION_ERROR: "work.tasks.errors.assignee_no_access",
+};
+
+/** Why a bulk change left some tasks as they were (TMS-26). */
+export const bulkReasonKey = (code: string) =>
+  BY_CODE[code] ?? "work.tasks.bulk.failed";

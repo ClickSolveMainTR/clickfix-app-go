@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Settings2 } from "lucide-react";
+import { ClipboardCheck, KeyRound, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -107,6 +107,12 @@ export function WorkPage() {
             <Link href={routes.cms.workAccess}>
               <KeyRound className="size-4" />
               {t("work.access.page_title")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workApprovals}>
+              <ClipboardCheck className="size-4" />
+              {t("work.approvals.page_title")}
             </Link>
           </Button>
           {overview.data?.can_create_projects ? (

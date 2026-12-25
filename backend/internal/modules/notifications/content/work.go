@@ -144,7 +144,7 @@ func workAccessRequestCreated(lang string, v Vars, _ time.Time) Message {
 		Title: withSuffix(title, project),
 		Lead:  t(lang, actor+", “"+project+"” projesine süreli erişim istiyor.", actor+" asks for temporary access to the project “"+project+"”."),
 		Quote: Preview(v["preview"], 500), QuoteLabel: t(lang, "Gerekçe", "Reason"),
-		Details: d, Actions: openWork(lang, v),
+		Details: d, Actions: openRequests(lang, v),
 		Push: Push{Title: title, Body: t(lang, "Bir üye proje erişimi istiyor.", "A member asks for access to a project.")},
 	}
 }
@@ -158,7 +158,7 @@ func workAccessRequestApproved(lang string, v Vars, _ time.Time) Message {
 	return Message{
 		Title:   withSuffix(title, project),
 		Lead:    t(lang, "“"+project+"” projesine süreli erişiminiz açıldı.", "You have temporary access to the project “"+project+"”."),
-		Details: d, Actions: openWork(lang, v),
+		Details: d, Actions: openRequests(lang, v),
 		Push: Push{Title: title, Body: t(lang, "Projeye süreli erişiminiz açıldı.", "You have temporary access to the project.")},
 	}
 }
@@ -169,7 +169,7 @@ func workAccessRequestRejected(lang string, v Vars, _ time.Time) Message {
 		Title: title,
 		Lead:  t(lang, "Bir projeye erişim talebiniz reddedildi.", "Your request for access to a project was rejected."),
 		Quote: Preview(v["preview"], 500), QuoteLabel: t(lang, "Gerekçe", "Reason"),
-		Actions: openWork(lang, v),
+		Actions: openRequests(lang, v),
 		Push:    Push{Title: title, Body: t(lang, "Bir projeye erişim talebiniz reddedildi.", "Your request for access to a project was rejected.")},
 	}
 }
@@ -180,6 +180,10 @@ func accessRequestDetails(lang string, v Vars) []Detail {
 		return nil
 	}
 	return []Detail{{Label: t(lang, "Rol", "Role"), Value: role}}
+}
+
+func openRequests(lang string, v Vars) []Action {
+	return []Action{{ID: ActionOpen, Label: t(lang, "Talebi aç", "Open request"), URL: v["url"]}}
 }
 
 func openWork(lang string, v Vars) []Action {

@@ -62,6 +62,20 @@ TMS-29. Ekran: `/work/tasks/{uuid}` (`features/work/components/task-detail-page.
 - Görev bildirimleri bu sayfaya götürür.
 - Başkasının değişikliği sayfa yenilenince görünür. Görev kanalına canlı yayın TMS-17'de tamamlanacaktır.
 
+## Görev listesi
+
+TMS-26. Ekran: proje sayfasının ilk sekmesi, `/work/projects/{uuid}` (`features/work/components/project-tasks-tab.tsx`). Kod: `usecase/task_bulk.go`, `usecase/task_views.go`; tablo: `work_task_views` (migration 000276).
+
+- `status`, `priority`, `label` ve `assignee` virgülle ayrılmış en çok 50 değer alır. Görev bir filtrenin değerlerinden birine uyarsa o filtreden geçer; bütün filtrelerden geçmesi gerekir. `assignee` ayrıca `me` ve `none` alır.
+- `sort` tek alandır, başındaki `-` tersine çevirir. Değeri boş görevler iki yönde de sonda kalır. Verilmezse en yeni görev üsttedir.
+- Görünüm, filtreleri ve sıralamayı saklar. Projeyi gören herkes kendine görünüm kaydeder. Ortak görünümü herkes görür; onu `can_edit_settings` sahibi ekler, değiştirir ve siler.
+- Kişisel görünümü proje yöneticisi de göremez; kişi şirketten ayrılınca silinir. Kişisel görünümde olay ve denetim kaydı yoktur. Ortak görünümün değişmesi projenin değişmesidir: `work.project.updated` (`changed_fields`: `task_views`) ve `work.projects.task_view_created`, `.task_view_updated`, `.task_view_deleted`.
+- Görünümdeki statü sonradan kaldırıldıysa ekran o değeri yok sayar.
+- Toplu işlem en çok 100 görevin statüsünü, önceliğini veya atananını değiştirir. Her görev ayrı ayrı ve tek görev kurallarıyla değişir; biri değişemezse diğerleri değişir. Değişemeyenler nedeniyle `failed` içinde döner. Her görev kendi olayını ve denetim kaydını yazar.
+- Seçilenler birbirini bekliyorsa sırası önemli değildir: hepsi birlikte kapatılabilir.
+- Toplu işlem `bulkengine` kullanmaz: o motor platform izinleriyle çalışır, organizasyonu ve seçilen değeri taşımaz. Geri alma yoktur.
+- Seçim yalnız ekrandaki sayfa içindir.
+
 ## Sevk
 
 TMS-61. Kod: `usecase/task_dispatches.go`; tablo: `work_task_dispatches` (migration 000271).
@@ -84,6 +98,9 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 | --- | --- |
 | `GET /v1/work/projects/{uuid}/tasks` | Projeyi görebilen |
 | `POST /v1/work/projects/{uuid}/tasks` | Projede `can_edit` |
+| `POST /v1/work/projects/{uuid}/tasks/bulk` | Projede `can_edit` |
+| `GET`, `POST /v1/work/projects/{uuid}/task-views` | Projeyi görebilen; ortak görünüm eklemek için `can_edit_settings` |
+| `PATCH`, `DELETE /v1/work/projects/{uuid}/task-views/{view_uuid}` | Görünümün sahibi; ortaksa `can_edit_settings` |
 | `GET /v1/work/tasks/{uuid}` | Projeyi görebilen veya görevin sevk edildiği departmanın üyesi |
 | `PATCH /v1/work/tasks/{uuid}` | Projede `can_edit`; sevk edilen departman üç alanı değiştirir |
 | `DELETE /v1/work/tasks/{uuid}` | Projede `can_edit` |
