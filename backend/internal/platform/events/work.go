@@ -31,6 +31,13 @@ const (
 	WorkAttachmentDeleted     = "work.attachment.deleted"
 )
 
+// Time tracking events (TMS-31): the entity is the time entry.
+const (
+	WorkTimeEntryCreated = "work.time_entry.created"
+	WorkTimeEntryUpdated = "work.time_entry.updated"
+	WorkTimeEntryDeleted = "work.time_entry.deleted"
+)
+
 // Team and department structure events (TMS-4). work.team.updated with
 // "department" or "parent" in changed_fields covers the team's whole branch:
 // its sub-teams move with it and get no event of their own.

@@ -40,7 +40,9 @@ export function EstimationCard({ department }: { department: string }) {
       estimationService.save(
         slug,
         department,
-        value === UNSET ? null : (value as "none" | "story_points"),
+        value === UNSET
+          ? null
+          : (value as "none" | "story_points" | "time_tracking"),
       ),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
@@ -78,8 +80,14 @@ export function EstimationCard({ department }: { department: string }) {
             <SelectItem value="story_points">
               {t("work.estimation.story_points")}
             </SelectItem>
+            <SelectItem value="time_tracking">
+              {t("work.estimation.time_tracking")}
+            </SelectItem>
           </SelectContent>
         </Select>
+        <p className="text-muted-foreground mt-2 text-sm">
+          {t("work.estimation.options_hint")}
+        </p>
       </CardContent>
     </Card>
   );

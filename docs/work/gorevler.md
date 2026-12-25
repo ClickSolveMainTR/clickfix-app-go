@@ -107,7 +107,31 @@ Görev yazan işlem önce `LockWorkConfigShared`, sonra proje kilidini alır. Li
 
 ## Tahmin ölçüsü (TMS-30)
 
-- Ölçü `none` veya `story_points` olur. Projede boşsa sahip departmanın varsayılanı geçerlidir, o da yoksa hiçbir şey istenmez. Zaman takibi TMS-31 ile eklenir.
+- Ölçü `none`, `story_points` veya `time_tracking` olur. Projede boşsa sahip departmanın varsayılanı geçerlidir, o da yoksa hiçbir şey istenmez.
+- `time_tracking` isteyen projede görev, bitmiş en az bir zaman kaydı olmadan `done` kategorisine geçemez, orada açılamaz ve oradayken son kaydı silinemez. Statü listesi değişikliği de kayıtsız görevi `done`a taşıyamaz. `cancelled` serbesttir.
+- Bu iki kural `400 WORK_STORY_POINTS_REQUIRED` ve `400 WORK_TIME_REQUIRED` döner.
 - `story_points` isteyen projede görev, `story_points` (0-999) girilmeden `done` kategorisine geçemez, orada açılamaz ve oradayken puanı silinemez. Statü listesi değişikliği de puansız görevi `done`a taşıyamaz. `cancelled` serbesttir.
 - Ayar açılmadan önce kapanmış görevler düzenlenebilir.
 - Proje ayarı `PATCH /v1/work/projects/{uuid}` içindeki `estimation_measure` alanıdır ve `can_manage` ister. Departman varsayılanı `GET`, `PUT /v1/work/departments/{uuid}/estimation` uçlarındadır. Yazmak için departmanda `can_manage` veya `tenant.work.admin` gerekir.
+
+## Zaman takibi (TMS-31)
+
+Kod: `usecase/time.go`; tablo: `work_time_entries` (migration 000272). Zaman takibi her projede açıktır. Tahmin ölçüsü yalnız görev kapatmak için zorunlu olup olmadığını belirler.
+
+- Kayıt zamanlayıcıdan ya da elle girilir. `ended_at` boşsa zamanlayıcı çalışıyordur.
+- Bir kişinin organizasyonda en çok bir çalışan zamanlayıcısı olur (`409 WORK_TIMER_RUNNING`).
+- Aynı kişinin kayıtları çakışamaz (`409 WORK_TIME_OVERLAP`). Bitişi diğerinin başlangıcına eşit olan kayıt çakışmaz.
+- Elle girilen veya saati düzeltilen kayıt en çok 24 saattir ve gelecekte olamaz. Unutulan zamanlayıcı durdurulunca daha uzun olabilir, sonradan düzeltilir.
+- Kişi kendi kaydını projede `can_edit` ile, başkasının kaydını `can_manage` ile düzeltir ve siler. Silinen kayıt veritabanından da silinir, izi denetim defterinde kalır.
+- Arşivli projede kayıt eklenmez, düzeltilmez, silinmez. Çalışan zamanlayıcı her durumda durdurulabilir.
+- Görev silinince zamanlayıcıları durur ve süresi toplamlardan çıkar.
+- Toplamlar yalnız bitmiş kayıtların saniyeleridir.
+
+| Uç | Kim |
+| --- | --- |
+| `GET /v1/work/projects/{uuid}/time`, `GET /v1/work/tasks/{uuid}/time` | Projeyi görebilen |
+| `POST /v1/work/tasks/{uuid}/time`, `POST /v1/work/tasks/{uuid}/timer` | Projede `can_edit` |
+| `GET /v1/work/timer`, `POST /v1/work/timer/stop` | Zamanlayıcının sahibi |
+| `PATCH`, `DELETE /v1/work/time-entries/{uuid}` | Kaydın sahibi (`can_edit`) veya `can_manage` |
+
+Olaylar `work.time_entry.created`, `work.time_entry.updated`, `work.time_entry.deleted`; varlık `work_time_entry`. Denetim defterine `work.time_entries.created`, `.updated`, `.deleted` yazılır. Not alanı olaya ve deftere yazılmaz.

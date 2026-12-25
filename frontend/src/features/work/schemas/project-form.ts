@@ -6,7 +6,12 @@ import type {
   WorkProjectInput,
 } from "@/features/work/types";
 
-export const PROJECT_ESTIMATIONS = ["inherit", "none", "story_points"] as const;
+export const PROJECT_ESTIMATIONS = [
+  "inherit",
+  "none",
+  "story_points",
+  "time_tracking",
+] as const;
 
 type Translate = (key: string) => string;
 

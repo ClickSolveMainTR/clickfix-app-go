@@ -57,5 +57,9 @@
   "codes.PROJECT_MANAGER_REQUIRED": "This person is the only permanent manager of a project that has other members. Choose a new permanent manager for it first; the person or the company owner can do that.",
   "codes.WORK_ROLE_IN_USE": "This role is still given to somebody. Take it away before you delete it.",
   "codes.WORK_ACCESS_PERMANENT": "This access is permanent. Remove it first to give temporary access.",
-  "codes.WORK_BREAK_GLASS_ACTIVE": "You already have open break-glass access. End it before you open another."
+  "codes.WORK_BREAK_GLASS_ACTIVE": "You already have open break-glass access. End it before you open another.",
+  "codes.WORK_STORY_POINTS_REQUIRED": "This task cannot be completed without story points.",
+  "codes.WORK_TIME_REQUIRED": "This task cannot be completed without a time entry.",
+  "codes.WORK_TIMER_RUNNING": "You already have a running timer. Stop it first.",
+  "codes.WORK_TIME_OVERLAP": "The time overlaps another entry."
 }

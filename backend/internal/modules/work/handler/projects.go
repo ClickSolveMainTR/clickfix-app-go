@@ -378,6 +378,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 			details = append(details, response.Detail{Field: it.UUID.String(), Message: it.Name, Code: "replacement_required"})
 		}
 		response.ErrorWithDetails(w, r, http.StatusConflict, "WORK_CONFIG_REPLACEMENT_REQUIRED", err.Error(), details)
+	case errors.Is(err, model.ErrStoryPointsRequired):
+		response.Error(w, r, http.StatusBadRequest, "WORK_STORY_POINTS_REQUIRED", err.Error())
+	case errors.Is(err, model.ErrTimeRequired):
+		response.Error(w, r, http.StatusBadRequest, "WORK_TIME_REQUIRED", err.Error())
 	case errors.As(err, &ve):
 		response.ValidationError(w, r, []response.Detail{{Field: ve.Field, Message: ve.Message, Code: ve.Code}})
 	case errors.Is(err, model.ErrProjectNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrEnvironmentNotFound):
