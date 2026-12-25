@@ -1159,6 +1159,118 @@ export interface paths {
         patch: operations["patchWorkTimeEntry"];
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/sprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sprints of a project
+         * @description Open sprints by start date, closed ones after them. `unit` says what the burndown is measured in.
+         */
+        get: operations["listWorkSprints"];
+        put?: never;
+        /**
+         * Create a sprint
+         * @description Needs the right to manage the project.
+         */
+        post: operations["createWorkSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/sprints/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A sprint with its tasks and burndown
+         * @description Burndown days are UTC days from the start up to today, or up to closing.
+         */
+        get: operations["getWorkSprint"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a planned sprint
+         * @description Its tasks go back to the backlog. A started sprint stays: `409 WORK_SPRINT_STATE`.
+         */
+        delete: operations["deleteWorkSprint"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a sprint
+         * @description A closed sprint is not changed: `409 WORK_SPRINT_STATE`. Needs the right to manage the project.
+         */
+        patch: operations["updateWorkSprint"];
+        trace?: never;
+    };
+    "/v1/work/sprints/{uuid}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sprint
+         * @description One sprint of a project is active at a time: `409 WORK_SPRINT_ACTIVE`.
+         */
+        post: operations["startWorkSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/sprints/{uuid}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the active sprint
+         * @description Unfinished tasks move to `next_sprint_uuid`, else to the next planned sprint, or to the backlog with `to_backlog`. Without a planned sprint: `409 WORK_SPRINT_NO_NEXT`. Done and cancelled tasks stay.
+         */
+        post: operations["closeWorkSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/sprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a task into a sprint
+         * @description `sprint_uuid` null takes it out. The sprint is one of the same project that is not closed. Needs the right to edit the project.
+         */
+        put: operations["setWorkTaskSprint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/departments/{uuid}/estimation": {
         parameters: {
             query?: never;
@@ -34411,6 +34523,124 @@ export interface components {
             ended_at?: string;
             note?: string;
         };
+        WorkSprint: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            goal: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** @enum {string} */
+            status: "planned" | "active" | "closed";
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            done_tasks: number;
+            /** Format: int64 */
+            points: number;
+            /** Format: int64 */
+            done_points: number;
+        };
+        WorkSprintList: {
+            items: components["schemas"]["WorkSprint"][];
+            /** @enum {string} */
+            unit: "tasks" | "points";
+            can_manage: boolean;
+            can_edit: boolean;
+        };
+        WorkSprintTask: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            status_name: string;
+            status_category: string;
+            story_points: number | null;
+            assignee: components["schemas"]["WorkTaskPerson"] | null;
+        };
+        WorkBurndownDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            total_tasks: number;
+            /** Format: int64 */
+            remaining_tasks: number;
+            /** Format: int64 */
+            total_points: number;
+            /** Format: int64 */
+            remaining_points: number;
+        };
+        WorkSprintDetail: {
+            sprint: components["schemas"]["WorkSprint"];
+            tasks: components["schemas"]["WorkSprintTask"][];
+            burndown: components["schemas"]["WorkBurndownDay"][];
+        };
+        WorkSprintCreate: {
+            name: string;
+            goal?: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+        };
+        WorkSprintPatch: {
+            name?: string;
+            goal?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+        };
+        WorkSprintClose: {
+            /** Format: uuid */
+            next_sprint_uuid?: string;
+            to_backlog?: boolean;
+        };
+        WorkSprintCloseResult: {
+            moved: number;
+            /** Format: uuid */
+            next_sprint_uuid: string | null;
+        };
+        WorkTaskSprint: {
+            /** Format: uuid */
+            sprint_uuid: string | null;
+        };
+        EnvelopeWorkSprint: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprint"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSprintList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprintList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSprintDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprintDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSprintClose: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprintCloseResult"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkStatus: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                status: string;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkTimerStart: {
             note?: string;
         };
@@ -37733,6 +37963,280 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkSprints: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprintList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSprintCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprint"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprintDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSprintPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprint"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    startWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprint"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    closeWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkSprintClose"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprintClose"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setWorkTaskSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskSprint"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
                 };
             };
             400: components["responses"]["BadRequest"];

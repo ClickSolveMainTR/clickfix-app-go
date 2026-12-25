@@ -66,5 +66,8 @@
   "codes.FILE_QUARANTINED": "Dosya karantinada, açılamaz.",
   "codes.SCAN_UNAVAILABLE": "Dosya taraması şu an çalışmıyor. Biraz sonra yeniden deneyin.",
   "codes.WORK_TASK_CLOSED": "Kapalı görev sevk edilemez.",
-  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez."
+  "codes.WORK_PROJECT_PRIVATE": "Gizli projedeki görev sevk edilemez.",
+  "codes.WORK_SPRINT_ACTIVE": "Bu projede zaten aktif bir sprint var.",
+  "codes.WORK_SPRINT_STATE": "Sprintin durumu bu işleme uygun değil.",
+  "codes.WORK_SPRINT_NO_NEXT": "Bitmeyen görevler için planlanmış bir sprint yok."
 }

@@ -390,6 +390,10 @@ work_task_labels
 work_task_dependencies
 work_time_entries
 
+# TMS-32 sprints
+work_sprints
+work_sprint_log
+
 # TMS-24 comments on tasks
 work_comments
 work_comment_mentions
