@@ -48,29 +48,28 @@ func (s *Tasks) load(ctx context.Context, org, user int64, id uuid.UUID, relatio
 	return t, err
 }
 
-// List returns tasks of a project, newest first.
+// List returns tasks of a project, newest first unless the filter sorts them.
 func (s *Tasks) List(ctx context.Context, org, user int64, project uuid.UUID, f model.TaskFilter) ([]model.Task, int64, error) {
 	p, err := s.projects.load(ctx, org, user, project, authz.CanView)
 	if err != nil {
 		return nil, 0, err
 	}
-	opt := func(id *uuid.UUID) pgtype.UUID {
-		if id == nil {
-			return pgtype.UUID{}
-		}
-		return pgtype.UUID{Bytes: *id, Valid: true}
+	parent := pgtype.UUID{}
+	if f.Parent != nil {
+		parent = pgtype.UUID{Bytes: *f.Parent, Valid: true}
 	}
-	search := strings.TrimSpace(f.Q)
+	search, byAssignee := strings.TrimSpace(f.Q), f.Unassigned || len(f.Assignees) > 0
 	out, err := s.read(ctx, db.ListWorkTasksParams{
-		OrganizationID: org, ProjectID: p.ID, Search: search, Root: f.Root, Parent: opt(f.Parent), Status: opt(f.Status),
-		Priority: opt(f.Priority), Assignee: opt(f.Assignee), Label: opt(f.Label), LimitCount: f.Limit, OffsetCount: f.Offset,
+		OrganizationID: org, ProjectID: p.ID, Search: search, Root: f.Root, Parent: parent, Statuses: f.Statuses, Priorities: f.Priorities,
+		Labels: f.Labels, ByAssignee: byAssignee, Assignees: f.Assignees, Unassigned: f.Unassigned,
+		SortField: f.Sort, SortDesc: f.SortDesc, LimitCount: f.Limit, OffsetCount: f.Offset,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := s.projects.q.CountWorkTasks(ctx, db.CountWorkTasksParams{
-		OrganizationID: org, ProjectID: p.ID, Search: search, Root: f.Root, Parent: opt(f.Parent), Status: opt(f.Status),
-		Priority: opt(f.Priority), Assignee: opt(f.Assignee), Label: opt(f.Label),
+		OrganizationID: org, ProjectID: p.ID, Search: search, Root: f.Root, Parent: parent, Statuses: f.Statuses, Priorities: f.Priorities,
+		Labels: f.Labels, ByAssignee: byAssignee, Assignees: f.Assignees, Unassigned: f.Unassigned,
 	})
 	return out, total, err
 }

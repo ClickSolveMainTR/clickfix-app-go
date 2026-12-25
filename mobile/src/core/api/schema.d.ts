@@ -1274,7 +1274,7 @@ export interface paths {
         };
         /**
          * List the tasks of a project
-         * @description Newest first, subtasks included; deleted tasks are left out. `q` is part of the title or a whole code (`MOB-123`). Whoever sees the project sees its tasks; `404` otherwise.
+         * @description Newest first unless `sort` says otherwise, subtasks included; deleted tasks are left out. `q` is part of the title or a whole code (`MOB-123`). A task passes a filter when it has one of its values, and has to pass every filter. Whoever sees the project sees its tasks; `404` otherwise.
          */
         get: operations["listWorkTasks"];
         put?: never;
@@ -1287,6 +1287,74 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/tasks/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change many tasks of a project
+         * @description Gives up to 100 tasks the same status, priority or assignee (TMS-26). Needs the right to edit the project. Every task is changed on its own by the rules of `PATCH /v1/work/tasks/{uuid}`, so some may stay as they were: they are in `failed`. Send those with `WORK_TASK_BLOCKED` again with `ignore_blockers` to go on. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["bulkUpdateWorkTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/task-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the saved views of a task list
+         * @description The shared views of the project, then the caller's own (TMS-26). For whoever sees the project.
+         */
+        get: operations["listWorkTaskViews"];
+        put?: never;
+        /**
+         * Save a view of a task list
+         * @description Whoever sees the project saves personal views; `shared` ones need `can_edit_settings` on the project and one that is not archived (`409 PROJECT_ARCHIVED`).
+         */
+        post: operations["createWorkTaskView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/task-views/{view_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved view
+         * @description Personal views by their owner, shared ones with `can_edit_settings`.
+         */
+        delete: operations["deleteWorkTaskView"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a saved view
+         * @description Personal views by their owner, shared ones with `can_edit_settings`. `filters` replaces all of them.
+         */
+        patch: operations["updateWorkTaskView"];
         trace?: never;
     };
     "/v1/work/tasks/{uuid}": {
@@ -34415,6 +34483,85 @@ export interface components {
             data: components["schemas"]["WorkAIAvailability"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** @description Mirrors the query of `GET /v1/work/projects/{uuid}/tasks`. Items that are gone since then match nothing. */
+        WorkTaskViewFilters: {
+            q?: string;
+            status?: string[];
+            priority?: string[];
+            label?: string[];
+            /** @description User uuids, `me` (whoever looks) and `none`. */
+            assignee?: string[];
+            /** @description Leaves subtasks out. */
+            root?: boolean;
+            /** @description As in the list, for example `-due_date`. */
+            sort?: string;
+        };
+        WorkTaskView: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /** @description Everybody who sees the project sees it. */
+            shared: boolean;
+            filters: components["schemas"]["WorkTaskViewFilters"];
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkTaskViewCreate: {
+            name: string;
+            /** @default false */
+            shared: boolean;
+            filters: components["schemas"]["WorkTaskViewFilters"];
+        };
+        WorkTaskViewPatch: {
+            name?: string;
+            filters?: components["schemas"]["WorkTaskViewFilters"];
+        };
+        /** @description At least one of `status_uuid`, `priority_uuid` and `assignee_uuid`. */
+        WorkTaskBulkInput: {
+            task_uuids: string[];
+            /** Format: uuid */
+            status_uuid?: string;
+            /** Format: uuid */
+            priority_uuid?: string;
+            /**
+             * Format: uuid
+             * @description Null leaves the tasks without an assignee.
+             */
+            assignee_uuid?: string | null;
+            /** @description Answers `WORK_TASK_BLOCKED`. */
+            ignore_blockers?: boolean;
+        };
+        EnvelopeWorkTaskView: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskView"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskViewList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskView"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskBulkResult: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                /** @description Tasks that changed. Those that already had the values are in neither. */
+                updated: number;
+                failed: {
+                    /** Format: uuid */
+                    uuid: string;
+                    /** @description `WORK_TASK_BLOCKED`, `WORK_STORY_POINTS_REQUIRED`, `WORK_TIME_REQUIRED`, `WORK_TASK_CHANGED`, `NOT_FOUND` or `VALIDATION_ERROR`. */
+                    code: string;
+                    message: string;
+                }[];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkEstimation: {
             /** @enum {string|null} */
             measure: "none" | "story_points" | "time_tracking" | null;
@@ -38108,16 +38255,18 @@ export interface operations {
                 offset?: components["parameters"]["Offset"];
                 /** @description Part of the title or a whole code. */
                 q?: string;
-                /** @description Status uuid. */
+                /** @description Status uuids, separated by commas (at most 50). */
                 status?: string;
-                /** @description Priority uuid. */
+                /** @description Priority uuids, separated by commas (at most 50). */
                 priority?: string;
-                /** @description Label uuid. */
+                /** @description Label uuids, separated by commas (at most 50). */
                 label?: string;
-                /** @description User uuid. */
+                /** @description Separated by commas (at most 50): user uuids, `me`, and `none` for tasks without an assignee. */
                 assignee?: string;
                 /** @description Uuid of the task they are directly below, or `none` to leave subtasks out. */
                 parent?: string;
+                /** @description One of `code`, `title`, `status`, `priority`, `assignee`, `start_date`, `due_date`, `story_points`, `updated_at`; with `-` in front descending. Tasks without a value come last either way. `status` goes by category, `priority` by the order of the list. */
+                sort?: string;
             };
             header: {
                 /**
@@ -38176,6 +38325,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    bulkUpdateWorkTasks: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskBulkInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskBulkResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskViews: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskViewList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTaskView: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskViewCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskView: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                view_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkTaskView: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                view_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskViewPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskView"];
                 };
             };
             400: components["responses"]["BadRequest"];

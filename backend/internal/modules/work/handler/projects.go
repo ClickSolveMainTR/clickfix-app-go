@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
@@ -305,15 +307,20 @@ func (h *Projects) record(r *http.Request, action string, id uuid.UUID, payload 
 	h.activity.Record(r.Context(), &user, model.Resource+"."+action, model.Resource, &id, payload, r)
 }
 
-func listQuery(w http.ResponseWriter, r *http.Request) (apiquery.Query, bool) {
+func listQuery(w http.ResponseWriter, r *http.Request, sorts ...string) (apiquery.Query, bool) {
 	values := r.URL.Query()
 	if banned := apiquery.ForbiddenParams(values); len(banned) > 0 {
 		response.ValidationError(w, r, []response.Detail{{Field: banned[0], Message: "use limit/offset/q", Code: "forbidden"}})
 		return apiquery.Query{}, false
 	}
 	q := apiquery.Parse(values)
-	if len(q.Sort) > 0 {
+	switch {
+	case len(q.Sort) == 0:
+	case len(sorts) == 0:
 		response.ValidationError(w, r, []response.Detail{{Field: "sort", Message: "the order of the list is fixed", Code: "forbidden"}})
+		return q, false
+	case len(q.Sort) > 1 || !slices.Contains(sorts, q.Sort[0].Field):
+		response.ValidationError(w, r, []response.Detail{{Field: "sort", Message: "sort by one of " + strings.Join(sorts, ", "), Code: "unknown"}})
 		return q, false
 	}
 	return q, true

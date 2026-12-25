@@ -166,8 +166,18 @@ type TaskInput struct {
 type TaskFilter struct {
 	Limit, Offset int32
 	// Q is part of the title or a whole code.
-	Q                                         string
-	Status, Priority, Label, Assignee, Parent *uuid.UUID
+	Q string
+	// A task passes when it has one of the values; an empty list is no filter.
+	Statuses, Priorities, Labels, Assignees []uuid.UUID
+	// Unassigned adds tasks without an assignee to those of Assignees.
+	Unassigned bool
+	Parent     *uuid.UUID
 	// Root leaves subtasks out.
 	Root bool
+	// Sort is one of TaskSorts; empty is newest first.
+	Sort     string
+	SortDesc bool
 }
+
+// TaskSorts are the columns the task list can be sorted by.
+var TaskSorts = []string{"code", "title", "status", "priority", "assignee", "start_date", "due_date", "story_points", "updated_at"}
