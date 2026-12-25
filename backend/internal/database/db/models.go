@@ -4842,6 +4842,25 @@ type WidgetVersion struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkAccessRequest struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectUuid    uuid.UUID          `json:"project_uuid"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	UserID         int64              `json:"user_id"`
+	Role           string             `json:"role"`
+	DurationDays   int32              `json:"duration_days"`
+	Reason         string             `json:"reason"`
+	Status         string             `json:"status"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy      pgtype.Int8        `json:"decided_by"`
+	DecisionReason pgtype.Text        `json:"decision_reason"`
+	GrantedRole    pgtype.Text        `json:"granted_role"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+}
+
 type WorkAiSetting struct {
 	OrganizationID int64              `json:"organization_id"`
 	Enabled        bool               `json:"enabled"`

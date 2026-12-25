@@ -187,6 +187,52 @@ func (s *seeder) seedBreakGlass(ctx context.Context) error {
 		record(events.WorkBreakGlassStarted, usecase.StartedBreakGlass(row.ExpiresAt.Time)), record(events.WorkBreakGlassRevoked, nil))
 }
 
+// demoAccessRequests ask for access to projects (TMS-62). The approved one gave
+// the temporary membership in demoProjects.
+var demoAccessRequests = []struct {
+	user, project, role, reason string
+	// status is pending when by is empty.
+	by, status, decision string
+}{
+	{"deniz.yildiz", "MP", authz.Editor, "Fatura ekranındaki hatayı düzeltmem gerekiyor.", "elif.kara", model.RequestApproved, ""},
+	{"zeynep.aydin", "EF", authz.Viewer, "Geçiş takvimini görmem gerekiyor.", "emre.koc", model.RequestRejected, "Takvimi ayrıca paylaşacağım."},
+	{"zeynep.aydin", "MU", authz.Viewer, "Yeni sürümün yardım metinlerini hazırlayacağım.", "", "", ""},
+}
+
+// seedAccessRequests adds the requests with their audit log.
+func (s *seeder) seedAccessRequests(ctx context.Context) error {
+	_, expires, err := s.temporaryWindow(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range demoAccessRequests {
+		user, project := s.users[r.user].ID, s.projects[r.project]
+		row, err := s.q.CreateWorkAccessRequest(ctx, db.CreateWorkAccessRequestParams{
+			OrganizationID: s.org.ID, ProjectUuid: project.Uuid, ProjectID: i8(project.ID), UserID: user, Role: r.role, DurationDays: demoTemporaryDays, Reason: r.reason,
+		})
+		if err != nil {
+			return err
+		}
+		payload := map[string]any{"project_uuid": project.Uuid.String(), "role": r.role}
+		record := []audit.Entry{usecase.RequestAudit(user, "created", row.Uuid, payload)}
+		if r.by != "" {
+			by := s.users[r.by].ID
+			arg := db.DecideWorkAccessRequestParams{OrganizationID: s.org.ID, ID: row.ID, Status: r.status, DecidedBy: by, DecisionReason: pgtype.Text{String: r.decision, Valid: r.decision != ""}}
+			if r.status == model.RequestApproved {
+				arg.GrantedRole, arg.ExpiresAt = pgtype.Text{String: r.role, Valid: true}, expires
+			}
+			if _, err := s.q.DecideWorkAccessRequest(ctx, arg); err != nil {
+				return err
+			}
+			record = append(record, usecase.RequestAudit(by, r.status, row.Uuid, payload))
+		}
+		if err := audit.Append(ctx, s.q, s.org.ID, record...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // projectAudit is a record of the audit log (TMS-11) by the creator.
 func (s *seeder) projectAudit(p demoProject, action string, payload map[string]any) audit.Entry {
 	return audit.Entry{

@@ -192,6 +192,75 @@ type fakeTaskLookup struct {
 	canView map[int64]bool
 	// comments are the texts by uuid.
 	comments map[uuid.UUID]string
+	requests map[uuid.UUID]AccessRequestInfo
+}
+
+func (f fakeTaskLookup) AccessRequest(_ context.Context, _ int64, request uuid.UUID) (AccessRequestInfo, bool, error) {
+	info, ok := f.requests[request]
+	return info, ok, nil
+}
+
+// TestAccessRequestNotifications: a request goes to who can decide, the
+// decision to who asked (TMS-62).
+func TestAccessRequestNotifications(t *testing.T) {
+	id := uuid.New()
+	base := AccessRequestInfo{
+		Status: "pending", UserID: 7, UserName: "Ayşe Yılmaz", DeciderIDs: []int64{4, 5}, ProjectName: "Portal", Role: "editor", Days: 7,
+		Reason: "Hata ayıklamam gerekiyor", DecisionReason: "Başka ekip bakıyor", Timezone: "Europe/Istanbul",
+		ExpiresAt: time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC),
+	}
+	const created, approved, rejected = events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected
+	for _, c := range []struct {
+		name, event, status string
+		private             bool
+		people              []int64
+		has, hasNot         []string
+	}{
+		{"new", created, "pending", false, []int64{4, 5}, []string{"Ayşe Yılmaz", "Portal", "Hata ayıklamam", "Düzenleyen", "7 gün"}, nil},
+		{"new, private", created, "pending", true, []int64{4, 5}, []string{"Ayşe Yılmaz", "Portal"}, []string{"Hata ayıklamam"}},
+		{"taken back", created, "cancelled", false, nil, nil, nil},
+		{"approved", approved, "approved", false, []int64{7}, []string{"Portal", "Düzenleyen", "13:00"}, nil},
+		{"rejected", rejected, "rejected", false, []int64{7}, []string{"Başka ekip"}, []string{"Portal"}},
+		{"rejected, private", rejected, "rejected", true, []int64{7}, nil, []string{"Portal", "Başka ekip"}},
+	} {
+		info := base
+		info.Status, info.Private = c.status, c.private
+		ev, err := events.NewDomain(c.event, 1, events.WorkPayload{EntityUUID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, fakeTaskLookup{requests: map[uuid.UUID]AccessRequestInfo{id: info}}, ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.people == nil {
+			if in != nil {
+				t.Errorf("%s: %+v", c.name, in)
+			}
+			continue
+		}
+		if in == nil || !slices.Equal(in.UserIDs, c.people) {
+			t.Fatalf("%s: input = %+v", c.name, in)
+		}
+		m, ok := content.Build(in.Event, "tr", in.Vars, time.Now())
+		text := m.Title + m.Lead + m.Quote
+		for _, d := range m.Details {
+			text += d.Value
+		}
+		for _, s := range c.has {
+			if !ok || !strings.Contains(text, s) {
+				t.Errorf("%s: %q is not in %q", c.name, s, text)
+			}
+		}
+		for _, s := range c.hasNot {
+			if strings.Contains(text, s) {
+				t.Errorf("%s: %q is in %q", c.name, s, text)
+			}
+		}
+		if push := m.Push.Title + m.Push.Body; push == "" || strings.Contains(push, "Portal") || strings.Contains(push, "Ayşe") {
+			t.Errorf("%s: push = %q", c.name, push)
+		}
+	}
 }
 
 func (f fakeTaskLookup) Task(_ context.Context, _ int64, task uuid.UUID) (TaskInfo, bool, error) {
@@ -289,7 +358,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskCreated, taskID, &actor),
 			wantEvent:  "work.task.assigned",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "todo", "actor": "Ali Veli", "url": "/work"},
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "todo", "actor": "Ali Veli", "url": workTaskURL(taskID)},
 		},
 		{
 			name: "updated with assignee notifies assigned",
@@ -299,7 +368,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "assignee", "status"),
 			wantEvent:  "work.task.assigned",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "in_progress", "actor": "Ali Veli", "url": "/work"},
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "in_progress", "actor": "Ali Veli", "url": workTaskURL(taskID)},
 		},
 		{
 			name: "updated with status only notifies status_changed",
@@ -309,7 +378,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
 			wantEvent:  "work.task.status_changed",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "done", "actor": "Ali Veli", "url": "/work"},
+			wantVars:   map[string]string{"title": "API hatasını düzelt", "project": "Çekirdek", "status": "done", "actor": "Ali Veli", "url": workTaskURL(taskID)},
 		},
 		{
 			name: "actor excluded",
@@ -338,7 +407,7 @@ func TestWorkTaskNotifications(t *testing.T) {
 			ev:         makeEvent(events.WorkTaskUpdated, taskID, &actor, "status"),
 			wantEvent:  "work.task.status_changed",
 			wantUserID: assignee,
-			wantVars:   map[string]string{"title": "Gizli görev", "private": "1", "url": "/work"},
+			wantVars:   map[string]string{"title": "Gizli görev", "private": "1", "url": workTaskURL(taskID)},
 		},
 		{
 			name:    "nil lookup notifies nobody",
@@ -377,8 +446,8 @@ func TestWorkTaskNotifications(t *testing.T) {
 			if len(in.UserIDs) != 1 || in.UserIDs[0] != tc.wantUserID {
 				t.Fatalf("UserIDs = %v, want [%d]", in.UserIDs, tc.wantUserID)
 			}
-			if in.ActionURL != "/work" {
-				t.Fatalf("ActionURL = %q, want /work", in.ActionURL)
+			if want := "/work/tasks/" + taskID.String(); in.ActionURL != want {
+				t.Fatalf("ActionURL = %q, want %q", in.ActionURL, want)
 			}
 			if len(in.Vars) != len(tc.wantVars) {
 				t.Fatalf("Vars = %v, want %v", in.Vars, tc.wantVars)

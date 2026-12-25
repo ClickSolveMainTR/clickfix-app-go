@@ -821,6 +821,7 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
+	CountWorkAccessRequests(ctx context.Context, arg CountWorkAccessRequestsParams) (int64, error)
 	CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error)
 	CountWorkBreakGlass(ctx context.Context, arg CountWorkBreakGlassParams) (int64, error)
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
@@ -831,6 +832,7 @@ type Querier interface {
 	CountWorkProjectMembers(ctx context.Context, arg CountWorkProjectMembersParams) (int64, error)
 	CountWorkProjects(ctx context.Context, arg CountWorkProjectsParams) (int64, error)
 	CountWorkRoles(ctx context.Context, arg CountWorkRolesParams) (int64, error)
+	CountWorkTaskActivity(ctx context.Context, arg CountWorkTaskActivityParams) (int64, error)
 	CountWorkTaskAttachments(ctx context.Context, arg CountWorkTaskAttachmentsParams) (int64, error)
 	// Same filters as ListWorkTasks.
 	CountWorkTasks(ctx context.Context, arg CountWorkTasksParams) (int64, error)
@@ -889,6 +891,8 @@ type Querier interface {
 	// CF-201: mobile app keys (hash only; the key is shown once on creation).
 	CreateWidgetAppKey(ctx context.Context, arg CreateWidgetAppKeyParams) (WidgetAppKey, error)
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
+	// Requests for temporary access to a project (TMS-62).
+	CreateWorkAccessRequest(ctx context.Context, arg CreateWorkAccessRequestParams) (WorkAccessRequest, error)
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
@@ -909,6 +913,8 @@ type Querier interface {
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
 	// Self-service account deletion: keep every row, mark the user disabled.
 	DeactivateUser(ctx context.Context, arg DeactivateUserParams) (User, error)
+	// No row: somebody else decided first.
+	DecideWorkAccessRequest(ctx context.Context, arg DecideWorkAccessRequestParams) (WorkAccessRequest, error)
 	// The brand default wins over the organization default.
 	DefaultClosingText(ctx context.Context, arg DefaultClosingTextParams) (ClosingText, error)
 	DeleteAppLogByUUID(ctx context.Context, argUuid uuid.UUID) (int64, error)
@@ -1379,6 +1385,8 @@ type Querier interface {
 	GetWidgetVersion(ctx context.Context, arg GetWidgetVersionParams) (WidgetVersion, error)
 	// AI governance of work management (TMS-72).
 	GetWorkAISettings(ctx context.Context, organizationID int64) (WorkAiSetting, error)
+	// user_uuid is who asks. Nothing for a closed account: nobody decides on it.
+	GetWorkAccessRequest(ctx context.Context, arg GetWorkAccessRequestParams) (GetWorkAccessRequestRow, error)
 	GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error)
 	GetWorkChannelByProject(ctx context.Context, arg GetWorkChannelByProjectParams) (GetWorkChannelByProjectRow, error)
 	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
@@ -2008,6 +2016,9 @@ type Querier interface {
 	// Active members shown on the widget header (first names only).
 	ListWidgetTeam(ctx context.Context, arg ListWidgetTeamParams) ([]ListWidgetTeamRow, error)
 	ListWidgetVersions(ctx context.Context, arg ListWidgetVersionsParams) ([]ListWidgetVersionsRow, error)
+	// Newest first. With project_ids those of other people on these projects,
+	// without them the user's own.
+	ListWorkAccessRequests(ctx context.Context, arg ListWorkAccessRequestsParams) ([]ListWorkAccessRequestsRow, error)
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
 	// Newest first; user_id and uuid narrow the list.
 	ListWorkBreakGlass(ctx context.Context, arg ListWorkBreakGlassParams) ([]ListWorkBreakGlassRow, error)
@@ -2032,6 +2043,9 @@ type Querier interface {
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	// What happened to one task (TMS-29), newest first. Without show_project,
+	// records that tell about other tasks of the project are left out.
+	ListWorkTaskActivity(ctx context.Context, arg ListWorkTaskActivityParams) ([]ListWorkTaskActivityRow, error)
 	// Files of tasks (TMS-25): attachments whose owner_type is work_task. The
 	// attachments module writes the rows and keeps the bytes.
 	// Newest first. With uuid only that file.
@@ -2951,6 +2965,8 @@ type Querier interface {
 	// A member and whether they may open the work module at all: without
 	// tenant.work.access their work roles give nothing.
 	WorkAccessMember(ctx context.Context, arg WorkAccessMemberParams) (WorkAccessMemberRow, error)
+	// What the notifications about it say. No row without a project.
+	WorkAccessRequestNotice(ctx context.Context, arg WorkAccessRequestNoticeParams) (WorkAccessRequestNoticeRow, error)
 	// A temporary tuple gets the new window, or becomes permanent without one. A
 	// permanent tuple stays as it is (0 rows).
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
@@ -3022,6 +3038,11 @@ type Querier interface {
 	WorkPrivateProjectIDs(ctx context.Context, arg WorkPrivateProjectIDsParams) ([]int64, error)
 	// The setting of the project, or its privacy when it has none.
 	WorkProjectAIEnabled(ctx context.Context, arg WorkProjectAIEnabledParams) (bool, error)
+	// Who may be told about a request on the project, nearest first: 1 managers of
+	// the project, 2 those of its owner department or with a custom role there
+	// that manages members, 3 owners of the organization. These are candidates;
+	// authz has the last word (a private project pauses tier 2).
+	WorkProjectDeciders(ctx context.Context, arg WorkProjectDecidersParams) ([]WorkProjectDecidersRow, error)
 	WorkProjectEstimationMeasure(ctx context.Context, arg WorkProjectEstimationMeasureParams) (string, error)
 	// Deleted tasks count: their codes may still be written somewhere.
 	WorkProjectHasTasks(ctx context.Context, arg WorkProjectHasTasksParams) (bool, error)

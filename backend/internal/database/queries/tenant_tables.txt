@@ -396,5 +396,8 @@ work_comment_mentions
 work_comment_edits
 work_task_dispatches
 
+# TMS-62 requests for access to a project
+work_access_requests
+
 # TMS-72 AI governance
 work_ai_settings

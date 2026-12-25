@@ -43,6 +43,20 @@ export type WorkConfigScope = { type: WorkConfigSet["source"]; uuid: string };
 export type WorkTaskDetail = Schemas["WorkTaskDetail"];
 export type WorkTaskInput = Schemas["WorkTaskCreate"];
 export type WorkTaskPage = Schemas["EnvelopeWorkTaskPage"]["data"];
+export type WorkTask = Schemas["WorkTask"];
+export type WorkTaskPatch = Schemas["WorkTaskPatch"];
+export type WorkTaskLink = Schemas["WorkTaskLink"];
+export type WorkTaskPerson = Schemas["WorkTaskPerson"];
+export type WorkTaskDependencyType = Schemas["WorkTaskDependencyInput"]["type"];
+export type WorkComment = Schemas["WorkComment"];
+export type WorkCommentInput = Schemas["WorkCommentCreate"];
+export type WorkCommentPage = Schemas["EnvelopeWorkCommentPage"]["data"];
+export type WorkCommentEdit = Schemas["WorkCommentEdit"];
+export type WorkTaskAttachment = Schemas["WorkTaskAttachment"];
+export type WorkTaskAttachmentPage =
+  Schemas["EnvelopeWorkTaskAttachmentPage"]["data"];
+export type WorkTaskActivityPage =
+  Schemas["EnvelopeWorkTaskActivityPage"]["data"];
 /** What the link of an invitation shows. */
 export type WorkPortalInvitation = Schemas["WorkPortalInvitation"];
 

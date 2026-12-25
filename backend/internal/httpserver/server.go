@@ -611,6 +611,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
 	}
 	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
+	workmodule.RegisterAccessRequestRoutes(mux, workSvc, workhandler.NewAccessRequests(workusecase.NewAccessRequests(workProjects, workLimiter), activityRec), tokens, loader, tenantResolver)
 	workPortal := workhandler.NewPortal(workusecase.NewPortal(deps.DB, deps.Queries, notifSvc, log), activityRec, workLimiter)
 	workmodule.RegisterPortalRoutes(mux, workSvc, workPortal, tokens, loader, tenantResolver)
 	workCustomers := workusecase.NewCustomers(workProjects, notifSvc, workLimiter, cfg.Auth.FrontendURL, log)

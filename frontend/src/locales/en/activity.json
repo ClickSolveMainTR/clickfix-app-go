@@ -334,5 +334,10 @@
   "actions.work.custom_roles.updated": "Custom role changed",
   "actions.work.custom_roles.deleted": "Custom role deleted",
   "resources.work.custom_roles": "Custom roles",
+  "actions.work.access_requests.created": "Project access requested",
+  "actions.work.access_requests.approved": "Access request approved",
+  "actions.work.access_requests.rejected": "Access request rejected",
+  "actions.work.access_requests.cancelled": "Access request taken back",
+  "resources.work.access_requests": "Access requests",
   "resources.work.roles": "Work management roles"
 }
