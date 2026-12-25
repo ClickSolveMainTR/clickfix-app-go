@@ -17,6 +17,7 @@ import { routes } from "@/config/routes";
 import { useDepartmentOptions } from "@/features/departments";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { ConfigEditor } from "@/features/work/components/config-editor";
+import { EstimationCard } from "@/features/work/components/estimation-card";
 import { useLocale } from "@/providers/locale-provider";
 
 const COMPANY = "company";
@@ -66,6 +67,7 @@ export function WorkSettingsPage() {
           </Select>
         </div>
       ) : null}
+      {selected === COMPANY ? null : <EstimationCard department={selected} />}
       <ConfigEditor
         scope={
           selected === COMPANY

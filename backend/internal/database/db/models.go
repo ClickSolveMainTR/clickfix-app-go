@@ -4928,6 +4928,13 @@ type WorkConfigSet struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkDepartmentSetting struct {
+	OrganizationID    int64              `json:"organization_id"`
+	DepartmentID      int64              `json:"department_id"`
+	EstimationMeasure string             `json:"estimation_measure"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkPortalAccount struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -4980,6 +4987,7 @@ type WorkProject struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	LabelRequired     bool               `json:"label_required"`
+	EstimationMeasure pgtype.Text        `json:"estimation_measure"`
 }
 
 type WorkProjectCustomer struct {
@@ -5078,6 +5086,7 @@ type WorkTask struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	StoryPoints    pgtype.Int2        `json:"story_points"`
 }
 
 type WorkTaskDependency struct {

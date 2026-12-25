@@ -6,6 +6,8 @@ import type {
   WorkProjectInput,
 } from "@/features/work/types";
 
+export const PROJECT_ESTIMATIONS = ["inherit", "none", "story_points"] as const;
+
 type Translate = (key: string) => string;
 
 export const PROJECT_PRIVACIES = ["internal", "restricted", "private"] as const;
@@ -35,6 +37,8 @@ export function createProjectSchema(t: Translate, noDepartments = false) {
       .trim()
       .max(10000, t("work.projects.validation.description_too_long")),
     label_required: z.boolean(),
+    /** "inherit" follows the owner department; edit only. */
+    estimation_measure: z.enum(PROJECT_ESTIMATIONS),
     /** Contributing departments; edit only. */
     department_uuids: z.array(z.string()),
   });
@@ -49,6 +53,7 @@ export const emptyProjectForm: ProjectFormValues = {
   privacy: "internal",
   description: "",
   label_required: false,
+  estimation_measure: "inherit",
   department_uuids: [],
 };
 
@@ -61,6 +66,7 @@ export function projectToForm(project?: WorkProjectDetail): ProjectFormValues {
     privacy: project.privacy,
     description: project.description,
     label_required: project.label_required,
+    estimation_measure: project.estimation_measure ?? "inherit",
     department_uuids: project.departments.map((d) => d.uuid),
   };
 }
@@ -69,6 +75,10 @@ export function projectToForm(project?: WorkProjectDetail): ProjectFormValues {
 export function formToProjectInput(
   values: ProjectFormValues,
 ): WorkProjectInput {
-  const { department_uuids: _, ...input } = values;
-  return input;
+  const { department_uuids: _, estimation_measure, ...input } = values;
+  return {
+    ...input,
+    estimation_measure:
+      estimation_measure === "inherit" ? null : estimation_measure,
+  };
 }

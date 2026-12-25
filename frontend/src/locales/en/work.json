@@ -274,5 +274,15 @@
   "channels.delete_description": "This message will be permanently removed from the channel.",
   "channels.action_failed": "Could not complete the action. Try again.",
   "channels.today": "Today",
-  "channels.yesterday": "Yesterday"
+  "channels.yesterday": "Yesterday",
+  "estimation.title": "Estimation measure",
+  "estimation.description": "What a task needs before it can be closed in the projects of this department. A project can choose its own.",
+  "estimation.unset": "Not set (nothing required)",
+  "estimation.inherit": "Follow the department",
+  "estimation.none": "Nothing required",
+  "estimation.story_points": "Story points",
+  "estimation.effective": "In effect: {{measure}}",
+  "estimation.saved": "Estimation measure saved",
+  "tasks.fields.story_points_hint": "The task cannot be closed without story points.",
+  "tasks.validation.story_points": "Enter a whole number from 0 to 999"
 }

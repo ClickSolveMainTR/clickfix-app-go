@@ -24,6 +24,7 @@ import (
 const (
 	maxTitle           = 300
 	maxTaskDescription = 50000
+	maxStoryPoints     = 999
 )
 
 // Tasks is the use case of tasks and subtasks (TMS-22). Whoever sees a project
@@ -128,6 +129,9 @@ func toTask(r db.ListWorkTasksRow) model.Task {
 	if r.AssigneeUuid.Valid {
 		t.Assignee = &model.UserRef{UUID: r.AssigneeUuid.Bytes, Name: r.AssigneeName.String, Surname: r.AssigneeSurname.String}
 	}
+	if r.StoryPoints.Valid {
+		t.StoryPoints = &r.StoryPoints.Int16
+	}
 	if r.ParentUuid.Valid {
 		t.Parent = &model.TaskRef{UUID: r.ParentUuid.Bytes, Code: taskCode(r.ProjectKey, r.ParentNumber.Int64), Title: r.ParentTitle.String}
 	}
@@ -192,10 +196,13 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 		if cur.LabelRequired && len(labels) == 0 {
 			return errLabelRequired()
 		}
+		if err := checkClosing(ctx, q, cur, nil, next); err != nil {
+			return err
+		}
 		created, err = q.CreateWorkTask(ctx, db.CreateWorkTaskParams{
 			OrganizationID: org, ProjectID: p.ID, ParentID: next.ParentID, Title: next.Title, Description: next.Description,
 			StatusID: next.StatusID, PriorityID: next.PriorityID, AssigneeUserID: next.AssigneeUserID,
-			StartDate: next.StartDate, DueDate: next.DueDate, CreatedBy: int8Of(user),
+			StartDate: next.StartDate, DueDate: next.DueDate, StoryPoints: next.StoryPoints, CreatedBy: int8Of(user),
 		})
 		if err != nil {
 			return err
@@ -274,9 +281,12 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 				return err
 			}
 		}
+		if err := checkClosing(ctx, q, p, &cur, t); err != nil {
+			return err
+		}
 		if err := q.UpdateWorkTask(ctx, db.UpdateWorkTaskParams{
 			OrganizationID: org, ID: t.ID, ParentID: t.ParentID, Title: t.Title, Description: t.Description, StatusID: t.StatusID,
-			PriorityID: t.PriorityID, AssigneeUserID: t.AssigneeUserID, StartDate: t.StartDate, DueDate: t.DueDate,
+			PriorityID: t.PriorityID, AssigneeUserID: t.AssigneeUserID, StartDate: t.StartDate, DueDate: t.DueDate, StoryPoints: t.StoryPoints,
 		}); err != nil {
 			return err
 		}
@@ -415,6 +425,18 @@ func applyTask(ctx context.Context, q *db.Queries, p db.WorkProject, t *db.WorkT
 			*d.dst, changed = next, append(changed, d.field)
 		}
 	}
+	if in.StoryPoints.Set {
+		next := pgtype.Int2{}
+		if v := in.StoryPoints.Value; v != nil {
+			if *v < 0 || *v > maxStoryPoints {
+				return nil, nil, invalid("story_points", "invalid", fmt.Sprintf("0-%d", maxStoryPoints))
+			}
+			next = pgtype.Int2{Int16: int16(*v), Valid: true}
+		}
+		if next != t.StoryPoints {
+			t.StoryPoints, changed = next, append(changed, "story_points")
+		}
+	}
 	if t.StartDate.Valid && t.DueDate.Valid && t.DueDate.Time.Before(t.StartDate.Time) {
 		return nil, nil, invalid("due_date", "before_start", "the due date is before the start date")
 	}
@@ -499,6 +521,40 @@ func applyItems(ctx context.Context, q *db.Queries, p db.WorkProject, t *db.Work
 		changed = append(changed, "labels")
 	}
 	return next, changed, nil
+}
+
+// checkClosing keeps a task from getting into the done category, or losing its
+// estimate there, without the story points the project asks for (TMS-30).
+// Tasks that were already done before the setting stay editable. old is nil
+// for a new task.
+func checkClosing(ctx context.Context, q *db.Queries, p db.WorkProject, old *db.WorkTask, next db.WorkTask) error {
+	if next.StoryPoints.Valid {
+		return nil
+	}
+	if old != nil && old.StatusID == next.StatusID && !old.StoryPoints.Valid {
+		return nil
+	}
+	sets, rows, err := effectiveSets(ctx, q, p.OrganizationID, int8Of(p.OwnerDepartmentID), int8Of(p.ID))
+	if err != nil {
+		return err
+	}
+	statuses := itemsOf(sets, rows, model.ConfigStatus)
+	done := func(id int64) bool {
+		return slices.ContainsFunc(statuses, func(it db.WorkConfigItem) bool {
+			return it.ID == id && it.Category.String == model.CategoryDone
+		})
+	}
+	if !done(next.StatusID) || (old != nil && done(old.StatusID) && !old.StoryPoints.Valid) {
+		return nil
+	}
+	required, err := q.WorkProjectRequiresStoryPoints(ctx, db.WorkProjectRequiresStoryPointsParams{OrganizationID: p.OrganizationID, ID: p.ID})
+	if err != nil {
+		return err
+	}
+	if required {
+		return errStoryPointsRequired()
+	}
+	return nil
 }
 
 // findParent resolves the task to put t below: one of the same project that

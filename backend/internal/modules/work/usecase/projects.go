@@ -163,6 +163,10 @@ func toProject(r db.ListWorkProjectsRow) model.Project {
 		OwnerDepartment: model.DepartmentRef{UUID: r.DepartmentUuid, Name: r.DepartmentName, Color: r.DepartmentColor},
 		CreatedAt:       r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 	}
+	p.EffectiveEstimationMeasure = r.EffectiveEstimationMeasure
+	if r.EstimationMeasure.Valid {
+		p.EstimationMeasure = &r.EstimationMeasure.String
+	}
 	if r.ArchivedAt.Valid {
 		p.ArchivedAt = &r.ArchivedAt.Time
 	}
@@ -298,6 +302,19 @@ func apply(p *db.WorkProject, in model.ProjectInput) ([]string, error) {
 		p.LabelRequired = *in.LabelRequired
 		changed = append(changed, "label_required")
 	}
+	if in.EstimationMeasure.Set {
+		if err := checkMeasure("estimation_measure", in.EstimationMeasure.Value); err != nil {
+			return nil, err
+		}
+		next := pgtype.Text{}
+		if v := in.EstimationMeasure.Value; v != nil {
+			next = pgtype.Text{String: *v, Valid: true}
+		}
+		if next != p.EstimationMeasure {
+			p.EstimationMeasure = next
+			changed = append(changed, "estimation_measure")
+		}
+	}
 	return changed, nil
 }
 
@@ -345,7 +362,7 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 			return "", nil, err
 		}
 		// The form sends every field, so only real changes count.
-		if !manages && (slices.Contains(changed, "key") || slices.Contains(changed, "privacy")) {
+		if !manages && (slices.Contains(changed, "key") || slices.Contains(changed, "privacy") || slices.Contains(changed, "estimation_measure")) {
 			return "", nil, model.ErrForbidden
 		}
 		if slices.Contains(changed, "key") {
@@ -388,11 +405,12 @@ func (s *Projects) Update(ctx context.Context, org, user int64, id uuid.UUID, in
 		return events.WorkProjectUpdated, changed, mapDBError(q.UpdateWorkProject(ctx, db.UpdateWorkProjectParams{
 			OrganizationID: org, ID: cur.ID, OwnerDepartmentID: cur.OwnerDepartmentID, Key: cur.Key,
 			Name: cur.Name, Description: cur.Description, Privacy: cur.Privacy, LabelRequired: cur.LabelRequired,
+			EstimationMeasure: cur.EstimationMeasure,
 		}))
 	}
 	err = s.withTx(ctx, func(q *db.Queries) error {
 		// Another department may mean other statuses for the tasks.
-		if department != 0 {
+		if department != 0 || in.EstimationMeasure.Set {
 			if err := q.LockWorkConfig(ctx, org); err != nil {
 				return err
 			}

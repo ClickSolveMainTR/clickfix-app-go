@@ -814,6 +814,8 @@ type Querier interface {
 	CountTenantImportJobs(ctx context.Context, arg CountTenantImportJobsParams) (int64, error)
 	CountTenantMembers(ctx context.Context, arg CountTenantMembersParams) (int64, error)
 	CountUnassignedOpenConversations(ctx context.Context, organizationID int64) (int32, error)
+	// Tasks in a status that may not be closed as they are.
+	CountUnestimatedWorkTasks(ctx context.Context, arg CountUnestimatedWorkTasksParams) (int64, error)
 	CountUnreadInappForUser(ctx context.Context, userID pgtype.Int8) (int64, error)
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
@@ -973,6 +975,7 @@ type Querier interface {
 	DeleteWorkConfigItem(ctx context.Context, arg DeleteWorkConfigItemParams) error
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
+	DeleteWorkDepartmentEstimation(ctx context.Context, arg DeleteWorkDepartmentEstimationParams) (int64, error)
 	DeleteWorkPortalAccount(ctx context.Context, arg DeleteWorkPortalAccountParams) (int64, error)
 	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
 	DeleteWorkPortalSession(ctx context.Context, arg DeleteWorkPortalSessionParams) error
@@ -1363,6 +1366,8 @@ type Querier interface {
 	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
 	GetWorkChannelByUUID(ctx context.Context, arg GetWorkChannelByUUIDParams) (GetWorkChannelByUUIDRow, error)
 	GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkChannelMessageByUUIDParams) (GetWorkChannelMessageByUUIDRow, error)
+	// Estimation measure of work management (TMS-30).
+	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
 	// The invitation of a link. Archived projects take no customers.
 	GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortalInvitationParams) (GetWorkPortalInvitationRow, error)
@@ -2590,6 +2595,7 @@ type Querier interface {
 	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
+	SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDepartmentEstimationParams) error
 	SetWorkPortalCode(ctx context.Context, arg SetWorkPortalCodeParams) error
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
 	// Without starts_at and expires_at the membership is permanent.
@@ -2952,6 +2958,7 @@ type Querier interface {
 	WorkPortalOrganization(ctx context.Context, slug string) (WorkPortalOrganizationRow, error)
 	// Deleted tasks count: their codes may still be written somewhere.
 	WorkProjectHasTasks(ctx context.Context, arg WorkProjectHasTasksParams) (bool, error)
+	WorkProjectRequiresStoryPoints(ctx context.Context, arg WorkProjectRequiresStoryPointsParams) (bool, error)
 	// The projects that follow the set of a department or, without one, the
 	// organization: neither they nor their owner department have their own.
 	WorkProjectsUsingSet(ctx context.Context, arg WorkProjectsUsingSetParams) ([]int64, error)
