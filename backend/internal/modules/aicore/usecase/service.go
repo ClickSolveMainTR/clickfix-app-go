@@ -253,17 +253,12 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		req.Turns[0].Text = ai.ConversationData(unmaskedInput)
 	}
 	started := time.Now()
-	ctx = ai.WithCallScope(ctx, org, recordedTask)
-	var result ai.Result
-	if len(options.Tools) > 0 {
-		result, err = ai.Chat(ctx, route.Provider, req, 3, options.Runner)
-		if err != nil && result.InputTokens+result.OutputTokens > 0 {
-			err = fmt.Errorf("agent tool loop failed after provider execution: %v", err)
-		}
-	} else if in.Stream {
-		result, err = route.Provider.Stream(ctx, req, nil)
-	} else {
-		result, err = route.Provider.Generate(ctx, req)
+	// req.Tools is options.Tools: Invoke runs the tool loop (3 rounds) for
+	// them, else one streamed or generated answer.
+	result, err := ai.Invoke(ctx, ai.Call{Provider: route.Provider, Req: req, Organization: org, Purpose: recordedTask,
+		Rounds: 3, Runner: options.Runner, Stream: in.Stream})
+	if len(options.Tools) > 0 && err != nil && result.InputTokens+result.OutputTokens > 0 {
+		err = fmt.Errorf("agent tool loop failed after provider execution: %v", err)
 	}
 	// error is our own error text or the provider's error type and message;
 	// neither carries request or response content.
