@@ -30,8 +30,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// TestTasks covers TMS-22 over HTTP: codes, subtasks, fields, access,
-// isolation, events, and the tasks that move when their sets change.
+// TestTasks covers TMS-22 and TMS-23 over HTTP: codes, subtasks, fields,
+// dependencies, access, isolation, events, and the tasks that move when their sets change.
 func TestTasks(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -320,11 +320,86 @@ func TestTasks(t *testing.T) {
 		t.Fatalf("codes = %v", seen)
 	}
 
+	// Dependencies: d1 blocks d2, d2 blocks d3.
+	d1, d2, d3 := create(mob, obj{"title": "D1"}), create(mob, obj{"title": "D2"}), create(mob, obj{"title": "D3"})
+	link := func(task, other model.TaskDetail) string { return path(task) + "/dependencies/" + other.UUID.String() }
+	blocks, blockedBy := obj{"type": "blocks"}, obj{"type": "blocked_by"}
+	codesOf := func(links []model.TaskLink) (out []string) {
+		for _, l := range links {
+			out = append(out, l.Code)
+		}
+		return out
+	}
+	var dep model.TaskDetail
+	call("eda", "a", put, link(d2, d1), blockedBy, 200, &dep)
+	if !slices.Equal(codesOf(dep.BlockedBy), []string{d1.Code}) || dep.OpenBlockers != 1 || len(dep.Blocks) != 0 || dep.Version != 1 {
+		t.Fatalf("blocked task = %+v", dep)
+	}
+	call("eda", "a", put, link(d1, d2), blocks, 200, nil) // the same one again
+	call("eda", "a", put, link(d2, d3), blocks, 200, &dep)
+	if !slices.Equal(codesOf(dep.BlockedBy), []string{d1.Code}) || !slices.Equal(codesOf(dep.Blocks), []string{d3.Code}) {
+		t.Fatalf("task in the middle = %+v", dep)
+	}
+	// No circles: to itself, back, or through others.
+	for i, bad := range []struct {
+		path string
+		body obj
+	}{{link(d1, d1), blocks}, {link(d2, d1), blocks}, {link(d1, d3), blockedBy}, {link(d3, d1), blocks}} {
+		if rr := send("eda", "a", put, bad.path, bad.body); rr.Code != 400 || !strings.Contains(rr.Body.String(), `"cycle"`) {
+			t.Fatalf("circle %d = %d: %s", i, rr.Code, rr.Body)
+		}
+	}
+	call("eda", "a", put, link(d1, d3), obj{"type": "x"}, 400, nil)
+	call("lead", "a", put, link(d1, create(web, obj{"title": "Başka proje"})), blocks, 400, nil)
+	call("ali", "a", put, link(d1, d3), blocks, 403, nil)
+	call("ali", "a", del, link(d1, d2), nil, 403, nil)
+	call("outsider", "a", put, link(d1, d3), blocks, 404, nil)
+	call("admin", "b", put, link(d1, d3), blocks, 404, nil)
+	call("admin", "b", del, link(d1, d2), nil, 404, nil)
+
+	// A blocked task warns when it goes forward, until its blocker is closed.
+	to := func(name string) obj { return obj{"status_uuid": item(base.Statuses, name)} }
+	refused := send("eda", "a", patch, path(d2), obj{"version": 1, "status_uuid": item(base.Statuses, "Devam ediyor")})
+	if refused.Code != 409 || !strings.Contains(refused.Body.String(), "WORK_TASK_BLOCKED") || !strings.Contains(refused.Body.String(), d1.UUID.String()) || read(d2).Status.Name != "Yapılacak" {
+		t.Fatalf("blocked = %d: %s", refused.Code, refused.Body)
+	}
+	change(d2, obj{"title": "D2 yeni"}, 200)
+	change(d2, obj{"status_uuid": item(base.Statuses, "Devam ediyor"), "ignore_blockers": true}, 200)
+	change(d2, to("Bitti"), 409)
+	change(d2, to("Yapılacak"), 200) // back
+	change(d2, to("İptal"), 200)
+	change(d2, to("Yapılacak"), 200)
+	change(d1, to("Bitti"), 200)
+	if got := read(d2); got.OpenBlockers != 0 || len(got.BlockedBy) != 1 {
+		t.Fatalf("after the blocker is done = %+v", got)
+	}
+	change(d2, to("Bitti"), 200)
+
+	// Removing works from either end; doing it again changes nothing.
+	call("eda", "a", del, link(d1, d2), nil, 200, &dep)
+	if len(dep.Blocks) != 0 {
+		t.Fatalf("removed = %+v", dep.Blocks)
+	}
+	call("eda", "a", del, link(d2, d1), nil, 200, nil)
+
+	// Two opposite dependencies at once must not make a circle.
+	for i, l := range []string{link(d1, d2), link(d2, d1)} {
+		wg.Go(func() { codes[i] = send("eda", "a", put, l, blocks).Code })
+	}
+	wg.Wait()
+	if slices.Sort(codes); !slices.Equal(codes, []int{200, 400}) {
+		t.Fatalf("opposite dependencies = %v", codes)
+	}
+
 	// Deleting takes the subtasks along; the codes are not given again.
 	last := create(mob, obj{"title": "Silinecek"})
+	call("eda", "a", put, link(last, d3), blocks, 200, nil)
 	child := create(mob, obj{"title": "Alt", "parent_uuid": last.UUID})
 	call("eda", "a", del, path(last), nil, 200, nil)
 	call("eda", "a", del, path(last), nil, 404, nil)
+	if got := read(d3); !slices.Equal(codesOf(got.BlockedBy), []string{d2.Code}) {
+		t.Fatalf("a deleted task still blocks: %+v", got.BlockedBy)
+	}
 	call("eda", "a", get, path(child), nil, 404, nil)
 	call("eda", "a", post, list(mob), obj{"title": "x", "parent_uuid": last.UUID}, 400, nil)
 	var before, after int
@@ -458,11 +533,13 @@ func TestTasks(t *testing.T) {
 		t.Fatalf("assignee = %+v", left.Assignee)
 	}
 
-	// Every change is one event and one audit entry; deleting two tasks is two events.
+	// Every change is one event and one audit entry; deleting two tasks is two
+	// events, and so is every dependency.
 	const kinds = "('work.task.created', 'work.task.updated', 'work.task.deleted')"
 	ev := count("SELECT count(*) FROM outbox_events WHERE organization_id = $1 AND event_name IN " + kinds)
 	audit := count("SELECT count(*) FROM activity_events WHERE organization_id = $1 AND action LIKE 'work.tasks.%'")
-	if ev != audit+1 || count("SELECT count(*) FROM outbox_events WHERE organization_id = $1 AND event_name = 'work.task.deleted'") != 2 {
+	links := count("SELECT count(*) FROM activity_events WHERE organization_id = $1 AND action LIKE 'work.tasks.dependency_%'")
+	if links != 5 || ev != audit+links+1 || count("SELECT count(*) FROM outbox_events WHERE organization_id = $1 AND event_name = 'work.task.deleted'") != 2 {
 		t.Fatalf("events = %d, audit = %d", ev, audit)
 	}
 

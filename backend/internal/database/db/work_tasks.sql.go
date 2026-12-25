@@ -327,7 +327,12 @@ SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.du
        u.uuid AS assignee_uuid, u.name AS assignee_name, u.surname AS assignee_surname,
        a.uuid AS parent_uuid, a.number AS parent_number, a.title AS parent_title,
        (SELECT COUNT(*) FROM work_tasks c
-        WHERE c.organization_id = t.organization_id AND c.project_id = t.project_id AND c.parent_id = t.id AND c.deleted_at IS NULL)::bigint AS subtasks
+        WHERE c.organization_id = t.organization_id AND c.project_id = t.project_id AND c.parent_id = t.id AND c.deleted_at IS NULL)::bigint AS subtasks,
+       (SELECT COUNT(*) FROM work_task_dependencies d
+        JOIN work_tasks b ON b.organization_id = d.organization_id AND b.id = d.blocker_id
+        JOIN work_config_items bs ON bs.organization_id = b.organization_id AND bs.id = b.status_id
+        WHERE d.organization_id = t.organization_id AND d.project_id = t.project_id AND d.blocked_id = t.id
+          AND bs.category NOT IN ('done', 'cancelled'))::bigint AS open_blockers
 FROM work_tasks t
 JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
 JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id
@@ -392,6 +397,7 @@ type ListWorkTasksRow struct {
 	ParentNumber      pgtype.Int8        `json:"parent_number"`
 	ParentTitle       pgtype.Text        `json:"parent_title"`
 	Subtasks          int64              `json:"subtasks"`
+	OpenBlockers      int64              `json:"open_blockers"`
 }
 
 // Newest first. With id only that task; root leaves subtasks out.
@@ -443,6 +449,7 @@ func (q *Queries) ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([
 			&i.ParentNumber,
 			&i.ParentTitle,
 			&i.Subtasks,
+			&i.OpenBlockers,
 		); err != nil {
 			return nil, err
 		}

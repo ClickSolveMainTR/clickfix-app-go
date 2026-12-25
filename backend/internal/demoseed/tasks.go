@@ -38,10 +38,16 @@ var demoTasks = []demoTask{
 	{project: "EF", title: "E-fatura entegratörünü seç", status: "Yapılacak", priority: "Normal", assignee: "emre.koc", due: 15},
 }
 
-// seedTasks adds the tasks of the work management module (TMS-22). The creator
+// demoDependencies are titles of demoTasks: the first blocks the second.
+var demoDependencies = [][2]string{
+	{"Yeni talep formunun taslağı", "Talep ekranını sadeleştir"},
+	{"Tema seçimini ayarlara ekle", "Mağaza görsellerini yenile"},
+}
+
+// seedTasks adds the tasks of the work management module (TMS-22, TMS-23). The creator
 // is the first manager of the project.
 func (s *seeder) seedTasks(ctx context.Context) error {
-	ids, record := map[string]int64{}, []audit.Entry{}
+	rows, codes, record := map[string]db.WorkTask{}, map[string]string{}, []audit.Entry{}
 	for _, t := range demoTasks {
 		project := s.projects[t.project]
 		sets, err := s.q.WorkConfigSets(ctx, db.WorkConfigSetsParams{OrganizationID: s.org.ID, DepartmentID: i8(project.OwnerDepartmentID), ProjectID: i8(project.ID)})
@@ -84,19 +90,29 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 			due = pgtype.Date{Time: time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, t.due), Valid: true}
 		}
 		row, err := s.q.CreateWorkTask(ctx, db.CreateWorkTaskParams{
-			OrganizationID: s.org.ID, ProjectID: project.ID, ParentID: i8(ids[t.parent]), Title: t.title, StatusID: status, PriorityID: priority,
+			OrganizationID: s.org.ID, ProjectID: project.ID, ParentID: i8(rows[t.parent].ID), Title: t.title, StatusID: status, PriorityID: priority,
 			AssigneeUserID: i8(s.users[t.assignee].ID), DueDate: due, CreatedBy: project.CreatedBy,
 		})
 		if err != nil {
 			return err
 		}
-		ids[t.title] = row.ID
+		rows[t.title], codes[t.title] = row, fmt.Sprintf("%s-%d", project.Key, row.Number)
 		if err := s.q.SetWorkTaskLabels(ctx, db.SetWorkTaskLabelsParams{OrganizationID: s.org.ID, TaskID: row.ID, LabelIds: labels}); err != nil {
 			return err
 		}
 		record = append(record, audit.Entry{
 			Actor: audit.User(project.CreatedBy.Int64), Action: model.TaskResource + ".created", Resource: model.TaskResource,
-			ResourceUUID: row.Uuid, Payload: map[string]any{"code": fmt.Sprintf("%s-%d", project.Key, row.Number)},
+			ResourceUUID: row.Uuid, Payload: map[string]any{"code": codes[t.title]},
+		})
+	}
+	for _, d := range demoDependencies {
+		blocker, blocked := rows[d[0]], rows[d[1]]
+		if _, err := s.q.AddWorkTaskDependency(ctx, db.AddWorkTaskDependencyParams{OrganizationID: s.org.ID, ProjectID: blocked.ProjectID, BlockedID: blocked.ID, BlockerID: blocker.ID}); err != nil {
+			return err
+		}
+		record = append(record, audit.Entry{
+			Actor: audit.User(blocked.CreatedBy.Int64), Action: model.TaskResource + ".dependency_added", Resource: model.TaskResource,
+			ResourceUUID: blocked.Uuid, Payload: map[string]any{"blocker": codes[d[0]], "blocked": codes[d[1]]},
 		})
 	}
 	return audit.Append(ctx, s.q, s.org.ID, record...)

@@ -136,6 +136,51 @@ func (h *Tasks) Delete(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
+// PutDependency serves PUT /v1/work/tasks/{uuid}/dependencies/{task_uuid}.
+func (h *Tasks) PutDependency(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	other, ok := pathUUID(w, r, "task_uuid")
+	if !ok {
+		return
+	}
+	var in model.DependencyInput
+	if !decode(w, r, &in) {
+		return
+	}
+	org, user := caller(r)
+	t, d, err := h.svc.SetDependency(r.Context(), org, user, id, other, in)
+	h.finishDependency(w, r, "dependency_added", id, t, d, err)
+}
+
+// DeleteDependency serves DELETE /v1/work/tasks/{uuid}/dependencies/{task_uuid}.
+func (h *Tasks) DeleteDependency(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	other, ok := pathUUID(w, r, "task_uuid")
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	t, d, err := h.svc.RemoveDependency(r.Context(), org, user, id, other)
+	h.finishDependency(w, r, "dependency_removed", id, t, d, err)
+}
+
+func (h *Tasks) finishDependency(w http.ResponseWriter, r *http.Request, action string, id uuid.UUID, t model.TaskDetail, d *usecase.Dependency, err error) {
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	if d != nil {
+		h.record(r, action, id, map[string]any{"blocker": d.Blocker, "blocked": d.Blocked})
+	}
+	response.JSON(w, r, http.StatusOK, t)
+}
+
 func (h *Tasks) record(r *http.Request, action string, id uuid.UUID, payload map[string]any) {
 	if h.activity == nil {
 		return
@@ -145,7 +190,15 @@ func (h *Tasks) record(r *http.Request, action string, id uuid.UUID, payload map
 }
 
 func writeTaskError(w http.ResponseWriter, r *http.Request, err error) {
+	var blocked *model.BlockedError
 	switch {
+	case errors.As(err, &blocked):
+		// field is the uuid of the open task, message its code and title.
+		details := make([]response.Detail, 0, len(blocked.Tasks))
+		for _, t := range blocked.Tasks {
+			details = append(details, response.Detail{Field: t.UUID.String(), Message: t.Code + " " + t.Title, Code: "open_blocker"})
+		}
+		response.ErrorWithDetails(w, r, http.StatusConflict, "WORK_TASK_BLOCKED", err.Error(), details)
 	case errors.Is(err, model.ErrTaskNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrTaskForbidden):
