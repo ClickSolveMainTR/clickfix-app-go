@@ -558,7 +558,7 @@ func checkClosing(ctx context.Context, q *db.Queries, p db.WorkProject, old *db.
 	wasDone := old != nil && done(old.StatusID)
 	switch measure {
 	case model.MeasureStoryPoints:
-		if !next.StoryPoints.Valid && !(wasDone && !old.StoryPoints.Valid) {
+		if !next.StoryPoints.Valid && (!wasDone || old.StoryPoints.Valid) {
 			return model.ErrStoryPointsRequired
 		}
 	case model.MeasureTimeTracking:
