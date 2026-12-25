@@ -2,10 +2,12 @@ package demoseed
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
@@ -38,6 +40,16 @@ var demoTasks = []demoTask{
 	{project: "EF", title: "E-fatura entegratörünü seç", status: "Yapılacak", priority: "Normal", assignee: "emre.koc", due: 15},
 }
 
+// demoTaskViews are saved views (TMS-26); without an owner they are shared.
+var demoTaskViews = []struct {
+	project, name, owner string
+	labels               []string
+	filters              model.TaskViewFilters
+}{
+	{project: "MP", name: "Hatalar", labels: []string{"Hata"}, filters: model.TaskViewFilters{Sort: "priority"}},
+	{project: "MP", name: "Bana atananlar", owner: "elif.kara", filters: model.TaskViewFilters{Assignee: []string{model.AssigneeMe}, Sort: "due_date"}},
+}
+
 // demoDependencies are titles of demoTasks: the first blocks the second.
 var demoDependencies = [][2]string{
 	{"Yeni talep formunun taslağı", "Talep ekranını sadeleştir"},
@@ -66,6 +78,7 @@ var demoDispatches = []struct{ task, department string }{
 // them (TMS-22 to TMS-24). The creator is the first manager of the project.
 func (s *seeder) seedTasks(ctx context.Context) error {
 	rows, codes, record := map[string]db.WorkTask{}, map[string]string{}, []audit.Entry{}
+	labelUUIDs := map[string]uuid.UUID{}
 	for _, t := range demoTasks {
 		project := s.projects[t.project]
 		sets, err := s.q.WorkConfigSets(ctx, db.WorkConfigSetsParams{OrganizationID: s.org.ID, DepartmentID: i8(project.OwnerDepartmentID), ProjectID: i8(project.ID)})
@@ -102,6 +115,7 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 				return err
 			}
 			labels = append(labels, id)
+			labelUUIDs[name] = items[slices.IndexFunc(items, func(it db.WorkConfigItem) bool { return it.ID == id })].Uuid
 		}
 		due := pgtype.Date{}
 		if t.due != 0 {
@@ -122,6 +136,29 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 			Actor: audit.User(project.CreatedBy.Int64), Action: model.TaskResource + ".created", Resource: model.TaskResource,
 			ResourceUUID: row.Uuid, Payload: map[string]any{"code": codes[t.title]},
 		})
+	}
+	for _, v := range demoTaskViews {
+		filters := v.filters
+		for _, name := range v.labels {
+			filters.Label = append(filters.Label, labelUUIDs[name])
+		}
+		raw, err := json.Marshal(filters)
+		if err != nil {
+			return err
+		}
+		project := s.projects[v.project]
+		row, err := s.q.CreateWorkTaskView(ctx, db.CreateWorkTaskViewParams{
+			OrganizationID: s.org.ID, ProjectID: project.ID, OwnerUserID: i8(s.users[v.owner].ID), Name: v.name, Filters: raw,
+		})
+		if err != nil {
+			return err
+		}
+		if v.owner == "" {
+			record = append(record, audit.Entry{
+				Actor: audit.User(project.CreatedBy.Int64), Action: model.Resource + ".task_view_created", Resource: model.Resource,
+				ResourceUUID: project.Uuid, Payload: map[string]any{"view_uuid": row.Uuid},
+			})
+		}
 	}
 	for _, d := range demoDependencies {
 		blocker, blocked := rows[d[0]], rows[d[1]]

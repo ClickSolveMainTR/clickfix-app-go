@@ -20,6 +20,7 @@ import { ProjectCustomersTab } from "@/features/work/components/project-customer
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
+import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
 import { ProjectTimeTab } from "@/features/work/components/project-time-tab";
 import { TaskCreateDialog } from "@/features/work/components/task-create-dialog";
 import {
@@ -34,6 +35,7 @@ import { RealtimeChannels } from "@/lib/realtime";
 import { useLocale } from "@/providers/locale-provider";
 
 const TABS = [
+  "tasks",
   "general",
   "members",
   "time",
@@ -42,7 +44,7 @@ const TABS = [
   "environments",
 ] as const;
 
-/** `/work/projects/{uuid}`: Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Görevler, Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -95,7 +97,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const tabs = TABS.filter(
     (value) => value !== "customers" || project?.can_manage,
   );
-  const tab = tabs.find((value) => value === param) ?? "general";
+  const tab = tabs.find((value) => value === param) ?? "tasks";
   const archived = Boolean(project?.archived_at);
   // Archived projects are read-only.
   const canManage = Boolean(project?.can_manage) && !archived;
@@ -189,7 +191,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             value={tab}
             onValueChange={(next) =>
               router.replace(
-                next === "general" ? pathname : `${pathname}?tab=${next}`,
+                next === "tasks" ? pathname : `${pathname}?tab=${next}`,
                 { scroll: false },
               )
             }
@@ -202,6 +204,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 </TabsTrigger>
               ))}
             </TabsList>
+            <TabsContent value="tasks">
+              <ProjectTasksTab
+                project={project}
+                canEdit={canEdit}
+                canShare={canEditSettings}
+              />
+            </TabsContent>
             <TabsContent value="general">
               <ProjectForm
                 project={project}

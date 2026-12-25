@@ -7,12 +7,18 @@ import type {
   WorkTaskActivityPage,
   WorkTaskAttachment,
   WorkTaskAttachmentPage,
+  WorkTaskBulkInput,
+  WorkTaskBulkResult,
   WorkTaskDependencyType,
   WorkTaskDetail,
   WorkTaskInput,
   WorkTaskPage,
   WorkTaskPatch,
+  WorkTaskView,
+  WorkTaskViewCreate,
+  WorkTaskViewPatch,
 } from "@/features/work/types";
+import type { operations } from "@/generated/api";
 import { apiClient, unwrap } from "@/lib/api/client";
 
 const header = (slug: string) => ({ "X-Organization": slug });
@@ -28,7 +34,7 @@ export const tasksService = {
   list: async (
     slug: string,
     project: string,
-    query: { limit: number; offset?: number; q?: string; parent?: string },
+    query: NonNullable<operations["listWorkTasks"]["parameters"]["query"]>,
   ) => {
     const result = await apiClient.GET("/v1/work/projects/{uuid}/tasks", {
       params: { header: header(slug), path: { uuid: project }, query },
@@ -43,6 +49,58 @@ export const tasksService = {
     });
     return unwrap<WorkTaskDetail>(result, silent);
   },
+
+  bulk: async (slug: string, project: string, body: WorkTaskBulkInput) =>
+    unwrap<WorkTaskBulkResult>(
+      await apiClient.POST("/v1/work/projects/{uuid}/tasks/bulk", {
+        ...at(slug, { uuid: project }),
+        body,
+      }),
+      silent,
+    ),
+
+  views: async (slug: string, project: string) => {
+    const data = await unwrap<{ items: WorkTaskView[] }>(
+      await apiClient.GET(
+        "/v1/work/projects/{uuid}/task-views",
+        at(slug, { uuid: project }),
+      ),
+      silent,
+    );
+    return data.items;
+  },
+
+  createView: async (slug: string, project: string, body: WorkTaskViewCreate) =>
+    unwrap<WorkTaskView>(
+      await apiClient.POST("/v1/work/projects/{uuid}/task-views", {
+        ...at(slug, { uuid: project }),
+        body,
+      }),
+      silent,
+    ),
+
+  updateView: async (
+    slug: string,
+    project: string,
+    view: string,
+    body: WorkTaskViewPatch,
+  ) =>
+    unwrap<WorkTaskView>(
+      await apiClient.PATCH("/v1/work/projects/{uuid}/task-views/{view_uuid}", {
+        ...at(slug, { uuid: project, view_uuid: view }),
+        body,
+      }),
+      silent,
+    ),
+
+  removeView: async (slug: string, project: string, view: string) =>
+    unwrap<unknown>(
+      await apiClient.DELETE(
+        "/v1/work/projects/{uuid}/task-views/{view_uuid}",
+        at(slug, { uuid: project, view_uuid: view }),
+      ),
+      silent,
+    ),
 
   get: async (slug: string, uuid: string) =>
     unwrap<WorkTaskDetail>(

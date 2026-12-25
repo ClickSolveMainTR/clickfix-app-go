@@ -8,6 +8,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/pkg/apiquery"
 	"github.com/furkanmeclis/clickfix-app-go/backend/pkg/response"
 	"github.com/google/uuid"
@@ -30,30 +31,41 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q, ok := listQuery(w, r)
+	q, ok := listQuery(w, r, model.TaskSorts...)
 	if !ok {
 		return
 	}
 	f := model.TaskFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
-	values := r.URL.Query()
+	if len(q.Sort) > 0 {
+		f.Sort, f.SortDesc = q.Sort[0].Field, q.Sort[0].Desc
+	}
+	var parents []uuid.UUID
 	for _, p := range []struct {
 		name string
-		dst  **uuid.UUID
-	}{{"status", &f.Status}, {"priority", &f.Priority}, {"label", &f.Label}, {"assignee", &f.Assignee}, {"parent", &f.Parent}} {
-		raw := values.Get(p.name)
-		if p.name == "parent" && raw == "none" {
-			f.Root = true
-			continue
+		dst  *[]uuid.UUID
+	}{{"status", &f.Statuses}, {"priority", &f.Priorities}, {"label", &f.Labels}, {"assignee", &f.Assignees}, {"parent", &parents}} {
+		for _, raw := range apiquery.SplitCSV(r.URL.Query().Get(p.name)) {
+			switch {
+			case p.name == "parent" && raw == "none":
+				f.Root = true
+				continue
+			case p.name == "assignee" && raw == model.AssigneeNone:
+				f.Unassigned = true
+				continue
+			case p.name == "assignee" && raw == model.AssigneeMe:
+				f.Assignees = append(f.Assignees, authctx.MustPrincipal(r.Context()).UserID)
+				continue
+			}
+			v, err := uuid.Parse(raw)
+			if err != nil || len(*p.dst) == model.MaxTaskFilterValues || (p.name == "parent" && len(parents) == 1) {
+				response.ValidationError(w, r, []response.Detail{{Field: p.name, Message: p.name + " must be a uuid, or a list of them where the list allows it", Code: "invalid"}})
+				return
+			}
+			*p.dst = append(*p.dst, v)
 		}
-		if raw == "" {
-			continue
-		}
-		v, err := uuid.Parse(raw)
-		if err != nil {
-			response.ValidationError(w, r, []response.Detail{{Field: p.name, Message: p.name + " must be a uuid", Code: "invalid"}})
-			return
-		}
-		*p.dst = &v
+	}
+	if len(parents) > 0 {
+		f.Parent = &parents[0]
 	}
 	org, user := caller(r)
 	items, total, err := h.svc.List(r.Context(), org, user, id, f)
@@ -248,7 +260,7 @@ func writeTaskError(w http.ResponseWriter, r *http.Request, err error) {
 			details = append(details, response.Detail{Field: t.UUID.String(), Message: t.Code + " " + t.Title, Code: "open_blocker"})
 		}
 		response.ErrorWithDetails(w, r, http.StatusConflict, "WORK_TASK_BLOCKED", err.Error(), details)
-	case errors.Is(err, model.ErrTaskNotFound), errors.Is(err, model.ErrCommentNotFound), errors.Is(err, model.ErrAttachmentNotFound):
+	case errors.Is(err, model.ErrTaskNotFound), errors.Is(err, model.ErrCommentNotFound), errors.Is(err, model.ErrAttachmentNotFound), errors.Is(err, model.ErrViewNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrTaskForbidden):
 		response.Forbidden(w, r, "You cannot change tasks of this project")

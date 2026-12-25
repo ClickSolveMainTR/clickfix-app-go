@@ -45,6 +45,13 @@ export type WorkTaskInput = Schemas["WorkTaskCreate"];
 export type WorkTaskPage = Schemas["EnvelopeWorkTaskPage"]["data"];
 export type WorkTask = Schemas["WorkTask"];
 export type WorkTaskPatch = Schemas["WorkTaskPatch"];
+/** Saved views and bulk changes of the task list (TMS-26). */
+export type WorkTaskView = Schemas["WorkTaskView"];
+export type WorkTaskViewCreate = Schemas["WorkTaskViewCreate"];
+export type WorkTaskViewPatch = Schemas["WorkTaskViewPatch"];
+export type WorkTaskViewFilters = Schemas["WorkTaskViewFilters"];
+export type WorkTaskBulkInput = Schemas["WorkTaskBulkInput"];
+export type WorkTaskBulkResult = Schemas["EnvelopeWorkTaskBulkResult"]["data"];
 export type WorkTaskLink = Schemas["WorkTaskLink"];
 export type WorkTaskPerson = Schemas["WorkTaskPerson"];
 export type WorkTaskDependencyType = Schemas["WorkTaskDependencyInput"]["type"];
