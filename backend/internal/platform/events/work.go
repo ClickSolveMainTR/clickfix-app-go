@@ -43,6 +43,12 @@ const (
 // Milestone events (TMS-33): the entity is the milestone. A task that changes
 // milestones writes work.task.updated with "milestone".
 const (
+	// Goal events (TMS-34): the entity is the goal. Linking and unlinking is an
+	// update with "tasks" or "milestones".
+	WorkGoalCreated = "work.goal.created"
+	WorkGoalUpdated = "work.goal.updated"
+	WorkGoalDeleted = "work.goal.deleted"
+
 	WorkMilestoneCreated = "work.milestone.created"
 	WorkMilestoneUpdated = "work.milestone.updated"
 	WorkMilestoneDeleted = "work.milestone.deleted"

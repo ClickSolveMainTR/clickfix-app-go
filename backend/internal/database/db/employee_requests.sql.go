@@ -602,6 +602,50 @@ func (q *Queries) ExportEmployeeFiles(ctx context.Context, arg ExportEmployeeFil
 	return items, nil
 }
 
+const exportEmployeeGoals = `-- name: ExportEmployeeGoals :many
+SELECT g.uuid, g.name, g.description, g.due_date, g.created_at FROM work_goals g
+WHERE g.organization_id = $1 AND g.created_by = $2::bigint ORDER BY g.id
+`
+
+type ExportEmployeeGoalsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type ExportEmployeeGoalsRow struct {
+	Uuid        uuid.UUID          `json:"uuid"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	DueDate     pgtype.Date        `json:"due_date"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportEmployeeGoals(ctx context.Context, arg ExportEmployeeGoalsParams) ([]ExportEmployeeGoalsRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeeGoals, arg.OrganizationID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeeGoalsRow{}
+	for rows.Next() {
+		var i ExportEmployeeGoalsRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Name,
+			&i.Description,
+			&i.DueDate,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportEmployeeMembership = `-- name: ExportEmployeeMembership :many
 SELECT om.created_at AS member_since, om.skills, om.sip_extension, om.sip_username,
        ARRAY(SELECT r.name FROM organization_member_roles mr JOIN roles r ON r.id = mr.role_id

@@ -7,6 +7,7 @@ import {
   ScrollText,
   Settings2,
   ShieldCheck,
+  Target,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
@@ -112,6 +113,12 @@ export function WorkPage() {
             <Link href={routes.cms.workCalendar}>
               <CalendarDays className="size-4" />
               {t("work.calendar.page_title")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workGoals}>
+              <Target className="size-4" />
+              {t("work.goals.page_title")}
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">

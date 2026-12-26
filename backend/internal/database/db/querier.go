@@ -180,6 +180,8 @@ type Querier interface {
 	// Version 0 is a set that has not been saved yet.
 	AddWorkConfigSet(ctx context.Context, arg AddWorkConfigSetParams) error
 	AddWorkDestroyed(ctx context.Context, arg AddWorkDestroyedParams) error
+	AddWorkGoalMilestone(ctx context.Context, arg AddWorkGoalMilestoneParams) (int64, error)
+	AddWorkGoalTask(ctx context.Context, arg AddWorkGoalTaskParams) (int64, error)
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
 	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
@@ -851,6 +853,7 @@ type Querier interface {
 	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkDestructionReports(ctx context.Context, organizationID int64) (int64, error)
+	CountWorkGoals(ctx context.Context, organizationID int64) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkPortalRequests(ctx context.Context, arg CountWorkPortalRequestsParams) (int64, error)
 	CountWorkPrivacyNotices(ctx context.Context, arg CountWorkPrivacyNoticesParams) (int64, error)
@@ -933,6 +936,7 @@ type Querier interface {
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
+	CreateWorkGoal(ctx context.Context, arg CreateWorkGoalParams) (WorkGoal, error)
 	// Milestones of work management (TMS-33).
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
@@ -1037,6 +1041,8 @@ type Querier interface {
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
 	DeleteWorkDepartmentEstimation(ctx context.Context, arg DeleteWorkDepartmentEstimationParams) (int64, error)
+	// The goals below it go with it.
+	DeleteWorkGoal(ctx context.Context, arg DeleteWorkGoalParams) error
 	DeleteWorkMilestone(ctx context.Context, arg DeleteWorkMilestoneParams) error
 	DeleteWorkPortalAccount(ctx context.Context, arg DeleteWorkPortalAccountParams) (int64, error)
 	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
@@ -1160,6 +1166,7 @@ type Querier interface {
 	ExportEmployeeCustomerMessages(ctx context.Context, arg ExportEmployeeCustomerMessagesParams) ([]ExportEmployeeCustomerMessagesRow, error)
 	// Files that may leave the server: clean, or never scanned by choice.
 	ExportEmployeeFiles(ctx context.Context, arg ExportEmployeeFilesParams) ([]ExportEmployeeFilesRow, error)
+	ExportEmployeeGoals(ctx context.Context, arg ExportEmployeeGoalsParams) ([]ExportEmployeeGoalsRow, error)
 	// No row once the person has left.
 	ExportEmployeeMembership(ctx context.Context, arg ExportEmployeeMembershipParams) ([]ExportEmployeeMembershipRow, error)
 	ExportEmployeeMentions(ctx context.Context, arg ExportEmployeeMentionsParams) ([]ExportEmployeeMentionsRow, error)
@@ -2161,6 +2168,13 @@ type Querier interface {
 	// Finished tasks of a project that have points or, with by_time, recorded
 	// time; newest first (TMS-75). Cancelled tasks say nothing about size.
 	ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error)
+	ListWorkGoalMilestones(ctx context.Context, organizationID int64) ([]ListWorkGoalMilestonesRow, error)
+	// Deleted and cancelled tasks do not count.
+	ListWorkGoalTasks(ctx context.Context, organizationID int64) ([]ListWorkGoalTasksRow, error)
+	// Goals of work management (TMS-34).
+	// Every goal of the organization; the use case leaves out what the caller may
+	// not see. A goal is small and there are few, so the tree is read whole.
+	ListWorkGoals(ctx context.Context, organizationID int64) ([]ListWorkGoalsRow, error)
 	ListWorkMilestoneTasks(ctx context.Context, arg ListWorkMilestoneTasksParams) ([]ListWorkMilestoneTasksRow, error)
 	// The milestones of a project with what is linked to them; with id only that
 	// one. Cancelled and deleted tasks do not count.
@@ -2250,6 +2264,8 @@ type Querier interface {
 	LockWorkConfigShared(ctx context.Context, organizationID int64) error
 	// One batch at a time. No row: another worker finished the run.
 	LockWorkDestructionReport(ctx context.Context, arg LockWorkDestructionReportParams) (int64, error)
+	// Serializes changes of the goal tree of one organization.
+	LockWorkGoalOrganization(ctx context.Context, organizationID int64) error
 	// Read again under the project's lock: the link may have been used, renewed or
 	// withdrawn in the meantime.
 	LockWorkPortalInvitation(ctx context.Context, arg LockWorkPortalInvitationParams) (WorkProjectCustomer, error)
@@ -2622,6 +2638,8 @@ type Querier interface {
 	RemoveConversationTag(ctx context.Context, arg RemoveConversationTagParams) (int64, error)
 	RemoveDepartmentMember(ctx context.Context, arg RemoveDepartmentMemberParams) (int64, error)
 	RemoveUserRoleBySlug(ctx context.Context, arg RemoveUserRoleBySlugParams) error
+	RemoveWorkGoalMilestone(ctx context.Context, arg RemoveWorkGoalMilestoneParams) (int64, error)
+	RemoveWorkGoalTask(ctx context.Context, arg RemoveWorkGoalTaskParams) (int64, error)
 	RemoveWorkProjectMember(ctx context.Context, arg RemoveWorkProjectMemberParams) (int64, error)
 	// Whichever way it goes between the two; there is at most one.
 	RemoveWorkTaskDependency(ctx context.Context, arg RemoveWorkTaskDependencyParams) (int64, error)
@@ -3044,6 +3062,7 @@ type Querier interface {
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
 	UpdateWorkConfigItem(ctx context.Context, arg UpdateWorkConfigItemParams) error
+	UpdateWorkGoal(ctx context.Context, arg UpdateWorkGoalParams) error
 	UpdateWorkMilestone(ctx context.Context, arg UpdateWorkMilestoneParams) error
 	UpdateWorkPortalAccount(ctx context.Context, arg UpdateWorkPortalAccountParams) error
 	UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error

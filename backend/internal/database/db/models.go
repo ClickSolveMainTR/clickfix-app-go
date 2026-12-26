@@ -5049,6 +5049,33 @@ type WorkDestructionReport struct {
 	DepartedMembers    int64              `json:"departed_members"`
 }
 
+type WorkGoal struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkGoalMilestone struct {
+	OrganizationID int64 `json:"organization_id"`
+	GoalID         int64 `json:"goal_id"`
+	MilestoneID    int64 `json:"milestone_id"`
+}
+
+type WorkGoalTask struct {
+	OrganizationID int64 `json:"organization_id"`
+	GoalID         int64 `json:"goal_id"`
+	TaskID         int64 `json:"task_id"`
+}
+
 type WorkMilestone struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
