@@ -122,6 +122,9 @@ func newRetention(t *testing.T) *retention {
 	f.exec("INSERT INTO work_requests (conversation_id, organization_id, project_id, linked_by) VALUES ($1, $2, $3, $4)", conversation, org, p.ID, gone)
 	f.exec("INSERT INTO work_alerts (organization_id, rule, broken_seq, acknowledged_at, acknowledged_by) VALUES ($1, 'broken_chain', 1, now(), $2)", org, gone)
 
+	f.exec(`WITH v AS (INSERT INTO work_access_reviews (organization_id, period, created_at, due_at) VALUES ($1, '2026-01-01', now() - interval '14 days', now()) RETURNING organization_id, id)
+		INSERT INTO work_access_review_people (organization_id, review_id, user_id, reviewed_at, reviewed_by) SELECT organization_id, id, $2, now(), $3 FROM v`, org, boss, gone)
+
 	// What gone did, in both logs.
 	entry := audit.Entry{Actor: audit.User(gone), Action: "work.tasks.created", Resource: "work.tasks", ResourceUUID: f.task, Payload: map[string]any{"key": "RT-1"}}
 	f.must(pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return audit.Append(ctx, q.WithTx(tx), org, entry) }))
@@ -377,7 +380,7 @@ func TestRetentionAnonymizes(t *testing.T) {
 	}
 	for name, ok := range filled {
 		// These go with the membership.
-		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_task_views.owner_user_id"}, name) {
+		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id"}, name) {
 			t.Errorf("%s is new: add it to AnonymizeWorkRecords and to newRetention", name)
 		}
 	}

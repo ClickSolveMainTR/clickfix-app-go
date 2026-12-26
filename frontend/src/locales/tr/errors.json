@@ -73,6 +73,8 @@
   "codes.WORK_ACCESS_REQUEST_PENDING": "Bu proje için zaten bekleyen bir talebiniz var.",
   "codes.WORK_ACCESS_REQUEST_DECIDED": "Bu talep artık beklemiyor. Listeyi yenileyin.",
   "codes.WORK_ACCESS_ALREADY_HELD": "Bu erişiminiz zaten var.",
+  "codes.WORK_ACCESS_REVIEW_FORBIDDEN": "Bu kişiyi siz inceleyemezsiniz. Başka bir yönetici kendi oturumunda incelemeli.",
+  "codes.WORK_ACCESS_REVIEW_CLOSED": "Yeni bir çeyrek başladığı için bu gözden geçirme kapandı.",
   "codes.AI_GUARD_REJECTED": "Metin yapay zekâ güvenlik denetimine takıldı. Başlığı veya açıklamayı değiştirip tekrar deneyin.",
   "codes.WORK_AI_DISABLED": "İş Yönetimi'nde yapay zekâ kapalı.",
   "codes.WORK_AI_PROJECT_DISABLED": "Bu projede yapay zekâ kapalı.",

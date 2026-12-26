@@ -4866,6 +4866,32 @@ type WorkAccessRequest struct {
 	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 }
 
+type WorkAccessReview struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	Period         pgtype.Date        `json:"period"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DueAt          pgtype.Timestamptz `json:"due_at"`
+}
+
+type WorkAccessReviewPerson struct {
+	OrganizationID int64              `json:"organization_id"`
+	ReviewID       int64              `json:"review_id"`
+	UserID         int64              `json:"user_id"`
+	ReviewedAt     pgtype.Timestamptz `json:"reviewed_at"`
+	ReviewedBy     pgtype.Int8        `json:"reviewed_by"`
+}
+
+type WorkAccessReviewSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	NextRunAt      pgtype.Timestamptz `json:"next_run_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkAiSetting struct {
 	OrganizationID int64              `json:"organization_id"`
 	Enabled        bool               `json:"enabled"`

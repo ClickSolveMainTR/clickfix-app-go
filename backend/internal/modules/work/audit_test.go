@@ -85,7 +85,7 @@ func checkAudit(t *testing.T, org int64, direct ...string) {
 			kind, action, _ := strings.Cut(row, " ")
 			want := "user"
 			switch {
-			case strings.HasSuffix(action, "expired"), action == "work.subject_requests.completed", action == "work.subject_requests.cancelled", action == model.AlertResource+".raised":
+			case strings.HasSuffix(action, "expired"), action == "work.subject_requests.completed", action == "work.subject_requests.cancelled", action == model.AlertResource+".raised", action == model.AccessReviewResource+".created":
 				want = "system"
 			case strings.HasSuffix(action, "customer_joined"), strings.HasSuffix(action, ".signed_in"), strings.HasSuffix(action, ".signed_out"):
 				want = "customer"

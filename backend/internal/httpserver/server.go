@@ -601,6 +601,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workAccessUC := workusecase.NewAccess(deps.DB, deps.Queries, workAccess)
 	workmodule.RegisterRoutes(mux, workSvc, workAccessUC, tokens, loader, tenantResolver)
 	workmodule.RegisterAccessRoutes(mux, workSvc, workhandler.NewAccess(workAccessUC), tokens, loader, tenantResolver)
+	workmodule.RegisterAccessReviewRoutes(mux, workSvc, workhandler.NewAccessReviews(workusecase.NewAccessReviews(workAccessUC), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterBreakGlassRoutes(mux, workSvc, workhandler.NewBreakGlass(workusecase.NewBreakGlass(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workmodule.RegisterAlertRoutes(mux, workSvc, workhandler.NewAlerts(workusecase.NewAlerts(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
@@ -622,6 +623,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		workAlerts := workusecase.NewAlertScan(deps.DB, deps.Queries, activityRec)
 		s.worker.Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log))
 		s.worker.Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log))
+		s.worker.Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workusecase.NewAccessReviewRun(deps.DB, deps.Queries, workSvc, activityRec).Run, log))
 		s.worker.Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workusecase.NewRetentionRun(deps.DB, deps.Queries, deps.Storage, activityRec).Run, log))
 	}
 	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)

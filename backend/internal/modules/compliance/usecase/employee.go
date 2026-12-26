@@ -345,6 +345,9 @@ func (s *Service) exportEmployee(ctx context.Context, q *db.Queries, r db.DataSu
 		{"access_requests", func() (any, error) {
 			return q.ExportEmployeeAccessRequests(ctx, db.ExportEmployeeAccessRequestsParams{OrganizationID: org, UserID: user})
 		}},
+		{"access_reviews", func() (any, error) {
+			return q.ExportEmployeeAccessReviews(ctx, db.ExportEmployeeAccessReviewsParams{OrganizationID: org, UserID: user})
+		}},
 		{"break_glass", func() (any, error) {
 			return q.ExportEmployeeBreakGlass(ctx, db.ExportEmployeeBreakGlassParams{OrganizationID: org, UserID: user})
 		}},

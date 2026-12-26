@@ -701,6 +701,197 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /v1/work/access-reviews/settings:
+    get:
+      tags: [Work]
+      operationId: getWorkAccessReviewSettings
+      summary: Whether access is reviewed every quarter
+      description: "`tenant.work.admin` (TMS-88). Off until an admin turns it on."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessReviewSettings"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Work]
+      operationId: updateWorkAccessReviewSettings
+      summary: Turn the quarterly access reviews on or off
+      description: "`tenant.work.admin` (TMS-88). The first reviews are made at the start of the next quarter (1 January, April, July and October, UTC). Turning them off leaves open reviews open."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkAccessReviewSettingsInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessReviewSettings"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-reviews:
+    get:
+      tags: [Work]
+      operationId: getWorkAccessReviews
+      summary: Access reviews the caller may do
+      description: "Newest quarter first (TMS-88). Whoever manages a department reviews its members; `tenant.work.admin` may do every review, and is the one for people without a department. `open` stays open after `due_at`; `missed` was replaced by a newer quarter before everybody was reviewed."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: status, in: query, schema: { type: string, enum: [open, completed, missed] } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessReviewPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-reviews/{uuid}:
+    get:
+      tags: [Work]
+      operationId: getWorkAccessReview
+      summary: One access review
+      description: "`404` when the caller may not do it (TMS-88)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-reviews/{uuid}/people:
+    get:
+      tags: [Work]
+      operationId: getWorkAccessReviewPeople
+      summary: People of an access review
+      description: "By name; the members of the department when the review was made, without those who left the organization since (TMS-88)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessReviewPersonPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-reviews/{uuid}/people/{userUuid}/access:
+    get:
+      tags: [Work]
+      operationId: getWorkAccessReviewPersonAccess
+      summary: Projects a person of the review can view, and why
+      description: "As `/v1/work/members/{userUuid}/access` (TMS-88). A department manager only sees projects they can view themselves; `tenant.work.admin` everything but private projects they cannot view. What is left out is not in `total` either."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: userUuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: q, in: query, description: "Part of the project name or key.", schema: { type: string } }
+        - { name: archived, in: query, description: "Only archived projects; otherwise only active ones.", schema: { type: boolean } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkMemberAccess"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-reviews/{uuid}/people/{userUuid}/grants:
+    get:
+      tags: [Work]
+      operationId: getWorkAccessReviewPersonGrants
+      summary: Roles given to a person of the review directly
+      description: "Also roles on teams, on departments without a project and roles that start later (TMS-88), with the same limits as the projects. `can_revoke` says whether the caller may take the role away with the role or project member endpoints."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: userUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessGrantList"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/access-reviews/{uuid}/people/{userUuid}/review:
+    post:
+      tags: [Work]
+      operationId: reviewWorkAccessReviewPerson
+      summary: Mark a person as reviewed
+      description: "Doing it again changes nothing (TMS-88). `403 WORK_ACCESS_REVIEW_FORBIDDEN` for oneself while anybody else could do it, and in a support or impersonated session. `409 WORK_ACCESS_REVIEW_CLOSED` when a newer quarter has begun."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: userUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkAccessReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/work/members/{userUuid}/access:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -68724,7 +68915,7 @@ components:
     EnvelopeWorkOwnPrivacyNotice: {"type": "object", "required": ["success", "data", "meta"], "properties": {"success": {"type": "boolean", "enum": [true]}, "data": {"$ref": "#/components/schemas/WorkOwnPrivacyNotice"}, "meta": {"$ref": "#/components/schemas/ResponseMeta"}}}
     EnvelopeWorkPrivacyPersonPage: {"type": "object", "required": ["success", "data", "meta"], "properties": {"success": {"type": "boolean", "enum": [true]}, "data": {"$ref": "#/components/schemas/WorkPrivacyPersonPage"}, "meta": {"$ref": "#/components/schemas/ResponseMeta"}}}
     EnvelopeWorkPrivacyInventory: {"type": "object", "required": ["success", "data", "meta"], "properties": {"success": {"type": "boolean", "enum": [true]}, "data": {"$ref": "#/components/schemas/WorkPrivacyInventory"}, "meta": {"$ref": "#/components/schemas/ResponseMeta"}}}
-    WorkRetentionPeriods: {"type": "object", "description": "Null keeps that type of data forever.", "properties": {"deleted_task_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a task or its file was deleted."}, "time_entry_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a time entry ended."}, "access_record_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a decided access request or break-glass access ended."}, "channel_message_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a channel message was sent."}, "departed_member_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after somebody left the organization; their records are then anonymized."}}}
+    WorkRetentionPeriods: {"type": "object", "description": "Null keeps that type of data forever.", "properties": {"deleted_task_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a task or its file was deleted."}, "time_entry_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a time entry ended."}, "access_record_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a decided access request or break-glass access ended, or a closed access review was due."}, "channel_message_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after a channel message was sent."}, "departed_member_days": {"type": ["integer", "null"], "format": "int32", "minimum": 30, "maximum": 36500, "description": "Days after somebody left the organization; their records are then anonymized."}}}
     WorkRetentionCounts: {"type": "object", "required": ["deleted_tasks", "task_files", "time_entries", "access_records", "channel_messages", "departed_members"], "properties": {"deleted_tasks": {"type": "integer", "format": "int64"}, "task_files": {"type": "integer", "format": "int64"}, "time_entries": {"type": "integer", "format": "int64"}, "access_records": {"type": "integer", "format": "int64"}, "channel_messages": {"type": "integer", "format": "int64"}, "departed_members": {"type": "integer", "format": "int64"}}}
     WorkRetention: {"type": "object", "required": ["periods", "next_run_at", "notified_at", "due"], "properties": {"periods": {"$ref": "#/components/schemas/WorkRetentionPeriods"}, "next_run_at": {"type": ["string", "null"], "format": "date-time", "description": "Null while every period is."}, "notified_at": {"type": ["string", "null"], "format": "date-time", "description": "When the admins were told about the next run."}, "due": {"$ref": "#/components/schemas/WorkRetentionCounts"}}}
     WorkDestructionReport: {"type": "object", "required": ["uuid", "started_at", "finished_at", "periods", "destroyed"], "properties": {"uuid": {"type": "string", "format": "uuid"}, "started_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": ["string", "null"], "format": "date-time", "description": "Null while the run goes on."}, "periods": {"$ref": "#/components/schemas/WorkRetentionPeriods"}, "destroyed": {"$ref": "#/components/schemas/WorkRetentionCounts"}}}
@@ -69444,6 +69635,116 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkMemberAccess" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkAccessReviewSettingsInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    WorkAccessReviewSettings:
+      type: object
+      required: [enabled, next_run_at]
+      properties:
+        enabled: { type: boolean }
+        next_run_at: { type: [string, "null"], format: date-time, description: "Start of the next quarter; null while they are off." }
+    WorkAccessReview:
+      type: object
+      required: [uuid, department, period, status, people_count, reviewed_count, created_at, due_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        department:
+          description: "Null for the people who are in no department."
+          oneOf:
+            - $ref: "#/components/schemas/WorkAccessRef"
+            - type: "null"
+        period: { type: string, format: date, description: "First day of the quarter." }
+        status: { type: string, enum: [open, completed, missed] }
+        people_count: { type: integer, format: int64 }
+        reviewed_count: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        due_at: { type: string, format: date-time }
+    WorkAccessReviewPerson:
+      type: object
+      required: [user, reviewed_at, reviewed_by, can_review]
+      properties:
+        user: { $ref: "#/components/schemas/WorkAlertPerson" }
+        reviewed_at: { type: [string, "null"], format: date-time }
+        reviewed_by:
+          oneOf:
+            - $ref: "#/components/schemas/WorkAlertPerson"
+            - type: "null"
+        can_review: { type: boolean, description: "Whether the caller may mark the person now." }
+    WorkAccessGrant:
+      type: object
+      required: [scope, role, custom_role, starts_at, expires_at, can_revoke]
+      properties:
+        scope: { $ref: "#/components/schemas/WorkAccessRef" }
+        role: { type: string, enum: [viewer, editor, manager, custom] }
+        custom_role:
+          type: [object, "null"]
+          description: "Set when role is custom."
+          required: [uuid, name]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+        starts_at: { type: [string, "null"], format: date-time }
+        expires_at: { type: [string, "null"], format: date-time, description: "Null for access without an end." }
+        can_revoke: { type: boolean }
+    WorkAccessGrantList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAccessGrant" } }
+    WorkAccessReviewPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAccessReview" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkAccessReviewPersonPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkAccessReviewPerson" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeWorkAccessReviewSettings:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessReviewSettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAccessReview:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessReview" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAccessReviewPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessReviewPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAccessReviewPersonPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessReviewPersonPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkAccessGrantList:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkAccessGrantList" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkDepartmentRef:
       type: object

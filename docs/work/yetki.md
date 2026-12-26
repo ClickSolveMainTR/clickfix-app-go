@@ -202,6 +202,20 @@ Başka üyesi olan ve arşivde olmayan bir projenin tek kalıcı yöneticisi, ye
 
 Ekran `/work/access`'tir: "Erişim", "Rol atamaları", "Özel roller" ve "Acil durum" sekmeleri vardır. Sekmeleri ve proje açma düğmesini `GET /v1/work` cevabındaki `can_manage_roles` ve `can_create_projects` açar.
 
+## Üç aylık gözden geçirme
+
+Departman değiştirenin eski yetkisi üzerinde kalabilir. Bu yüzden her çeyrekte yöneticiler üyelerinin neyi görebildiğine bakar (TMS-88). Ekranlar: `/work/approvals` (yöneticinin bekleyenleri), `/work/access-reviews/{uuid}` ve `/work/access?tab=reviews` (yalnız `tenant.work.admin`).
+
+- **Kapalı gelir.** Admin açınca ilk gözden geçirme sıradaki çeyreğin başında (1 Ocak, Nisan, Temmuz, Ekim; UTC) oluşur, 14 gün süresi vardır. Kapatmak açık olanları kapatmaz.
+- `app:work:access-reviews` her gün 04.00 UTC'de çalışır (`usecase/access_reviews_run.go`). Çalışmadığı gün aynı çeyrek içinde telafi edilir, atlanan çeyrek sonradan açılmaz. Modülü kapalı organizasyon atlanır.
+- Departman başına bir kayıt açılır: doğrudan üyeler ve ekiplerinin üyeleri, `tenant.work.access` izni olan aktif kişiler. Departmanı olmayanlar tek kayıtta toplanır.
+- Departmanda `can_manage` olan kendi departmanını, `tenant.work.admin` hepsini inceler; diğerleri `404` alır. Kimse kendini inceleyemez, yapabilecek başka kimse yoksa inceleyebilir. Destek erişimi ve başkası adına açılan oturum inceleyemez.
+- Yönetici yalnız kendi görebildiği proje ve rolleri görür. Ekran bunu sabit bir notla söyler, gizli kalanların sayısını vermez. Admin için "Kim neyi, neden görüyor" bölümündeki kural geçerlidir.
+- **Hiçbir yetki kendiliğinden silinmez.** Ekrandaki "Kaldır" düğmesi rol ve proje üyeliği uçlarını çağırır; yetki kontrolü, son yönetici koruması ve denetim kaydı onlardadır.
+- Durum saklanmaz, satırlardan hesaplanır: herkes incelendiyse `completed`, bitmeden yeni çeyrek geldiyse `missed`, yoksa `open`. Organizasyondan ayrılan kişi kayıttan düşer.
+
+Bilinen sınırlar: hatırlatma ve gecikme bildirimi yoktur. Yönetici, üyesinin başka departmandaki kapalı projelere erişimini göremez; ona admin bakar. Departman silinirse gözden geçirmeleri de silinir, izi denetim kaydında kalır.
+
 ## Sevk edilen görevler
 
 Başka departmana sevk edilen görev (TMS-61, [gorevler.md](gorevler.md#sevk)) `authz.TypeTask` türündedir ve yalnız `can_view` sorulur. Kayıt olarak yazılmaz; yetki sorguları açık sevkleri `work_task_dispatches` tablosundan okur, gizli projelerinkini atlar. Projenin görevler üzerindeki yetkisi modelde yoktur: önce proje, sonra görev sorulur. Rol listesinde ve kişinin erişim ekranında (TMS-14) görünmez, görünürlük etiketi de yoktur.

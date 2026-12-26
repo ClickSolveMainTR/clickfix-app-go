@@ -170,7 +170,7 @@ func TestEmployeeExport(t *testing.T) {
 		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[", "goals.json": "[", "automations.json": "[",
 		"tasks.json": "görev ALININ", "comments.json": "eski yorum ALININ", "mentions.json": "comment_uuid", "time_entries.json": "zaman ALININ",
 		"task_views.json": "görünüm ALININ", "chat_messages.json": "sohbet ALININ", "customer_messages.json": "müşteri mesajı ALININ",
-		"access_requests.json": "[", "break_glass.json": "gerekçe ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",
+		"access_requests.json": "[", "access_reviews.json": "[", "break_glass.json": "gerekçe ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",
 		"activity.json": "10.0.0.7", "attachments.json": "clean.txt",
 	} {
 		if !strings.Contains(files[name], want) {

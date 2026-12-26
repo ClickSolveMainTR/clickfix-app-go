@@ -351,6 +351,8 @@ func main() {
 	workAlerts := workusecase.NewAlertScan(pool, queries, activityRec)
 	// Destroys work management data whose period has ended (TMS-83).
 	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
+	// Quarterly access reviews of work management (TMS-88).
+	workReviews := workusecase.NewAccessReviewRun(pool, queries, workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), activityRec)
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -426,6 +428,7 @@ func main() {
 		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
 		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
 		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
+		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
 			if n, err := presenceSvc.SweepIdle(ctx); err != nil {

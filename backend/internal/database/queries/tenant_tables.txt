@@ -433,3 +433,7 @@ work_departures
 work_goals
 work_goal_tasks
 work_goal_milestones
+# TMS-88 access reviews
+work_access_review_settings
+work_access_reviews
+work_access_review_people
