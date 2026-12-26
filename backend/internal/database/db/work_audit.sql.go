@@ -268,6 +268,7 @@ func (q *Queries) ListWorkAuditFacets(ctx context.Context, organizationID int64)
 
 const listWorkTaskActivity = `-- name: ListWorkTaskActivity :many
 SELECT e.uuid, e.created_at, e.action, COALESCE(e.payload -> 'changed_fields', '[]')::jsonb AS changed_fields,
+       jsonb_exists(e.payload, 'automation_uuid')::boolean AS automated,
        u.uuid AS actor_uuid, u.name AS actor_name, u.surname AS actor_surname
 FROM work_audit_events e
 LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id
@@ -293,6 +294,7 @@ type ListWorkTaskActivityRow struct {
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	Action        string             `json:"action"`
 	ChangedFields []byte             `json:"changed_fields"`
+	Automated     bool               `json:"automated"`
 	ActorUuid     pgtype.UUID        `json:"actor_uuid"`
 	ActorName     pgtype.Text        `json:"actor_name"`
 	ActorSurname  pgtype.Text        `json:"actor_surname"`
@@ -320,6 +322,7 @@ func (q *Queries) ListWorkTaskActivity(ctx context.Context, arg ListWorkTaskActi
 			&i.CreatedAt,
 			&i.Action,
 			&i.ChangedFields,
+			&i.Automated,
 			&i.ActorUuid,
 			&i.ActorName,
 			&i.ActorSurname,

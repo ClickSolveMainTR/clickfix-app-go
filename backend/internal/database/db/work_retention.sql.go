@@ -64,6 +64,8 @@ WITH projects AS (
     UPDATE work_milestones x SET created_by = $1::bigint WHERE x.organization_id = $2 AND x.created_by = $3::bigint RETURNING 1
 ), goals AS (
     UPDATE work_goals x SET created_by = $1::bigint WHERE x.organization_id = $2 AND x.created_by = $3::bigint RETURNING 1
+), automations AS (
+    UPDATE automation_rules x SET created_by = $1::bigint WHERE x.organization_id = $2 AND x.created_by = $3::bigint AND x.trigger_event LIKE 'work.%' RETURNING 1
 ), dispatches AS (
     UPDATE work_task_dispatches x SET
         dispatched_by = CASE WHEN x.dispatched_by = $3::bigint THEN $1::bigint ELSE x.dispatched_by END,
@@ -105,7 +107,7 @@ SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELE
       + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM glass)
       + (SELECT count(*) FROM notices) + (SELECT count(*) FROM reads) + (SELECT count(*) FROM files) + (SELECT count(*) FROM threads)
       + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM milestones) + (SELECT count(*) FROM goals) + (SELECT count(*) FROM alerts)
-      + (SELECT count(*) FROM linked))::bigint AS moved
+      + (SELECT count(*) FROM linked) + (SELECT count(*) FROM automations))::bigint AS moved
 `
 
 type AnonymizeWorkRecordsParams struct {

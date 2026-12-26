@@ -19,6 +19,10 @@ Görev kapanınca veya silinince biten sevk (TMS-61) ayrı kayıt yazmaz; görev
 
 Kişinin acil durum erişimi (TMS-13) açıkken yaptığı her değişikliğin payload'ında `break_glass_uuid` bulunur. Bunu `audit.Append` ekler; yeni işlemlerin ayrıca bir şey yapması gerekmez. Yalnız bu defterde vardır, `activity_events`'te yoktur. Erişimin gerekçesi deftere yazılmaz, çünkü serbest metindir.
 
+## Otomasyon
+
+Otomasyon kuralının (TMS-28) yaptığı değişiklikte aktör kuralın sahibidir; payload'daki `automation_uuid` hangi kuralın yaptığını gösterir. Bunu da `audit.Append` ekler.
+
 ## Yeni bir işlem eklerken
 
 Kaydı değişikliğin transaction'ında, outbox olayından sonra ve **en son** yazın:

@@ -133,6 +133,12 @@ func (s *Service) Register(bus events.ReliableBus) {
 	}
 }
 
+// MaxTrace is how many rules may start one another.
+const MaxTrace = 8
+
+// EventTrace lists the rules that led to the event.
+func EventTrace(e events.Event) []string { return eventTrace(e) }
+
 func eventTrace(e events.Event) []string {
 	out := []string{}
 	switch t := e.Payload["_automation_trace"].(type) {
@@ -191,7 +197,7 @@ func (s *Service) Consume(ctx context.Context, e events.Event) error {
 		return err
 	}
 	trace := eventTrace(e)
-	if len(trace) >= 8 {
+	if len(trace) >= MaxTrace {
 		return nil
 	}
 	for _, rule := range rules {
@@ -306,32 +312,40 @@ func (s *Service) run(ctx context.Context, rule db.AutomationRule, event, id uui
 	if err != nil {
 		return false, err
 	}
-	matched = execution.Matched
+	return execution.Matched, Perform(ctx, s.Store.Queries, rule, execution, trace, actions, func(ctx context.Context, key uuid.UUID, a model.Action) error {
+		return s.action(ctx, p, rule, id, key, a)
+	})
+}
+
+// Perform runs the actions of a claimed execution from the first one that is not
+// done yet, and closes it. do gets a context that carries the rule, so that what
+// it changes does not start the rule again, and a key that stays the same when
+// the action is repeated.
+func Perform(ctx context.Context, q *db.Queries, rule db.AutomationRule, execution db.AutomationExecution, trace []string, actions []model.Action, do func(ctx context.Context, key uuid.UUID, a model.Action) error) error {
 	ctx = events.WithAutomationTrace(ctx, append(append([]string{}, trace...), rule.Uuid.String()))
 	index := execution.ActionIndex
-	if matched {
+	var err error
+	if execution.Matched {
 		for i := int(index); i < len(actions); i++ {
 			key := uuid.NewSHA1(execution.Uuid, []byte(strconv.Itoa(i)))
-			if err = s.action(ctx, p, rule, id, key, actions[i]); err != nil {
+			if err = do(ctx, key, actions[i]); err != nil {
 				break
 			}
 			index = safeconv.ToInt32(i + 1)
-			if err = s.Store.CheckpointAutomationExecution(ctx, db.CheckpointAutomationExecutionParams{OrganizationID: rule.OrganizationID, ID: execution.ID, ActionIndex: index}); err != nil {
+			if err = q.CheckpointAutomationExecution(ctx, db.CheckpointAutomationExecutionParams{OrganizationID: rule.OrganizationID, ID: execution.ID, ActionIndex: index}); err != nil {
 				break
 			}
 		}
 	}
-	status := "succeeded"
-	msg := ""
-	if !matched {
+	status, msg := "succeeded", ""
+	if !execution.Matched {
 		status = "skipped"
 	}
 	if err != nil {
-		status = "failed"
-		msg = err.Error()
+		status, msg = "failed", err.Error()
 	}
-	finishErr := s.Store.FinishAutomationExecution(ctx, db.FinishAutomationExecutionParams{OrganizationID: rule.OrganizationID, ID: execution.ID, Status: status, Matched: matched, Error: msg, ActionIndex: index})
-	return matched, errors.Join(err, finishErr)
+	finishErr := q.FinishAutomationExecution(ctx, db.FinishAutomationExecutionParams{OrganizationID: rule.OrganizationID, ID: execution.ID, Status: status, Matched: execution.Matched, Error: msg, ActionIndex: index})
+	return errors.Join(err, finishErr)
 }
 
 func (s *Service) action(ctx context.Context, p apibridge.Principal, rule db.AutomationRule, id, key uuid.UUID, a model.Action) error {

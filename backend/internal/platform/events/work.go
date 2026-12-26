@@ -15,6 +15,17 @@ const (
 	WorkTaskDeleted = "work.task.deleted"
 )
 
+// WorkTaskExternal (TMS-28): something outside of the module happened to a task.
+// The integration that hears of it writes the event; automations react to it.
+const WorkTaskExternal = "work.task.external"
+
+// Automation rule events (TMS-28): the entity is the rule.
+const (
+	WorkAutomationCreated = "work.automation.created"
+	WorkAutomationUpdated = "work.automation.updated"
+	WorkAutomationDeleted = "work.automation.deleted"
+)
+
 // Request events (TMS-46): the entity is the conversation that became a request
 // of a project. changed_fields of an update names project, status and category.
 // A status that only follows the conversation has no event here, nor has a
@@ -206,4 +217,18 @@ type WorkPayload struct {
 	EntityUUID    uuid.UUID  `json:"entity_uuid"`
 	MessageUUID   *uuid.UUID `json:"message_uuid,omitempty"`
 	ChangedFields []string   `json:"changed_fields,omitempty"`
+	// AddedLabelUUIDs are the labels a task just got: automations (TMS-28)
+	// cannot tell that from the task itself.
+	AddedLabelUUIDs []uuid.UUID `json:"added_label_uuids,omitempty"`
+	// AutomationTrace are the rules that led to the change. It keeps rules from
+	// starting one another without end.
+	AutomationTrace []string `json:"_automation_trace,omitempty"`
+}
+
+// WorkExternalPayload: work.task.external. Source is the system, such as
+// github, and Name what happened there, such as pull_request.merged.
+type WorkExternalPayload struct {
+	EntityUUID uuid.UUID `json:"entity_uuid"`
+	Source     string    `json:"source"`
+	Name       string    `json:"name"`
 }

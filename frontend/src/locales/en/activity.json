@@ -387,5 +387,9 @@
   "actions.work.alerts.acknowledged": "Alarm marked as reviewed",
   "resources.work.alerts": "Suspicious access alarms",
   "actions.work.alert_rules.updated": "Alarm rule changed",
-  "resources.work.alert_rules": "Alarm rules"
+  "resources.work.alert_rules": "Alarm rules",
+  "actions.work.automations.created": "Automation rule created",
+  "actions.work.automations.updated": "Automation rule changed",
+  "actions.work.automations.deleted": "Automation rule deleted",
+  "resources.work.automations": "Task automations"
 }

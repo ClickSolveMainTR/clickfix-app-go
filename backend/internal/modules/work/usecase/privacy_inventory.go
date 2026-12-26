@@ -41,6 +41,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_goals", Columns: []string{"name", "description", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_milestones", Columns: []string{"name", "description", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_sprints", Columns: []string{"name", "goal", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "automation_rules", Columns: []string{"name", "actions", "conditions", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_time_entries", Columns: []string{"user_id", "started_at", "ended_at", "note"}, Subjects: employees, Purpose: purposeTime, LegalBasis: basisContract},
 	{Table: "internal_threads", Columns: []string{"title", "created_by"}, Subjects: employees, Purpose: purposeChat, LegalBasis: basisInterest},
 	{Table: "internal_messages", Columns: []string{"sender_id", "body"}, Subjects: everybody, Purpose: purposeChat, LegalBasis: basisInterest},

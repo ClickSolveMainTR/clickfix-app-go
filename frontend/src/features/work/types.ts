@@ -218,3 +218,15 @@ export type WorkDestructionReportPage =
   components["schemas"]["WorkDestructionReportPage"];
 export type WorkPrivacyInventory =
   components["schemas"]["WorkPrivacyInventory"];
+
+/** Automation rules on tasks (TMS-28). */
+export type WorkAutomation = Schemas["WorkAutomation"];
+export type WorkAutomationInput = Schemas["WorkAutomationInput"];
+export type WorkAutomationCondition = Schemas["WorkAutomationCondition"];
+export type WorkAutomationAction = Schemas["WorkAutomationAction"];
+export type WorkAutomationTrigger = Schemas["WorkAutomationTrigger"];
+export type WorkAutomationRun = Schemas["WorkAutomationRun"];
+export type WorkAutomationScope = {
+  type: "project" | "department";
+  uuid: string;
+};

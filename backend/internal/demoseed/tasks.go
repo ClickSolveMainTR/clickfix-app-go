@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	automation "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/automation/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 )
@@ -56,6 +57,24 @@ const (
 	demoOrganizationGoal = "Müşteri memnuniyetini artır"
 	demoProjectGoal      = "Portal talep akışını iyileştir"
 )
+
+// demoAutomations are rules of a project or, without one, of the department
+// (TMS-28). They act with the rights of the first manager of the project.
+var demoAutomations = []struct {
+	project    string
+	department bool
+	name       string
+	trigger    string
+	conditions automation.Condition
+	assignee   string
+	actions    []automation.Action
+}{
+	{project: "MP", name: "Hataları Selin'e ata", trigger: model.TriggerLabelAdded, assignee: "selin.arslan",
+		conditions: automation.Condition{Field: "added_labels", Operator: "contains", Value: "Hata"}},
+	{project: "MP", department: true, name: "Hatanın önceliği yüksek olur", trigger: model.TriggerLabelAdded,
+		conditions: automation.Condition{Field: "added_labels", Operator: "contains", Value: "Hata"},
+		actions:    []automation.Action{{Type: model.ActionSetPriority, Value: "Yüksek"}}},
+}
 
 // demoTaskViews are saved views (TMS-26); without an owner they are shared.
 var demoTaskViews = []struct {
@@ -198,6 +217,37 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 		record = append(record, audit.Entry{
 			Actor: audit.User(portal.CreatedBy.Int64), Action: model.GoalResource + ".created", Resource: model.GoalResource,
 			ResourceUUID: goal.Uuid, Payload: map[string]any{},
+		})
+	}
+	for _, a := range demoAutomations {
+		project, actions := s.projects[a.project], a.actions
+		if a.assignee != "" {
+			actions = append(actions, automation.Action{Type: model.ActionAssign, TargetUUID: s.users[a.assignee].Uuid})
+		}
+		conditions, err := json.Marshal(a.conditions)
+		if err != nil {
+			return err
+		}
+		raw, err := json.Marshal(actions)
+		if err != nil {
+			return err
+		}
+		in := db.CreateWorkAutomationParams{
+			OrganizationID: s.org.ID, CreatedBy: project.CreatedBy.Int64, Name: a.name, TriggerEvent: a.trigger, Conditions: conditions, Actions: raw, Enabled: true,
+		}
+		scope := "project"
+		if a.department {
+			scope, in.WorkDepartmentID = "department", i8(project.OwnerDepartmentID)
+		} else {
+			in.WorkProjectID = i8(project.ID)
+		}
+		row, err := s.q.CreateWorkAutomation(ctx, in)
+		if err != nil {
+			return err
+		}
+		record = append(record, audit.Entry{
+			Actor: audit.User(project.CreatedBy.Int64), Action: model.AutomationResource + ".created", Resource: model.AutomationResource,
+			ResourceUUID: row.Uuid, Payload: map[string]any{"scope": scope},
 		})
 	}
 	for _, v := range demoTaskViews {

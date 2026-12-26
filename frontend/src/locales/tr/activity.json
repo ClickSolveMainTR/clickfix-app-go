@@ -387,5 +387,9 @@
   "actions.work.alerts.acknowledged": "Alarm incelendi olarak işaretlendi",
   "resources.work.alerts": "Şüpheli erişim alarmları",
   "actions.work.alert_rules.updated": "Alarm kuralı değiştirildi",
-  "resources.work.alert_rules": "Alarm kuralları"
+  "resources.work.alert_rules": "Alarm kuralları",
+  "actions.work.automations.created": "Otomasyon kuralı oluşturuldu",
+  "actions.work.automations.updated": "Otomasyon kuralı değiştirildi",
+  "actions.work.automations.deleted": "Otomasyon kuralı silindi",
+  "resources.work.automations": "Görev otomasyonları"
 }

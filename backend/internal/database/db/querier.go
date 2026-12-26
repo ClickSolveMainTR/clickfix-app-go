@@ -664,6 +664,8 @@ type Querier interface {
 	ClaimOutboundDeliveries(ctx context.Context) ([]OutboundWebhookDelivery, error)
 	ClaimOutboxEvents(ctx context.Context, arg ClaimOutboxEventsParams) ([]OutboxEvent, error)
 	ClaimScheduledAutomationRules(ctx context.Context) ([]AutomationRule, error)
+	// As ClaimAutomationExecution: a finished one is not claimed again.
+	ClaimWorkAutomationExecution(ctx context.Context, arg ClaimWorkAutomationExecutionParams) (AutomationExecution, error)
 	CleanupMCPOAuthAuthRequests(ctx context.Context) (int64, error)
 	// Registrations nobody ever connected (abandoned or duplicate DCR attempts):
 	// no grant, token or pending request, older than created_before.
@@ -848,6 +850,7 @@ type Querier interface {
 	CountWorkAccessRequests(ctx context.Context, arg CountWorkAccessRequestsParams) (int64, error)
 	CountWorkAlerts(ctx context.Context, arg CountWorkAlertsParams) (int64, error)
 	CountWorkAuditEvents(ctx context.Context, arg CountWorkAuditEventsParams) (int64, error)
+	CountWorkAutomations(ctx context.Context, arg CountWorkAutomationsParams) (int64, error)
 	CountWorkBreakGlass(ctx context.Context, arg CountWorkBreakGlassParams) (int64, error)
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
 	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
@@ -933,6 +936,9 @@ type Querier interface {
 	// Requests for temporary access to a project (TMS-62).
 	CreateWorkAccessRequest(ctx context.Context, arg CreateWorkAccessRequestParams) (WorkAccessRequest, error)
 	CreateWorkAlert(ctx context.Context, arg CreateWorkAlertParams) (WorkAlert, error)
+	// Automation rules of projects and departments (TMS-28). They live in the
+	// tables of the automation engine; its own queries leave work.* triggers out.
+	CreateWorkAutomation(ctx context.Context, arg CreateWorkAutomationParams) (AutomationRule, error)
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
@@ -1035,6 +1041,7 @@ type Querier interface {
 	DeleteWebAuthnCredentialByUUID(ctx context.Context, arg DeleteWebAuthnCredentialByUUIDParams) error
 	DeleteWidgetDraft(ctx context.Context, arg DeleteWidgetDraftParams) error
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
+	DeleteWorkAutomation(ctx context.Context, arg DeleteWorkAutomationParams) (int64, error)
 	DeleteWorkChannelMessage(ctx context.Context, arg DeleteWorkChannelMessageParams) (DeleteWorkChannelMessageRow, error)
 	DeleteWorkComment(ctx context.Context, arg DeleteWorkCommentParams) (int64, error)
 	DeleteWorkConfigItem(ctx context.Context, arg DeleteWorkConfigItemParams) error
@@ -1158,6 +1165,7 @@ type Querier interface {
 	ExportEmployeeAccount(ctx context.Context, id int64) (ExportEmployeeAccountRow, error)
 	ExportEmployeeActivity(ctx context.Context, arg ExportEmployeeActivityParams) ([]ExportEmployeeActivityRow, error)
 	ExportEmployeeAudit(ctx context.Context, arg ExportEmployeeAuditParams) ([]ExportEmployeeAuditRow, error)
+	ExportEmployeeAutomations(ctx context.Context, arg ExportEmployeeAutomationsParams) ([]ExportEmployeeAutomationsRow, error)
 	ExportEmployeeBreakGlass(ctx context.Context, arg ExportEmployeeBreakGlassParams) ([]ExportEmployeeBreakGlassRow, error)
 	// Only what the person wrote.
 	ExportEmployeeChat(ctx context.Context, arg ExportEmployeeChatParams) ([]ExportEmployeeChatRow, error)
@@ -1478,6 +1486,8 @@ type Querier interface {
 	GetWorkAISettings(ctx context.Context, organizationID int64) (WorkAiSetting, error)
 	// user_uuid is who asks. Nothing for a closed account: nobody decides on it.
 	GetWorkAccessRequest(ctx context.Context, arg GetWorkAccessRequestParams) (GetWorkAccessRequestRow, error)
+	GetWorkAutomation(ctx context.Context, arg GetWorkAutomationParams) (AutomationRule, error)
+	GetWorkAutomationExecution(ctx context.Context, arg GetWorkAutomationExecutionParams) (AutomationExecution, error)
 	GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error)
 	GetWorkChannelByProject(ctx context.Context, arg GetWorkChannelByProjectParams) (GetWorkChannelByProjectRow, error)
 	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
@@ -2146,6 +2156,12 @@ type Querier interface {
 	ListWorkAuditEvents(ctx context.Context, arg ListWorkAuditEventsParams) ([]ListWorkAuditEventsRow, error)
 	// Distinct resource / action pairs of the organization (filter options).
 	ListWorkAuditFacets(ctx context.Context, organizationID int64) ([]ListWorkAuditFacetsRow, error)
+	// The members among the people that rules name.
+	ListWorkAutomationPeople(ctx context.Context, arg ListWorkAutomationPeopleParams) ([]ListWorkAutomationPeopleRow, error)
+	ListWorkAutomationRuns(ctx context.Context, arg ListWorkAutomationRunsParams) ([]ListWorkAutomationRunsRow, error)
+	// The rules of a department, or those that count for a project: its own and
+	// those of its owner department.
+	ListWorkAutomations(ctx context.Context, arg ListWorkAutomationsParams) ([]ListWorkAutomationsRow, error)
 	// Newest first; user_id and uuid narrow the list.
 	ListWorkBreakGlass(ctx context.Context, arg ListWorkBreakGlassParams) ([]ListWorkBreakGlassRow, error)
 	// A milestone is done when it has tasks and all of them are.
@@ -2355,6 +2371,7 @@ type Querier interface {
 	MarketingSourcesReport(ctx context.Context, arg MarketingSourcesReportParams) ([]MarketingSourcesReportRow, error)
 	MarketingUserIDByUUID(ctx context.Context, argUuid uuid.UUID) (int64, error)
 	MatchAutomationRules(ctx context.Context, arg MatchAutomationRulesParams) ([]AutomationRule, error)
+	MatchWorkAutomations(ctx context.Context, arg MatchWorkAutomationsParams) ([]AutomationRule, error)
 	MergeNetgsmProviderCall(ctx context.Context, arg MergeNetgsmProviderCallParams) error
 	// Mapped visitor attributes (already validated against the definitions).
 	MergeWidgetContactCustomFields(ctx context.Context, arg MergeWidgetContactCustomFieldsParams) error
@@ -2869,6 +2886,7 @@ type Querier interface {
 	SetWorkAlertCursor(ctx context.Context, arg SetWorkAlertCursorParams) error
 	// No row changes when the rule is like that already.
 	SetWorkAlertRule(ctx context.Context, arg SetWorkAlertRuleParams) (int64, error)
+	SetWorkAutomationEnabled(ctx context.Context, arg SetWorkAutomationEnabledParams) (int64, error)
 	// Makes the people the comment mentions equal to user_ids.
 	SetWorkCommentMentions(ctx context.Context, arg SetWorkCommentMentionsParams) error
 	SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDepartmentEstimationParams) error
@@ -3061,6 +3079,7 @@ type Querier interface {
 	// one, docs/widget/05). Name always; e-mail and phone only fill empty ones.
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
+	UpdateWorkAutomation(ctx context.Context, arg UpdateWorkAutomationParams) (int64, error)
 	UpdateWorkConfigItem(ctx context.Context, arg UpdateWorkConfigItemParams) error
 	UpdateWorkGoal(ctx context.Context, arg UpdateWorkGoalParams) error
 	UpdateWorkMilestone(ctx context.Context, arg UpdateWorkMilestoneParams) error

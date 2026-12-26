@@ -14,6 +14,8 @@ type TaskActivity struct {
 	Action string `json:"action"`
 	// ChangedFields are the names of the fields of an update, never values.
 	ChangedFields []string `json:"changed_fields"`
+	// Automated: a rule did it with the rights of the actor (TMS-28).
+	Automated bool `json:"automated"`
 	// Actor is null for the system and when the account is gone.
 	Actor     *UserRef  `json:"actor"`
 	CreatedAt time.Time `json:"created_at"`
