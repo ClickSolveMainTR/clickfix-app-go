@@ -116,6 +116,11 @@ Sprints write `work.sprint.*` (`created`, `updated`, `deleted`, `started`,
 `closed`) with the entity `work_sprint` (TMS-32). A task that changes sprints
 also writes `work.task.updated` with `sprint`.
 
+The `work.search_index` consumer keeps the search index of projects and tasks in
+step (TMS-76). It follows `work.task.*` and the project events that change a
+project or who may see it, and reads the current record instead of trusting the
+payload.
+
 Time tracking writes `work.time_entry.*` (`created`, `updated`, `deleted`) with
 the entity `work_time_entry`. Deleting a task stops its running timers and
 writes `updated` for each (TMS-31).

@@ -96,8 +96,12 @@ func (c *Client) UpsertDocuments(ctx context.Context, spec string, docs []Docume
 	if err != nil {
 		return fmt.Errorf("searchengine: upsert %q: %w", uid, err)
 	}
-	if _, err := c.client.WaitForTaskWithContext(ctx, task.TaskUID, 0); err != nil {
+	done, err := c.client.WaitForTaskWithContext(ctx, task.TaskUID, 0)
+	if err != nil {
 		return fmt.Errorf("searchengine: wait upsert %q: %w", uid, err)
+	}
+	if done.Status != meilisearch.TaskStatusSucceeded {
+		return fmt.Errorf("searchengine: upsert %q: task %s: %s", uid, done.Status, done.Error.Code)
 	}
 	return nil
 }

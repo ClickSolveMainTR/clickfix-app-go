@@ -3,7 +3,11 @@ package searchengine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"maps"
+	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/queue"
@@ -149,17 +153,78 @@ func (i *Indexer) processUpsert(ctx context.Context, spec, id string) {
 		i.log.Warn("search_upsert_document_failed", "spec", spec, "id", id, "error", err)
 		return
 	}
-	if _, done := i.ensured.Load(spec); !done {
-		if err := i.client.EnsureIndex(ctx, adapter.Spec()); err != nil {
-			i.log.Warn("search_upsert_ensure_failed", "spec", spec, "error", err)
-			return
-		}
-		// Settings are applied once per process; message upserts are frequent.
-		i.ensured.Store(spec, true)
+	if err := i.ensure(ctx, adapter.Spec()); err != nil {
+		i.log.Warn("search_upsert_ensure_failed", "spec", spec, "error", err)
+		return
 	}
 	if err := i.client.UpsertDocuments(ctx, spec, []Document{doc}); err != nil {
 		i.log.Warn("search_upsert_failed", "spec", spec, "id", id, "error", err)
 	}
+}
+
+// ensure applies the settings of an index once per process; upserts are frequent.
+func (i *Indexer) ensure(ctx context.Context, spec Spec) error {
+	if _, done := i.ensured.Load(spec.ID); done {
+		return nil
+	}
+	if err := i.client.EnsureIndex(ctx, spec); err != nil {
+		return err
+	}
+	i.ensured.Store(spec.ID, true)
+	return nil
+}
+
+// syncAttempts bounds how often Sync follows records that keep changing.
+const syncAttempts = 5
+
+// Sync makes the index equal to what fetch returns, and removes the documents
+// of ids that it does not return. Unlike the Process methods it reports errors,
+// so the caller can retry.
+//
+// It fetches again after writing and repeats until nothing changed in between:
+// of two jobs that run at once, the one that writes last also sees the latest
+// record, so an old copy with old Labels cannot stay in the index.
+func (i *Indexer) Sync(ctx context.Context, spec string, fetch func(context.Context) ([]Document, error), ids ...string) error {
+	if !i.Enabled() || i.reg == nil {
+		return nil
+	}
+	adapter, err := i.reg.Get(spec)
+	if err != nil {
+		return err
+	}
+	if err := i.ensure(ctx, adapter.Spec()); err != nil {
+		return err
+	}
+	docs, err := fetch(ctx)
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, id := range ids {
+		known[id] = true
+	}
+	for range syncAttempts {
+		gone := maps.Clone(known)
+		for _, d := range docs {
+			known[d.ID] = true
+			delete(gone, d.ID)
+		}
+		if err := i.client.UpsertDocuments(ctx, spec, docs); err != nil {
+			return err
+		}
+		if err := i.client.DeleteDocuments(ctx, spec, slices.Sorted(maps.Keys(gone))); err != nil {
+			return err
+		}
+		again, err := fetch(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.EqualFunc(docs, again, func(a, b Document) bool { return reflect.DeepEqual(a, b) }) {
+			return nil
+		}
+		docs = again
+	}
+	return fmt.Errorf("searchengine: %q keeps changing", spec)
 }
 
 func (i *Indexer) processDelete(ctx context.Context, spec, id string) {

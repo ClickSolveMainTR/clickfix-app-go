@@ -18,16 +18,19 @@ func RegisterAIRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.AI, t
 	if resolver == nil {
 		return
 	}
-	route := func(pattern string, fn http.HandlerFunc) {
-		mux.Handle(pattern, middleware.Chain(fn,
+	route := func(pattern string, fn http.HandlerFunc, guards ...func(http.Handler) http.Handler) {
+		mux.Handle(pattern, middleware.Chain(fn, append([]func(http.Handler) http.Handler{
 			middleware.Authenticate(tokens, loader),
 			middleware.RequireOrganization(resolver),
 			moduleGate(svc),
 			middleware.RequireTenantPermission(rbac.PermTenantWorkAccess),
-		))
+		}, guards...)...))
 	}
 	route("GET /v1/work/ai/settings", h.GetSettings)
 	route("PUT /v1/work/ai/settings", h.PutSettings)
 	route("GET /v1/work/projects/{uuid}/ai", h.GetProject)
 	route("POST /v1/work/projects/{uuid}/estimate-suggestion", h.SuggestEstimate)
+	// The permissions a change of the request takes.
+	route("POST /v1/work/requests/{uuid}/label-suggestion", h.SuggestRequestLabels,
+		middleware.RequireTenantPermission(rbac.PermTenantConversationsRead), middleware.RequireTenantPermission(rbac.PermTenantConversationsManage))
 }

@@ -95,6 +95,30 @@ type RequestChange struct {
 	Payload map[string]any
 }
 
+// Reasons for a suggestion without a category and tags.
+const (
+	// RequestNoText: neither a subject nor a message to go by.
+	RequestNoText = "no_text"
+	// RequestNoMatch: nothing fits that the request does not have already.
+	RequestNoMatch = "no_match"
+)
+
+// RequestTag is a tag of the inbox.
+type RequestTag struct {
+	UUID  uuid.UUID `json:"uuid"`
+	Name  string    `json:"name"`
+	Color string    `json:"color"`
+}
+
+// RequestSuggestion is what AI proposes for a request (TMS-74); nothing of it
+// is applied.
+type RequestSuggestion struct {
+	Category *ConfigItem  `json:"category"`
+	Tags     []RequestTag `json:"tags"`
+	// Reason is set when there is neither.
+	Reason *string `json:"reason"`
+}
+
 // Senders of the messages a customer sees.
 const (
 	PortalSenderCustomer = "customer"

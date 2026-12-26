@@ -26,7 +26,9 @@ func (s *Service) TenantSpecs(scope orgctx.Scope) []searchengine.Spec {
 	}
 	out := make([]searchengine.Spec, 0, 4)
 	for _, spec := range s.reg.Specs() {
-		if !spec.Tenant {
+		// Labeled specs need LabelFilter and a last check, which this search
+		// does not have yet (TMS-77).
+		if !spec.Tenant || spec.Labeled {
 			continue
 		}
 		if spec.Permission == "" || scope.Has(spec.Permission) {

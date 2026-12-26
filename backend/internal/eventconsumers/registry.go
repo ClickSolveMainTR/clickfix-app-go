@@ -26,6 +26,7 @@ import (
 	surveysmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys"
 	surveysusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys/usecase"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/realtime"
@@ -71,6 +72,9 @@ type Deps struct {
 	WorkLiveOrgs worklive.Lookup
 	// WorkAutomations runs the automation rules of tasks (TMS-28).
 	WorkAutomations *workusecase.AutomationRunner
+	// WorkSearch keeps the search index of work management in step (TMS-76);
+	// registered only when search is on.
+	WorkSearch *worksearch.Index
 }
 
 // New builds the consumer registry.
@@ -133,6 +137,9 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 	}
 	if deps.WorkAutomations != nil {
 		consumers = append(consumers, deps.WorkAutomations.Consumer())
+	}
+	if deps.WorkSearch.Enabled() {
+		consumers = append(consumers, deps.WorkSearch.Consumer())
 	}
 	return eventdispatch.NewRegistry(consumers...)
 }

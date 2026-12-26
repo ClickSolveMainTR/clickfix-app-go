@@ -289,3 +289,133 @@ func (q *Queries) SearchMessageDocs(ctx context.Context, arg SearchMessageDocsPa
 	}
 	return items, nil
 }
+
+const searchWorkProjectDocs = `-- name: SearchWorkProjectDocs :many
+SELECT p.id, p.uuid, p.organization_id, p.key, p.name, left(p.description, $1::int)::text AS description
+FROM work_projects p
+WHERE p.id > $2::bigint
+  AND ($3::uuid IS NULL OR p.uuid = $3::uuid)
+ORDER BY p.id
+LIMIT $4
+`
+
+type SearchWorkProjectDocsParams struct {
+	MaxContent int32       `json:"max_content"`
+	AfterID    int64       `json:"after_id"`
+	Uuid       pgtype.UUID `json:"uuid"`
+	RowLimit   int32       `json:"row_limit"`
+}
+
+type SearchWorkProjectDocsRow struct {
+	ID             int64     `json:"id"`
+	Uuid           uuid.UUID `json:"uuid"`
+	OrganizationID int64     `json:"organization_id"`
+	Key            string    `json:"key"`
+	Name           string    `json:"name"`
+	Description    string    `json:"description"`
+}
+
+// Archived projects can still be read, so they are indexed (TMS-76).
+func (q *Queries) SearchWorkProjectDocs(ctx context.Context, arg SearchWorkProjectDocsParams) ([]SearchWorkProjectDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkProjectDocs,
+		arg.MaxContent,
+		arg.AfterID,
+		arg.Uuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkProjectDocsRow{}
+	for rows.Next() {
+		var i SearchWorkProjectDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWorkTaskDocs = `-- name: SearchWorkTaskDocs :many
+SELECT t.id, t.uuid, t.organization_id, t.project_id, t.number, t.title,
+       left(t.description, $1::int)::text AS description,
+       p.key AS project_key, p.name AS project_name
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+WHERE t.deleted_at IS NULL
+  AND t.id > $2::bigint
+  AND ($3::uuid IS NULL OR t.uuid = $3::uuid)
+  AND ($4::uuid IS NULL OR p.uuid = $4::uuid)
+ORDER BY t.id
+LIMIT $5
+`
+
+type SearchWorkTaskDocsParams struct {
+	MaxContent  int32       `json:"max_content"`
+	AfterID     int64       `json:"after_id"`
+	Uuid        pgtype.UUID `json:"uuid"`
+	ProjectUuid pgtype.UUID `json:"project_uuid"`
+	RowLimit    int32       `json:"row_limit"`
+}
+
+type SearchWorkTaskDocsRow struct {
+	ID             int64     `json:"id"`
+	Uuid           uuid.UUID `json:"uuid"`
+	OrganizationID int64     `json:"organization_id"`
+	ProjectID      int64     `json:"project_id"`
+	Number         int64     `json:"number"`
+	Title          string    `json:"title"`
+	Description    string    `json:"description"`
+	ProjectKey     string    `json:"project_key"`
+	ProjectName    string    `json:"project_name"`
+}
+
+// With project_uuid only the tasks of that project (TMS-76). People, statuses
+// and labels are left out: the index would have to follow their every change.
+func (q *Queries) SearchWorkTaskDocs(ctx context.Context, arg SearchWorkTaskDocsParams) ([]SearchWorkTaskDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkTaskDocs,
+		arg.MaxContent,
+		arg.AfterID,
+		arg.Uuid,
+		arg.ProjectUuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkTaskDocsRow{}
+	for rows.Next() {
+		var i SearchWorkTaskDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.ProjectID,
+			&i.Number,
+			&i.Title,
+			&i.Description,
+			&i.ProjectKey,
+			&i.ProjectName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

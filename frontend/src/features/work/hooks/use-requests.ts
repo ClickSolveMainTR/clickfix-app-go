@@ -58,6 +58,14 @@ export function useConversationRequest(
   });
 }
 
+/** Every call costs AI credits, so it only runs when somebody asks. */
+export function useSuggestRequestLabels(uuid: string) {
+  const slug = useSlug();
+  return useMutation({
+    mutationFn: () => requestsService.suggest(slug, uuid),
+  });
+}
+
 function useRequestMutation<V, R>(
   run: (slug: string, variables: V) => Promise<R>,
   toastKey?: string,

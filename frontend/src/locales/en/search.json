@@ -20,6 +20,8 @@
   "specs_messages": "Messages and notes",
   "specs_contacts": "Contacts",
   "specs_companies": "Companies",
+  "specs_work_projects": "Projects",
+  "specs_work_tasks": "Tasks",
   "prefix_conversations": "conversations",
   "prefix_messages": "messages",
   "prefix_contacts": "contacts",

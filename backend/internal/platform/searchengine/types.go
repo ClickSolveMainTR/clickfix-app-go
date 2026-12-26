@@ -22,6 +22,9 @@ type Spec struct {
 	// and Permission is a tenant permission. They are served by
 	// /v1/tenant/search only, never by the platform /v1/search.
 	Tenant bool `json:"tenant,omitempty"`
+	// Labeled specs index records that not every member may see: every
+	// document carries Labels and every query needs LabelFilter (TMS-76).
+	Labeled bool `json:"-"`
 }
 
 // Document is the Meilisearch index payload for one entity.
@@ -42,6 +45,9 @@ type Document struct {
 	ConversationID string `json:"conversation_id,omitempty"`
 	// Private marks internal notes (visible to the organization's agents).
 	Private bool `json:"private,omitempty"`
+	// Labels name who may see the document (required for Labeled specs). They
+	// are internal ids: filter only, never returned with hits.
+	Labels []string `json:"labels,omitempty"`
 }
 
 // Hit is a normalized search result returned to clients.

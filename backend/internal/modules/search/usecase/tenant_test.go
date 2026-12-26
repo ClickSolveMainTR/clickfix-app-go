@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
@@ -68,5 +69,19 @@ func TestTenantSearchDisabled(t *testing.T) {
 	scope := orgctx.Scope{ID: 4, Permissions: []string{rbac.PermTenantConversationsRead}}
 	if hits := svc.TenantSearch(context.Background(), scope, 1, "fatura", "", 10); hits != nil {
 		t.Fatalf("disabled search = %v", hits)
+	}
+}
+
+// Work management documents need the label filter, which this search does not
+// have yet: they must not show in it, not even when asked for by name.
+func TestTenantSpecsLeaveLabeledOut(t *testing.T) {
+	adapters := append(searchadapters.All(nil), worksearch.New(nil, nil).Adapters()...)
+	svc := New(nil, searchengine.NewRegistry(adapters...), nil)
+	got := svc.TenantSpecs(orgctx.Scope{ID: 4, Permissions: []string{rbac.PermTenantWorkAccess, rbac.PermTenantContactsRead}})
+	if !slices.Equal(ids(got), []string{"contacts", "companies"}) {
+		t.Fatalf("specs = %v", ids(got))
+	}
+	if asked := TenantSpecIDs(got, worksearch.SpecTasks); len(asked) != 0 {
+		t.Fatalf("asked by name = %v", asked)
 	}
 }

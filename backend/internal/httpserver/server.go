@@ -213,6 +213,7 @@ import (
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -343,12 +344,18 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	uc.SetNotifier(notifSvc)
 	uc.SetLogger(log)
 
-	searchReg := searchengine.NewRegistry(searchadapters.All(deps.Queries)...)
+	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
+	if err != nil {
+		return nil, err
+	}
+	workSearch := worksearch.New(deps.Queries, workAccess)
+	searchReg := searchengine.NewRegistry(append(searchadapters.All(deps.Queries), workSearch.Adapters()...)...)
 	searchClient := searchengine.NewClient(cfg.Search, log)
 	repo.SetDeletionSearch(searchClient)
 	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, deps.Queue, log)
 	s.searchClient = searchClient
 	s.searchIndexer = searchIndexer
+	workSearch.Indexer = searchIndexer
 	uc.SetSearchIndexer(searchIndexer)
 
 	rtIssuer, err := realtime.NewTokenIssuer(cfg.Centrifugo)
@@ -591,10 +598,6 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	orgSvc.SetDepartureGuard(workSvc)
 	repo.SetDepartureGuard(workSvc)
 	workmodule.RegisterAuditRoutes(mux, workSvc, workhandler.NewAudit(workusecase.NewAudit(deps.DB, deps.Queries)), tokens, loader, tenantResolver)
-	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
-	if err != nil {
-		return nil, err
-	}
 	workAccessUC := workusecase.NewAccess(deps.DB, deps.Queries, workAccess)
 	workmodule.RegisterRoutes(mux, workSvc, workAccessUC, tokens, loader, tenantResolver)
 	workmodule.RegisterAccessRoutes(mux, workSvc, workhandler.NewAccess(workAccessUC), tokens, loader, tenantResolver)
@@ -1088,6 +1091,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		WorkLive:            deps.Realtime,
 		WorkLiveOrgs:        deps.Queries,
 		WorkAutomations:     workusecase.NewAutomationRunner(workAutomations, workSvc, notifSvc),
+		WorkSearch:          workSearch,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: event consumers: %w", err)

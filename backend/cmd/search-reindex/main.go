@@ -1,6 +1,6 @@
 // Command search-reindex rebuilds the Meilisearch indexes from Postgres.
 //
-//	search-reindex                    # every spec (users, roles, conversations, messages, contacts, companies)
+//	search-reindex                    # every spec (users, roles, conversations, messages, contacts, companies, work_projects, work_tasks)
 //	search-reindex -spec messages     # one spec
 //	search-reindex -fresh             # empty each index first (drops documents of deleted records)
 package main
@@ -15,6 +15,8 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/logging"
+	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/searchengine"
 	searchadapters "github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/searchengine/adapters"
 )
@@ -52,7 +54,12 @@ func main() {
 		log.Error("search_client_unavailable")
 		os.Exit(1)
 	}
-	reg := searchengine.NewRegistry(searchadapters.All(queries)...)
+	workAccess, err := workauthz.New(pool, queries, nil, cfg.App.Env)
+	if err != nil {
+		log.Error("work_authz_init_failed", "error", err)
+		os.Exit(1)
+	}
+	reg := searchengine.NewRegistry(append(searchadapters.All(queries), worksearch.New(queries, workAccess).Adapters()...)...)
 	indexer := searchengine.NewIndexer(client, reg, nil, log)
 	counts, err := indexer.Rebuild(ctx, *spec, *fresh)
 	if err != nil {

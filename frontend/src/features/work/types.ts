@@ -179,6 +179,7 @@ export type WorkRequestPage = Schemas["WorkRequestPage"];
 export type WorkRequestLink = Schemas["WorkRequestLink"];
 export type WorkRequestInput = Schemas["WorkRequestInput"];
 export type WorkRequestPatch = Schemas["WorkRequestPatch"];
+export type WorkRequestSuggestion = Schemas["WorkRequestSuggestion"];
 
 /** List query of `GET /v1/work/projects/{uuid}/requests`. */
 export type ListWorkRequestsParams = {

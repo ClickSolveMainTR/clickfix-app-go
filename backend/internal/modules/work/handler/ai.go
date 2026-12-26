@@ -91,15 +91,20 @@ func aiCode(err error) string {
 
 // writeAIError answers errors of usecase.AI, also for the routes that run it.
 func writeAIError(w http.ResponseWriter, r *http.Request, err error) {
+	if !answeredAIError(w, r, err) {
+		writeTaskError(w, r, err)
+	}
+}
+
+// answeredAIError answers the errors that are about AI and tells whether err
+// was one.
+func answeredAIError(w http.ResponseWriter, r *http.Request, err error) bool {
 	if code := aiCode(err); code != "" {
 		response.RecordFailure(w, err)
 		response.Error(w, r, http.StatusForbidden, code, err.Error())
-		return
+		return true
 	}
-	if apierror.Write(w, r, err) {
-		return
-	}
-	writeTaskError(w, r, err)
+	return apierror.Write(w, r, err)
 }
 
 // SuggestEstimate serves POST /v1/work/projects/{uuid}/estimate-suggestion.
@@ -116,6 +121,23 @@ func (h *AI) SuggestEstimate(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.SuggestEstimate(r.Context(), org, user, id, in)
 	if err != nil {
 		writeAIError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	response.JSON(w, r, http.StatusOK, out)
+}
+
+// SuggestRequestLabels serves POST /v1/work/requests/{uuid}/label-suggestion.
+func (h *AI) SuggestRequestLabels(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	out, err := h.svc.SuggestRequestLabels(r.Context(), requestCaller(r), id)
+	if err != nil {
+		if !answeredAIError(w, r, err) {
+			writeRequestsError(w, r, err)
+		}
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

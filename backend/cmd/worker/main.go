@@ -73,6 +73,7 @@ import (
 	transcriptrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/videorooms"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/observability"
@@ -205,6 +206,11 @@ func main() {
 		log.Error("work_authz_init_failed", "error", err)
 		exit(1)
 	}
+	workSearch := worksearch.New(queries, workAccess)
+	searchReg := searchengine.NewRegistry(append(searchadapters.All(queries), workSearch.Adapters()...)...)
+	searchClient := searchengine.NewClient(cfg.Search, log)
+	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, nil, log)
+	workSearch.Indexer = searchIndexer
 	consumerReg, err := eventconsumers.New(eventconsumers.Deps{
 		Oncall: oncallSvc, Reports: reportsSvc,
 		ChannelStatus:       channelStatus,
@@ -227,6 +233,7 @@ func main() {
 		WorkAutomations: workusecase.NewAutomationRunner(
 			workusecase.NewAutomations(workusecase.NewTasks(workusecase.NewProjects(pool, queries, workAccess, workAccess))),
 			workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), notifSvc),
+		WorkSearch: workSearch,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)
@@ -258,9 +265,6 @@ func main() {
 	)
 	bulkSvc := bulkusecase.New(queries, bulkReg, nil, notifSvc, activityRec, cfg.Bulk, log)
 	logsSvc := logsusecase.New(queries)
-	searchReg := searchengine.NewRegistry(searchadapters.All(queries)...)
-	searchClient := searchengine.NewClient(cfg.Search, log)
-	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, nil, log)
 	notifSvc.WithPushQueue(queueClient)
 	persist := logging.Attach(log, logsSvc)
 	log = persist.Logger()

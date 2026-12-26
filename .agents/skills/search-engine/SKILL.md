@@ -37,7 +37,17 @@ ClickFix indexes `conversations`, `messages` (internal notes included), `contact
   (Receive / Post / Update / tags); `internal/inbox` wires it only when search is enabled.
 - Inbox `?q`: the usecase's `SearchFinder` adds index matches (`match_uuids`) to the database
   ILIKE match; inbox filters and paging still run in Postgres. Search off = ILIKE only.
-- Adapters list: `searchadapters.All(queries)` (API, worker, `cmd/search-reindex`).
+- Adapters list: `searchadapters.All(queries)` plus `worksearch.New(...).Adapters()` (API, worker, `cmd/search-reindex`).
+
+## Labeled specs — TMS-76
+
+`work_projects` and `work_tasks` (`internal/modules/work/search`) are not visible to every member:
+
+- `Spec.Labeled = true`; every `Document` sets `Labels` (who may see it). Labels are filterable, never returned.
+- Every query uses `searchengine.LabelFilter(orgID, labels)`; the hits are checked once more before they are shown.
+- `/v1/tenant/search` skips labeled specs until it does both (TMS-77).
+- They are written by an outbox consumer with `Indexer.Sync`, which reports errors so that the event is retried.
+- `TEST_MEILI_HOST` (and `TEST_MEILI_KEY`) runs their test against a real server; without it `meilitest` stands in.
 
 ## Frontend spec (optional)
 
