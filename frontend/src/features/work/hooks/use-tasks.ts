@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -81,13 +82,17 @@ export function useTask(uuid: string) {
 
 type Paged<T> = { items: T[]; total: number };
 
-/** A list that grows with "load more". */
-function useTaskPages<T>(
+/**
+ * A list that grows with "load more". With `keep` the old items stay until
+ * those of a changed key are there.
+ */
+export function useTaskPages<T>(
   key: (slug: string) => readonly unknown[],
   load: (
     slug: string,
     page: { limit: number; offset: number },
   ) => Promise<Paged<T>>,
+  { keep }: { keep?: boolean } = {},
 ) {
   const slug = useSlug();
   const query = useInfiniteQuery({
@@ -99,6 +104,7 @@ function useTaskPages<T>(
       const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
       return last.items.length && loaded < last.total ? loaded : undefined;
     },
+    placeholderData: keep ? keepPreviousData : undefined,
     enabled: Boolean(slug),
     retry,
   });
