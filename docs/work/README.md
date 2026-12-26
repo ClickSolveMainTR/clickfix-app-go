@@ -45,7 +45,7 @@ Her görev şunlarla biter; issue'larda tekrar yazılmaz:
 3. PR'ı **`work` dalına** açın. Commit ve PR başlıkları görev koduyla başlar (`TMS-<n>: ...`); gövde `.github/pull_request_template.md` şablonuyla, kapattığınız her görev için `Fixes #<issue>` satırıyla.
 4. Tek gerekli kontrol `ci`'dir; CI'ı kırık PR birleştirilmez. `work` dalına açılan PR'larda CI hafif modda koşar (yaklaşık 3–4 dakika).
 5. Birleştirmeyi koordinatör yapar: yalnız squash, `ci` yeşilken.
-6. `work` → `main` geçişini koordinatör toplu yapar; o PR'da tam CI koşar. Issue'lar o birleştirmede kapanır.
+6. `work` → `main` geçişini koordinatör toplu yapar; o PR'da tam CI koşar. Issue'ları koordinatör, PR `work` dalına birleşince elle kapatır.
 
 Yasaklar:
 
