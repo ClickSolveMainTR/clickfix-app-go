@@ -190,3 +190,12 @@ Olaylar `work.time_entry.created`, `work.time_entry.updated`, `work.time_entry.d
 - Burndown `work_sprint_log` tablosundan hesaplanır. `work_tasks` tetikleyicisi sprint, statü, story point ve silme değişikliklerini yazar. Günler UTC günüdür, gelecek günler dönmez, kapanış anı ve sonrası sayılmaz. İptal edilen görev kapsamdan düşer. Story point ölçülü projede puan, diğerlerinde görev sayısı gösterilir.
 - Bir statünün kategorisini sonradan değiştirmek eski günlük kayıtlarını değiştirmez.
 
+## Milestone (TMS-33)
+
+- Milestone bir projeye aittir: ad, açıklama ve isteğe bağlı hedef tarih. Ayrı bir durumu yoktur.
+- Görev aynı anda tek milestone'dadır ve aynı projenin milestone'una bağlanır. Sprintten bağımsızdır.
+- İlerleme saklanmaz, bağlı görevlerden hesaplanır: biten (`done`) / toplam. İptal edilen ve silinen görevler sayılmaz. Proje story point ile ölçülüyorsa puan üzerinden gösterilir, hiç puan yoksa görev sayısına döner.
+- Silinen milestone'un görevleri silinmez, bağlantıları kalkar.
+- Yetki sprintteki gibidir: projeyi gören görür, düzenleyen görev bağlar, yöneten ekler, değiştirir ve siler.
+
+Uçlar: `GET|POST /v1/work/projects/{uuid}/milestones`, `GET|PATCH|DELETE /v1/work/milestones/{uuid}`, `PUT /v1/work/tasks/{uuid}/milestone`.

@@ -40,6 +40,14 @@ const (
 	WorkAttachmentDeleted     = "work.attachment.deleted"
 )
 
+// Milestone events (TMS-33): the entity is the milestone. A task that changes
+// milestones writes work.task.updated with "milestone".
+const (
+	WorkMilestoneCreated = "work.milestone.created"
+	WorkMilestoneUpdated = "work.milestone.updated"
+	WorkMilestoneDeleted = "work.milestone.deleted"
+)
+
 // Sprint events (TMS-32): the entity is the sprint. Tasks that change sprints
 // also write work.task.updated with "sprint".
 const (
