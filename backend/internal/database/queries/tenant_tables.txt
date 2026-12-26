@@ -428,3 +428,8 @@ work_alert_cursors
 work_retention_policies
 work_destruction_reports
 work_departures
+
+# TMS-34 goals
+work_goals
+work_goal_tasks
+work_goal_milestones

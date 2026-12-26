@@ -19,3 +19,4 @@ export type {
   WorkProject,
 } from "./types";
 export { WorkCalendarPage } from "./components/work-calendar-page";
+export { GoalsPage } from "./components/goals-page";

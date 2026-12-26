@@ -52,6 +52,12 @@ var demoMilestones = []struct {
 	{project: "MU", name: "3.0 yayını", due: 21, tasks: []string{"3.0 sürümü", "Karanlık tema", "Mağaza görsellerini yenile"}},
 }
 
+// demoGoals are an organization goal and one project goal below it (TMS-34).
+const (
+	demoOrganizationGoal = "Müşteri memnuniyetini artır"
+	demoProjectGoal      = "Portal talep akışını iyileştir"
+)
+
 // demoAutomations are rules of a project or, without one, of the department
 // (TMS-28). They act with the rights of the first manager of the project.
 var demoAutomations = []struct {
@@ -167,6 +173,7 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 			ResourceUUID: row.Uuid, Payload: map[string]any{"code": codes[t.title]},
 		})
 	}
+	var goalMilestone int64
 	for _, m := range demoMilestones {
 		project := s.projects[m.project]
 		row, err := s.q.CreateWorkMilestone(ctx, db.CreateWorkMilestoneParams{
@@ -182,9 +189,34 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 				return err
 			}
 		}
+		if m.project == "MP" {
+			goalMilestone = row.ID
+		}
 		record = append(record, audit.Entry{
 			Actor: audit.User(project.CreatedBy.Int64), Action: model.MilestoneResource + ".created", Resource: model.MilestoneResource,
 			ResourceUUID: row.Uuid, Payload: map[string]any{},
+		})
+	}
+	portal := s.projects["MP"]
+	top, err := s.q.CreateWorkGoal(ctx, db.CreateWorkGoalParams{
+		OrganizationID: s.org.ID, Name: demoOrganizationGoal, CreatedBy: portal.CreatedBy,
+	})
+	if err != nil {
+		return err
+	}
+	below, err := s.q.CreateWorkGoal(ctx, db.CreateWorkGoalParams{
+		OrganizationID: s.org.ID, ParentID: i8(top.ID), ProjectID: i8(portal.ID), Name: demoProjectGoal, CreatedBy: portal.CreatedBy,
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := s.q.AddWorkGoalMilestone(ctx, db.AddWorkGoalMilestoneParams{OrganizationID: s.org.ID, GoalID: below.ID, MilestoneID: goalMilestone}); err != nil {
+		return err
+	}
+	for _, goal := range []db.WorkGoal{top, below} {
+		record = append(record, audit.Entry{
+			Actor: audit.User(portal.CreatedBy.Int64), Action: model.GoalResource + ".created", Resource: model.GoalResource,
+			ResourceUUID: goal.Uuid, Payload: map[string]any{},
 		})
 	}
 	for _, a := range demoAutomations {

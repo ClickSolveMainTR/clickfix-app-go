@@ -611,6 +611,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterAutomationRoutes(mux, workSvc, workhandler.NewAutomations(workAutomations, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTimeRoutes(mux, workSvc, workhandler.NewTime(workusecase.NewTime(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterCalendarRoutes(mux, workSvc, workhandler.NewCalendar(workusecase.NewCalendar(workProjects)), tokens, loader, tenantResolver)
+	workmodule.RegisterGoalRoutes(mux, workSvc, workhandler.NewGoals(workusecase.NewGoals(workusecase.NewTasks(workProjects))), tokens, loader, tenantResolver)
 	workmodule.RegisterMilestoneRoutes(mux, workSvc, workhandler.NewMilestones(workusecase.NewMilestones(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {

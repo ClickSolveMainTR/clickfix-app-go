@@ -218,3 +218,11 @@ Uçlar: `GET|POST /v1/work/projects/{uuid}/milestones`, `GET|PATCH|DELETE /v1/wo
 - `project_uuid` verilmezse kişinin gördüğü, arşivlenmemiş bütün projeler. Gizlilik proje yetkisinden gelir. Projeyi görmeyene yalnız sevk edilen görev (TMS-61) takvimde çıkmaz.
 - İptal edilen ve silinen görevler gösterilmez. En fazla 1000 görev döner, fazlası varsa `truncated` doğrudur.
 - Ekran: proje sayfasında "Takvim" sekmesi ve bütün projeler için `/work/calendar`. Ay ve ajanda görünümü ClickFix takviminin bileşenlerini kullanır.
+
+## Hedefler (TMS-34)
+
+- Hedefler organizasyon, departman ya da proje hedefidir ve ağaç halinde durur (en fazla 5 seviye, organizasyonda en fazla 500 hedef). Alt hedef üstünden geniş olamaz. Kapsam ve üst hedef sonradan değişmez.
+- İlerleme saklanmaz. Bağlı görevler (bitti 100, diğerleri 0), bağlı milestone'lar (biten görev oranı) ve alt hedefler eşit ağırlıkla ortalanır. İptal edilen ve silinen görevler sayılmaz.
+- Organizasyon ve departman hedeflerini iş yönetimini kullanan herkes görür, o kapsamın iş yöneticisi (ya da `tenant.work.admin`) kurar. Proje hedefi projeye bağlıdır: projeyi gören görür, proje yöneticisi kurar.
+- Göremediğiniz projelerin bağlantıları listelenmez, yalnız sayısı verilir ve ilerlemeye katılır.
+- Uçlar: `/v1/work/goals`. Her değişiklik denetim kaydı ve `work.goal.*` olayı yazar.
