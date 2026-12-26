@@ -327,6 +327,54 @@ func (q *Queries) ExportEmployeeAudit(ctx context.Context, arg ExportEmployeeAud
 	return items, nil
 }
 
+const exportEmployeeAutomations = `-- name: ExportEmployeeAutomations :many
+SELECT r.uuid, r.name, r.trigger_event, r.conditions, r.actions, r.enabled, r.created_at FROM automation_rules r
+WHERE r.organization_id = $1 AND r.created_by = $2::bigint AND r.trigger_event LIKE 'work.%' ORDER BY r.id
+`
+
+type ExportEmployeeAutomationsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type ExportEmployeeAutomationsRow struct {
+	Uuid         uuid.UUID          `json:"uuid"`
+	Name         string             `json:"name"`
+	TriggerEvent string             `json:"trigger_event"`
+	Conditions   []byte             `json:"conditions"`
+	Actions      []byte             `json:"actions"`
+	Enabled      bool               `json:"enabled"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportEmployeeAutomations(ctx context.Context, arg ExportEmployeeAutomationsParams) ([]ExportEmployeeAutomationsRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeeAutomations, arg.OrganizationID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeeAutomationsRow{}
+	for rows.Next() {
+		var i ExportEmployeeAutomationsRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Name,
+			&i.TriggerEvent,
+			&i.Conditions,
+			&i.Actions,
+			&i.Enabled,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportEmployeeBreakGlass = `-- name: ExportEmployeeBreakGlass :many
 SELECT b.uuid, b.reason, b.starts_at, b.expires_at, b.revoked_at FROM work_break_glass b
 WHERE b.organization_id = $1 AND b.user_id = $2 ORDER BY b.id

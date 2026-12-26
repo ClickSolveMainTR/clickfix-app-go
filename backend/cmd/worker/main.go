@@ -224,6 +224,9 @@ func main() {
 		Categories:          categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
 		WorkLive:            publisher,
 		WorkLiveOrgs:        queries,
+		WorkAutomations: workusecase.NewAutomationRunner(
+			workusecase.NewAutomations(workusecase.NewTasks(workusecase.NewProjects(pool, queries, workAccess, workAccess))),
+			workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), notifSvc),
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)

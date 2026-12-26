@@ -3,6 +3,7 @@ package usecase
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/automation/model"
 	"reflect"
 	"slices"
@@ -13,6 +14,17 @@ var fields = []string{"uuid", "number", "status", "priority", "subject", "channe
 var operators = []string{"eq", "neq", "contains", "not_contains", "in", "not_in", "gt", "gte", "lt", "lte", "exists", "not_exists"}
 
 func validateCondition(c model.Condition, depth int, n *int) error {
+	return validateTree(c, depth, n, func(f string) bool { return slices.Contains(fields, f) || isCustomFieldPath(f) })
+}
+
+// ValidateConditions checks a tree over the given fields: the rules of another
+// module (TMS-28) have their own.
+func ValidateConditions(c model.Condition, fields []string) error {
+	n := 0
+	return validateTree(c, 0, &n, func(f string) bool { return slices.Contains(fields, f) })
+}
+
+func validateTree(c model.Condition, depth int, n *int, known func(field string) bool) error {
 	*n++
 	if depth > 8 || *n > 128 {
 		return fmt.Errorf("condition tree exceeds depth 8 or 128 nodes")
@@ -35,13 +47,13 @@ func validateCondition(c model.Condition, depth int, n *int) error {
 			return fmt.Errorf("groups cannot contain operators or values")
 		}
 		for _, sub := range append(append([]model.Condition{}, c.All...), c.Any...) {
-			if err := validateCondition(sub, depth+1, n); err != nil {
+			if err := validateTree(sub, depth+1, n, known); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if !slices.Contains(fields, c.Field) && !isCustomFieldPath(c.Field) {
+	if !known(c.Field) {
 		return fmt.Errorf("unknown condition field: %s", c.Field)
 	}
 	if !slices.Contains(operators, c.Operator) {
@@ -92,6 +104,10 @@ func lookup(data map[string]any, path string) (any, bool) {
 	}
 	return cur, cur != nil
 }
+
+// Matches reports whether the data satisfies the conditions.
+func Matches(c model.Condition, data map[string]any) bool { return matches(c, data) }
+
 func matches(c model.Condition, data map[string]any) bool {
 	if c.All != nil {
 		for _, s := range c.All {
@@ -177,6 +193,12 @@ func matches(c model.Condition, data map[string]any) bool {
 	}
 	return false
 }
+
+// DecodeRule reads the stored conditions and actions of a rule.
+func DecodeRule(rule db.AutomationRule) (model.Condition, []model.Action, error) {
+	return decodeRule(rule.Conditions, rule.Actions)
+}
+
 func decodeRule(conditions, actions []byte) (model.Condition, []model.Action, error) {
 	var c model.Condition
 	var a []model.Action

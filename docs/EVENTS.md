@@ -104,6 +104,14 @@ Milestones write `work.milestone.*` (`created`, `updated`, `deleted`) with the
 entity `work_milestone` (TMS-33). A task that changes milestones also writes
 `work.task.updated` with `milestone`.
 
+Automation rules write `work.automation.*` (`created`, `updated`, `deleted`)
+with the entity `work_automation` (TMS-28). `work.task.created` and
+`work.task.updated` carry the uuids of the labels that were added in
+`added_label_uuids`. A change that a rule makes carries the rules that led to it
+in `_automation_trace`, so that rules do not call each other without end.
+Integrations write `work.task.external` with `source` and `name` when something
+happens to a task outside of the module; only the rules listen to it.
+
 Sprints write `work.sprint.*` (`created`, `updated`, `deleted`, `started`,
 `closed`) with the entity `work_sprint` (TMS-32). A task that changes sprints
 also writes `work.task.updated` with `sprint`.

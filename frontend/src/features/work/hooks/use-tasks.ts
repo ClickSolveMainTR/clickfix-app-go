@@ -200,17 +200,11 @@ export function useUpdateTask(task: WorkTaskDetail) {
   );
 }
 
-/**
- * People to assign or mention: the members of the project. A department the
- * task is dispatched to looks for its own people, so in the organization.
- */
-export function useTaskPeople(task: WorkTaskDetail) {
+/** Members of a project for a combobox; without one, of the organization. */
+export function useProjectPeople(project: string | null) {
   const slug = useSlug();
   const queryClient = useQueryClient();
   const searchAll = useSearchPeople();
-  // Who may work on the task but not edit it got it through a dispatch.
-  const dispatched = task.via_dispatch || (task.can_work && !task.can_edit);
-  const project = dispatched ? null : task.project.uuid;
   return useCallback(
     async (q: string) => {
       if (!project) return searchAll(q);
@@ -234,6 +228,16 @@ export function useTaskPeople(task: WorkTaskDetail) {
     },
     [project, queryClient, searchAll, slug],
   );
+}
+
+/**
+ * People to assign or mention: the members of the project. A department the
+ * task is dispatched to looks for its own people, so in the organization.
+ */
+export function useTaskPeople(task: WorkTaskDetail) {
+  // Who may work on the task but not edit it got it through a dispatch.
+  const dispatched = task.via_dispatch || (task.can_work && !task.can_edit);
+  return useProjectPeople(dispatched ? null : task.project.uuid);
 }
 
 /** Tasks of the project for a combobox, without `except`. */

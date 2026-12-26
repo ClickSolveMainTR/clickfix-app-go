@@ -16,6 +16,7 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useDepartmentOptions } from "@/features/departments";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { AutomationsCard } from "@/features/work/components/automations-card";
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { EstimationCard } from "@/features/work/components/estimation-card";
 import { useLocale } from "@/providers/locale-provider";
@@ -80,6 +81,14 @@ export function WorkSettingsPage() {
             : { type: "organization", uuid: active?.uuid ?? "" }
         }
       />
+      {selected === COMPANY ? null : (
+        <div className="mt-4">
+          <AutomationsCard
+            key={selected}
+            scope={{ type: "department", uuid: selected }}
+          />
+        </div>
+      )}
     </EntityPage>
   );
 }

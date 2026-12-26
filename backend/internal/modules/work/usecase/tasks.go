@@ -201,7 +201,7 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 		if err := q.SetWorkTaskLabels(ctx, db.SetWorkTaskLabelsParams{OrganizationID: org, TaskID: created.ID, LabelIds: labels}); err != nil {
 			return err
 		}
-		if err := enqueueTask(ctx, q, events.WorkTaskCreated, org, user, created.ID, created.Uuid); err != nil {
+		if err := enqueueLabeled(ctx, q, events.WorkTaskCreated, org, user, created, nil); err != nil {
 			return err
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "created", created.Uuid, map[string]any{"code": taskCode(cur.Key, created.Number)}))
@@ -284,7 +284,7 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 		}); err != nil {
 			return err
 		}
-		if err := enqueueTask(ctx, q, events.WorkTaskUpdated, org, user, t.ID, t.Uuid, changed...); err != nil {
+		if err := enqueueLabeled(ctx, q, events.WorkTaskUpdated, org, user, t, old, changed...); err != nil {
 			return err
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "updated", t.Uuid, map[string]any{"code": taskCode(p.Key, t.Number), "changed_fields": changed}))
@@ -614,10 +614,33 @@ func findParent(ctx context.Context, q *db.Queries, t db.WorkTask, id *uuid.UUID
 	return int8Of(parent.ID), nil
 }
 
+// enqueueLabeled is enqueueTask for a task whose labels may have changed; old
+// are those it had.
+func enqueueLabeled(ctx context.Context, q *db.Queries, name string, org, user int64, t db.WorkTask, old []int64, changed ...string) error {
+	added := []uuid.UUID{}
+	if name == events.WorkTaskCreated || slices.Contains(changed, "labels") {
+		rows, err := q.ListWorkTaskLabels(ctx, db.ListWorkTaskLabelsParams{OrganizationID: org, TaskIds: []int64{t.ID}})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if !slices.Contains(old, r.ID) {
+				added = append(added, r.Uuid)
+			}
+		}
+	}
+	return enqueueTaskPayload(ctx, q, name, org, user, t.ID, events.WorkPayload{EntityUUID: t.Uuid, ChangedFields: changed, AddedLabelUUIDs: added})
+}
+
 func enqueueTask(ctx context.Context, q *db.Queries, name string, org, user, id int64, uid uuid.UUID, changed ...string) error {
-	ev, err := events.NewDomain(name, org, events.WorkPayload{EntityUUID: uid, ChangedFields: changed})
+	return enqueueTaskPayload(ctx, q, name, org, user, id, events.WorkPayload{EntityUUID: uid, ChangedFields: changed})
+}
+
+func enqueueTaskPayload(ctx context.Context, q *db.Queries, name string, org, user, id int64, p events.WorkPayload) error {
+	p.AutomationTrace = events.AutomationTrace(ctx)
+	ev, err := events.NewDomain(name, org, p)
 	if err != nil {
 		return err
 	}
-	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_task", &id, &uid).WithActor(user))
+	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_task", &id, &p.EntityUUID).WithActor(user))
 }

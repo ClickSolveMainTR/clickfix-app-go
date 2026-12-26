@@ -630,7 +630,7 @@ type AutomationExecution struct {
 	OrganizationID   int64              `json:"organization_id"`
 	RuleID           int64              `json:"rule_id"`
 	EventID          uuid.UUID          `json:"event_id"`
-	ConversationUuid uuid.UUID          `json:"conversation_uuid"`
+	ConversationUuid pgtype.UUID        `json:"conversation_uuid"`
 	Status           string             `json:"status"`
 	Matched          bool               `json:"matched"`
 	Error            string             `json:"error"`
@@ -638,25 +638,28 @@ type AutomationExecution struct {
 	LeaseUntil       pgtype.Timestamptz `json:"lease_until"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	FinishedAt       pgtype.Timestamptz `json:"finished_at"`
+	WorkTaskID       pgtype.Int8        `json:"work_task_id"`
 }
 
 type AutomationRule struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	OrganizationID  int64              `json:"organization_id"`
-	CreatedBy       int64              `json:"created_by"`
-	Name            string             `json:"name"`
-	TriggerEvent    string             `json:"trigger_event"`
-	Conditions      []byte             `json:"conditions"`
-	Actions         []byte             `json:"actions"`
-	Position        int32              `json:"position"`
-	Enabled         bool               `json:"enabled"`
-	StopOnMatch     bool               `json:"stop_on_match"`
-	ScheduleMinutes int32              `json:"schedule_minutes"`
-	NextRunAt       pgtype.Timestamptz `json:"next_run_at"`
-	ScanLeaseUntil  pgtype.Timestamptz `json:"scan_lease_until"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	OrganizationID   int64              `json:"organization_id"`
+	CreatedBy        int64              `json:"created_by"`
+	Name             string             `json:"name"`
+	TriggerEvent     string             `json:"trigger_event"`
+	Conditions       []byte             `json:"conditions"`
+	Actions          []byte             `json:"actions"`
+	Position         int32              `json:"position"`
+	Enabled          bool               `json:"enabled"`
+	StopOnMatch      bool               `json:"stop_on_match"`
+	ScheduleMinutes  int32              `json:"schedule_minutes"`
+	NextRunAt        pgtype.Timestamptz `json:"next_run_at"`
+	ScanLeaseUntil   pgtype.Timestamptz `json:"scan_lease_until"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	WorkDepartmentID pgtype.Int8        `json:"work_department_id"`
+	WorkProjectID    pgtype.Int8        `json:"work_project_id"`
 }
 
 type BillingAddon struct {
