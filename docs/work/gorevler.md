@@ -211,3 +211,10 @@ Olaylar `work.time_entry.created`, `work.time_entry.updated`, `work.time_entry.d
 - Yetki sprintteki gibidir: projeyi gören görür, düzenleyen görev bağlar, yöneten ekler, değiştirir ve siler.
 
 Uçlar: `GET|POST /v1/work/projects/{uuid}/milestones`, `GET|PATCH|DELETE /v1/work/milestones/{uuid}`, `PUT /v1/work/tasks/{uuid}/milestone`.
+
+## Takvim (TMS-35)
+
+- `GET /v1/work/calendar?from&to[&project_uuid]` görev bitişlerini, sprintleri ve milestone'ları döndürür. `from` dahil, `to` hariç, aralık en fazla 100 gün. Salt okunurdur, olay ve denetim kaydı yazmaz.
+- `project_uuid` verilmezse kişinin gördüğü, arşivlenmemiş bütün projeler. Gizlilik proje yetkisinden gelir. Projeyi görmeyene yalnız sevk edilen görev (TMS-61) takvimde çıkmaz.
+- İptal edilen ve silinen görevler gösterilmez. En fazla 1000 görev döner, fazlası varsa `truncated` doğrudur.
+- Ekran: proje sayfasında "Takvim" sekmesi ve bütün projeler için `/work/calendar`. Ay ve ajanda görünümü ClickFix takviminin bileşenlerini kullanır.

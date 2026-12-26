@@ -1800,6 +1800,7 @@ type Querier interface {
 	ListActiveSLAPolicies(ctx context.Context, organizationID int64) ([]SlaPolicy, error)
 	// Platform view: organizations staff may enter right now.
 	ListActiveSupportGrantsPlatform(ctx context.Context) ([]ListActiveSupportGrantsPlatformRow, error)
+	ListActiveWorkProjectIDs(ctx context.Context, arg ListActiveWorkProjectIDsParams) ([]int64, error)
 	ListActivityEvents(ctx context.Context, arg ListActivityEventsParams) ([]ActivityEvent, error)
 	ListAgentsByUUIDs(ctx context.Context, arg ListAgentsByUUIDsParams) ([]ListAgentsByUUIDsRow, error)
 	ListAllBulkJobs(ctx context.Context, arg ListAllBulkJobsParams) ([]BulkJob, error)
@@ -2140,6 +2141,13 @@ type Querier interface {
 	ListWorkAuditFacets(ctx context.Context, organizationID int64) ([]ListWorkAuditFacetsRow, error)
 	// Newest first; user_id and uuid narrow the list.
 	ListWorkBreakGlass(ctx context.Context, arg ListWorkBreakGlassParams) ([]ListWorkBreakGlassRow, error)
+	// A milestone is done when it has tasks and all of them are.
+	ListWorkCalendarMilestones(ctx context.Context, arg ListWorkCalendarMilestonesParams) ([]ListWorkCalendarMilestonesRow, error)
+	ListWorkCalendarSprints(ctx context.Context, arg ListWorkCalendarSprintsParams) ([]ListWorkCalendarSprintsRow, error)
+	// Calendar of work management (TMS-35). ids are the projects the caller may
+	// see; from is inclusive, to exclusive. Nothing of a deleted task is returned
+	// and a cancelled one is left out.
+	ListWorkCalendarTasks(ctx context.Context, arg ListWorkCalendarTasksParams) ([]ListWorkCalendarTasksRow, error)
 	ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error)
 	// department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
 	ListWorkChannels(ctx context.Context, arg ListWorkChannelsParams) ([]ListWorkChannelsRow, error)

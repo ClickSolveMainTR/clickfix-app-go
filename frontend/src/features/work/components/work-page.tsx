@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarDays,
   ClipboardCheck,
   KeyRound,
   ScrollText,
@@ -107,6 +108,12 @@ export function WorkPage() {
       ]}
       actions={
         <EntityActions>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workCalendar}>
+              <CalendarDays className="size-4" />
+              {t("work.calendar.page_title")}
+            </Link>
+          </Button>
           <Button asChild size="sm" variant="outline">
             <Link href={routes.cms.workSettings}>
               <Settings2 className="size-4" />
