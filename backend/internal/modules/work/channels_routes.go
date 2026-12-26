@@ -32,5 +32,7 @@ func RegisterChannelRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	route("GET /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/replies", h.ListReplies)
 	route("PATCH /v1/tenant/work/channels/{uuid}/messages/{messageUuid}", h.EditMessage)
 	route("DELETE /v1/tenant/work/channels/{uuid}/messages/{messageUuid}", h.DeleteMessage)
+	route("POST /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments", h.CreateAttachment)
+	route("POST /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url", h.CreateAttachmentURL)
 	route("POST /v1/tenant/work/channels/{uuid}/read", h.MarkRead)
 }

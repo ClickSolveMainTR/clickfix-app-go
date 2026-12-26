@@ -36,5 +36,9 @@
   "reply": "Yanıtla",
   "replies": "{{count}} yanıt",
   "reply_placeholder": "Yanıt yazın",
-  "delete_reply": "Yanıtı sil"
+  "delete_reply": "Yanıtı sil",
+  "attach_file": "Dosya ekle",
+  "remove_file": "Dosyayı kaldır",
+  "file_quarantined": "Güvenlik taramasından geçmedi",
+  "file_unsupported": "Bu dosya türü gönderilemiyor. Resim, ses, video, PDF, Office, metin veya zip seçin."
 }

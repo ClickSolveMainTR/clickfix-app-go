@@ -633,6 +633,7 @@ type Querier interface {
 	ChatCreateThread(ctx context.Context, arg ChatCreateThreadParams) (InternalThread, error)
 	ChatGetThread(ctx context.Context, arg ChatGetThreadParams) (InternalThread, error)
 	ChatListThreads(ctx context.Context, arg ChatListThreadsParams) ([]ChatListThreadsRow, error)
+	ChatMessageByUUID(ctx context.Context, arg ChatMessageByUUIDParams) (ChatMessageByUUIDRow, error)
 	ChatMessages(ctx context.Context, arg ChatMessagesParams) ([]ChatMessagesRow, error)
 	ChatPost(ctx context.Context, arg ChatPostParams) (InternalMessage, error)
 	ChatRead(ctx context.Context, arg ChatReadParams) error
@@ -994,6 +995,8 @@ type Querier interface {
 	DeleteCapacityLimits(ctx context.Context, arg DeleteCapacityLimitsParams) error
 	DeleteCategory(ctx context.Context, arg DeleteCategoryParams) (int64, error)
 	DeleteCategoryAssignment(ctx context.Context, arg DeleteCategoryAssignmentParams) (int64, error)
+	// The files of deleted messages; the caller removes the bytes after the commit.
+	DeleteChatFiles(ctx context.Context, arg DeleteChatFilesParams) ([]Attachment, error)
 	DeleteClosingText(ctx context.Context, arg DeleteClosingTextParams) (int64, error)
 	DeleteCompanyNote(ctx context.Context, arg DeleteCompanyNoteParams) (int64, error)
 	DeleteCompanyRevenue(ctx context.Context, arg DeleteCompanyRevenueParams) (int64, error)
@@ -1087,6 +1090,8 @@ type Querier interface {
 	// ends its dispatches by trigger (migration 000271).
 	// 0 rows when the department has the task already.
 	DispatchWorkTask(ctx context.Context, arg DispatchWorkTaskParams) (int64, error)
+	// After their bytes are gone.
+	DropAttachmentRows(ctx context.Context, arg DropAttachmentRowsParams) error
 	// Deleted tasks neither block nor wait.
 	DropWorkTaskDependencies(ctx context.Context, arg DropWorkTaskDependenciesParams) error
 	// CF-248: editing a sent message.
@@ -1870,6 +1875,10 @@ type Querier interface {
 	ListCategoryReviewQueue(ctx context.Context, arg ListCategoryReviewQueueParams) ([]ListCategoryReviewQueueRow, error)
 	ListChannelInstances(ctx context.Context, arg ListChannelInstancesParams) ([]ChannelInstance, error)
 	ListChannelVoiceCalls(ctx context.Context, arg ListChannelVoiceCallsParams) ([]ListChannelVoiceCallsRow, error)
+	// Files of chat messages (TMS-41): attachments whose owner_type is
+	// chat_message and owner_id the message. The attachments module writes the
+	// rows and keeps the bytes; the chat that holds the message decides who reads.
+	ListChatFiles(ctx context.Context, arg ListChatFilesParams) ([]ListChatFilesRow, error)
 	// CF-250: closing texts appended to agent replies.
 	ListClosingTexts(ctx context.Context, organizationID int64) ([]ClosingText, error)
 	// Organization-wide texts plus the ones of the conversation's brand.
@@ -1969,6 +1978,8 @@ type Querier interface {
 	// will_close: nothing else needs the account, so an erasure closes it.
 	ListEmployeeSubjects(ctx context.Context, arg ListEmployeeSubjectsParams) ([]ListEmployeeSubjectsRow, error)
 	ListEnabledLogPurgeRules(ctx context.Context) ([]LogPurgeRule, error)
+	// Files of channel messages past their retention period.
+	ListExpiredChannelFiles(ctx context.Context, arg ListExpiredChannelFilesParams) ([]Attachment, error)
 	// retention worker enumerates expired attachment keys; object deletion and metadata updates use each row organization_id
 	ListExpiredDiagnosticAttachments(ctx context.Context) ([]ListExpiredDiagnosticAttachmentsRow, error)
 	// retention worker enumerates expired rows; all deletes and object cleanup use row organization_id

@@ -75,6 +75,45 @@ export const channelsService = {
     return unwrap<WorkChannelMessagePage>(result, options);
   },
 
+  upload: async (
+    slug: string,
+    uuid: string,
+    messageUuid: string,
+    file: File,
+    options?: Options,
+  ) => {
+    const form = new FormData();
+    form.append("file", file);
+    const result = await apiClient.POST(
+      "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments",
+      {
+        params: { header: header(slug), path: { uuid, messageUuid } },
+        body: form as never,
+        bodySerializer: (body: unknown) => body as FormData,
+      },
+    );
+    return unwrap<unknown>(result, options);
+  },
+
+  fileUrl: async (
+    slug: string,
+    uuid: string,
+    messageUuid: string,
+    attachmentUuid: string,
+    options?: Options,
+  ) => {
+    const result = await apiClient.POST(
+      "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url",
+      {
+        params: {
+          header: header(slug),
+          path: { uuid, messageUuid, attachmentUuid },
+        },
+      },
+    );
+    return unwrap<{ url: string }>(result, options);
+  },
+
   postMessage: async (
     slug: string,
     uuid: string,

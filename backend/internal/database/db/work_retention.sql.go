@@ -93,7 +93,7 @@ WITH projects AS (
 ), reads AS (
     UPDATE work_privacy_reads x SET user_id = $1::bigint WHERE x.organization_id = $2 AND x.user_id = $3::bigint RETURNING 1
 ), files AS (
-    UPDATE attachments x SET uploaded_by = $1::bigint WHERE x.organization_id = $2 AND x.owner_type = 'work_task' AND x.uploaded_by = $3::bigint RETURNING 1
+    UPDATE attachments x SET uploaded_by = $1::bigint WHERE x.organization_id = $2 AND (x.owner_type = 'work_task' OR x.owner_type = 'chat_message' AND EXISTS (SELECT 1 FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel' WHERE m.organization_id = x.organization_id AND m.uuid = x.owner_id)) AND x.uploaded_by = $3::bigint RETURNING 1
 ), alerts AS (
     UPDATE work_alerts x SET acknowledged_by = $1::bigint WHERE x.organization_id = $2 AND x.acknowledged_by = $3::bigint RETURNING 1
 ), linked AS (

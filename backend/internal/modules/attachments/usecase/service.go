@@ -150,7 +150,7 @@ func (s *Service) WithScanner(sc Scanner) *Service {
 // ValidOwnerType reports whether an attachment may be linked to the type.
 func ValidOwnerType(t string) bool {
 	switch t {
-	case model.OwnerConversation, model.OwnerMessage, model.OwnerTicket, model.OwnerWorkTask, "billing_invoice":
+	case model.OwnerConversation, model.OwnerMessage, model.OwnerTicket, model.OwnerWorkTask, model.OwnerChatMessage, "billing_invoice":
 		return true
 	}
 	return false

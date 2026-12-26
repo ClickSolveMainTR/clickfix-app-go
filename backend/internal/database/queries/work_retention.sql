@@ -266,7 +266,7 @@ WITH projects AS (
 ), reads AS (
     UPDATE work_privacy_reads x SET user_id = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.user_id = sqlc.arg(user_id)::bigint RETURNING 1
 ), files AS (
-    UPDATE attachments x SET uploaded_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.owner_type = 'work_task' AND x.uploaded_by = sqlc.arg(user_id)::bigint RETURNING 1
+    UPDATE attachments x SET uploaded_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND (x.owner_type = 'work_task' OR x.owner_type = 'chat_message' AND EXISTS (SELECT 1 FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel' WHERE m.organization_id = x.organization_id AND m.uuid = x.owner_id)) AND x.uploaded_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), alerts AS (
     UPDATE work_alerts x SET acknowledged_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.acknowledged_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), linked AS (

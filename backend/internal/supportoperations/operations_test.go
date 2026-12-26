@@ -5,9 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/chatfiles"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	aimodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/model"
 	aiusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/usecase"
+	attachmentsmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/model"
+	attachmentsrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/repository"
+	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
 	billingmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/repository"
 	billingusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/usecase"
@@ -23,6 +28,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels"
 	widgetplatform "github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/widget"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/storage"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"net/http"
@@ -247,7 +253,9 @@ func (f *fakeAI) RunAgent(_ context.Context, _, _ int64, _ aimodel.RunInput, _ a
 // Replies stay in their message's thread (TMS-40).
 func TestInternalChatReplies(t *testing.T) {
 	f := setup(t)
-	s := &teamchat.Service{Repo: f.repo}
+	pool := f.pool
+	files := attachmentsusecase.New(attachmentsrepository.NewPostgres(pool, f.repo.Q), storage.NewMemory(), "chat-test-secret", config.AttachmentConfig{}, nil)
+	s := &teamchat.Service{Repo: f.repo, Files: files}
 	th, err := s.Create(f.ctx, f.org, f.actor, teamchat.ThreadInput{Kind: "direct", Members: []uuid.UUID{f.peerUUID}})
 	if err != nil {
 		t.Fatal(err)
@@ -274,6 +282,27 @@ func TestInternalChatReplies(t *testing.T) {
 	}
 	if _, err := s.Post(f.ctx, f.org, f.actor, th.Uuid, teamchat.PostInput{Body: "x", Client: uuid.New(), Parent: &reply.Uuid}, false); !errors.Is(err, supportops.ErrInvalid) {
 		t.Fatalf("reply to a reply = %v", err)
+	}
+	// A file on a message (TMS-41): listed, downloadable, hidden from the
+	// generic attachment list.
+	var orgUUID uuid.UUID
+	f.scanUUID(t, "organizations", f.org, &orgUUID)
+	added, err := chatfiles.Add(f.ctx, f.repo.Q, files, orgctx.Scope{ID: f.org, UUID: orgUUID}, f.actor, root.Uuid, "not.txt", "text/plain", strings.NewReader("merhaba"))
+	if err != nil || added.Quarantined {
+		t.Fatalf("add file = %+v %v", added, err)
+	}
+	byMessage, err := chatfiles.List(f.ctx, f.repo.Q, f.org, []uuid.UUID{root.Uuid})
+	if err != nil || len(byMessage[root.Uuid]) != 1 {
+		t.Fatalf("files = %+v %v", byMessage, err)
+	}
+	if _, err := chatfiles.URL(f.ctx, f.repo.Q, files, f.org, root.Uuid, added.UUID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := chatfiles.URL(f.ctx, f.repo.Q, files, f.org, reply.Uuid, added.UUID); !errors.Is(err, chatfiles.ErrNotFound) {
+		t.Fatalf("file through another message = %v", err)
+	}
+	if _, total, err := files.List(f.ctx, attachmentsmodel.ListFilter{OrganizationID: f.org, Limit: 10}); err != nil || total != 0 {
+		t.Fatalf("chat files must not be in the generic list: %d %v", total, err)
 	}
 }
 

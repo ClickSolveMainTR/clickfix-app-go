@@ -3,6 +3,10 @@ package usecase_test
 import (
 	"context"
 	"errors"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
+	attachmentsrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/repository"
+	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/storage"
 	"os"
 	"strings"
 	"testing"
@@ -521,5 +525,37 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	main, _, err = chUC.ListMessages(ctx, org.ID, author, subCh.UUID, 20, 0)
 	if err != nil || len(main) != 1 || !main[0].Deleted || main[0].Body != "" || main[0].ReplyCount != 1 {
 		t.Fatalf("deleted message with replies = %+v %v", main, err)
+	}
+	// Files (TMS-41): only the sender adds, readers of the channel download,
+	// deleting the message takes them away.
+	files := attachmentsusecase.New(attachmentsrepository.NewPostgres(pool, q), storage.NewMemory(), "work-test-secret", config.AttachmentConfig{}, nil)
+	chUC.WithFiles(files)
+	scope := orgctx.Scope{ID: org.ID, UUID: org.UUID}
+	doc, err := chUC.PostMessage(ctx, org.ID, author, deptCh.UUID, model.PostChannelMessageInput{Body: "rapor", ClientID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := chUC.MayAttach(ctx, org.ID, users["admin"].ID, deptCh.UUID, doc.UUID); err == nil {
+		t.Fatal("only the sender may add a file")
+	}
+	added, err := chUC.Attach(ctx, scope, author, deptCh.UUID, doc.UUID, "rapor.txt", "text/plain", strings.NewReader("içerik"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, _, err := chUC.ListMessages(ctx, org.ID, author, deptCh.UUID, 20, 0)
+	if err != nil || len(listed[0].Files) != 1 || listed[0].Files[0].UUID != added.UUID {
+		t.Fatalf("files on the message = %+v %v", listed[0], err)
+	}
+	if _, err := chUC.FileURL(ctx, org.ID, author, deptCh.UUID, doc.UUID, added.UUID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := chUC.FileURL(ctx, org.ID, users["outsider"].ID, deptCh.UUID, doc.UUID, added.UUID); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider FileURL = %v, want ErrChannelNotFound", err)
+	}
+	if err := chUC.DeleteMessage(ctx, org.ID, author, deptCh.UUID, doc.UUID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := chUC.FileURL(ctx, org.ID, author, deptCh.UUID, doc.UUID, added.UUID); !errors.Is(err, model.ErrMessageNotFound) {
+		t.Fatalf("file of a deleted message = %v", err)
 	}
 }

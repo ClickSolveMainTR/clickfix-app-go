@@ -28,6 +28,9 @@ import {
   serializeMentions,
   type Mention,
 } from "../lib/mentions";
+import { openSignedFile } from "../lib/open-link";
+import { teamChatService } from "../services/team-chat.service";
+import { FilePicker, MessageFiles } from "./message-files";
 import { RepliesPanel, RepliesToggle } from "./message-replies";
 
 /**
@@ -152,6 +155,18 @@ export function ThreadPane({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  <MessageFiles
+                    files={m.files}
+                    onOpen={(file) =>
+                      void openSignedFile(() =>
+                        teamChatService.fileUrl(uuid, m.uuid, file),
+                      ).catch((e: unknown) =>
+                        appToast.error(
+                          isApiError(e) ? e.message : t("team_chat.failed"),
+                        ),
+                      )
+                    }
+                  />
                   <RepliesToggle
                     count={m.reply_count ?? 0}
                     open={openThread === m.uuid}
@@ -236,11 +251,14 @@ function ThreadComposer({ uuid }: { uuid: string }) {
   // Caret to restore once a mention pick has rewritten the text.
   const pendingCaret = useRef<number | null>(null);
   const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const busy = send.isPending || ask.isPending;
   const ok = Boolean(text.trim()) && !busy;
+  // A file may go without a text: its name then stands for the message.
+  const canSend = Boolean(text.trim() || file) && !busy;
 
   // Same source as mobile's picker in spirit: teammates of the organization.
   // The backend only accepts members of the thread, so mentioning someone
@@ -274,10 +292,21 @@ function ThreadComposer({ uuid }: { uuid: string }) {
     setMentionQuery(null);
   };
   const submit = () => {
-    if (!ok) return;
+    if (!canSend) return;
     send.mutate(
-      { body: text.trim(), mentions: serializeMentions(text, mentions) },
-      { onSuccess: clear, onError: fail },
+      {
+        body: text.trim() || file!.name,
+        mentions: serializeMentions(text, mentions),
+        file,
+      },
+      {
+        onSuccess: ({ uploadError }) => {
+          clear();
+          setFile(null);
+          if (uploadError) fail(uploadError);
+        },
+        onError: fail,
+      },
     );
   };
   // Same as mobile: what is typed goes to the AI as the question; the answer
@@ -373,6 +402,7 @@ function ThreadComposer({ uuid }: { uuid: string }) {
           <Sparkles className="size-4" />
         )}
       </Button>
+      <FilePicker file={file} onPick={setFile} disabled={busy} />
       <Textarea
         ref={area}
         value={text}
@@ -394,7 +424,7 @@ function ThreadComposer({ uuid }: { uuid: string }) {
         type="button"
         size="icon"
         className="shrink-0 rounded-full"
-        disabled={!ok}
+        disabled={!canSend}
         onClick={submit}
         aria-label={t("team_chat.send")}
         title={t("team_chat.send")}

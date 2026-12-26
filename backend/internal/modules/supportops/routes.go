@@ -34,6 +34,15 @@ func (r Router) Tenant(pattern, perm string, fn Endpoint) {
 	r.Mux.Handle(pattern, middleware.Chain(r.Handler(fn, true), middleware.Authenticate(r.Tokens, r.Loader), middleware.RequireOrganization(r.Resolver), middleware.RequireTenantPermission(perm)))
 }
 
+// TenantRaw is Tenant for a handler that writes its own response, such as a
+// multipart upload; it records its own audit entry.
+func (r Router) TenantRaw(pattern, perm string, fn http.HandlerFunc) {
+	if r.Resolver == nil {
+		return
+	}
+	r.Mux.Handle(pattern, middleware.Chain(fn, middleware.Authenticate(r.Tokens, r.Loader), middleware.RequireOrganization(r.Resolver), middleware.RequireTenantPermission(perm)))
+}
+
 // TenantOwner is Tenant for settings that decide who can sign in: only an
 // organization owner with a recent step-up may call them.
 func (r Router) TenantOwner(pattern, perm string, fn Endpoint) {

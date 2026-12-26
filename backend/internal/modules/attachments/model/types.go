@@ -32,6 +32,9 @@ const (
 	// OwnerWorkTask files are served by /v1/work only: whoever may read the
 	// attachments of the organization need not see the project (TMS-25).
 	OwnerWorkTask = "work_task"
+	// OwnerChatMessage files are served by the chat that holds the message
+	// (team chat or work channel), for the same reason.
+	OwnerChatMessage = "chat_message"
 )
 
 // Attachment is the API representation of a stored file. URLs are API-owned
