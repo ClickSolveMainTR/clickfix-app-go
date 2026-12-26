@@ -55,8 +55,8 @@ func (x *Index) Enabled() bool { return x != nil && x.Indexer.Enabled() }
 // Adapters returns the adapters for the search registry.
 func (x *Index) Adapters() []searchengine.Adapter {
 	return []searchengine.Adapter{
-		adapter{spec(SpecProjects, "folder"), x.projects},
-		adapter{spec(SpecTasks, "check"), func(ctx context.Context, p page) ([]searchengine.Document, int64, error) {
+		adapter{spec(searchengine.Spec{ID: SpecProjects, LabelKey: "search.specs_work_projects", Icon: "folder"}), x.projects},
+		adapter{spec(searchengine.Spec{ID: SpecTasks, LabelKey: "search.specs_work_tasks", Icon: "check"}), func(ctx context.Context, p page) ([]searchengine.Document, int64, error) {
 			return x.tasks(ctx, p, pgtype.UUID{})
 		}},
 	}
@@ -72,11 +72,12 @@ func (x *Index) Filter(ctx context.Context, orgID, userID int64) (string, error)
 	return searchengine.LabelFilter(orgID, labels), nil
 }
 
-func spec(id, icon string) searchengine.Spec {
-	return searchengine.Spec{
-		ID: id, LabelKey: "search.specs_" + id, Permission: rbac.PermTenantWorkAccess, Icon: icon,
-		Searchable: []string{"title", "keywords", "subtitle", "body"}, Tenant: true, Labeled: true,
-	}
+// spec fills in what the two indexes share.
+func spec(s searchengine.Spec) searchengine.Spec {
+	s.Permission = rbac.PermTenantWorkAccess
+	s.Searchable = []string{"title", "keywords", "subtitle", "body"}
+	s.Tenant, s.Labeled = true, true
+	return s
 }
 
 // page is a part of a table in id order, or the one record with the id.
