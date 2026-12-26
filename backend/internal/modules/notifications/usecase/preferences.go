@@ -356,6 +356,8 @@ func QuietUntil(q model.QuietHours, now time.Time) (time.Time, bool) {
 // digestDue reports whether a user's held e-mails should be sent now.
 func digestDue(p model.Preferences, last *time.Time, now time.Time) bool {
 	switch p.EmailDigest {
+	case model.DigestOff:
+		return true // switched off with e-mails still held: send them now
 	case model.DigestHourly:
 		return last == nil || now.Sub(*last) >= time.Hour
 	case model.DigestDaily:
@@ -396,7 +398,7 @@ func (s *Service) ProcessDigests(ctx context.Context) (int, error) {
 		if !digestDue(p, last, now) {
 			continue
 		}
-		if err := s.sendDigest(ctx, q, row.UserID); err != nil {
+		if err := s.sendDigest(ctx, q, row.UserID, p); err != nil {
 			s.log.Error("notification_digest_failed", "user_id", row.UserID, "error", err)
 			continue
 		}
@@ -413,23 +415,36 @@ type digestStore interface {
 	InsertNotificationDigestItem(ctx context.Context, arg db.InsertNotificationDigestItemParams) error
 }
 
-func (s *Service) sendDigest(ctx context.Context, q digestStore, userID int64) error {
+func (s *Service) sendDigest(ctx context.Context, q digestStore, userID int64, p model.Preferences) error {
 	items, err := q.ListPendingDigestItems(ctx, userID)
 	if err != nil || len(items) == 0 {
 		return err
 	}
 	var b strings.Builder
 	ids := make([]int64, 0, len(items))
+	held := 0
 	for _, it := range items {
 		ids = append(ids, it.ID)
+		// Switched off since it was held: drop it.
+		if !EventChannelOn(p, it.EventType, model.PrefChannelEmail) {
+			continue
+		}
+		held++
 		fmt.Fprintf(&b, "- %s", it.Title)
 		if it.Body != "" {
 			fmt.Fprintf(&b, ": %s", truncate(strings.ReplaceAll(it.Body, "\n", " "), 160))
 		}
 		if it.ActionUrl.Valid && it.ActionUrl.String != "" {
-			fmt.Fprintf(&b, "\n  %s", it.ActionUrl.String)
+			link := it.ActionUrl.String
+			if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") {
+				link = s.appURL + link
+			}
+			fmt.Fprintf(&b, "\n  %s", link)
 		}
 		b.WriteString("\n")
+	}
+	if held == 0 {
+		return q.MarkDigestItemsSent(ctx, db.MarkDigestItemsSentParams{UserID: userID, Ids: ids})
 	}
 	name := ""
 	if u, err := s.q.GetUserByID(ctx, userID); err == nil {
@@ -440,7 +455,7 @@ func (s *Service) sendDigest(ctx context.Context, q digestStore, userID int64) e
 		UserID:       &uid,
 		Channels:     []string{model.ChannelEmail},
 		TemplateCode: "notifications.digest",
-		TemplateVars: map[string]string{"name": name, "count": strconv.Itoa(len(items)), "items": b.String()},
+		TemplateVars: map[string]string{"name": name, "count": strconv.Itoa(held), "items": b.String()},
 		SourceEvent:  "notifications.digest",
 		Title:        "ClickFix",
 	}); err != nil {

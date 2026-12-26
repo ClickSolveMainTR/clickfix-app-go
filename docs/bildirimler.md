@@ -129,7 +129,7 @@ diliminde, saat dilimi adıyla), **ne yapılmalı** (birincil CTA).
   bunların `example.com`'a çekilmesi ayrı bir iş olarak izlenir.
 - **Takılan satırlar:** `ReclaimStuck` işlemde kalan satırları yeniden teslime verir.
 - **Özet:** `ProcessDigests` saatlik/günlük özet e-postası gönderir (kritik olmayan katalog
-  e-postaları). Düşük öncelikli olaylar (CSAT, iş tamamlandı) varsayılan olarak e-posta
+  e-postaları). Beklerken e-postası kapatılan olay özete girmez. Özet kapatılırsa bekleyenler ilk taramada gönderilir. Özetteki bağlantılar tam adrestir (TMS-19). Düşük öncelikli olaylar (CSAT, iş tamamlandı) varsayılan olarak e-posta
   göndermez; kullanıcı açarsa özet ayarına tabidir.
 
 ## Envanter
