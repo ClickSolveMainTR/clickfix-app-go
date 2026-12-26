@@ -491,6 +491,7 @@
   "tasks.stream_title": "Conversation and history",
   "tasks.comments_title": "Comments",
   "tasks.comment_placeholder": "Write a comment; @ adds people, # adds tasks",
+  "tasks.comment_placeholder_people": "Write a comment; @ adds people",
   "tasks.no_comments": "No comments yet.",
   "tasks.deleted_user": "Deleted user",
   "tasks.edited": "edited",
