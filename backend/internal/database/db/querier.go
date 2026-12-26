@@ -935,6 +935,10 @@ type Querier interface {
 	CreateWidgetToken(ctx context.Context, arg CreateWidgetTokenParams) (WidgetToken, error)
 	// Requests for temporary access to a project (TMS-62).
 	CreateWorkAccessRequest(ctx context.Context, arg CreateWorkAccessRequestParams) (WorkAccessRequest, error)
+	// One review per department with somebody who can open the module, and one for
+	// those in no department. Members of a department are its own and those of its
+	// teams.
+	CreateWorkAccessReviews(ctx context.Context, arg CreateWorkAccessReviewsParams) ([]CreateWorkAccessReviewsRow, error)
 	CreateWorkAlert(ctx context.Context, arg CreateWorkAlertParams) (WorkAlert, error)
 	// Automation rules of projects and departments (TMS-28). They live in the
 	// tables of the automation engine; its own queries leave work.* triggers out.
@@ -1162,6 +1166,9 @@ type Querier interface {
 	// new category, who and when.
 	ExportCategoryLabels(ctx context.Context, arg ExportCategoryLabelsParams) ([]ExportCategoryLabelsRow, error)
 	ExportEmployeeAccessRequests(ctx context.Context, arg ExportEmployeeAccessRequestsParams) ([]ExportEmployeeAccessRequestsRow, error)
+	// Reviews of the person's access, and the ones they did, without the names of
+	// the others.
+	ExportEmployeeAccessReviews(ctx context.Context, arg ExportEmployeeAccessReviewsParams) ([]ExportEmployeeAccessReviewsRow, error)
 	ExportEmployeeAccount(ctx context.Context, id int64) (ExportEmployeeAccountRow, error)
 	ExportEmployeeActivity(ctx context.Context, arg ExportEmployeeActivityParams) ([]ExportEmployeeActivityRow, error)
 	ExportEmployeeAudit(ctx context.Context, arg ExportEmployeeAuditParams) ([]ExportEmployeeAuditRow, error)
@@ -1486,6 +1493,9 @@ type Querier interface {
 	GetWorkAISettings(ctx context.Context, organizationID int64) (WorkAiSetting, error)
 	// user_uuid is who asks. Nothing for a closed account: nobody decides on it.
 	GetWorkAccessRequest(ctx context.Context, arg GetWorkAccessRequestParams) (GetWorkAccessRequestRow, error)
+	// Quarterly reviews of access (TMS-88). A review is completed when nobody is
+	// left to review, missed when a newer quarter began before that, else open.
+	GetWorkAccessReviewSettings(ctx context.Context, organizationID int64) (WorkAccessReviewSetting, error)
 	GetWorkAutomation(ctx context.Context, arg GetWorkAutomationParams) (AutomationRule, error)
 	GetWorkAutomationExecution(ctx context.Context, arg GetWorkAutomationExecutionParams) (AutomationExecution, error)
 	GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error)
@@ -2147,6 +2157,9 @@ type Querier interface {
 	// Newest first. With project_ids those of other people on these projects,
 	// without them the user's own.
 	ListWorkAccessRequests(ctx context.Context, arg ListWorkAccessRequestsParams) ([]ListWorkAccessRequestsRow, error)
+	ListWorkAccessReviewPeople(ctx context.Context, arg ListWorkAccessReviewPeopleParams) ([]ListWorkAccessReviewPeopleRow, error)
+	// Newest quarter first. Without all_reviews only those of the departments.
+	ListWorkAccessReviews(ctx context.Context, arg ListWorkAccessReviewsParams) ([]ListWorkAccessReviewsRow, error)
 	ListWorkAlertRules(ctx context.Context, organizationID int64) ([]WorkAlertRule, error)
 	// Newest first. The name is that of the account now; who left and was
 	// anonymized since (TMS-83) shows none.
@@ -2269,6 +2282,8 @@ type Querier interface {
 	LockTeamTree(ctx context.Context, organizationID int64) error
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
+	// One decision at a time, so exactly one of them completes the review.
+	LockWorkAccessReview(ctx context.Context, arg LockWorkAccessReviewParams) error
 	// One worker at a time reads the log of an organization.
 	LockWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error)
 	// Tasks of the work management module (TMS-22).
@@ -2572,6 +2587,8 @@ type Querier interface {
 	PurgeWidgetSessions(ctx context.Context) error
 	// Decided ones, once the access they gave has ended too.
 	PurgeWorkAccessRequests(ctx context.Context, arg PurgeWorkAccessRequestsParams) (int64, error)
+	// Completed ones, and those a newer quarter has replaced.
+	PurgeWorkAccessReviews(ctx context.Context, arg PurgeWorkAccessReviewsParams) (int64, error)
 	// Only what the audit log already says has ended.
 	PurgeWorkBreakGlass(ctx context.Context, arg PurgeWorkBreakGlassParams) (int64, error)
 	// Direct and group chats are not part of work management.
@@ -2701,6 +2718,7 @@ type Querier interface {
 	// Platform-only, never reachable from tenant routes. Currency is never converted implicitly.
 	RevenueCoverage(ctx context.Context) (pgtype.Timestamptz, error)
 	RevenueReport(ctx context.Context, arg RevenueReportParams) ([]byte, error)
+	ReviewWorkAccessPerson(ctx context.Context, arg ReviewWorkAccessPersonParams) (int64, error)
 	RevokeAllRefreshTokensForUser(ctx context.Context, userID int64) error
 	RevokeIntegrationKey(ctx context.Context, arg RevokeIntegrationKeyParams) (int64, error)
 	RevokeInvitation(ctx context.Context, arg RevokeInvitationParams) (OrganizationInvitation, error)
@@ -2889,6 +2907,8 @@ type Querier interface {
 	SetTeamParent(ctx context.Context, arg SetTeamParentParams) error
 	SetUserEmailVerified(ctx context.Context, id int64) (User, error)
 	SetWidgetInstanceSettings(ctx context.Context, arg SetWidgetInstanceSettingsParams) (ChannelInstance, error)
+	// No row: it already was on or off.
+	SetWorkAccessReviewSettings(ctx context.Context, arg SetWorkAccessReviewSettingsParams) (WorkAccessReviewSetting, error)
 	SetWorkAlertCursor(ctx context.Context, arg SetWorkAlertCursorParams) error
 	// No row changes when the rule is like that already.
 	SetWorkAlertRule(ctx context.Context, arg SetWorkAlertRuleParams) (int64, error)
@@ -2927,6 +2947,9 @@ type Querier interface {
 	// Counts the attempt before the code is compared, so parallel guesses cannot
 	// get more tries than the limit.
 	SpendWorkPortalCodeAttempt(ctx context.Context, arg SpendWorkPortalCodeAttemptParams) (string, error)
+	// Moves the organization to its next quarter. No row: turned off, or another
+	// worker made these reviews.
+	StartWorkAccessReviews(ctx context.Context, arg StartWorkAccessReviewsParams) (int64, error)
 	StartWorkBreakGlass(ctx context.Context, arg StartWorkBreakGlassParams) (WorkBreakGlass, error)
 	StartWorkDestructionReport(ctx context.Context, organizationID int64) (WorkDestructionReport, error)
 	StartWorkSprint(ctx context.Context, arg StartWorkSprintParams) error
@@ -3222,6 +3245,16 @@ type Querier interface {
 	WorkAccessMember(ctx context.Context, arg WorkAccessMemberParams) (WorkAccessMemberRow, error)
 	// What the notifications about it say. No row without a project.
 	WorkAccessRequestNotice(ctx context.Context, arg WorkAccessRequestNoticeParams) (WorkAccessRequestNoticeRow, error)
+	WorkAccessReviewLeft(ctx context.Context, arg WorkAccessReviewLeftParams) (int64, error)
+	// What the notification says. people are the ids in the review.
+	WorkAccessReviewNotice(ctx context.Context, arg WorkAccessReviewNoticeParams) (WorkAccessReviewNoticeRow, error)
+	// Who may review a department, or with NULL the people without one: tier 1
+	// are its managers, tier 2 the admins and the managers of the organization.
+	// Break-glass access does not count. authz decides; this is for telling them
+	// and for finding out whether there is anybody else.
+	WorkAccessReviewers(ctx context.Context, arg WorkAccessReviewersParams) ([]WorkAccessReviewersRow, error)
+	// Platform-wide worker: the organizations whose quarter has begun.
+	WorkAccessReviewsDue(ctx context.Context, now pgtype.Timestamptz) ([]int64, error)
 	// A temporary tuple gets the new window, or becomes permanent without one. A
 	// permanent tuple stays as it is (0 rows).
 	WorkAddTuple(ctx context.Context, arg WorkAddTupleParams) (int64, error)
@@ -3297,6 +3330,10 @@ type Querier interface {
 	WorkMemberRoleObjects(ctx context.Context, arg WorkMemberRoleObjectsParams) ([]WorkMemberRoleObjectsRow, error)
 	// Access windows are set and checked with the database clock.
 	WorkNow(ctx context.Context) (pgtype.Timestamptz, error)
+	// Every role given to the person directly, now or once it starts, also on
+	// teams and where there is no project. What comes through a team or department
+	// is not here.
+	WorkPersonGrants(ctx context.Context, arg WorkPersonGrantsParams) ([]WorkPersonGrantsRow, error)
 	WorkPortalAccountByEmail(ctx context.Context, arg WorkPortalAccountByEmailParams) (WorkPortalAccountByEmailRow, error)
 	// Locked so the contact cannot be deleted while its account is created.
 	WorkPortalContact(ctx context.Context, arg WorkPortalContactParams) (WorkPortalContactRow, error)

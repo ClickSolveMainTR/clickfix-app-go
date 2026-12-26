@@ -36,7 +36,11 @@ SELECT
         AND GREATEST(r.decided_at, r.expires_at) < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(access_record_days)::int))
      + (SELECT count(*) FROM work_break_glass b WHERE b.organization_id = sqlc.arg(organization_id)
         AND (b.revoked_at IS NOT NULL OR b.expiry_recorded_at IS NOT NULL)
-        AND b.expires_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(access_record_days)::int)))::bigint AS access_records,
+        AND b.expires_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(access_record_days)::int))
+     + (SELECT count(*) FROM work_access_reviews v WHERE v.organization_id = sqlc.arg(organization_id)
+        AND v.due_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(access_record_days)::int)
+        AND (EXISTS (SELECT 1 FROM work_access_reviews n WHERE n.organization_id = v.organization_id AND n.period > v.period)
+            OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))))::bigint AS access_records,
     (SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
         WHERE m.organization_id = sqlc.arg(organization_id)
         AND m.created_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(channel_message_days)::int))::bigint AS channel_messages,
@@ -159,6 +163,16 @@ WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
       AND b.expires_at < sqlc.arg(before)::timestamptz
     ORDER BY b.id LIMIT sqlc.arg(limit_count));
 
+-- name: PurgeWorkAccessReviews :execrows
+-- Completed ones, and those a newer quarter has replaced.
+DELETE FROM work_access_reviews x
+WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
+    SELECT v.id FROM work_access_reviews v
+    WHERE v.organization_id = sqlc.arg(organization_id) AND v.due_at < sqlc.arg(before)::timestamptz
+      AND (EXISTS (SELECT 1 FROM work_access_reviews n WHERE n.organization_id = v.organization_id AND n.period > v.period)
+        OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))
+    ORDER BY v.id LIMIT sqlc.arg(limit_count));
+
 -- name: PurgeWorkChannelMessages :execrows
 -- Direct and group chats are not part of work management.
 DELETE FROM internal_messages x
@@ -225,6 +239,8 @@ WITH projects AS (
     UPDATE work_time_entries x SET user_id = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.user_id = sqlc.arg(user_id)::bigint RETURNING 1
 ), requests AS (
     UPDATE work_access_requests x SET decided_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.decided_by = sqlc.arg(user_id)::bigint RETURNING 1
+), reviews AS (
+    UPDATE work_access_review_people x SET reviewed_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.reviewed_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), glass AS (
     UPDATE work_break_glass x SET
         user_id = CASE WHEN x.user_id = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.user_id END,
@@ -250,7 +266,7 @@ WITH projects AS (
 )
 SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELECT count(*) FROM accounts) + (SELECT count(*) FROM customers)
       + (SELECT count(*) FROM roles) + (SELECT count(*) FROM tasks) + (SELECT count(*) FROM dispatches) + (SELECT count(*) FROM comments)
-      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM glass)
+      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM glass)
       + (SELECT count(*) FROM notices) + (SELECT count(*) FROM reads) + (SELECT count(*) FROM files) + (SELECT count(*) FROM threads)
       + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM milestones) + (SELECT count(*) FROM goals) + (SELECT count(*) FROM alerts)
       + (SELECT count(*) FROM linked) + (SELECT count(*) FROM automations))::bigint AS moved;

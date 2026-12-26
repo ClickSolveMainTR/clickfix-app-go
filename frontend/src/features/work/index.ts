@@ -3,6 +3,7 @@ export { ProjectCreatePage } from "./components/project-create-page";
 export { ProjectDetailPage } from "./components/project-detail-page";
 export { TaskDetailPage } from "./components/task-detail-page";
 export { WorkAccessPage } from "./components/work-access-page";
+export { WorkAccessReviewPage } from "./components/work-access-review-page";
 export { WorkApprovalsPage } from "./components/work-approvals-page";
 export { WorkAuditPage } from "./components/work-audit-page";
 export { WorkChannelsPage } from "./components/work-channels-page";

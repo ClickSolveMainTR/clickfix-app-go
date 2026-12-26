@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { AccessExplainerTab } from "@/features/work/components/access-explainer-tab";
+import { AccessReviewsTab } from "@/features/work/components/access-reviews-tab";
 import { BreakGlassBanner } from "@/features/work/components/break-glass-banner";
 import { BreakGlassTab } from "@/features/work/components/break-glass-tab";
 import { CustomRolesTab } from "@/features/work/components/custom-roles-tab";
@@ -15,12 +16,14 @@ import { RoleAssignmentsTab } from "@/features/work/components/role-assignments-
 import { useMayBreakGlass } from "@/features/work/hooks/use-access";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
 import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
 
 const TABS = {
   access: AccessExplainerTab,
   roles: RoleAssignmentsTab,
   custom: CustomRolesTab,
   "break-glass": BreakGlassTab,
+  reviews: AccessReviewsTab,
 };
 type Tab = keyof typeof TABS;
 
@@ -32,12 +35,14 @@ export function WorkAccessPage() {
   const param = useSearchParams().get("tab");
   const overview = useWorkOverview();
   const mayBreakGlass = useMayBreakGlass();
+  const { can } = usePermission();
   const mayManageRoles = Boolean(overview.data?.can_manage_roles);
   const shown: Record<Tab, boolean> = {
     access: true,
     roles: mayManageRoles,
     custom: mayManageRoles,
     "break-glass": mayBreakGlass,
+    reviews: can(permissions.tenant.work.admin),
   };
   const tabs = (Object.keys(TABS) as Tab[]).filter((value) => shown[value]);
   const tab = tabs.find((value) => value === param) ?? "access";

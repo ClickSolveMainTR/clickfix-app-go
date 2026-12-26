@@ -31,6 +31,17 @@ type Lookup interface {
 	// finished one.
 	RetentionDue(ctx context.Context, organizationID int64) (RetentionInfo, error)
 	Destroyed(ctx context.Context, organizationID int64, report uuid.UUID) (RetentionInfo, error)
+	AccessReview(ctx context.Context, organizationID int64, id uuid.UUID) (AccessReviewInfo, error)
+}
+
+// AccessReviewInfo is what the notification about an access review needs.
+type AccessReviewInfo struct {
+	Period   string
+	DueAt    time.Time
+	Timezone string
+	// ReviewerIDs are the managers of the department, with the admins when
+	// those cannot review everybody.
+	ReviewerIDs []int64
 }
 
 // AlertInfo is what the notification about an alarm needs.
@@ -249,6 +260,34 @@ func (l DBLookup) Destroyed(ctx context.Context, organizationID int64, report uu
 	}, err
 }
 
+// AccessReview loads an access review (TMS-88); the zero value when it is gone.
+func (l DBLookup) AccessReview(ctx context.Context, organizationID int64, id uuid.UUID) (AccessReviewInfo, error) {
+	r, err := l.Q.WorkAccessReviewNotice(ctx, db.WorkAccessReviewNoticeParams{OrganizationID: organizationID, Uuid: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AccessReviewInfo{}, nil // it went with its department
+	}
+	if err != nil {
+		return AccessReviewInfo{}, err
+	}
+	reviewers, err := l.Q.WorkAccessReviewers(ctx, db.WorkAccessReviewersParams{OrganizationID: organizationID, DepartmentID: r.DepartmentID})
+	if err != nil {
+		return AccessReviewInfo{}, err
+	}
+	var managers, admins []int64
+	for _, u := range reviewers {
+		if u.Tier == 1 {
+			managers = append(managers, u.UserID)
+		} else {
+			admins = append(admins, u.UserID)
+		}
+	}
+	// Nobody reviews themselves, so a single manager in the review needs help.
+	if len(managers) == 0 || (len(managers) == 1 && slices.Contains(r.People, managers[0])) {
+		managers = append(managers, admins...)
+	}
+	return AccessReviewInfo{Period: r.Period.Time.Format(time.DateOnly), DueAt: r.DueAt.Time, Timezone: r.Timezone, ReviewerIDs: managers}, nil
+}
+
 func conversationURL(id uuid.UUID) string {
 	return "/inbox?c=" + id.String()
 }
@@ -266,6 +305,7 @@ var consumedEvents = []string{
 	events.WorkRetentionScheduled, events.WorkRetentionCompleted,
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
+	events.WorkAccessReviewCreated,
 }
 
 // messageWindow coalesces new-message notifications: one per conversation
@@ -490,6 +530,20 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: info.AdminIDs, ActionURL: workRetentionURL, Vars: map[string]string{
 			"at": info.At.UTC().Format(time.RFC3339), "timezone": info.Timezone, "count": strconv.FormatInt(info.Count, 10), "url": workRetentionURL,
 		}}, nil
+	case events.WorkAccessReviewCreated:
+		p, err := events.DecodePayload[events.WorkPayload](ev)
+		if err != nil {
+			return nil, err
+		}
+		info, err := lookup.AccessReview(ctx, org, p.EntityUUID)
+		if err != nil || len(info.ReviewerIDs) == 0 {
+			return nil, err
+		}
+		// One notification per person and quarter, however many reviews.
+		return &notifusecase.NotifyInput{
+			Event: ev.Name, UserIDs: info.ReviewerIDs, ActionURL: workApprovalsURL, DedupeKey: fmt.Sprintf("%s:%d:%s", ev.Name, org, info.Period),
+			Vars: map[string]string{"at": info.DueAt.UTC().Format(time.RFC3339), "timezone": info.Timezone, "url": workApprovalsURL},
+		}, nil
 	case events.CompanyHealthDropped:
 		p, err := events.DecodePayload[events.CompanyHealthPayload](ev)
 		if err != nil {

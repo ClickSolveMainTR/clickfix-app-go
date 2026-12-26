@@ -160,6 +160,13 @@ SELECT r.uuid, r.project_uuid, r.role, r.duration_days, r.reason, r.status, r.cr
 FROM work_access_requests r
 WHERE r.organization_id = sqlc.arg(organization_id) AND r.user_id = sqlc.arg(user_id) ORDER BY r.id;
 
+-- name: ExportEmployeeAccessReviews :many
+-- Reviews of the person's access, and the ones they did, without the names of
+-- the others.
+SELECT v.period, (p.user_id = sqlc.arg(user_id)::bigint)::boolean AS about_the_person, (p.reviewed_by IS NOT DISTINCT FROM sqlc.arg(user_id)::bigint)::boolean AS by_the_person, p.reviewed_at
+FROM work_access_review_people p JOIN work_access_reviews v ON v.organization_id = p.organization_id AND v.id = p.review_id
+WHERE p.organization_id = sqlc.arg(organization_id) AND sqlc.arg(user_id)::bigint IN (p.user_id, p.reviewed_by) ORDER BY v.id, p.user_id;
+
 -- name: ExportEmployeeBreakGlass :many
 SELECT b.uuid, b.reason, b.starts_at, b.expires_at, b.revoked_at FROM work_break_glass b
 WHERE b.organization_id = sqlc.arg(organization_id) AND b.user_id = sqlc.arg(user_id) ORDER BY b.id;
