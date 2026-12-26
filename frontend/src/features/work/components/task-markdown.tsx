@@ -17,7 +17,7 @@ import {
 import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkTaskPerson } from "@/features/work/types";
 
-const LINK =
+export const TASK_LINK =
   "text-signal-text font-medium underline underline-offset-4 hover:no-underline";
 
 /**
@@ -59,7 +59,7 @@ export function TaskMarkdown({
             return (
               <button
                 type="button"
-                className={`${LINK} inline-flex max-w-full items-center gap-1 align-bottom`}
+                className={`${TASK_LINK} inline-flex max-w-full items-center gap-1 align-bottom`}
                 onClick={() => openFile(file)}
               >
                 <Paperclip className="size-3.5 shrink-0" />
@@ -76,7 +76,7 @@ export function TaskMarkdown({
           }
           if (href?.startsWith("/")) {
             return (
-              <Link href={href} title={title} className={LINK}>
+              <Link href={href} title={title} className={TASK_LINK}>
                 {children}
               </Link>
             );
@@ -85,7 +85,7 @@ export function TaskMarkdown({
             <a
               href={href}
               title={title}
-              className={LINK}
+              className={TASK_LINK}
               target="_blank"
               rel="noopener noreferrer nofollow"
             >

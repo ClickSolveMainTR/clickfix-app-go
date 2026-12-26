@@ -491,6 +491,7 @@
   "tasks.stream_title": "Konuşma ve geçmiş",
   "tasks.comments_title": "Yorumlar",
   "tasks.comment_placeholder": "Yorum yazın; @ kişi, # görev ekler",
+  "tasks.comment_placeholder_people": "Yorum yazın; @ kişi ekler",
   "tasks.no_comments": "Henüz yorum yok.",
   "tasks.deleted_user": "Silinmiş kullanıcı",
   "tasks.edited": "düzenlendi",

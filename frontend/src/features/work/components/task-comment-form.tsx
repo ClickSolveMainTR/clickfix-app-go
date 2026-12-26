@@ -47,6 +47,12 @@ export function TaskCommentForm({
   });
   const body = text.markdown.trim();
   const tooLong = body.length > MAX_LENGTH;
+  const hint = t(
+    // A dispatched department gets no list of tasks.
+    task.via_dispatch
+      ? "work.tasks.comment_placeholder_people"
+      : "work.tasks.comment_placeholder",
+  );
 
   const submit = () => {
     if (!body || tooLong || isPending) return;
@@ -70,8 +76,8 @@ export function TaskCommentForm({
         projectKey={task.project.key}
         initial={round ? "" : comment?.body}
         mentions={mentions}
-        label={t("work.tasks.comment_placeholder")}
-        placeholder={t("work.tasks.comment_placeholder")}
+        label={hint}
+        placeholder={hint}
         autoFocus={Boolean(comment)}
         className="min-h-20!"
         searchPeople={searchPeople}

@@ -72,6 +72,7 @@ import { TABLE } from "@/components/editor/transformers/markdown-table-transform
 import { validateUrl } from "@/components/editor/utils/url";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TASK_LINK } from "@/features/work/components/task-markdown";
 import {
   fileHref,
   indentLists,
@@ -342,7 +343,8 @@ export function TaskEditor({
         $initialEditorState() {
           $convertFromMarkdownString(indentLists(initial), TRANSFORMERS);
         },
-        theme: editorTheme,
+        // Links look as they will once saved.
+        theme: { ...editorTheme, link: TASK_LINK },
       }),
     // The text belongs to the editor from here on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
