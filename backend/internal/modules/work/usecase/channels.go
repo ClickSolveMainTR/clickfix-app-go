@@ -258,7 +258,44 @@ func (s *Channels) ListMessages(ctx context.Context, org, user int64, channelUUI
 			ClientID:   r.ClientID,
 			IsAI:       r.IsAi,
 			CreatedAt:  r.CreatedAt.Time,
+			ReplyCount: r.ReplyCount,
+			Deleted:    r.DeletedAt.Valid,
 		}
+		if r.EditedAt.Valid {
+			t := r.EditedAt.Time
+			msg.EditedAt = &t
+		}
+		out = append(out, msg)
+	}
+	return out, total, nil
+}
+
+// ListReplies returns the replies of one message, newest first (TMS-40).
+func (s *Channels) ListReplies(ctx context.Context, org, user int64, channelUUID, messageUUID uuid.UUID, limit, offset int32) ([]model.ChannelMessage, int64, error) {
+	ch, err := s.loadChannel(ctx, org, user, channelUUID)
+	if err != nil {
+		return nil, 0, err
+	}
+	root, err := s.q.GetWorkChannelRootMessage(ctx, db.GetWorkChannelRootMessageParams{OrganizationID: org, ThreadID: ch.ThreadID, Uuid: messageUUID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, 0, model.ErrMessageNotFound
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.q.ListWorkChannelReplies(ctx, db.ListWorkChannelRepliesParams{
+		OrganizationID: org, ThreadID: ch.ThreadID, ParentID: root.ID, LimitCount: limit, OffsetCount: offset,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.q.CountWorkChannelReplies(ctx, db.CountWorkChannelRepliesParams{OrganizationID: org, ThreadID: ch.ThreadID, ParentID: root.ID})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]model.ChannelMessage, 0, len(rows))
+	for _, r := range rows {
+		msg := model.ChannelMessage{UUID: r.Uuid, Body: r.Body, SenderUUID: r.SenderUuid, ClientID: r.ClientID, IsAI: r.IsAi, CreatedAt: r.CreatedAt.Time}
 		if r.EditedAt.Valid {
 			t := r.EditedAt.Time
 			msg.EditedAt = &t
@@ -288,17 +325,29 @@ func (s *Channels) PostMessage(ctx context.Context, org, user int64, channelUUID
 	var sender db.User
 	err = s.withTx(ctx, func(q *db.Queries) error {
 		var err error
+		var parent pgtype.Int8
+		if in.ParentUUID != nil {
+			root, err := q.GetWorkChannelRootMessage(ctx, db.GetWorkChannelRootMessageParams{OrganizationID: org, ThreadID: ch.ThreadID, Uuid: *in.ParentUUID})
+			if errors.Is(err, pgx.ErrNoRows) || err == nil && root.DeletedAt.Valid {
+				return model.ErrMessageNotFound
+			}
+			if err != nil {
+				return err
+			}
+			parent = pgtype.Int8{Int64: root.ID, Valid: true}
+		}
 		row, err = q.PostWorkChannelMessage(ctx, db.PostWorkChannelMessageParams{
 			OrganizationID: org,
 			ThreadID:       ch.ThreadID,
 			SenderID:       user,
 			Body:           in.Body,
 			ClientID:       in.ClientID,
+			ParentID:       parent,
 		})
 		if err != nil {
 			return err
 		}
-		if row.SenderID != user || row.DeletedAt.Valid || row.Body != in.Body || row.IsAi {
+		if row.SenderID != user || row.DeletedAt.Valid || row.Body != in.Body || row.IsAi || row.ParentID != parent {
 			return model.ErrMessageConflict
 		}
 		sender, err = q.GetUserByID(ctx, user)

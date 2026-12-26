@@ -3,6 +3,7 @@ package teamchat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	aimodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/model"
@@ -11,6 +12,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/supportops"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"sort"
 	"strings"
@@ -108,6 +110,30 @@ type PostInput struct {
 	Body     string      `json:"body"`
 	Client   uuid.UUID   `json:"client_id"`
 	Mentions []uuid.UUID `json:"mentions"`
+	// Parent makes the message a reply in that message's thread (TMS-40).
+	Parent *uuid.UUID `json:"parent_uuid"`
+}
+
+// root resolves the message replies hang on; a reply has no replies.
+func root(ctx context.Context, r *repository.Repository, org, thread int64, id uuid.UUID) (int64, error) {
+	m, err := r.Q.ChatRootMessage(ctx, db.ChatRootMessageParams{OrganizationID: org, ThreadID: thread, Uuid: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, supportops.ErrInvalid
+	}
+	return m, err
+}
+
+// Replies of one message, newest first.
+func (s *Service) Replies(ctx context.Context, org, actor int64, id, message uuid.UUID, limit, offset int32) ([]db.ChatRepliesRow, error) {
+	t, err := s.Thread(ctx, org, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	parent, err := root(ctx, s.Repo, org, t.ID, message)
+	if err != nil {
+		return nil, err
+	}
+	return s.Repo.Q.ChatReplies(ctx, db.ChatRepliesParams{OrganizationID: org, ThreadID: t.ID, ParentID: parent, LimitCount: limit, OffsetCount: offset})
 }
 
 func (s *Service) Post(ctx context.Context, org, actor int64, id uuid.UUID, in PostInput, isAI bool) (db.InternalMessage, error) {
@@ -136,11 +162,19 @@ func (s *Service) Post(ctx context.Context, org, actor int64, id uuid.UUID, in P
 				return supportops.ErrInvalid
 			}
 		}
-		out, err = r.Q.ChatPost(ctx, db.ChatPostParams{OrganizationID: org, ThreadID: t.ID, SenderID: actor, Body: in.Body, ClientID: in.Client, IsAi: isAI})
+		var parent pgtype.Int8
+		if in.Parent != nil {
+			m, err := root(ctx, r, org, t.ID, *in.Parent)
+			if err != nil {
+				return err
+			}
+			parent = repository.Int(&m)
+		}
+		out, err = r.Q.ChatPost(ctx, db.ChatPostParams{OrganizationID: org, ThreadID: t.ID, SenderID: actor, Body: in.Body, ClientID: in.Client, IsAi: isAI, ParentID: parent})
 		if err != nil {
 			return err
 		}
-		if out.SenderID != actor || out.Body != in.Body || out.IsAi != isAI {
+		if out.SenderID != actor || out.Body != in.Body || out.IsAi != isAI || out.ParentID != parent {
 			return supportops.ErrConflict
 		}
 		if err = r.Q.ChatTouch(ctx, db.ChatTouchParams{OrganizationID: org, ID: t.ID}); err != nil {

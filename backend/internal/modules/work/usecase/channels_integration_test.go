@@ -480,4 +480,46 @@ func TestWorkChannelsIntegration(t *testing.T) {
 			t.Fatalf("%s: got %v, want %v", tc.name, ok, tc.want)
 		}
 	}
+
+	// A reply stays out of the main stream and is counted on its message (TMS-40).
+	author, reader := users["submember"].ID, users["parentmember"].ID
+	msg, err = chUC.PostMessage(ctx, org.ID, author, deptCh.UUID, model.PostChannelMessageInput{Body: "question", ClientID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := chUC.PostMessage(ctx, org.ID, reader, deptCh.UUID, model.PostChannelMessageInput{Body: "reply", ClientID: uuid.New(), ParentUUID: &msg.UUID})
+	if err != nil {
+		t.Fatalf("reply: %v", err)
+	}
+	main, total, err := chUC.ListMessages(ctx, org.ID, author, deptCh.UUID, 20, 0)
+	if err != nil || total != 1 || len(main) != 1 || main[0].UUID != msg.UUID || main[0].ReplyCount != 1 {
+		t.Fatalf("main stream = %+v (%d) %v", main, total, err)
+	}
+	replies, total, err := chUC.ListReplies(ctx, org.ID, author, deptCh.UUID, msg.UUID, 20, 0)
+	if err != nil || total != 1 || len(replies) != 1 || replies[0].UUID != reply.UUID {
+		t.Fatalf("replies = %+v (%d) %v", replies, total, err)
+	}
+	if _, err := chUC.PostMessage(ctx, org.ID, author, deptCh.UUID, model.PostChannelMessageInput{Body: "deeper", ClientID: uuid.New(), ParentUUID: &reply.UUID}); !errors.Is(err, model.ErrMessageNotFound) {
+		t.Fatalf("reply to a reply = %v, want ErrMessageNotFound", err)
+	}
+	if _, err := chUC.PostMessage(ctx, org.ID, author, subCh.UUID, model.PostChannelMessageInput{Body: "elsewhere", ClientID: uuid.New(), ParentUUID: &msg.UUID}); !errors.Is(err, model.ErrMessageNotFound) {
+		t.Fatalf("reply across channels = %v, want ErrMessageNotFound", err)
+	}
+	if _, _, err := chUC.ListReplies(ctx, org.ID, users["outsider"].ID, deptCh.UUID, msg.UUID, 20, 0); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider ListReplies = %v, want ErrChannelNotFound", err)
+	}
+	root, err := chUC.PostMessage(ctx, org.ID, author, subCh.UUID, model.PostChannelMessageInput{Body: "root", ClientID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := chUC.PostMessage(ctx, org.ID, author, subCh.UUID, model.PostChannelMessageInput{Body: "child", ClientID: uuid.New(), ParentUUID: &root.UUID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := chUC.DeleteMessage(ctx, org.ID, author, subCh.UUID, root.UUID); err != nil {
+		t.Fatal(err)
+	}
+	main, _, err = chUC.ListMessages(ctx, org.ID, author, subCh.UUID, 20, 0)
+	if err != nil || len(main) != 1 || !main[0].Deleted || main[0].Body != "" || main[0].ReplyCount != 1 {
+		t.Fatalf("deleted message with replies = %+v %v", main, err)
+	}
 }

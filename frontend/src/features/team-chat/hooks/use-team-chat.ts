@@ -151,6 +151,34 @@ export function useSendThreadMessage(uuid: string) {
   });
 }
 
+/** Replies of a message, oldest first. Under the messages key, so the same
+ * live events refresh them. */
+export function useThreadReplies(uuid: string, messageUuid: string) {
+  const { org } = useTeamChatScope();
+  const live = useLive();
+  const query = useQuery({
+    queryKey: [...teamChatKeys.messages(org, uuid), "replies", messageUuid],
+    queryFn: () => teamChatService.replies(uuid, messageUuid),
+    enabled: Boolean(org),
+    refetchInterval: live ? false : MESSAGES_POLL_MS,
+  });
+  const items = useMemo(() => [...(query.data ?? [])].reverse(), [query.data]);
+  return { ...query, items };
+}
+
+export function useSendReply(uuid: string, messageUuid: string) {
+  const { org } = useTeamChatScope();
+  const qc = useQueryClient();
+  return useAppMutation({
+    mutationFn: (body: string) =>
+      teamChatService.send(uuid, body, [], messageUuid),
+    onSettled: () =>
+      void qc.invalidateQueries({
+        queryKey: teamChatKeys.messages(org, uuid),
+      }),
+  });
+}
+
 export function useAskAi(uuid: string) {
   const { org } = useTeamChatScope();
   const qc = useQueryClient();

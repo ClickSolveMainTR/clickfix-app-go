@@ -17,7 +17,8 @@ SELECT COUNT(*)::bigint
 FROM internal_messages x
 WHERE x.organization_id = $1
   AND x.thread_id = $2
-  AND x.deleted_at IS NULL
+  AND x.parent_id IS NULL
+  AND (x.deleted_at IS NULL OR (SELECT count(*) FROM internal_messages c WHERE c.organization_id = x.organization_id AND c.parent_id = x.id AND c.deleted_at IS NULL) > 0)
 `
 
 type CountWorkChannelMessagesParams struct {
@@ -27,6 +28,25 @@ type CountWorkChannelMessagesParams struct {
 
 func (q *Queries) CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countWorkChannelMessages, arg.OrganizationID, arg.ThreadID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countWorkChannelReplies = `-- name: CountWorkChannelReplies :one
+SELECT COUNT(*)::bigint FROM internal_messages x
+WHERE x.organization_id = $1 AND x.thread_id = $2
+  AND x.parent_id = $3::bigint AND x.deleted_at IS NULL
+`
+
+type CountWorkChannelRepliesParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ThreadID       int64 `json:"thread_id"`
+	ParentID       int64 `json:"parent_id"`
+}
+
+func (q *Queries) CountWorkChannelReplies(ctx context.Context, arg CountWorkChannelRepliesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countWorkChannelReplies, arg.OrganizationID, arg.ThreadID, arg.ParentID)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -157,7 +177,7 @@ WHERE organization_id = $2
   AND uuid = $4
   AND sender_id = $5
   AND deleted_at IS NULL
-RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at
+RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at, parent_id
 `
 
 type EditWorkChannelMessageParams struct {
@@ -189,6 +209,7 @@ func (q *Queries) EditWorkChannelMessage(ctx context.Context, arg EditWorkChanne
 		&i.CreatedAt,
 		&i.EditedAt,
 		&i.DeletedAt,
+		&i.ParentID,
 	)
 	return i, err
 }
@@ -408,7 +429,7 @@ func (q *Queries) GetWorkChannelByUUID(ctx context.Context, arg GetWorkChannelBy
 const getWorkChannelMessageByUUID = `-- name: GetWorkChannelMessageByUUID :one
 SELECT id, uuid, organization_id, thread_id, sender_id,
        CASE WHEN deleted_at IS NULL THEN body ELSE '' END AS body,
-       client_id, is_ai, created_at, edited_at, deleted_at
+       client_id, is_ai, created_at, edited_at, deleted_at, parent_id
 FROM internal_messages
 WHERE organization_id = $1
   AND thread_id = $2
@@ -434,6 +455,7 @@ type GetWorkChannelMessageByUUIDRow struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	EditedAt       pgtype.Timestamptz `json:"edited_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 func (q *Queries) GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkChannelMessageByUUIDParams) (GetWorkChannelMessageByUUIDRow, error) {
@@ -451,7 +473,33 @@ func (q *Queries) GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkCh
 		&i.CreatedAt,
 		&i.EditedAt,
 		&i.DeletedAt,
+		&i.ParentID,
 	)
+	return i, err
+}
+
+const getWorkChannelRootMessage = `-- name: GetWorkChannelRootMessage :one
+SELECT id, deleted_at FROM internal_messages
+WHERE organization_id = $1 AND thread_id = $2
+  AND uuid = $3 AND parent_id IS NULL
+`
+
+type GetWorkChannelRootMessageParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ThreadID       int64     `json:"thread_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+type GetWorkChannelRootMessageRow struct {
+	ID        int64              `json:"id"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+// A message that replies can hang on, deleted or not.
+func (q *Queries) GetWorkChannelRootMessage(ctx context.Context, arg GetWorkChannelRootMessageParams) (GetWorkChannelRootMessageRow, error) {
+	row := q.db.QueryRow(ctx, getWorkChannelRootMessage, arg.OrganizationID, arg.ThreadID, arg.Uuid)
+	var i GetWorkChannelRootMessageRow
+	err := row.Scan(&i.ID, &i.DeletedAt)
 	return i, err
 }
 
@@ -615,12 +663,14 @@ func (q *Queries) ListAvailableWorkChannelScopes(ctx context.Context, arg ListAv
 }
 
 const listWorkChannelMessages = `-- name: ListWorkChannelMessages :many
-SELECT x.uuid, x.body, x.is_ai, x.client_id, x.created_at, x.edited_at, u.uuid AS sender_uuid
+SELECT x.uuid, x.body, x.is_ai, x.client_id, x.created_at, x.edited_at, x.deleted_at, u.uuid AS sender_uuid,
+       (SELECT count(*) FROM internal_messages c WHERE c.organization_id = x.organization_id AND c.parent_id = x.id AND c.deleted_at IS NULL)::bigint AS reply_count
 FROM internal_messages x
 JOIN users u ON u.id = x.sender_id
 WHERE x.organization_id = $1
   AND x.thread_id = $2
-  AND x.deleted_at IS NULL
+  AND x.parent_id IS NULL
+  AND (x.deleted_at IS NULL OR (SELECT count(*) FROM internal_messages c WHERE c.organization_id = x.organization_id AND c.parent_id = x.id AND c.deleted_at IS NULL) > 0)
 ORDER BY x.id DESC
 LIMIT $4 OFFSET $3
 `
@@ -639,9 +689,13 @@ type ListWorkChannelMessagesRow struct {
 	ClientID   uuid.UUID          `json:"client_id"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	EditedAt   pgtype.Timestamptz `json:"edited_at"`
+	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
 	SenderUuid uuid.UUID          `json:"sender_uuid"`
+	ReplyCount int64              `json:"reply_count"`
 }
 
+// The main stream: replies are counted on their message. A deleted message
+// stays while it has replies.
 func (q *Queries) ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error) {
 	rows, err := q.db.Query(ctx, listWorkChannelMessages,
 		arg.OrganizationID,
@@ -656,6 +710,72 @@ func (q *Queries) ListWorkChannelMessages(ctx context.Context, arg ListWorkChann
 	items := []ListWorkChannelMessagesRow{}
 	for rows.Next() {
 		var i ListWorkChannelMessagesRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Body,
+			&i.IsAi,
+			&i.ClientID,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.SenderUuid,
+			&i.ReplyCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkChannelReplies = `-- name: ListWorkChannelReplies :many
+SELECT x.uuid, x.body, x.is_ai, x.client_id, x.created_at, x.edited_at, u.uuid AS sender_uuid
+FROM internal_messages x
+JOIN users u ON u.id = x.sender_id
+WHERE x.organization_id = $1
+  AND x.thread_id = $2
+  AND x.parent_id = $3::bigint
+  AND x.deleted_at IS NULL
+ORDER BY x.id DESC
+LIMIT $5 OFFSET $4
+`
+
+type ListWorkChannelRepliesParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ThreadID       int64 `json:"thread_id"`
+	ParentID       int64 `json:"parent_id"`
+	OffsetCount    int32 `json:"offset_count"`
+	LimitCount     int32 `json:"limit_count"`
+}
+
+type ListWorkChannelRepliesRow struct {
+	Uuid       uuid.UUID          `json:"uuid"`
+	Body       string             `json:"body"`
+	IsAi       bool               `json:"is_ai"`
+	ClientID   uuid.UUID          `json:"client_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	EditedAt   pgtype.Timestamptz `json:"edited_at"`
+	SenderUuid uuid.UUID          `json:"sender_uuid"`
+}
+
+func (q *Queries) ListWorkChannelReplies(ctx context.Context, arg ListWorkChannelRepliesParams) ([]ListWorkChannelRepliesRow, error) {
+	rows, err := q.db.Query(ctx, listWorkChannelReplies,
+		arg.OrganizationID,
+		arg.ThreadID,
+		arg.ParentID,
+		arg.OffsetCount,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkChannelRepliesRow{}
+	for rows.Next() {
+		var i ListWorkChannelRepliesRow
 		if err := rows.Scan(
 			&i.Uuid,
 			&i.Body,
@@ -785,20 +905,21 @@ func (q *Queries) MarkWorkChannelRead(ctx context.Context, arg MarkWorkChannelRe
 }
 
 const postWorkChannelMessage = `-- name: PostWorkChannelMessage :one
-INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id, is_ai)
-VALUES ($1, $2, $3, $4, $5, false)
+INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id, is_ai, parent_id)
+VALUES ($1, $2, $3, $4, $5, false, $6)
 ON CONFLICT (organization_id, thread_id, client_id) DO UPDATE SET client_id = excluded.client_id
 RETURNING id, uuid, organization_id, thread_id, sender_id,
           CASE WHEN deleted_at IS NULL THEN body ELSE '' END AS body,
-          client_id, is_ai, created_at, edited_at, deleted_at
+          client_id, is_ai, created_at, edited_at, deleted_at, parent_id
 `
 
 type PostWorkChannelMessageParams struct {
-	OrganizationID int64     `json:"organization_id"`
-	ThreadID       int64     `json:"thread_id"`
-	SenderID       int64     `json:"sender_id"`
-	Body           string    `json:"body"`
-	ClientID       uuid.UUID `json:"client_id"`
+	OrganizationID int64       `json:"organization_id"`
+	ThreadID       int64       `json:"thread_id"`
+	SenderID       int64       `json:"sender_id"`
+	Body           string      `json:"body"`
+	ClientID       uuid.UUID   `json:"client_id"`
+	ParentID       pgtype.Int8 `json:"parent_id"`
 }
 
 type PostWorkChannelMessageRow struct {
@@ -813,6 +934,7 @@ type PostWorkChannelMessageRow struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	EditedAt       pgtype.Timestamptz `json:"edited_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 func (q *Queries) PostWorkChannelMessage(ctx context.Context, arg PostWorkChannelMessageParams) (PostWorkChannelMessageRow, error) {
@@ -822,6 +944,7 @@ func (q *Queries) PostWorkChannelMessage(ctx context.Context, arg PostWorkChanne
 		arg.SenderID,
 		arg.Body,
 		arg.ClientID,
+		arg.ParentID,
 	)
 	var i PostWorkChannelMessageRow
 	err := row.Scan(
@@ -836,6 +959,7 @@ func (q *Queries) PostWorkChannelMessage(ctx context.Context, arg PostWorkChanne
 		&i.CreatedAt,
 		&i.EditedAt,
 		&i.DeletedAt,
+		&i.ParentID,
 	)
 	return i, err
 }

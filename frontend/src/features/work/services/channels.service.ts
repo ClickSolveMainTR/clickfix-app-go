@@ -56,11 +56,31 @@ export const channelsService = {
     return unwrap<WorkChannelMessagePage>(result, options);
   },
 
+  replies: async (
+    slug: string,
+    uuid: string,
+    messageUuid: string,
+    options?: Options,
+  ) => {
+    const result = await apiClient.GET(
+      "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/replies",
+      {
+        params: {
+          header: header(slug),
+          path: { uuid, messageUuid },
+          query: { limit: 100 },
+        },
+      },
+    );
+    return unwrap<WorkChannelMessagePage>(result, options);
+  },
+
   postMessage: async (
     slug: string,
     uuid: string,
     body: string,
     options?: Options,
+    parentUuid?: string,
   ) => {
     const result = await apiClient.POST(
       "/v1/tenant/work/channels/{uuid}/messages",
@@ -69,6 +89,7 @@ export const channelsService = {
         body: {
           body,
           client_id: crypto.randomUUID(),
+          ...(parentUuid ? { parent_uuid: parentUuid } : {}),
         },
       },
     );

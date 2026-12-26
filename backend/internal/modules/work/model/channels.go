@@ -47,12 +47,18 @@ type ChannelMessage struct {
 	IsAI       bool       `json:"is_ai"`
 	CreatedAt  time.Time  `json:"created_at"`
 	EditedAt   *time.Time `json:"edited_at"`
+	// ReplyCount and Deleted are set in the main stream only (TMS-40): a
+	// deleted message stays there while it has replies.
+	ReplyCount int64 `json:"reply_count"`
+	Deleted    bool  `json:"deleted"`
 }
 
 // PostChannelMessageInput posts a new message to a work channel.
 type PostChannelMessageInput struct {
 	Body     string    `json:"body"`
 	ClientID uuid.UUID `json:"client_id"`
+	// ParentUUID makes the message a reply in that message's thread.
+	ParentUUID *uuid.UUID `json:"parent_uuid"`
 }
 
 // EditChannelMessageInput updates the body of an existing message.

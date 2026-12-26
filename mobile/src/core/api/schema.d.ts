@@ -94,7 +94,7 @@ export interface paths {
         };
         /**
          * List channel messages
-         * @description `tenant.work.access` (TMS-39). Lists non-deleted messages newest first.
+         * @description `tenant.work.access` (TMS-39). Lists messages newest first. Replies are counted on their message (TMS-40).
          */
         get: operations["listWorkChannelMessages"];
         put?: never;
@@ -140,6 +140,35 @@ export interface paths {
          * @description `tenant.work.access` (TMS-39). Edits a message authored by the caller.
          */
         patch: operations["editWorkChannelMessage"];
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/replies": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the replies of a channel message
+         * @description `tenant.work.access` (TMS-40). Lists non-deleted replies newest first.
+         */
+        get: operations["listWorkChannelReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/tenant/work/channels/{uuid}/read": {
@@ -10471,6 +10500,26 @@ export interface paths {
          * @description Explicit participants only. Linked conversation visibility is checked again; realtime invalidations arrive on the member user channel.
          */
         post: operations["c2cPostV1TenantTeamChatUuidMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the replies of a message
+         * @description Explicit participants only. Newest first.
+         */
+        get: operations["c2cGetV1TenantTeamChatUuidMessagesReplies"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -24303,6 +24352,8 @@ export interface components {
             conversation_uuid?: string;
         };
         InternalThread: {
+            /** @description The other person of a direct chat; set in the list, empty otherwise. */
+            peer_name?: string;
             /** Format: uuid */
             uuid: string;
             /** @enum {string} */
@@ -24315,12 +24366,22 @@ export interface components {
             unread?: number;
         };
         InternalMessageInput: {
+            /**
+             * Format: uuid
+             * @description Reply in this message's thread.
+             */
+            parent_uuid?: string;
             body: string;
             /** Format: uuid */
             client_id: string;
             mentions?: string[];
         };
         InternalMessage: {
+            /**
+             * Format: int64
+             * @description Replies in the message's thread; set in the main list.
+             */
+            reply_count?: number;
             /** Format: uuid */
             uuid: string;
             body: string;
@@ -37652,6 +37713,13 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             edited_at: string | null;
+            /**
+             * Format: int64
+             * @description Replies in the message's thread; set in the main list (TMS-40).
+             */
+            reply_count?: number;
+            /** @description A deleted message kept in the main list because it has replies. */
+            deleted?: boolean;
         };
         WorkChannelMessagePage: {
             items: components["schemas"]["WorkChannelMessage"][];
@@ -37664,6 +37732,11 @@ export interface components {
             body: string;
             /** Format: uuid */
             client_id: string;
+            /**
+             * Format: uuid
+             * @description Reply in this message's thread (TMS-40).
+             */
+            parent_uuid?: string | null;
         };
         WorkChannelMessageEditInput: {
             body: string;
@@ -38172,6 +38245,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    listWorkChannelReplies: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelMessagePage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     markWorkChannelRead: {
@@ -60457,6 +60565,44 @@ export interface operations {
                         /** @constant */
                         success: true;
                         data: components["schemas"]["InternalMessage"];
+                        meta: {
+                            request_id?: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    c2cGetV1TenantTeamChatUuidMessagesReplies: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["InternalMessage"][];
                         meta: {
                             request_id?: string;
                         };

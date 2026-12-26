@@ -17,8 +17,10 @@ import { appToast } from "@/providers/toast-provider";
 import {
   useAskAi,
   useMarkThreadRead,
+  useSendReply,
   useSendThreadMessage,
   useThreadMessages,
+  useThreadReplies,
 } from "../hooks/use-team-chat";
 import {
   insertMention,
@@ -26,6 +28,7 @@ import {
   serializeMentions,
   type Mention,
 } from "../lib/mentions";
+import { RepliesPanel, RepliesToggle } from "./message-replies";
 
 /**
  * One team chat thread: messages (live over the user's realtime channel),
@@ -55,7 +58,10 @@ export function ThreadPane({
   );
   const items = messages.items;
   const newest = items[items.length - 1]?.uuid;
-  useMarkThreadRead(uuid, newest);
+  // A new reply must mark the thread read too, so it is part of the marker.
+  const replyCount = items.reduce((n, m) => n + (m.reply_count ?? 0), 0);
+  useMarkThreadRead(uuid, newest && `${newest}:${replyCount}`);
+  const [openThread, setOpenThread] = useState<string | null>(null);
 
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -146,6 +152,21 @@ export function ThreadPane({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  <RepliesToggle
+                    count={m.reply_count ?? 0}
+                    open={openThread === m.uuid}
+                    onToggle={() =>
+                      setOpenThread(openThread === m.uuid ? null : m.uuid)
+                    }
+                  />
+                  {openThread === m.uuid ? (
+                    <Replies
+                      uuid={uuid}
+                      messageUuid={m.uuid}
+                      names={names}
+                      closed={closed}
+                    />
+                  ) : null}
                 </li>
               );
             })}
@@ -161,6 +182,47 @@ export function ThreadPane({
         <ThreadComposer uuid={uuid} />
       )}
     </>
+  );
+}
+
+function Replies({
+  uuid,
+  messageUuid,
+  names,
+  closed,
+}: {
+  uuid: string;
+  messageUuid: string;
+  names: Map<string, string>;
+  closed: boolean;
+}) {
+  const { t, locale } = useLocale();
+  const { user } = useAuth();
+  const replies = useThreadReplies(uuid, messageUuid);
+  const send = useSendReply(uuid, messageUuid);
+  return (
+    <RepliesPanel
+      items={replies.items.map((r) => ({
+        uuid: r.uuid,
+        body: r.body,
+        name: (r.sender_uuid && names.get(r.sender_uuid)) ?? "—",
+        time: shortUntil(r.created_at, locale),
+        mine: r.sender_uuid === user?.uuid,
+      }))}
+      loading={replies.isLoading}
+      failed={replies.isError}
+      closed={closed}
+      sending={send.isPending}
+      onSend={(body) =>
+        send.mutateAsync(body).then(
+          () => true,
+          (e: unknown) => {
+            appToast.error(isApiError(e) ? e.message : t("team_chat.failed"));
+            return false;
+          },
+        )
+      }
+    />
   );
 }
 

@@ -91,6 +91,25 @@ func (h *Channels) ListMessages(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
 }
 
+// ListReplies serves GET /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/replies.
+func (h *Channels) ListReplies(w http.ResponseWriter, r *http.Request) {
+	channelID, messageID, ok := pathPair(w, r, "messageUuid")
+	if !ok {
+		return
+	}
+	q, ok := channelListQuery(w, r)
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	items, total, err := h.svc.ListReplies(r.Context(), org, user, channelID, messageID, q.Limit, q.Offset)
+	if err != nil {
+		writeChannelError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+}
+
 // PostMessage serves POST /v1/tenant/work/channels/{uuid}/messages.
 func (h *Channels) PostMessage(w http.ResponseWriter, r *http.Request) {
 	channelID, ok := pathUUID(w, r, "uuid")

@@ -43,7 +43,8 @@ SELECT
             OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))))::bigint AS access_records,
     (SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
         WHERE m.organization_id = sqlc.arg(organization_id)
-        AND m.created_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(channel_message_days)::int))::bigint AS channel_messages,
+        AND m.created_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(channel_message_days)::int)
+        AND NOT (m.deleted_at IS NOT NULL AND EXISTS (SELECT 1 FROM internal_messages c WHERE c.organization_id = m.organization_id AND c.parent_id = m.id AND c.created_at >= sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(channel_message_days)::int))))::bigint AS channel_messages,
     (SELECT count(*) FROM work_departures d WHERE d.organization_id = sqlc.arg(organization_id)
         AND d.left_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(departed_member_days)::int))::bigint AS departed_members;
 
@@ -163,6 +164,17 @@ WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
       AND b.expires_at < sqlc.arg(before)::timestamptz
     ORDER BY b.id LIMIT sqlc.arg(limit_count));
 
+-- name: ScrubWorkChannelRoots :execrows
+-- An old message with newer replies loses its text and stays as the place
+-- the replies hang on; deleting it would delete them too.
+UPDATE internal_messages x SET body = '', deleted_at = now()
+WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
+    SELECT m.id FROM internal_messages m
+    JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
+    WHERE m.organization_id = sqlc.arg(organization_id) AND m.created_at < sqlc.arg(before)::timestamptz
+      AND m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM internal_messages c WHERE c.organization_id = m.organization_id AND c.parent_id = m.id AND c.created_at >= sqlc.arg(before)::timestamptz)
+    ORDER BY m.id LIMIT sqlc.arg(limit_count));
+
 -- name: PurgeWorkAccessReviews :execrows
 -- Completed ones, and those a newer quarter has replaced.
 DELETE FROM work_access_reviews x
@@ -180,6 +192,7 @@ WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
     SELECT m.id FROM internal_messages m
     JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
     WHERE m.organization_id = sqlc.arg(organization_id) AND m.created_at < sqlc.arg(before)::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM internal_messages c WHERE c.organization_id = m.organization_id AND c.parent_id = m.id AND c.created_at >= sqlc.arg(before)::timestamptz)
     ORDER BY m.id LIMIT sqlc.arg(limit_count));
 
 -- name: NextWorkDeparture :one

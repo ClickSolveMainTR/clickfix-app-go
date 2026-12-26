@@ -43,6 +43,17 @@ func RegisterRoutes(rt supportops.Router, s *Service) {
 		}
 		return s.Repo.Q.ChatMessages(r.Context(), db.ChatMessagesParams{OrganizationID: org, ThreadID: t.ID, Limit: q.Limit, Offset: q.Offset})
 	})
+	rt.Tenant("GET /v1/tenant/team-chat/{uuid}/messages/{messageUuid}/replies", "tenant.team_chat.use", func(r *http.Request) (any, error) {
+		q, err := supportops.List(r)
+		if err != nil {
+			return nil, err
+		}
+		message, err := uuid.Parse(r.PathValue("messageUuid"))
+		if err != nil {
+			return nil, supportops.ErrInvalid
+		}
+		return s.Replies(r.Context(), orgctx.Must(r.Context()).ID, supportops.Actor(r.Context()), supportops.ID(r), message, q.Limit, q.Offset)
+	})
 	rt.Tenant("POST /v1/tenant/team-chat/{uuid}/messages", "tenant.team_chat.use", func(r *http.Request) (any, error) {
 		in, err := supportops.Read[PostInput](r)
 		if err != nil {
