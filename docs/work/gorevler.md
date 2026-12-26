@@ -76,6 +76,18 @@ TMS-26. Ekran: proje sayfasının ilk sekmesi, `/work/projects/{uuid}` (`feature
 - Toplu işlem `bulkengine` kullanmaz: o motor platform izinleriyle çalışır, organizasyonu ve seçilen değeri taşımaz. Geri alma yoktur.
 - Seçim yalnız ekrandaki sayfa içindir.
 
+## Pano (Kanban)
+
+TMS-27. Ekran: görev listesinin "Pano" görünümü (`features/work/components/task-board.tsx`, `lib/task-board.ts`). Ayrı uç ve tablo yoktur: her sütun `GET /v1/work/projects/{uuid}/tasks` ucunu kendi `status` değeriyle okur, taşıma `PATCH /v1/work/tasks/{uuid}` ile olur.
+
+- Projenin her statüsü bir sütundur. Arama, filtreler, sıralama ve kayıtlı görünümler listeyle ortaktır; statü filtresi yalnız seçilen sütunları bırakır. Liste ya da pano seçimi tarayıcıda saklanır, görünüme yazılmaz.
+- Sütunlar 20'şer kart yükler. Sütun başındaki sayı, yüklenmeyenlerle birlikte bütün görevlerdir.
+- Kartlar elle dizilmez, seçilen sıraya göre durur. Sıra seçilmediyse son güncellenen üsttedir; böylece taşınan kart yeni sütunun başında kalır.
+- Kart, sunucu cevap vermeden yeni sütunda görünür. Reddedilirse hemen geri döner. Beklediği görevler bitmemişse kullanıcıya sorulur; vazgeçerse kart geri döner.
+- Dokunmatik ekranda kart basılı tutularak sürüklenir. Karttaki statü menüsü, klavye ve ekran okuyucu için sürüklemenin karşılığıdır.
+- `can_edit` olmayan kişi ve arşivli proje için pano salt okunurdur.
+- Sütunların sorgu anahtarı listeyle aynı ön eki taşır (`tasks`, `list`, proje). Projenin canlı kanalı bu ön eki yenileyince pano da yenilenir.
+
 ## Sevk
 
 TMS-61. Kod: `usecase/task_dispatches.go`; tablo: `work_task_dispatches` (migration 000271).

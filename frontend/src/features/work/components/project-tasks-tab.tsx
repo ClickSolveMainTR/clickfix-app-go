@@ -1,5 +1,6 @@
 "use client";
 
+import { Columns3, List } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { RowSelectionState } from "@tanstack/react-table";
@@ -10,8 +11,11 @@ import {
   useServerListState,
 } from "@/components/entity";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { routes } from "@/config/routes";
 import { personName } from "@/features/teams/types";
+import { TaskBoard } from "@/features/work/components/task-board";
+import { TaskBoardSort } from "@/features/work/components/task-board-sort";
 import { TaskBulkBar } from "@/features/work/components/task-bulk-bar";
 import { TaskViewsMenu } from "@/features/work/components/task-views-menu";
 import {
@@ -21,7 +25,11 @@ import {
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useProjectMembers } from "@/features/work/hooks/use-projects";
 import { useProjectTasksLive } from "@/features/work/hooks/use-task-live";
-import { useTasksList } from "@/features/work/hooks/use-task-list";
+import {
+  useRefreshTasks,
+  useTasksList,
+} from "@/features/work/hooks/use-task-list";
+import { boardSort } from "@/features/work/lib/task-board";
 import {
   fromViewFilters,
   sameFilters,
@@ -33,6 +41,7 @@ import type {
   WorkProjectDetail,
   WorkTaskView,
 } from "@/features/work/types";
+import { useLocalStorage } from "@/hooks/use-local-storage";
 import { useLocale } from "@/providers/locale-provider";
 
 const toOptions = (items: WorkConfigItem[] | undefined) =>
@@ -40,7 +49,10 @@ const toOptions = (items: WorkConfigItem[] | undefined) =>
 
 const NOTHING_SELECTED: RowSelectionState = {};
 
-/** The task list of a project: filters, order, saved views, bulk changes (TMS-26). */
+/**
+ * The tasks of a project as a list with bulk changes (TMS-26) or as a board
+ * (TMS-27). Both have the same filters, order and saved views.
+ */
 export function ProjectTasksTab({
   project,
   canEdit,
@@ -54,6 +66,11 @@ export function ProjectTasksTab({
   const { t } = useLocale();
   const router = useRouter();
   const list = useServerListState({ initialSort: "", initialPageSize: 20 });
+  const [mode, setMode] = useLocalStorage<"list" | "board">(
+    "tenant-work-tasks-mode",
+    "list",
+  );
+  const board = mode === "board";
   const [root, setRoot] = useState(false);
   const [viewUuid, setViewUuid] = useState<string | null>(null);
   const config = useWorkConfig({ type: "project", uuid: project.uuid }).data;
@@ -87,8 +104,15 @@ export function ProjectTasksTab({
     () => toViewFilters({ q, columnFilters, sorting, root }),
     [columnFilters, q, root, sorting],
   );
-  const query = useTasksList(project.uuid, filters, { limit, offset });
+  const query = useTasksList(
+    project.uuid,
+    filters,
+    { limit, offset },
+    { enabled: !board },
+  );
   useProjectTasksLive(project.uuid);
+  const { refresh, isFetching } = useRefreshTasks(project.uuid);
+  const cards = boardSort(sorting);
   const items = query.data?.items ?? [];
 
   // Selected are rows on screen: another page or filter starts from nothing.
@@ -168,8 +192,41 @@ export function ProjectTasksTab({
         multiSort: false,
         rowSelection: canEdit,
       }}
+      body={
+        board ? (
+          <TaskBoard
+            project={project.uuid}
+            filters={{
+              ...filters,
+              sort: `${cards.desc ? "-" : ""}${cards.id}`,
+            }}
+            canMove={canEdit}
+          />
+        ) : undefined
+      }
       toolbarExtra={
         <>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={mode}
+            onValueChange={(next) => {
+              if (next) setMode(next as typeof mode);
+            }}
+            aria-label={t("work.tasks.board.mode")}
+          >
+            <ToggleGroupItem value="list">
+              <List className="size-4" />
+              {t("work.tasks.board.mode_list")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="board">
+              <Columns3 className="size-4" />
+              {t("work.tasks.board.mode_board")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {board ? (
+            <TaskBoardSort sorting={sorting} onChange={list.onSortingChange} />
+          ) : null}
           <TaskViewsMenu
             project={project.uuid}
             canShare={canShare}
@@ -194,11 +251,8 @@ export function ProjectTasksTab({
           >
             {t("work.tasks.list.hide_subtasks")}
           </Button>
-          <EntityToolbar
-            onRefresh={() => void query.refetch()}
-            refreshDisabled={query.isFetching}
-          />
-          {selected.length && config ? (
+          <EntityToolbar onRefresh={refresh} refreshDisabled={isFetching} />
+          {!board && selected.length && config ? (
             <TaskBulkBar
               project={project.uuid}
               tasks={selected}

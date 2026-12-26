@@ -231,6 +231,12 @@ export type DataTableProps<TData> = {
   renderSubRow?: (row: TData) => ReactNode;
   /** Rows that have a detail to open; every row by default. */
   getRowCanExpand?: (row: TData) => boolean;
+  /**
+   * Shown instead of the rows and the pagination, for another view of the same
+   * list (a board). The search and the filters above stay; the controls that
+   * only change rows are hidden. The caller loads its data.
+   */
+  body?: ReactNode;
   /** Custom card renderer for grid view */
   renderGridItem?: (row: TData, table: Table<TData>) => ReactNode;
 

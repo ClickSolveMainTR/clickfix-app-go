@@ -5,19 +5,15 @@ import { Lock } from "lucide-react";
 import { useMemo } from "react";
 
 import { createColumn, createSelectColumnDef } from "@/components/tables";
-import { ItemChip } from "@/features/work/components/task-parts";
+import { DueDate, ItemChip } from "@/features/work/components/task-parts";
 import type { WorkTask } from "@/features/work/types";
 import { date, datetime } from "@/lib/utils/format";
-import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
 export type TaskFilterOptions = Record<
   "status" | "priority" | "assignee" | "label",
   { value: string; label: string }[]
 >;
-
-const isOpen = (task: WorkTask) =>
-  task.status.category !== "done" && task.status.category !== "cancelled";
 
 /**
  * Columns of `GET /v1/work/projects/{uuid}/tasks` (TMS-26). The ids are the
@@ -35,7 +31,6 @@ export function useTasksColumns({
 }) {
   const { t, locale } = useLocale();
   return useMemo(() => {
-    const today = date(new Date(), "yyyy-MM-dd");
     const none = <span className="text-muted-foreground">–</span>;
     return [
       ...(selectable ? [createSelectColumnDef<WorkTask>()] : []),
@@ -138,18 +133,8 @@ export function useTasksColumns({
         id: "due_date",
         accessorKey: "due_date",
         labelKey: "work.tasks.fields.due_date",
-        cell: ({ row: { original: task } }) => {
-          if (!task.due_date) return none;
-          const late = isOpen(task) && task.due_date < today;
-          return (
-            <span className={cn("tabular-nums", late && "text-destructive")}>
-              {date(task.due_date, undefined, locale)}
-              {late ? (
-                <span className="sr-only"> {t("work.tasks.list.late")}</span>
-              ) : null}
-            </span>
-          );
-        },
+        cell: ({ row: { original: task } }) =>
+          task.due_date ? <DueDate task={task} /> : none,
       }),
       createColumn<WorkTask>({
         id: "story_points",

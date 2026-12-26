@@ -6,7 +6,9 @@ import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
-import type { WorkConfigItem } from "@/features/work/types";
+import type { WorkConfigItem, WorkTask } from "@/features/work/types";
+import { cn } from "@/lib/utils";
+import { date } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 
 /** A status, priority or label with its color. */
@@ -23,6 +25,24 @@ export function ItemChip({
         style={{ backgroundColor: item.color }}
       />
       <span className="truncate">{item.name}</span>
+    </span>
+  );
+}
+
+const isOpen = (task: WorkTask) =>
+  task.status.category !== "done" && task.status.category !== "cancelled";
+
+/** When a task is due; red when an open task is late. */
+export function DueDate({ task }: { task: WorkTask }) {
+  const { t, locale } = useLocale();
+  if (!task.due_date) return null;
+  const late = isOpen(task) && task.due_date < date(new Date(), "yyyy-MM-dd");
+  return (
+    <span className={cn("tabular-nums", late && "text-destructive")}>
+      {date(task.due_date, undefined, locale)}
+      {late ? (
+        <span className="sr-only"> {t("work.tasks.list.late")}</span>
+      ) : null}
     </span>
   );
 }

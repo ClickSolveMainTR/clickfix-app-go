@@ -11,12 +11,24 @@ import { createExpandColumnDef } from "@/components/tables/expand-column";
 import { createReorderColumnDef } from "@/components/tables/reorder-column";
 import { reorderRowsById } from "@/components/tables/reorder-rows";
 import { TableView } from "@/components/tables/table-view";
-import type { DataTableProps } from "@/components/tables/types";
+import type {
+  DataTableFeatures,
+  DataTableProps,
+} from "@/components/tables/types";
 import { useDataTable } from "@/components/tables/use-data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/providers/locale-provider";
 import { cn } from "@/lib/utils";
+
+/** What the toolbar leaves out when `body` replaces the rows. */
+const WITHOUT_ROWS = {
+  viewMode: false,
+  density: false,
+  columnVisibility: false,
+  rowSelection: false,
+  pagination: false,
+} satisfies DataTableFeatures;
 
 export function DataTable<TData>({
   columns,
@@ -38,6 +50,7 @@ export function DataTable<TData>({
   searchPlaceholder,
   toolbar,
   bulkActions,
+  body,
   renderGridItem,
   onRowReorder,
   onCellEdit,
@@ -63,11 +76,13 @@ export function DataTable<TData>({
       return maybe.id != null ? String(maybe.id) : String(index);
     });
 
+  const hasBody = body !== undefined;
   const forceMobileCardsPreview =
     isMobile && features?.mobileAutoCards !== false;
   const canReorder =
     Boolean(features?.rowReorder) &&
     Boolean(onRowReorder) &&
+    !hasBody &&
     !forceMobileCardsPreview;
   const reorderMode = canReorder && reorderModeRequested;
 
@@ -97,7 +112,7 @@ export function DataTable<TData>({
     getRowId: resolvedGetRowId,
     getRowCanSelect,
     maxSelection,
-    features,
+    features: hasBody ? { ...features, ...WITHOUT_ROWS } : features,
     manual,
     state,
     initialState,
@@ -122,7 +137,7 @@ export function DataTable<TData>({
   }, [fallbackPageIndex, table]);
 
   const forceMobileCards =
-    isMobile && resolvedFeatures.mobileAutoCards !== false;
+    !hasBody && isMobile && resolvedFeatures.mobileAutoCards !== false;
 
   const displayMode = reorderMode
     ? "table"
@@ -195,13 +210,15 @@ export function DataTable<TData>({
         </p>
       ) : null}
 
-      {onRowClick ? (
+      {onRowClick && !hasBody ? (
         <span id={rowHintId} className="sr-only">
           {t("table.row_open_hint")}
         </span>
       ) : null}
 
-      {errorState ? (
+      {hasBody ? (
+        body
+      ) : errorState ? (
         errorState
       ) : isLoading ? (
         // The toolbar above stays mounted: the search box and the filters
