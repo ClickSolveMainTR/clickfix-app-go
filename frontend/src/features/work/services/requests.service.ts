@@ -4,6 +4,7 @@ import type {
   WorkRequestLink,
   WorkRequestPage,
   WorkRequestPatch,
+  WorkRequestSuggestion,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
 
@@ -53,6 +54,15 @@ export const requestsService = {
       body,
     });
     return unwrap<WorkRequestLink>(result, silent);
+  },
+
+  /** Asks AI for a category and tags; nothing is saved (TMS-74). */
+  suggest: async (slug: string, uuid: string) => {
+    const result = await apiClient.POST(
+      "/v1/work/requests/{uuid}/label-suggestion",
+      { params: { header: header(slug), path: { uuid } } },
+    );
+    return unwrap<WorkRequestSuggestion>(result, silent);
   },
 
   unlink: async (slug: string, uuid: string) => {

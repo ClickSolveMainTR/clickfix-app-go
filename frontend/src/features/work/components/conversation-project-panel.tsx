@@ -19,6 +19,7 @@ import {
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { RequestSuggestion } from "@/features/work/components/request-suggestion";
 import { ItemChip } from "@/features/work/components/task-parts";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import {
@@ -156,7 +157,11 @@ function ItemSelect({
 export function ConversationProjectPanel({
   conversation,
 }: {
-  conversation: { uuid: string; status: string };
+  conversation: {
+    uuid: string;
+    status: string;
+    tags: readonly { uuid: string }[];
+  };
 }) {
   const { t } = useLocale();
   const { can } = usePermission();
@@ -242,6 +247,14 @@ export function ConversationProjectPanel({
             disabled={!link.can_edit || update.isPending}
             onChange={(next) => update.mutate({ category_uuid: next })}
           />
+          {link.can_edit ? (
+            <RequestSuggestion
+              key={project.uuid}
+              conversation={conversation}
+              project={project.uuid}
+              category={request.category}
+            />
+          ) : null}
         </div>
       ) : (
         <>

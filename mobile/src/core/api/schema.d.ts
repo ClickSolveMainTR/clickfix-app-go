@@ -987,6 +987,26 @@ export interface paths {
         patch: operations["updateWorkRequest"];
         trace?: never;
     };
+    "/v1/work/requests/{uuid}/label-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a category and tags for a request
+         * @description AI reads the subject and the latest messages, never internal notes, and picks from the request categories of the project and the tags the organization has. Nothing is saved: apply the category with `PATCH /v1/work/requests/{uuid}` and a tag with `POST /v1/tenant/conversations/{uuid}/tags`. Project editors only. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes; `WORK_AI_CUSTOMER_DATA_DISABLED` until the organization allows text of customers), `409 PROJECT_ARCHIVED` on an archived project. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        post: operations["suggestWorkRequestLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/portal/{organization}/projects": {
         parameters: {
             query?: never;
@@ -35673,6 +35693,29 @@ export interface components {
             data: components["schemas"]["WorkEstimateSuggestion"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkRequestTag: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+        };
+        WorkRequestSuggestion: {
+            /** @description Null when none fits or the request has it already. */
+            category: components["schemas"]["WorkConfigItem"] | null;
+            /** @description Tags the conversation does not have, the most fitting first. */
+            tags: components["schemas"]["WorkRequestTag"][];
+            /**
+             * @description Why there is neither a category nor a tag.
+             * @enum {string|null}
+             */
+            reason: "no_text" | "no_match" | null;
+        };
+        EnvelopeWorkRequestSuggestion: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestSuggestion"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** @description Mirrors the query of `GET /v1/work/projects/{uuid}/tasks`. Items that are gone since then match nothing. */
         WorkTaskViewFilters: {
             q?: string;
@@ -39472,6 +39515,59 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    suggestWorkRequestLabels: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listWorkPortalProjects: {

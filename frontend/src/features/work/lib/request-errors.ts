@@ -8,6 +8,7 @@ const BY_CODE: Record<string, string> = {
   WORK_REQUEST_MERGED: "work.requests.errors.merged",
   WORK_REQUEST_CHANGED: "work.requests.errors.changed",
   PROJECT_ARCHIVED: "work.projects.archived_notice",
+  AI_GUARD_REJECTED: "work.requests.errors.ai_rejected",
   FORBIDDEN: "work.requests.errors.forbidden",
   TENANT_FORBIDDEN: "work.requests.errors.forbidden",
 };

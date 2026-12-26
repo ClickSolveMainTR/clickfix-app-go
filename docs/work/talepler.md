@@ -37,6 +37,20 @@ Liste olarak [görev ayarlarındaki](yapilandirma.md) gibi miras alınırlar: `r
 - Konuşmanın durumu gelen kutusunda değişirse talep, o durumun ilk statüsünü gösterir. Bunu veritabanındaki `work_request_status()` hesaplar; ayrıca kayıt yazılmaz.
 - Başka projeye taşınınca statü ve kategori sıfırdan başlar.
 
+## Kategori ve etiket önerisi (TMS-74)
+
+Kod: `usecase/request_suggestion.go`; ekran: gelen kutusunda konuşmanın proje bölümü (`request-suggestion.tsx`).
+
+- "Kategori ve etiket öner" butonu talebi AI'a okutur; bir kategori ve en çok 3 etiket önerir. Yalnız projede geçerli kategorilerden ve organizasyonda var olan etiketlerden seçer, yeni ad üretmez.
+- **Öneri kendiliğinden uygulanmaz ve kaydedilmez.** Kullanıcı her öneriyi ayrı "Uygula" ile onaylar. Uygulamak, elle seçmekle aynı uçlardan geçer; denetim ve olay kaydını onlar yazar.
+- AI'a konu ile son 40 mesaj gider. İç notlar ve silinmiş mesajlar gitmez. Sığmazsa en eski mesajlar çıkarılır.
+- Konuşmada zaten olan etiket ve şimdiki kategori önerilmez. Metin yoksa `no_text`, uyan bir şey yoksa `no_match` döner.
+- Metni müşteri yazdığı için [AI kurallarında](ai.md) `customer_data` açık olmalıdır; kapalıyken buton görünmez.
+
+| Uç | Kim |
+| --- | --- |
+| `POST /v1/work/requests/{uuid}/label-suggestion` | Talebi değiştirebilen (`PATCH` ile aynı izinler) |
+
 ## Müşteri portalı
 
 Uçlar `/v1/work/portal/{organizasyon}/` altındadır ve yalnız okur: `projects`, `projects/{uuid}/requests`, `requests/{uuid}`, `requests/{uuid}/messages`. Yazmak ve talep açmak TMS-47'dedir.
