@@ -10,7 +10,7 @@ Süresi dolan İş Yönetimi verisi 6 ayda bir imha edilir ve her imha bir tutan
 | --- | --- |
 | `deleted_task_days` | Silinen görevin yorumları, süre kayıtları, etiketleri ve dosyaları silinir; metni ve kişi bağları temizlenir. Satır `purged_at` ile kalır, çünkü numara `MAX(number) + 1`'dir: satır da silinse görev kodu yeniden verilebilirdi. Tek başına silinen görev dosyaları da temizlenir |
 | `time_entry_days` | Biteli bu kadar gün olan süre kayıtları silinir |
-| `access_record_days` | Sonuçlanmış erişim talepleri ve bitmiş acil durum erişimleri silinir |
+| `access_record_days` | Sonuçlanmış erişim talepleri, bitmiş acil durum erişimleri ve son tarihi geçmiş yetki gözden geçirmeleri silinir. Açık kalan gözden geçirme silinmez |
 | `channel_message_days` | Yalnız kanal mesajları silinir; birebir ve grup sohbetleri kalır |
 | `departed_member_days` | Organizasyondan ayrılan kişi anonimleştirilir |
 

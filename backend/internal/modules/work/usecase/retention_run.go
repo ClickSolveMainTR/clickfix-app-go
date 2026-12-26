@@ -165,7 +165,12 @@ func (s *RetentionRun) Destroy(ctx context.Context, org int64) (bool, error) {
 			return 0, db.AddWorkDestroyedParams{}, err
 		}
 		glass, err := q.PurgeWorkBreakGlass(ctx, db.PurgeWorkBreakGlassParams{OrganizationID: org, Before: at, LimitCount: purgeBatch})
-		return requests + glass, db.AddWorkDestroyedParams{AccessRecords: requests + glass}, err
+		if err != nil {
+			return 0, db.AddWorkDestroyedParams{}, err
+		}
+		reviews, err := q.PurgeWorkAccessReviews(ctx, db.PurgeWorkAccessReviewsParams{OrganizationID: org, Before: at, LimitCount: purgeBatch})
+		n := requests + glass + reviews
+		return n, db.AddWorkDestroyedParams{AccessRecords: n}, err
 	})
 	if err != nil {
 		return false, err

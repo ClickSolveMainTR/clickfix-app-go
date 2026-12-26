@@ -30,7 +30,7 @@ import { appToast } from "@/providers/toast-provider";
 const silent = { silent: true };
 
 /** Query keys carry the organization slug. */
-const accessKeys = {
+export const accessKeys = {
   work: (slug: string) => ["tenant", slug, "work"] as const,
   all: (slug: string) => [...accessKeys.work(slug), "access"] as const,
 };
@@ -40,7 +40,7 @@ function useSlug() {
 }
 
 /** Asking again does not help when access is denied. */
-function retry(failureCount: number, error: unknown) {
+export function retry(failureCount: number, error: unknown) {
   if (isApiError(error) && (error.isNotFound || error.isForbidden)) {
     return false;
   }
@@ -102,7 +102,7 @@ export function useCustomRoleMeta(department: string) {
  * A change of access: success toast, then everything of the module reloads,
  * because the caller may see and do other things now.
  */
-function useAccessMutation<V>(
+export function useAccessMutation<V>(
   run: (slug: string, variables: V) => Promise<unknown>,
   toastKey: string,
 ) {

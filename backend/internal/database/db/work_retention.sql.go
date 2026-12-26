@@ -79,6 +79,8 @@ WITH projects AS (
     UPDATE work_time_entries x SET user_id = $1::bigint WHERE x.organization_id = $2 AND x.user_id = $3::bigint RETURNING 1
 ), requests AS (
     UPDATE work_access_requests x SET decided_by = $1::bigint WHERE x.organization_id = $2 AND x.decided_by = $3::bigint RETURNING 1
+), reviews AS (
+    UPDATE work_access_review_people x SET reviewed_by = $1::bigint WHERE x.organization_id = $2 AND x.reviewed_by = $3::bigint RETURNING 1
 ), glass AS (
     UPDATE work_break_glass x SET
         user_id = CASE WHEN x.user_id = $3::bigint THEN $1::bigint ELSE x.user_id END,
@@ -104,7 +106,7 @@ WITH projects AS (
 )
 SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELECT count(*) FROM accounts) + (SELECT count(*) FROM customers)
       + (SELECT count(*) FROM roles) + (SELECT count(*) FROM tasks) + (SELECT count(*) FROM dispatches) + (SELECT count(*) FROM comments)
-      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM glass)
+      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM glass)
       + (SELECT count(*) FROM notices) + (SELECT count(*) FROM reads) + (SELECT count(*) FROM files) + (SELECT count(*) FROM threads)
       + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM milestones) + (SELECT count(*) FROM goals) + (SELECT count(*) FROM alerts)
       + (SELECT count(*) FROM linked) + (SELECT count(*) FROM automations))::bigint AS moved
@@ -152,7 +154,11 @@ SELECT
         AND GREATEST(r.decided_at, r.expires_at) < $2::timestamptz - make_interval(days => $5::int))
      + (SELECT count(*) FROM work_break_glass b WHERE b.organization_id = $1
         AND (b.revoked_at IS NOT NULL OR b.expiry_recorded_at IS NOT NULL)
-        AND b.expires_at < $2::timestamptz - make_interval(days => $5::int)))::bigint AS access_records,
+        AND b.expires_at < $2::timestamptz - make_interval(days => $5::int))
+     + (SELECT count(*) FROM work_access_reviews v WHERE v.organization_id = $1
+        AND v.due_at < $2::timestamptz - make_interval(days => $5::int)
+        AND (EXISTS (SELECT 1 FROM work_access_reviews n WHERE n.organization_id = v.organization_id AND n.period > v.period)
+            OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))))::bigint AS access_records,
     (SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
         WHERE m.organization_id = $1
         AND m.created_at < $2::timestamptz - make_interval(days => $6::int)
@@ -493,6 +499,31 @@ type PurgeWorkAccessRequestsParams struct {
 // Decided ones, once the access they gave has ended too.
 func (q *Queries) PurgeWorkAccessRequests(ctx context.Context, arg PurgeWorkAccessRequestsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeWorkAccessRequests, arg.OrganizationID, arg.Before, arg.LimitCount)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeWorkAccessReviews = `-- name: PurgeWorkAccessReviews :execrows
+DELETE FROM work_access_reviews x
+WHERE x.organization_id = $1 AND x.id IN (
+    SELECT v.id FROM work_access_reviews v
+    WHERE v.organization_id = $1 AND v.due_at < $2::timestamptz
+      AND (EXISTS (SELECT 1 FROM work_access_reviews n WHERE n.organization_id = v.organization_id AND n.period > v.period)
+        OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))
+    ORDER BY v.id LIMIT $3)
+`
+
+type PurgeWorkAccessReviewsParams struct {
+	OrganizationID int64              `json:"organization_id"`
+	Before         pgtype.Timestamptz `json:"before"`
+	LimitCount     int32              `json:"limit_count"`
+}
+
+// Completed ones, and those a newer quarter has replaced.
+func (q *Queries) PurgeWorkAccessReviews(ctx context.Context, arg PurgeWorkAccessReviewsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeWorkAccessReviews, arg.OrganizationID, arg.Before, arg.LimitCount)
 	if err != nil {
 		return 0, err
 	}

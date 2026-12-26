@@ -515,6 +515,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/access-reviews/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether access is reviewed every quarter
+         * @description `tenant.work.admin` (TMS-88). Off until an admin turns it on.
+         */
+        get: operations["getWorkAccessReviewSettings"];
+        /**
+         * Turn the quarterly access reviews on or off
+         * @description `tenant.work.admin` (TMS-88). The first reviews are made at the start of the next quarter (1 January, April, July and October, UTC). Turning them off leaves open reviews open.
+         */
+        put: operations["updateWorkAccessReviewSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access reviews the caller may do
+         * @description Newest quarter first (TMS-88). Whoever manages a department reviews its members; `tenant.work.admin` may do every review, and is the one for people without a department. `open` stays open after `due_at`; `missed` was replaced by a newer quarter before everybody was reviewed.
+         */
+        get: operations["getWorkAccessReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One access review
+         * @description `404` when the caller may not do it (TMS-88).
+         */
+        get: operations["getWorkAccessReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People of an access review
+         * @description By name; the members of the department when the review was made, without those who left the organization since (TMS-88).
+         */
+        get: operations["getWorkAccessReviewPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people/{userUuid}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projects a person of the review can view, and why
+         * @description As `/v1/work/members/{userUuid}/access` (TMS-88). A department manager only sees projects they can view themselves; `tenant.work.admin` everything but private projects they cannot view. What is left out is not in `total` either.
+         */
+        get: operations["getWorkAccessReviewPersonAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people/{userUuid}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roles given to a person of the review directly
+         * @description Also roles on teams, on departments without a project and roles that start later (TMS-88), with the same limits as the projects. `can_revoke` says whether the caller may take the role away with the role or project member endpoints.
+         */
+        get: operations["getWorkAccessReviewPersonGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people/{userUuid}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a person as reviewed
+         * @description Doing it again changes nothing (TMS-88). `403 WORK_ACCESS_REVIEW_FORBIDDEN` for oneself while anybody else could do it, and in a support or impersonated session. `409 WORK_ACCESS_REVIEW_CLOSED` when a newer quarter has begun.
+         */
+        post: operations["reviewWorkAccessReviewPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/members/{userUuid}/access": {
         parameters: {
             query?: never;
@@ -35605,7 +35749,7 @@ export interface components {
             time_entry_days?: number | null;
             /**
              * Format: int32
-             * @description Days after a decided access request or break-glass access ended.
+             * @description Days after a decided access request or break-glass access ended, or a closed access review was due.
              */
             access_record_days?: number | null;
             /**
@@ -36946,6 +37090,112 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["WorkMemberAccess"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkAccessReviewSettingsInput: {
+            enabled: boolean;
+        };
+        WorkAccessReviewSettings: {
+            enabled: boolean;
+            /**
+             * Format: date-time
+             * @description Start of the next quarter; null while they are off.
+             */
+            next_run_at: string | null;
+        };
+        WorkAccessReview: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Null for the people who are in no department. */
+            department: components["schemas"]["WorkAccessRef"] | null;
+            /**
+             * Format: date
+             * @description First day of the quarter.
+             */
+            period: string;
+            /** @enum {string} */
+            status: "open" | "completed" | "missed";
+            /** Format: int64 */
+            people_count: number;
+            /** Format: int64 */
+            reviewed_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            due_at: string;
+        };
+        WorkAccessReviewPerson: {
+            user: components["schemas"]["WorkAlertPerson"];
+            /** Format: date-time */
+            reviewed_at: string | null;
+            reviewed_by: components["schemas"]["WorkAlertPerson"] | null;
+            /** @description Whether the caller may mark the person now. */
+            can_review: boolean;
+        };
+        WorkAccessGrant: {
+            scope: components["schemas"]["WorkAccessRef"];
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            starts_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null for access without an end.
+             */
+            expires_at: string | null;
+            can_revoke: boolean;
+        };
+        WorkAccessGrantList: {
+            items: components["schemas"]["WorkAccessGrant"][];
+        };
+        WorkAccessReviewPage: {
+            items: components["schemas"]["WorkAccessReview"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAccessReviewPersonPage: {
+            items: components["schemas"]["WorkAccessReviewPerson"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkAccessReviewSettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReviewSettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessReview: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReview"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessReviewPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReviewPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessReviewPersonPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReviewPersonPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessGrantList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessGrantList"];
             meta: components["schemas"]["ResponseMeta"];
         };
         WorkDepartmentRef: {
@@ -38626,6 +38876,278 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWorkAccessReviewSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkAccessReviewSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessReviewSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "open" | "completed" | "missed";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviewPeople: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewPersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviewPersonAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the project name or key. */
+                q?: string;
+                /** @description Only archived projects; otherwise only active ones. */
+                archived?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMemberAccess"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviewPersonGrants: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessGrantList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reviewWorkAccessReviewPerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWorkMemberAccess: {

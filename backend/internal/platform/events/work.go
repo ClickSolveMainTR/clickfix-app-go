@@ -157,6 +157,15 @@ const (
 	WorkAccessRequestCancelled = "work.access_request.cancelled"
 )
 
+// Access review events (TMS-88): the entity is the review, and for
+// settings_updated the organization. created has no actor.
+const (
+	WorkAccessReviewCreated         = "work.access_review.created"
+	WorkAccessReviewReviewed        = "work.access_review.reviewed"
+	WorkAccessReviewCompleted       = "work.access_review.completed"
+	WorkAccessReviewSettingsUpdated = "work.access_review.settings_updated"
+)
+
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
 // priority, request_status, request_category). Everything below it that inherits the set is affected too.

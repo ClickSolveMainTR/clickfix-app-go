@@ -219,6 +219,23 @@ func openRetention(v Vars, label string) []Action {
 	return []Action{{ID: ActionOpen, Label: label, URL: v["url"]}}
 }
 
+// workAccessReviewCreated tells a reviewer that the quarter's access reviews
+// are there (TMS-88). It stands for all of theirs, so it names no department.
+func workAccessReviewCreated(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Yetki gözden geçirme zamanı", "Time to review access")
+	m := Message{
+		Title: title,
+		Lead: t(lang, "Üç aylık yetki gözden geçirme başladı. Kişilerin neyi görebildiğine bakın, artık gerekmeyen yetkileri kaldırın.",
+			"The quarterly access review has begun. Look at what people can see and take away the access they no longer need."),
+		Actions: openRetention(v, t(lang, "Gözden geçirmeye başla", "Start the review")),
+		Push:    Push{Title: title, Body: t(lang, "Üç aylık yetki gözden geçirme sizi bekliyor.", "The quarterly access review is waiting for you.")},
+	}
+	if at, ok := parseTime(v["at"]); ok {
+		m.Details = []Detail{{Label: t(lang, "Son tarih", "Due"), Value: When(at, v["timezone"], lang)}}
+	}
+	return m
+}
+
 // workAccessRequestCreated tells who can decide that somebody asks for access
 // to a project (TMS-62). The pushes about requests name nobody and nothing.
 func workAccessRequestCreated(lang string, v Vars, _ time.Time) Message {

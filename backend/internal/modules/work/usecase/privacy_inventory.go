@@ -49,6 +49,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_relation_tuples", Columns: []string{"subject_id"}, Subjects: employees, Purpose: purposeAccess, LegalBasis: basisInterest},
 	{Table: "work_roles", Columns: []string{"created_by"}, Subjects: employees, Purpose: purposeAccess, LegalBasis: basisInterest},
 	{Table: "work_access_requests", Columns: []string{"user_id", "reason", "decided_by", "decision_reason"}, Subjects: employees, Purpose: purposeAccess, LegalBasis: basisInterest},
+	{Table: "work_access_review_people", Columns: []string{"user_id", "reviewed_at", "reviewed_by"}, Subjects: employees, Purpose: purposeAccess, LegalBasis: basisInterest},
 	{Table: "contacts", Columns: []string{"name", "email", "phone", "merged_into_id"}, Subjects: customers, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_portal_accounts", Columns: []string{"contact_id", "email", "last_login_at", "created_by"}, Subjects: everybody, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_portal_codes", Columns: []string{"account_id", "code_hash"}, Subjects: customers, Purpose: purposePortal, LegalBasis: basisContract},
@@ -64,6 +65,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 }
 
 var withoutPersonalData = []string{
+	"work_access_review_settings", "work_access_reviews",
 	"work_ai_settings", "work_alert_cursors", "work_alert_rules", "work_audit_heads", "work_authz_versions", "work_channels", "work_config_items", "work_config_sets",
 	"work_department_settings", "work_destruction_reports", "work_goal_milestones", "work_goal_tasks", "work_private_projects", "work_project_departments",
 	"work_project_environments", "work_retention_policies", "work_sprint_log", "work_task_dependencies", "work_task_labels",

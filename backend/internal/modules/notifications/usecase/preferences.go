@@ -120,6 +120,7 @@ var eventCatalog = []model.EventType{
 		Key: events.WorkRetentionScheduled, Group: "work", Priority: model.PriorityHigh,
 		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
 	},
+	{Key: events.WorkAccessReviewCreated, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
 	{Key: events.WorkRetentionCompleted, Group: "work", Priority: model.PriorityNormal, Defaults: on(true, true, false)},
 	{
 		// Somebody made themselves a manager; the others must hear of it.

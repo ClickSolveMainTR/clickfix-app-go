@@ -153,6 +153,12 @@ people. The request may name a project that does not exist. An approval also
 writes `work.project.member_set`; the end of the access is that of any temporary
 member.
 
+`work.access_review.*` (TMS-88) is about the quarterly access reviews. `created`
+comes from the daily job and has no actor; it, `reviewed` and `completed` name the
+review, never the people in it. `settings_updated` names the organization. Access
+that is taken away during a review writes `work.role.revoked` or
+`work.project.member_removed`.
+
 `work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
 accounts of customers. An account that goes with its deleted, merged or erased
 contact gets no event of its own.

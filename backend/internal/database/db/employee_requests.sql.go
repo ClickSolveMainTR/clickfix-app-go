@@ -186,6 +186,51 @@ func (q *Queries) ExportEmployeeAccessRequests(ctx context.Context, arg ExportEm
 	return items, nil
 }
 
+const exportEmployeeAccessReviews = `-- name: ExportEmployeeAccessReviews :many
+SELECT v.period, (p.user_id = $1::bigint)::boolean AS about_the_person, (p.reviewed_by IS NOT DISTINCT FROM $1::bigint)::boolean AS by_the_person, p.reviewed_at
+FROM work_access_review_people p JOIN work_access_reviews v ON v.organization_id = p.organization_id AND v.id = p.review_id
+WHERE p.organization_id = $2 AND $1::bigint IN (p.user_id, p.reviewed_by) ORDER BY v.id, p.user_id
+`
+
+type ExportEmployeeAccessReviewsParams struct {
+	UserID         int64 `json:"user_id"`
+	OrganizationID int64 `json:"organization_id"`
+}
+
+type ExportEmployeeAccessReviewsRow struct {
+	Period         pgtype.Date        `json:"period"`
+	AboutThePerson bool               `json:"about_the_person"`
+	ByThePerson    bool               `json:"by_the_person"`
+	ReviewedAt     pgtype.Timestamptz `json:"reviewed_at"`
+}
+
+// Reviews of the person's access, and the ones they did, without the names of
+// the others.
+func (q *Queries) ExportEmployeeAccessReviews(ctx context.Context, arg ExportEmployeeAccessReviewsParams) ([]ExportEmployeeAccessReviewsRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeeAccessReviews, arg.UserID, arg.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeeAccessReviewsRow{}
+	for rows.Next() {
+		var i ExportEmployeeAccessReviewsRow
+		if err := rows.Scan(
+			&i.Period,
+			&i.AboutThePerson,
+			&i.ByThePerson,
+			&i.ReviewedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportEmployeeAccount = `-- name: ExportEmployeeAccount :one
 SELECT uuid, name, surname, email, status, locale, created_at, last_login_at FROM users WHERE id = $1
 `

@@ -54,7 +54,17 @@ func (s *Access) Member(ctx context.Context, scope orgctx.Scope, user int64, sel
 	if !self && !scope.Has(rbac.PermTenantWorkAdmin) {
 		return model.AccessPage{}, model.ErrAccessForbidden
 	}
-	m, err := s.q.WorkAccessMember(ctx, db.WorkAccessMemberParams{OrganizationID: scope.ID, UserUuid: member})
+	return s.page(ctx, scope.ID, member, f, func(ids []int64) ([]int64, error) {
+		if self {
+			return ids, nil
+		}
+		return s.withoutHidden(ctx, scope.ID, user, ids)
+	})
+}
+
+// page explains the projects of a person that visible leaves.
+func (s *Access) page(ctx context.Context, org int64, member uuid.UUID, f model.AccessFilter, visible func(ids []int64) ([]int64, error)) (model.AccessPage, error) {
+	m, err := s.q.WorkAccessMember(ctx, db.WorkAccessMemberParams{OrganizationID: org, UserUuid: member})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.AccessPage{}, model.ErrPersonNotFound
 	}
@@ -62,22 +72,20 @@ func (s *Access) Member(ctx context.Context, scope orgctx.Scope, user int64, sel
 		return model.AccessPage{}, err
 	}
 	out := model.AccessPage{Items: []model.ProjectAccess{}, HasModuleAccess: m.HasModuleAccess}
-	why, err := s.access.Explain(ctx, scope.ID, m.UserID)
+	why, err := s.access.Explain(ctx, org, m.UserID)
 	if err != nil {
 		return out, err
 	}
-	ids := why.Projects()
-	if !self {
-		if ids, err = s.withoutHidden(ctx, scope.ID, user, ids); err != nil {
-			return out, err
-		}
+	ids, err := visible(why.Projects())
+	if err != nil {
+		return out, err
 	}
 	search := strings.TrimSpace(f.Q)
-	if out.Total, err = s.q.CountWorkProjects(ctx, db.CountWorkProjectsParams{OrganizationID: scope.ID, Ids: ids, Archived: f.Archived, Search: search}); err != nil {
+	if out.Total, err = s.q.CountWorkProjects(ctx, db.CountWorkProjectsParams{OrganizationID: org, Ids: ids, Archived: f.Archived, Search: search}); err != nil {
 		return out, err
 	}
 	rows, err := s.q.ListWorkProjects(ctx, db.ListWorkProjectsParams{
-		OrganizationID: scope.ID, Ids: ids, Archived: f.Archived, Search: search, LimitCount: f.Limit, OffsetCount: f.Offset,
+		OrganizationID: org, Ids: ids, Archived: f.Archived, Search: search, LimitCount: f.Limit, OffsetCount: f.Offset,
 	})
 	if err != nil {
 		return out, err

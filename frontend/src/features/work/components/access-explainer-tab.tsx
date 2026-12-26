@@ -1,6 +1,5 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
 import { Info, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -10,10 +9,8 @@ import {
   EntityToolbar,
   useServerListState,
 } from "@/components/entity";
-import { createColumn } from "@/components/tables";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
-import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -25,18 +22,16 @@ import {
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { personName } from "@/features/teams/types";
+import { useProjectAccessColumns } from "@/features/work/components/project-access-columns";
 import { useMemberAccess } from "@/features/work/hooks/use-access";
 import { useSearchPeople } from "@/features/work/hooks/use-search-people";
-import { reasonText } from "@/features/work/lib/access-text";
-import type { WorkProjectAccess } from "@/features/work/types";
-import { datetime } from "@/lib/utils/format";
 import { useAuth } from "@/providers/auth-provider";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 
 /** "Erişim" tab: the projects a person can view, and why (TMS-14). */
 export function AccessExplainerTab() {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const { user } = useAuth();
   const { can } = usePermission();
   const router = useRouter();
@@ -76,55 +71,7 @@ export function AccessExplainerTab() {
     [listState],
   );
 
-  const columns = useMemo(
-    () =>
-      [
-        createColumn<WorkProjectAccess>({
-          id: "project",
-          accessorFn: (row) => row.project.name,
-          labelKey: "work.access.columns.project",
-          enableSorting: false,
-          gridPrimary: true,
-          cell: ({ row: { original } }) => (
-            <span className="flex min-w-0 flex-col items-start gap-1">
-              <span className="font-medium">{original.project.name}</span>
-              <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-normal">
-                <span className="font-mono">{original.project.key}</span>
-                {t(`work.projects.privacy.${original.project.privacy}`)}
-              </span>
-            </span>
-          ),
-        }),
-        createColumn<WorkProjectAccess>({
-          accessorKey: "level",
-          labelKey: "work.access.columns.level",
-          enableSorting: false,
-          cell: ({ row }) => (
-            <Badge variant="secondary">
-              {t(`work.access.levels.${row.original.level}`)}
-            </Badge>
-          ),
-        }),
-        createColumn<WorkProjectAccess>({
-          id: "reasons",
-          accessorFn: (row) => row.reasons.length,
-          labelKey: "work.access.columns.reasons",
-          enableSorting: false,
-          cell: ({ row }) => (
-            <ul className="space-y-1 text-sm whitespace-normal">
-              {row.original.reasons.map((reason, index) => (
-                <li key={index}>
-                  {reasonText(t, reason, (value) =>
-                    datetime(value, undefined, locale),
-                  )}
-                </li>
-              ))}
-            </ul>
-          ),
-        }),
-      ] as ColumnDef<WorkProjectAccess, unknown>[],
-    [locale, t],
-  );
+  const columns = useProjectAccessColumns();
 
   return (
     <div className="space-y-4">

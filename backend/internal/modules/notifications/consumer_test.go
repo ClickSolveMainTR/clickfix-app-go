@@ -537,3 +537,36 @@ func TestWorkTaskNotifications(t *testing.T) {
 		})
 	}
 }
+
+func (fakeLookup) AccessReview(context.Context, int64, uuid.UUID) (AccessReviewInfo, error) {
+	return AccessReviewInfo{Period: "2027-01-01", DueAt: time.Date(2027, 1, 15, 4, 0, 0, 0, time.UTC), Timezone: "Europe/Istanbul", ReviewerIDs: []int64{3, 4}}, nil
+}
+
+// Two reviews of one quarter share the dedupe key, so a person who does both
+// hears of it once (TMS-88).
+func TestAccessReviewNotice(t *testing.T) {
+	keys := map[string]bool{}
+	for range 2 {
+		ev, err := events.NewDomain(events.WorkAccessReviewCreated, 1, events.WorkPayload{EntityUUID: uuid.New()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+		if err != nil || in == nil || !slices.Equal(in.UserIDs, []int64{3, 4}) || in.ActionURL != workApprovalsURL {
+			t.Fatalf("input = %+v, %v", in, err)
+		}
+		keys[in.DedupeKey] = true
+		for _, lang := range []string{"tr", "en"} {
+			m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+			if !ok || len(m.Details) != 1 || !strings.Contains(m.Details[0].Value, "15") || len(m.Actions) != 1 || m.Push.Body == "" {
+				t.Errorf("%s: message = %+v", lang, m)
+			}
+		}
+	}
+	if len(keys) != 1 || keys[""] {
+		t.Errorf("dedupe keys = %v", keys)
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkAccessReviewCreated) {
+		t.Error("the consumer does not listen")
+	}
+}

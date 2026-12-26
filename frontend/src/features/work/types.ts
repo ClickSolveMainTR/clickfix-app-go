@@ -95,6 +95,13 @@ export type WorkRolePermission = Schemas["WorkRolePermission"];
 export type WorkBreakGlass = Schemas["WorkBreakGlass"];
 export type WorkBreakGlassPage = Schemas["WorkBreakGlassPage"];
 export type WorkBreakGlassInput = Schemas["WorkBreakGlassInput"];
+/** Quarterly access reviews (TMS-88). */
+export type WorkAccessReviewSettings = Schemas["WorkAccessReviewSettings"];
+export type WorkAccessReview = Schemas["WorkAccessReview"];
+export type WorkAccessReviewPage = Schemas["WorkAccessReviewPage"];
+export type WorkAccessReviewPerson = Schemas["WorkAccessReviewPerson"];
+export type WorkAccessReviewPersonPage = Schemas["WorkAccessReviewPersonPage"];
+export type WorkAccessGrant = Schemas["WorkAccessGrant"];
 /** Requests for temporary access to a project (TMS-62). */
 export type WorkAccessRequest = Schemas["WorkAccessRequest"];
 export type WorkAccessRequestPage = Schemas["WorkAccessRequestPage"];
