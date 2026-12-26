@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/reqid"
 	"github.com/google/uuid"
@@ -60,7 +62,15 @@ type Entry struct {
 func Append(ctx context.Context, q *db.Queries, org int64, entries ...Entry) error {
 	scope, _ := orgctx.From(ctx)
 	principal, _ := authctx.PrincipalFrom(ctx)
+	trace := events.AutomationTrace(ctx)
 	for _, e := range entries {
+		if len(trace) > 0 { // a rule did it for its owner (TMS-28)
+			e.Payload = maps.Clone(e.Payload)
+			if e.Payload == nil {
+				e.Payload = map[string]any{}
+			}
+			e.Payload["automation_uuid"] = trace[len(trace)-1]
+		}
 		payload, err := json.Marshal(activity.DropEmails(activity.Scrub(e.Payload)))
 		if err != nil {
 			return fmt.Errorf("work audit payload: %w", err)

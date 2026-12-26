@@ -28,7 +28,7 @@ func (s *Tasks) Activity(ctx context.Context, org, user int64, task uuid.UUID, l
 	}
 	out := make([]model.TaskActivity, 0, len(rows))
 	for _, r := range rows {
-		a := model.TaskActivity{UUID: r.Uuid, Action: strings.TrimPrefix(r.Action, model.TaskResource+"."), CreatedAt: r.CreatedAt.Time}
+		a := model.TaskActivity{UUID: r.Uuid, Action: strings.TrimPrefix(r.Action, model.TaskResource+"."), Automated: r.Automated, CreatedAt: r.CreatedAt.Time}
 		if err := json.Unmarshal(r.ChangedFields, &a.ChangedFields); err != nil {
 			return nil, 0, err
 		}

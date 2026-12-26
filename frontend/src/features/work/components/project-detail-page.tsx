@@ -16,6 +16,7 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { AccessRequestDialog } from "@/features/work/components/access-request-dialogs";
+import { AutomationsCard } from "@/features/work/components/automations-card";
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
@@ -55,12 +56,13 @@ const TABS = [
   "time",
   "customers",
   "config",
+  "automations",
   "environments",
 ] as const;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** `/work/projects/{uuid}`: Görevler, Talepler, Genel, Üyeler, Müşteriler, Görev ayarları and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Görevler, Talepler, Genel, Üyeler, Müşteriler, Görev ayarları, Otomasyon and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -135,12 +137,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
       });
     }
   }, [formDirty, queryClient, slug, uuid]);
-  // As in the API: customers are for project managers, requests for people
+  // As in the API: customers and automations are for project managers, requests for people
   // with an inbox.
   const canSeeRequests = can(permissions.tenant.conversations.read);
   const tabs = TABS.filter(
     (value) =>
-      (value !== "customers" || project?.can_manage) &&
+      ((value !== "customers" && value !== "automations") ||
+        project?.can_manage) &&
       (value !== "requests" || canSeeRequests),
   );
   const tab = tabs.find((value) => value === param) ?? "tasks";
@@ -308,6 +311,14 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 }}
               />
             </TabsContent>
+            {project.can_manage ? (
+              <TabsContent value="automations">
+                <AutomationsCard
+                  scope={{ type: "project", uuid: project.uuid }}
+                  readOnly={archived}
+                />
+              </TabsContent>
+            ) : null}
             <TabsContent value="environments">
               <ProjectEnvironmentsTab
                 project={project}

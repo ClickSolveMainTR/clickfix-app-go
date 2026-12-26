@@ -167,7 +167,7 @@ func TestEmployeeExport(t *testing.T) {
 		all += string(b)
 	}
 	for name, want := range map[string]string{
-		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[",
+		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[", "automations.json": "[",
 		"tasks.json": "görev ALININ", "comments.json": "eski yorum ALININ", "mentions.json": "comment_uuid", "time_entries.json": "zaman ALININ",
 		"task_views.json": "görünüm ALININ", "chat_messages.json": "sohbet ALININ", "customer_messages.json": "müşteri mesajı ALININ",
 		"access_requests.json": "[", "break_glass.json": "gerekçe ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",

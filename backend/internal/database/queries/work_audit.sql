@@ -71,6 +71,7 @@ SELECT (SELECT count(*) FROM work_audit_events e WHERE e.organization_id = sqlc.
 -- What happened to one task (TMS-29), newest first. Without show_project,
 -- records that tell about other tasks of the project are left out.
 SELECT e.uuid, e.created_at, e.action, COALESCE(e.payload -> 'changed_fields', '[]')::jsonb AS changed_fields,
+       jsonb_exists(e.payload, 'automation_uuid')::boolean AS automated,
        u.uuid AS actor_uuid, u.name AS actor_name, u.surname AS actor_surname
 FROM work_audit_events e
 LEFT JOIN users u ON e.actor_type = 'user' AND u.id = e.actor_id

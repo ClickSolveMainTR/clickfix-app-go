@@ -1524,6 +1524,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/scopes/{scope}/{uuid}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation rules of a project or department
+         * @description For people who manage the scope. A project also lists the rules of its owner department, which count for it.
+         */
+        get: operations["listWorkAutomations"];
+        put?: never;
+        /**
+         * Create an automation rule
+         * @description The rule acts with the rights of the caller. At most 50 per scope.
+         */
+        post: operations["createWorkAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/automations/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace an automation rule
+         * @description The caller becomes its owner.
+         */
+        put: operations["replaceWorkAutomation"];
+        post?: never;
+        /** Delete an automation rule and its runs */
+        delete: operations["deleteWorkAutomation"];
+        options?: never;
+        head?: never;
+        /**
+         * Turn an automation rule on or off
+         * @description The owner stays.
+         */
+        patch: operations["switchWorkAutomation"];
+        trace?: never;
+    };
+    "/v1/work/automations/{uuid}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last 20 times a rule matched */
+        get: operations["listWorkAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/milestones": {
         parameters: {
             query?: never;
@@ -35847,6 +35913,94 @@ export interface components {
             milestone: components["schemas"]["WorkMilestone"];
             tasks: components["schemas"]["WorkSprintTask"][];
         };
+        /** @enum {string} */
+        WorkAutomationTrigger: "work.task.created" | "work.task.updated" | "work.task.status_changed" | "work.task.label_added" | "work.task.priority_changed" | "work.task.assignee_changed" | "work.task.dates_changed" | "work.task.external";
+        /** @description Exactly one of `all`, `any` and `field`; an empty `all` always holds. Statuses, priorities and labels go by name. Fields: `title`, `status`, `status_category`, `priority`, `labels`, `added_labels`, `assignee`, `due_in_days`, `story_points`, `is_subtask`, `changed_fields`, `external.source`, `external.name`. */
+        WorkAutomationCondition: {
+            all?: components["schemas"]["WorkAutomationCondition"][];
+            any?: components["schemas"]["WorkAutomationCondition"][];
+            field?: string;
+            /** @enum {string} */
+            operator?: "eq" | "neq" | "contains" | "not_contains" | "in" | "not_in" | "gt" | "gte" | "lt" | "lte" | "exists" | "not_exists";
+            value?: unknown;
+        };
+        WorkAutomationAction: {
+            /** @enum {string} */
+            type: "assign_user" | "set_status" | "set_priority" | "add_label" | "remove_label" | "add_comment" | "notify";
+            /** @description Name of the status, priority or label. */
+            value?: string;
+            /** @description Text of the comment or notification. */
+            content?: string;
+            /**
+             * Format: uuid
+             * @description Who gets the task or the notification.
+             */
+            target_uuid?: string;
+        };
+        WorkAutomationInput: {
+            name: string;
+            trigger: components["schemas"]["WorkAutomationTrigger"];
+            conditions: components["schemas"]["WorkAutomationCondition"];
+            actions: components["schemas"]["WorkAutomationAction"][];
+            enabled: boolean;
+        };
+        WorkAutomationSwitch: {
+            enabled: boolean;
+        };
+        WorkAutomation: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            trigger: components["schemas"]["WorkAutomationTrigger"];
+            conditions: components["schemas"]["WorkAutomationCondition"];
+            actions: components["schemas"]["WorkAutomationAction"][];
+            enabled: boolean;
+            scope: {
+                /** @enum {string} */
+                type: "project" | "department";
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            };
+            owner: components["schemas"]["WorkTaskPerson"];
+            /** @description The members that `actions` and `conditions` name. */
+            people: components["schemas"]["WorkTaskPerson"][];
+            /** @description The owner left or no longer manages the scope; the rule rests until a manager saves it. */
+            paused: boolean;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkAutomationRun: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed" | "skipped";
+            /** @enum {string} */
+            error: "" | "blocked" | "forbidden" | "archived" | "item_missing" | "person_no_access" | "estimate_required" | "label_required" | "invalid" | "internal";
+            /** @description Null when the caller may not see it or it was deleted. */
+            task: components["schemas"]["WorkTaskRef"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        EnvelopeWorkAutomation: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAutomation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAutomationList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAutomation"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAutomationRuns: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAutomationRun"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkMilestoneCreate: {
             name: string;
             description?: string;
@@ -35949,6 +36103,8 @@ export interface components {
             changed_fields: string[];
             /** @description Null for the system and when the account is gone. */
             actor: components["schemas"]["WorkTaskPerson"] | null;
+            /** @description An automation rule did it with the rights of the actor. */
+            automated: boolean;
             /** Format: date-time */
             created_at: string;
         };
@@ -40328,6 +40484,211 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkAutomations: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "project" | "department";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomationList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "project" | "department";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAutomationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    replaceWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAutomationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    switchWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAutomationSwitch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkAutomationRuns: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomationRuns"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkMilestones: {

@@ -27,9 +27,12 @@ export function TaskActivity({ task }: { task: string }) {
             .map((field) => t(`work.tasks.fields.${field}`))
             .join(", "),
           meta: (
-            <span title={datetime(item.created_at, undefined, locale)}>
-              {relativeDatetime(item.created_at, locale)}
-            </span>
+            <>
+              <span title={datetime(item.created_at, undefined, locale)}>
+                {relativeDatetime(item.created_at, locale)}
+              </span>
+              {item.automated ? ` · ${t("work.tasks.automated")}` : null}
+            </>
           ),
         }))}
       />

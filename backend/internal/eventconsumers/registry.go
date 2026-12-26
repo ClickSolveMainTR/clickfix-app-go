@@ -26,6 +26,7 @@ import (
 	surveysmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys"
 	surveysusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys/usecase"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/realtime"
 )
@@ -68,6 +69,8 @@ type Deps struct {
 	// WorkLive publishes work management updates to Centrifugo (TMS-17).
 	WorkLive     realtime.Publisher
 	WorkLiveOrgs worklive.Lookup
+	// WorkAutomations runs the automation rules of tasks (TMS-28).
+	WorkAutomations *workusecase.AutomationRunner
 }
 
 // New builds the consumer registry.
@@ -127,6 +130,9 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 			worklive.ChannelEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
 			worklive.TaskEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
 		)
+	}
+	if deps.WorkAutomations != nil {
+		consumers = append(consumers, deps.WorkAutomations.Consumer())
 	}
 	return eventdispatch.NewRegistry(consumers...)
 }

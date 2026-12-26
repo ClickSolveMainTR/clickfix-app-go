@@ -607,6 +607,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects).WithFiles(attachmentsSvc), activityRec), tokens, loader, tenantResolver)
+	workAutomations := workusecase.NewAutomations(workusecase.NewTasks(workProjects))
+	workmodule.RegisterAutomationRoutes(mux, workSvc, workhandler.NewAutomations(workAutomations, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTimeRoutes(mux, workSvc, workhandler.NewTime(workusecase.NewTime(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterCalendarRoutes(mux, workSvc, workhandler.NewCalendar(workusecase.NewCalendar(workProjects)), tokens, loader, tenantResolver)
 	workmodule.RegisterMilestoneRoutes(mux, workSvc, workhandler.NewMilestones(workusecase.NewMilestones(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
@@ -1084,6 +1086,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		Categories:          categoriesSvc,
 		WorkLive:            deps.Realtime,
 		WorkLiveOrgs:        deps.Queries,
+		WorkAutomations:     workusecase.NewAutomationRunner(workAutomations, workSvc, notifSvc),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: event consumers: %w", err)
