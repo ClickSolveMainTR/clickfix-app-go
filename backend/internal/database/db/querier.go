@@ -680,6 +680,7 @@ type Querier interface {
 	ClearWidgetIdentityRejection(ctx context.Context, arg ClearWidgetIdentityRejectionParams) error
 	// Before the default moves to another item: only one may have it at a time.
 	ClearWorkConfigDefault(ctx context.Context, arg ClearWorkConfigDefaultParams) error
+	ClearWorkMilestoneTasks(ctx context.Context, arg ClearWorkMilestoneTasksParams) error
 	ClearWorkProjectDepartments(ctx context.Context, arg ClearWorkProjectDepartmentsParams) error
 	ClearWorkSprintTasks(ctx context.Context, arg ClearWorkSprintTasksParams) error
 	// Closes the account when nothing else needs it: no membership anywhere, no
@@ -932,6 +933,8 @@ type Querier interface {
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
+	// Milestones of work management (TMS-33).
+	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
 	// TMS-82: privacy notices and who has read them.
@@ -1034,6 +1037,7 @@ type Querier interface {
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
 	DeleteWorkDepartmentEstimation(ctx context.Context, arg DeleteWorkDepartmentEstimationParams) (int64, error)
+	DeleteWorkMilestone(ctx context.Context, arg DeleteWorkMilestoneParams) error
 	DeleteWorkPortalAccount(ctx context.Context, arg DeleteWorkPortalAccountParams) (int64, error)
 	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
 	DeleteWorkPortalSession(ctx context.Context, arg DeleteWorkPortalSessionParams) error
@@ -1159,6 +1163,7 @@ type Querier interface {
 	// No row once the person has left.
 	ExportEmployeeMembership(ctx context.Context, arg ExportEmployeeMembershipParams) ([]ExportEmployeeMembershipRow, error)
 	ExportEmployeeMentions(ctx context.Context, arg ExportEmployeeMentionsParams) ([]ExportEmployeeMentionsRow, error)
+	ExportEmployeeMilestones(ctx context.Context, arg ExportEmployeeMilestonesParams) ([]ExportEmployeeMilestonesRow, error)
 	ExportEmployeePrivacyReads(ctx context.Context, arg ExportEmployeePrivacyReadsParams) ([]ExportEmployeePrivacyReadsRow, error)
 	ExportEmployeeProjects(ctx context.Context, arg ExportEmployeeProjectsParams) ([]ExportEmployeeProjectsRow, error)
 	ExportEmployeeSprints(ctx context.Context, arg ExportEmployeeSprintsParams) ([]ExportEmployeeSprintsRow, error)
@@ -1474,6 +1479,7 @@ type Querier interface {
 	GetWorkCommentByUUID(ctx context.Context, arg GetWorkCommentByUUIDParams) (WorkComment, error)
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
+	GetWorkMilestone(ctx context.Context, arg GetWorkMilestoneParams) (WorkMilestone, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
 	// The invitation of a link. Archived projects take no customers.
 	GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortalInvitationParams) (GetWorkPortalInvitationRow, error)
@@ -2147,6 +2153,10 @@ type Querier interface {
 	// Finished tasks of a project that have points or, with by_time, recorded
 	// time; newest first (TMS-75). Cancelled tasks say nothing about size.
 	ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error)
+	ListWorkMilestoneTasks(ctx context.Context, arg ListWorkMilestoneTasksParams) ([]ListWorkMilestoneTasksRow, error)
+	// The milestones of a project with what is linked to them; with id only that
+	// one. Cancelled and deleted tasks do not count.
+	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The messages of a request a customer sees, newest first: never notes, events
@@ -2845,6 +2855,7 @@ type Querier interface {
 	SetWorkRequestProject(ctx context.Context, arg SetWorkRequestProjectParams) error
 	// Makes the labels of the task equal to label_ids.
 	SetWorkTaskLabels(ctx context.Context, arg SetWorkTaskLabelsParams) error
+	SetWorkTaskMilestone(ctx context.Context, arg SetWorkTaskMilestoneParams) error
 	SetWorkTaskSprint(ctx context.Context, arg SetWorkTaskSprintParams) error
 	// Keeps the permissions as they are until the role is given.
 	ShareWorkRole(ctx context.Context, arg ShareWorkRoleParams) (WorkRole, error)
@@ -3025,6 +3036,7 @@ type Querier interface {
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
 	UpdateWorkConfigItem(ctx context.Context, arg UpdateWorkConfigItemParams) error
+	UpdateWorkMilestone(ctx context.Context, arg UpdateWorkMilestoneParams) error
 	UpdateWorkPortalAccount(ctx context.Context, arg UpdateWorkPortalAccountParams) error
 	UpdateWorkProject(ctx context.Context, arg UpdateWorkProjectParams) error
 	UpdateWorkProjectEnvironment(ctx context.Context, arg UpdateWorkProjectEnvironmentParams) (WorkProjectEnvironment, error)

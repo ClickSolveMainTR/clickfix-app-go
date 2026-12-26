@@ -5049,6 +5049,19 @@ type WorkDestructionReport struct {
 	DepartedMembers    int64              `json:"departed_members"`
 }
 
+type WorkMilestone struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkPortalAccount struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -5294,6 +5307,7 @@ type WorkTask struct {
 	StoryPoints    pgtype.Int2        `json:"story_points"`
 	SprintID       pgtype.Int8        `json:"sprint_id"`
 	PurgedAt       pgtype.Timestamptz `json:"purged_at"`
+	MilestoneID    pgtype.Int8        `json:"milestone_id"`
 }
 
 type WorkTaskDependency struct {

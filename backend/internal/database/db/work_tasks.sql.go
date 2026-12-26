@@ -104,7 +104,7 @@ SELECT $1, $2, COALESCE(MAX(t.number), 0) + 1, $3::bigint,
        $8::bigint, $9::date, $10::date, $11::bigint, $12::smallint
 FROM work_tasks t
 WHERE t.organization_id = $1 AND t.project_id = $2
-RETURNING id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at, story_points, sprint_id, purged_at
+RETURNING id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at, story_points, sprint_id, purged_at, milestone_id
 `
 
 type CreateWorkTaskParams struct {
@@ -164,6 +164,7 @@ func (q *Queries) CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) 
 		&i.StoryPoints,
 		&i.SprintID,
 		&i.PurgedAt,
+		&i.MilestoneID,
 	)
 	return i, err
 }
@@ -248,7 +249,7 @@ func (q *Queries) GetWorkProjectByID(ctx context.Context, arg GetWorkProjectByID
 }
 
 const getWorkTaskByUUID = `-- name: GetWorkTaskByUUID :one
-SELECT id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at, story_points, sprint_id, purged_at FROM work_tasks
+SELECT id, uuid, organization_id, project_id, number, parent_id, title, description, status_id, priority_id, status_kind, priority_kind, assignee_user_id, start_date, due_date, version, created_by, created_at, updated_at, deleted_at, story_points, sprint_id, purged_at, milestone_id FROM work_tasks
 WHERE organization_id = $1 AND uuid = $2 AND deleted_at IS NULL
 `
 
@@ -284,6 +285,7 @@ func (q *Queries) GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDPa
 		&i.StoryPoints,
 		&i.SprintID,
 		&i.PurgedAt,
+		&i.MilestoneID,
 	)
 	return i, err
 }

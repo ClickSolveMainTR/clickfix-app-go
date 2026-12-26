@@ -96,6 +96,7 @@ func newRetention(t *testing.T) *retention {
 	f.exec("INSERT INTO work_project_members (organization_id, project_id, user_id, role, added_by) VALUES ($1, $2, $3, 'manager', $4)", org, p.ID, boss, gone)
 	f.exec("INSERT INTO work_roles (organization_id, department_id, name, permissions, created_by) VALUES ($1, $2, 'R', '{view}', $3)", org, d.ID, gone)
 	f.exec("INSERT INTO work_sprints (organization_id, project_id, name, start_date, end_date, created_by) VALUES ($1, $2, 'S', '2026-01-01', '2026-01-14', $3)", org, p.ID, gone)
+	f.exec("INSERT INTO work_milestones (organization_id, project_id, name, created_by) VALUES ($1, $2, 'M', $3)", org, p.ID, gone)
 	f.task = f.addTask()
 	f.exec("INSERT INTO work_task_dispatches (organization_id, task_id, department_id, dispatched_by, ended_by, ended_at, end_reason) SELECT $1, id, $2, $3, $3, now(), 'withdrawn' FROM work_tasks WHERE organization_id = $1", org, d.ID, gone)
 	f.exec("INSERT INTO work_break_glass (organization_id, user_id, reason, starts_at, expires_at, revoked_at, revoked_by) VALUES ($1, $2, 'Uzun bir gerekçe', now() - interval '2 hours', now() - interval '1 hour', now(), $2)", org, gone)

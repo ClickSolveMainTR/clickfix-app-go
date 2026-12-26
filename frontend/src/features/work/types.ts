@@ -135,6 +135,10 @@ export type WorkTaskTime = components["schemas"]["WorkTaskTime"];
 export type WorkProjectTime = components["schemas"]["WorkProjectTime"];
 export type WorkTimeInput = components["schemas"]["WorkTimeEntryPatch"];
 
+export type WorkMilestone = Schemas["WorkMilestone"];
+export type WorkMilestoneList = Schemas["WorkMilestoneList"];
+export type WorkMilestoneDetail = Schemas["WorkMilestoneDetail"];
+export type WorkMilestoneCreate = Schemas["WorkMilestoneCreate"];
 export type WorkSprint = Schemas["WorkSprint"];
 export type WorkSprintList = Schemas["WorkSprintList"];
 export type WorkSprintDetail = Schemas["WorkSprintDetail"];

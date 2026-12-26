@@ -22,6 +22,7 @@ import { ProjectEnvironmentsTab } from "@/features/work/components/project-envir
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
 import { ProjectRequestsTab } from "@/features/work/components/project-requests-tab";
+import { ProjectMilestonesTab } from "@/features/work/components/project-milestones-tab";
 import { ProjectSprintsTab } from "@/features/work/components/project-sprints-tab";
 import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
 import { ProjectTimeTab } from "@/features/work/components/project-time-tab";
@@ -48,6 +49,7 @@ const TABS = [
   "general",
   "members",
   "sprints",
+  "milestones",
   "time",
   "customers",
   "config",
@@ -272,6 +274,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             </TabsContent>
             <TabsContent value="sprints">
               <ProjectSprintsTab project={project.uuid} />
+            </TabsContent>
+            <TabsContent value="milestones">
+              <ProjectMilestonesTab project={project.uuid} />
             </TabsContent>
             <TabsContent value="time">
               <ProjectTimeTab project={project.uuid} />

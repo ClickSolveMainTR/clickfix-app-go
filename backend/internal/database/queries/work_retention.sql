@@ -206,6 +206,8 @@ WITH projects AS (
     UPDATE work_tasks x SET created_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.created_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), sprints AS (
     UPDATE work_sprints x SET created_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.created_by = sqlc.arg(user_id)::bigint RETURNING 1
+), milestones AS (
+    UPDATE work_milestones x SET created_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.created_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), dispatches AS (
     UPDATE work_task_dispatches x SET
         dispatched_by = CASE WHEN x.dispatched_by = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.dispatched_by END,
@@ -246,7 +248,7 @@ SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELE
       + (SELECT count(*) FROM roles) + (SELECT count(*) FROM tasks) + (SELECT count(*) FROM dispatches) + (SELECT count(*) FROM comments)
       + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM glass)
       + (SELECT count(*) FROM notices) + (SELECT count(*) FROM reads) + (SELECT count(*) FROM files) + (SELECT count(*) FROM threads)
-      + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM alerts)
+      + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM milestones) + (SELECT count(*) FROM alerts)
       + (SELECT count(*) FROM linked))::bigint AS moved;
 
 -- name: ScrubDepartedWorkActivity :exec

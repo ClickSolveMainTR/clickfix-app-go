@@ -1524,6 +1524,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Milestones of a project
+         * @description By due date, those without one last. Progress counts the linked tasks; cancelled ones do not count.
+         */
+        get: operations["listWorkMilestones"];
+        put?: never;
+        /**
+         * Create a milestone
+         * @description Needs the right to manage the project.
+         */
+        post: operations["createWorkMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/milestones/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A milestone with its tasks */
+        get: operations["getWorkMilestone"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a milestone
+         * @description Its tasks stay, unlinked. Needs the right to manage the project.
+         */
+        delete: operations["deleteWorkMilestone"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a milestone
+         * @description An empty `due_date` takes the date away. Needs the right to manage the project.
+         */
+        patch: operations["updateWorkMilestone"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/milestone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a task to a milestone
+         * @description `milestone_uuid` null unlinks it. The milestone is one of the same project. Needs the right to edit the project.
+         */
+        put: operations["setWorkTaskMilestone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/departments/{uuid}/estimation": {
         parameters: {
             query?: never;
@@ -35700,6 +35769,67 @@ export interface components {
             data: components["schemas"]["WorkSprintCloseResult"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkMilestone: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            description: string;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            done_tasks: number;
+            /** Format: int64 */
+            points: number;
+            /** Format: int64 */
+            done_points: number;
+        };
+        WorkMilestoneList: {
+            items: components["schemas"]["WorkMilestone"][];
+            /** @enum {string} */
+            unit: "tasks" | "points";
+            can_manage: boolean;
+            can_edit: boolean;
+        };
+        WorkMilestoneDetail: {
+            milestone: components["schemas"]["WorkMilestone"];
+            tasks: components["schemas"]["WorkSprintTask"][];
+        };
+        WorkMilestoneCreate: {
+            name: string;
+            description?: string;
+            /** @description YYYY-MM-DD, empty for none. */
+            due_date?: string;
+        };
+        WorkMilestonePatch: {
+            name?: string;
+            description?: string;
+            /** @description YYYY-MM-DD, empty takes the date away. */
+            due_date?: string;
+        };
+        WorkTaskMilestone: {
+            /** Format: uuid */
+            milestone_uuid: string | null;
+        };
+        EnvelopeWorkMilestone: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMilestone"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMilestoneList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMilestoneList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMilestoneDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMilestoneDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkStatus: {
             /** @enum {boolean} */
             success: true;
@@ -40130,6 +40260,208 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WorkTaskSprint"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkMilestones: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestoneList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMilestoneCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestone"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestoneDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMilestonePatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestone"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkTaskMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskMilestone"];
             };
         };
         responses: {

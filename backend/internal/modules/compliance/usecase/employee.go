@@ -330,6 +330,9 @@ func (s *Service) exportEmployee(ctx context.Context, q *db.Queries, r db.DataSu
 		{"sprints", func() (any, error) {
 			return q.ExportEmployeeSprints(ctx, db.ExportEmployeeSprintsParams{OrganizationID: org, UserID: user})
 		}},
+		{"milestones", func() (any, error) {
+			return q.ExportEmployeeMilestones(ctx, db.ExportEmployeeMilestonesParams{OrganizationID: org, UserID: user})
+		}},
 		{"task_views", func() (any, error) {
 			return q.ExportEmployeeViews(ctx, db.ExportEmployeeViewsParams{OrganizationID: org, UserID: user})
 		}},

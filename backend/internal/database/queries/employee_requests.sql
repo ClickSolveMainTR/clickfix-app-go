@@ -106,6 +106,10 @@ ORDER BY t.id LIMIT sqlc.arg(limit_count);
 SELECT s.uuid, s.name, s.goal, s.start_date, s.end_date, s.created_at FROM work_sprints s
 WHERE s.organization_id = sqlc.arg(organization_id) AND s.created_by = sqlc.arg(user_id)::bigint ORDER BY s.id;
 
+-- name: ExportEmployeeMilestones :many
+SELECT m.uuid, m.name, m.description, m.due_date, m.created_at FROM work_milestones m
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.created_by = sqlc.arg(user_id)::bigint ORDER BY m.id;
+
 -- name: ExportEmployeeComments :many
 SELECT c.id, c.uuid, t.uuid AS task_uuid, c.body, c.created_at, c.edited_at,
        ARRAY(SELECT e.previous_body FROM work_comment_edits e WHERE e.organization_id = c.organization_id AND e.comment_id = c.id ORDER BY e.id)::text[] AS previous_bodies

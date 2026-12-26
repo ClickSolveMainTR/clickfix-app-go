@@ -695,6 +695,50 @@ func (q *Queries) ExportEmployeeMentions(ctx context.Context, arg ExportEmployee
 	return items, nil
 }
 
+const exportEmployeeMilestones = `-- name: ExportEmployeeMilestones :many
+SELECT m.uuid, m.name, m.description, m.due_date, m.created_at FROM work_milestones m
+WHERE m.organization_id = $1 AND m.created_by = $2::bigint ORDER BY m.id
+`
+
+type ExportEmployeeMilestonesParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type ExportEmployeeMilestonesRow struct {
+	Uuid        uuid.UUID          `json:"uuid"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	DueDate     pgtype.Date        `json:"due_date"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportEmployeeMilestones(ctx context.Context, arg ExportEmployeeMilestonesParams) ([]ExportEmployeeMilestonesRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeeMilestones, arg.OrganizationID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeeMilestonesRow{}
+	for rows.Next() {
+		var i ExportEmployeeMilestonesRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Name,
+			&i.Description,
+			&i.DueDate,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportEmployeePrivacyReads = `-- name: ExportEmployeePrivacyReads :many
 SELECT n.uuid AS notice_uuid, n.version, n.title, r.read_at
 FROM work_privacy_reads r JOIN work_privacy_notices n ON n.organization_id = r.organization_id AND n.id = r.notice_id

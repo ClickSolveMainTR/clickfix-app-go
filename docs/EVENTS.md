@@ -100,6 +100,10 @@ with the entity `work_attachment` (TMS-25). Their payload,
 `WorkAttachmentPayload`, carries `task_uuid` and never the name of the file.
 Files that go with a deleted task get no event of their own.
 
+Milestones write `work.milestone.*` (`created`, `updated`, `deleted`) with the
+entity `work_milestone` (TMS-33). A task that changes milestones also writes
+`work.task.updated` with `milestone`.
+
 Sprints write `work.sprint.*` (`created`, `updated`, `deleted`, `started`,
 `closed`) with the entity `work_sprint` (TMS-32). A task that changes sprints
 also writes `work.task.updated` with `sprint`.

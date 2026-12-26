@@ -40,6 +40,17 @@ var demoTasks = []demoTask{
 	{project: "EF", title: "E-fatura entegratörünü seç", status: "Yapılacak", priority: "Normal", assignee: "emre.koc", due: 15},
 }
 
+// demoMilestones link demoTasks by title (TMS-33); due is in days from now.
+var demoMilestones = []struct {
+	project, name, description string
+	due                        int
+	tasks                      []string
+}{
+	{project: "MP", name: "Yeni talep ekranı", description: "Talep ekranı ve formu yayına hazır.", due: 14,
+		tasks: []string{"Talep ekranını sadeleştir", "Yeni talep formunun taslağı", "Portal giriş metinleri"}},
+	{project: "MU", name: "3.0 yayını", due: 21, tasks: []string{"3.0 sürümü", "Karanlık tema", "Mağaza görsellerini yenile"}},
+}
+
 // demoTaskViews are saved views (TMS-26); without an owner they are shared.
 var demoTaskViews = []struct {
 	project, name, owner string
@@ -135,6 +146,26 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 		record = append(record, audit.Entry{
 			Actor: audit.User(project.CreatedBy.Int64), Action: model.TaskResource + ".created", Resource: model.TaskResource,
 			ResourceUUID: row.Uuid, Payload: map[string]any{"code": codes[t.title]},
+		})
+	}
+	for _, m := range demoMilestones {
+		project := s.projects[m.project]
+		row, err := s.q.CreateWorkMilestone(ctx, db.CreateWorkMilestoneParams{
+			OrganizationID: s.org.ID, ProjectID: project.ID, Name: m.name, Description: m.description,
+			DueDate:   pgtype.Date{Time: time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, m.due), Valid: true},
+			CreatedBy: project.CreatedBy,
+		})
+		if err != nil {
+			return err
+		}
+		for _, title := range m.tasks {
+			if err := s.q.SetWorkTaskMilestone(ctx, db.SetWorkTaskMilestoneParams{OrganizationID: s.org.ID, ID: rows[title].ID, MilestoneID: i8(row.ID)}); err != nil {
+				return err
+			}
+		}
+		record = append(record, audit.Entry{
+			Actor: audit.User(project.CreatedBy.Int64), Action: model.MilestoneResource + ".created", Resource: model.MilestoneResource,
+			ResourceUUID: row.Uuid, Payload: map[string]any{},
 		})
 	}
 	for _, v := range demoTaskViews {
