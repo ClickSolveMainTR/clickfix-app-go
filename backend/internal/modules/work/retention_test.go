@@ -209,6 +209,28 @@ func (f *retention) intact(when string, records int64) {
 
 func dayCount(n int32) *int32 { return &n }
 
+// An old message with a newer reply keeps the thread: it loses its text, the
+// reply stays, and it is not counted again (TMS-40).
+func TestRetentionKeepsNewerReplies(t *testing.T) {
+	f := newRetention(t)
+	ctx, org := context.Background(), f.org.ID
+	f.exec("UPDATE internal_messages SET created_at = now() - interval '31 days' WHERE organization_id = $1", org)
+	f.exec("INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id, parent_id) SELECT $1, m.thread_id, m.sender_id, 'Yanıt', gen_random_uuid(), m.id FROM internal_messages m JOIN internal_threads h ON h.id = m.thread_id WHERE m.organization_id = $1 AND h.kind = 'channel'", org)
+	policy := model.RetentionPeriods{ChannelMessageDays: dayCount(30)}
+	f.save(policy)
+	f.announced(policy)
+	if r := f.destroy(); r.Destroyed != (model.RetentionCounts{ChannelMessages: 1}) {
+		t.Fatalf("report = %+v", r.Destroyed)
+	}
+	const channel = "SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.id = m.thread_id WHERE m.organization_id = $1 AND h.kind = 'channel' AND "
+	if f.count(channel+"m.parent_id IS NULL AND m.body = '' AND m.deleted_at IS NOT NULL", org) != 1 || f.count(channel+"m.body = 'Yanıt'", org) != 1 {
+		t.Fatal("the message must be emptied and the reply kept")
+	}
+	if done, err := f.run.Destroy(ctx, org); done || err != nil {
+		t.Fatalf("nothing is left to destroy: %v, %v", done, err)
+	}
+}
+
 // The whole cycle: nothing without a policy or a notice, only what is old
 // enough, a report with the right numbers after a failure, an intact log.
 func TestRetentionRun(t *testing.T) {

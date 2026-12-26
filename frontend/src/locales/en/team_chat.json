@@ -32,5 +32,9 @@
   "load_failed": "Could not load the chat.",
   "retry": "Try again",
   "no_organization": "Select an organization to use team chat.",
-  "no_permission": "You do not have permission to use team chat."
+  "no_permission": "You do not have permission to use team chat.",
+  "reply": "Reply",
+  "replies": "{{count}} replies",
+  "reply_placeholder": "Write a reply",
+  "delete_reply": "Delete reply"
 }

@@ -155,7 +155,8 @@ SELECT
         AND b.expires_at < $2::timestamptz - make_interval(days => $5::int)))::bigint AS access_records,
     (SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
         WHERE m.organization_id = $1
-        AND m.created_at < $2::timestamptz - make_interval(days => $6::int))::bigint AS channel_messages,
+        AND m.created_at < $2::timestamptz - make_interval(days => $6::int)
+        AND NOT (m.deleted_at IS NOT NULL AND EXISTS (SELECT 1 FROM internal_messages c WHERE c.organization_id = m.organization_id AND c.parent_id = m.id AND c.created_at >= $2::timestamptz - make_interval(days => $6::int))))::bigint AS channel_messages,
     (SELECT count(*) FROM work_departures d WHERE d.organization_id = $1
         AND d.left_at < $2::timestamptz - make_interval(days => $7::int))::bigint AS departed_members
 `
@@ -528,6 +529,7 @@ WHERE x.organization_id = $1 AND x.id IN (
     SELECT m.id FROM internal_messages m
     JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
     WHERE m.organization_id = $1 AND m.created_at < $2::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM internal_messages c WHERE c.organization_id = m.organization_id AND c.parent_id = m.id AND c.created_at >= $2::timestamptz)
     ORDER BY m.id LIMIT $3)
 `
 
@@ -685,6 +687,32 @@ type ScrubDepartedWorkActivityParams struct {
 func (q *Queries) ScrubDepartedWorkActivity(ctx context.Context, arg ScrubDepartedWorkActivityParams) error {
 	_, err := q.db.Exec(ctx, scrubDepartedWorkActivity, arg.OrganizationID, arg.UserID)
 	return err
+}
+
+const scrubWorkChannelRoots = `-- name: ScrubWorkChannelRoots :execrows
+UPDATE internal_messages x SET body = '', deleted_at = now()
+WHERE x.organization_id = $1 AND x.id IN (
+    SELECT m.id FROM internal_messages m
+    JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
+    WHERE m.organization_id = $1 AND m.created_at < $2::timestamptz
+      AND m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM internal_messages c WHERE c.organization_id = m.organization_id AND c.parent_id = m.id AND c.created_at >= $2::timestamptz)
+    ORDER BY m.id LIMIT $3)
+`
+
+type ScrubWorkChannelRootsParams struct {
+	OrganizationID int64              `json:"organization_id"`
+	Before         pgtype.Timestamptz `json:"before"`
+	LimitCount     int32              `json:"limit_count"`
+}
+
+// An old message with newer replies loses its text and stays as the place
+// the replies hang on; deleting it would delete them too.
+func (q *Queries) ScrubWorkChannelRoots(ctx context.Context, arg ScrubWorkChannelRootsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, scrubWorkChannelRoots, arg.OrganizationID, arg.Before, arg.LimitCount)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const startWorkDestructionReport = `-- name: StartWorkDestructionReport :one

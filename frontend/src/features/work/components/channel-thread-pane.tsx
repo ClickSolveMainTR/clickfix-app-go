@@ -19,13 +19,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { initials } from "@/features/inbox/lib/format";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { useTeamPresence } from "@/features/presence/hooks/use-presence";
+import { RepliesPanel, RepliesToggle } from "@/features/team-chat";
 import {
   channelsKeys,
   useDeleteWorkChannelMessage,
   useEditWorkChannelMessage,
   useMarkWorkChannelRead,
   useSendWorkChannelMessage,
+  useSendWorkChannelReply,
   useWorkChannelMessages,
+  useWorkChannelReplies,
 } from "@/features/work/hooks/use-channels";
 import { useWorkLive } from "@/features/work/hooks/use-work-live";
 import type { WorkChannel, WorkChannelMessage } from "@/features/work/types";
@@ -122,7 +125,10 @@ export function ChannelThreadPane({
 
   const items = messages.items;
   const newest = items[items.length - 1]?.uuid;
-  useMarkWorkChannelRead(channel.uuid, newest);
+  // A new reply must mark the channel read too, so it is part of the marker.
+  const replyCount = items.reduce((n, m) => n + (m.reply_count ?? 0), 0);
+  useMarkWorkChannelRead(channel.uuid, newest && `${newest}:${replyCount}`);
+  const [openThread, setOpenThread] = useState<string | null>(null);
 
   useWorkLive(
     active?.uuid
@@ -353,7 +359,13 @@ export function ChannelThreadPane({
                               : "bg-card border",
                           )}
                         >
-                          {m.body}
+                          {m.deleted ? (
+                            <span className="italic opacity-70">
+                              {t("work.channels.deleted")}
+                            </span>
+                          ) : (
+                            m.body
+                          )}
                         </div>
                       )}
 
@@ -366,7 +378,7 @@ export function ChannelThreadPane({
                             .filter(Boolean)
                             .join(" · ")}
                         </span>
-                        {mine && !isEditing ? (
+                        {mine && !isEditing && !m.deleted ? (
                           <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-within:opacity-100">
                             <button
                               type="button"
@@ -390,7 +402,23 @@ export function ChannelThreadPane({
                             </button>
                           </span>
                         ) : null}
+                        <RepliesToggle
+                          count={m.reply_count ?? 0}
+                          open={openThread === m.uuid}
+                          onToggle={() =>
+                            setOpenThread(openThread === m.uuid ? null : m.uuid)
+                          }
+                        />
                       </div>
+                      {openThread === m.uuid ? (
+                        <ChannelReplies
+                          uuid={channel.uuid}
+                          messageUuid={m.uuid}
+                          names={names}
+                          closed={Boolean(m.deleted)}
+                          onDelete={setDeletingUuid}
+                        />
+                      ) : null}
                     </div>
                   </li>
                 );
@@ -413,6 +441,52 @@ export function ChannelThreadPane({
         onCancel={() => setDeletingUuid(null)}
       />
     </>
+  );
+}
+
+function ChannelReplies({
+  uuid,
+  messageUuid,
+  names,
+  closed,
+  onDelete,
+}: {
+  uuid: string;
+  messageUuid: string;
+  names: Map<string, string>;
+  closed: boolean;
+  onDelete: (uuid: string) => void;
+}) {
+  const { t, locale } = useLocale();
+  const { user } = useAuth();
+  const replies = useWorkChannelReplies(uuid, messageUuid);
+  const send = useSendWorkChannelReply(uuid, messageUuid);
+  return (
+    <RepliesPanel
+      items={replies.items.map((r) => ({
+        uuid: r.uuid,
+        body: r.body,
+        name: names.get(r.sender_uuid) ?? "—",
+        time: formatMessageTime(r.created_at, locale),
+        mine: r.sender_uuid === user?.uuid,
+      }))}
+      loading={replies.isLoading}
+      failed={replies.isError}
+      closed={closed}
+      sending={send.isPending}
+      onSend={(body) =>
+        send.mutateAsync(body).then(
+          () => true,
+          (err: unknown) => {
+            appToast.error(
+              isApiError(err) ? err.message : t("work.channels.action_failed"),
+            );
+            return false;
+          },
+        )
+      }
+      onDelete={onDelete}
+    />
   );
 }
 

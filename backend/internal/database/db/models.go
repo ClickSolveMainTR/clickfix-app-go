@@ -2974,6 +2974,7 @@ type InternalMessage struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	EditedAt       pgtype.Timestamptz `json:"edited_at"`
 	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 type InternalThread struct {

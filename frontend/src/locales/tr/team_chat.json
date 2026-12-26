@@ -32,5 +32,9 @@
   "load_failed": "Sohbet yüklenemedi.",
   "retry": "Tekrar dene",
   "no_organization": "Ekip sohbeti için bir organizasyon seçin.",
-  "no_permission": "Ekip sohbetini kullanma yetkiniz yok."
+  "no_permission": "Ekip sohbetini kullanma yetkiniz yok.",
+  "reply": "Yanıtla",
+  "replies": "{{count}} yanıt",
+  "reply_placeholder": "Yanıt yazın",
+  "delete_reply": "Yanıtı sil"
 }

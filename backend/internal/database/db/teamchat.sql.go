@@ -128,6 +128,9 @@ func (q *Queries) ChatGetThread(ctx context.Context, arg ChatGetThreadParams) (I
 
 const chatListThreads = `-- name: ChatListThreads :many
 SELECT t.uuid,t.kind,t.title,t.closed_at,t.updated_at,
+ -- A direct chat has no title; it is named after the other person.
+ COALESCE((SELECT trim(u.name||' '||u.surname) FROM internal_thread_members o JOIN users u ON u.id=o.user_id
+   WHERE t.kind='direct' AND o.organization_id=t.organization_id AND o.thread_id=t.id AND o.user_id<>$2 LIMIT 1),'')::text AS peer_name,
  (SELECT count(*) FROM internal_messages x WHERE x.organization_id=t.organization_id AND x.thread_id=t.id AND x.deleted_at IS NULL AND x.created_at>COALESCE(m.last_read_at,'epoch'))::bigint AS unread
 FROM internal_threads t JOIN internal_thread_members m ON m.organization_id=t.organization_id AND m.thread_id=t.id
 WHERE t.organization_id=$1 AND m.user_id=$2 AND t.kind<>'channel' ORDER BY t.created_at DESC,t.id DESC LIMIT $3 OFFSET $4
@@ -146,6 +149,7 @@ type ChatListThreadsRow struct {
 	Title     string             `json:"title"`
 	ClosedAt  pgtype.Timestamptz `json:"closed_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	PeerName  string             `json:"peer_name"`
 	Unread    int64              `json:"unread"`
 }
 
@@ -169,6 +173,7 @@ func (q *Queries) ChatListThreads(ctx context.Context, arg ChatListThreadsParams
 			&i.Title,
 			&i.ClosedAt,
 			&i.UpdatedAt,
+			&i.PeerName,
 			&i.Unread,
 		); err != nil {
 			return nil, err
@@ -182,7 +187,9 @@ func (q *Queries) ChatListThreads(ctx context.Context, arg ChatListThreadsParams
 }
 
 const chatMessages = `-- name: ChatMessages :many
-SELECT x.uuid,x.body,x.is_ai,x.client_id,x.created_at,u.uuid AS sender_uuid FROM internal_messages x JOIN users u ON u.id=x.sender_id WHERE x.organization_id=$1 AND x.thread_id=$2 ORDER BY x.id DESC LIMIT $3 OFFSET $4
+SELECT x.uuid,x.body,x.is_ai,x.client_id,x.created_at,u.uuid AS sender_uuid,
+ (SELECT count(*) FROM internal_messages c WHERE c.organization_id=x.organization_id AND c.parent_id=x.id AND c.deleted_at IS NULL)::bigint AS reply_count
+FROM internal_messages x JOIN users u ON u.id=x.sender_id WHERE x.organization_id=$1 AND x.thread_id=$2 AND x.parent_id IS NULL ORDER BY x.id DESC LIMIT $3 OFFSET $4
 `
 
 type ChatMessagesParams struct {
@@ -199,6 +206,7 @@ type ChatMessagesRow struct {
 	ClientID   uuid.UUID          `json:"client_id"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	SenderUuid uuid.UUID          `json:"sender_uuid"`
+	ReplyCount int64              `json:"reply_count"`
 }
 
 func (q *Queries) ChatMessages(ctx context.Context, arg ChatMessagesParams) ([]ChatMessagesRow, error) {
@@ -222,6 +230,7 @@ func (q *Queries) ChatMessages(ctx context.Context, arg ChatMessagesParams) ([]C
 			&i.ClientID,
 			&i.CreatedAt,
 			&i.SenderUuid,
+			&i.ReplyCount,
 		); err != nil {
 			return nil, err
 		}
@@ -234,17 +243,19 @@ func (q *Queries) ChatMessages(ctx context.Context, arg ChatMessagesParams) ([]C
 }
 
 const chatPost = `-- name: ChatPost :one
-INSERT INTO internal_messages(organization_id,thread_id,sender_id,body,client_id,is_ai) VALUES($1,$2,$3,$4,$5,$6)
-ON CONFLICT(organization_id,thread_id,client_id) DO UPDATE SET client_id=excluded.client_id RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at
+INSERT INTO internal_messages(organization_id,thread_id,sender_id,body,client_id,is_ai,parent_id) VALUES($1,$2,$3,$4,$5,$6,$7)
+ON CONFLICT(organization_id,thread_id,client_id) DO UPDATE SET client_id=excluded.client_id
+RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at, parent_id
 `
 
 type ChatPostParams struct {
-	OrganizationID int64     `json:"organization_id"`
-	ThreadID       int64     `json:"thread_id"`
-	SenderID       int64     `json:"sender_id"`
-	Body           string    `json:"body"`
-	ClientID       uuid.UUID `json:"client_id"`
-	IsAi           bool      `json:"is_ai"`
+	OrganizationID int64       `json:"organization_id"`
+	ThreadID       int64       `json:"thread_id"`
+	SenderID       int64       `json:"sender_id"`
+	Body           string      `json:"body"`
+	ClientID       uuid.UUID   `json:"client_id"`
+	IsAi           bool        `json:"is_ai"`
+	ParentID       pgtype.Int8 `json:"parent_id"`
 }
 
 func (q *Queries) ChatPost(ctx context.Context, arg ChatPostParams) (InternalMessage, error) {
@@ -255,6 +266,7 @@ func (q *Queries) ChatPost(ctx context.Context, arg ChatPostParams) (InternalMes
 		arg.Body,
 		arg.ClientID,
 		arg.IsAi,
+		arg.ParentID,
 	)
 	var i InternalMessage
 	err := row.Scan(
@@ -269,6 +281,7 @@ func (q *Queries) ChatPost(ctx context.Context, arg ChatPostParams) (InternalMes
 		&i.CreatedAt,
 		&i.EditedAt,
 		&i.DeletedAt,
+		&i.ParentID,
 	)
 	return i, err
 }
@@ -286,6 +299,78 @@ type ChatReadParams struct {
 func (q *Queries) ChatRead(ctx context.Context, arg ChatReadParams) error {
 	_, err := q.db.Exec(ctx, chatRead, arg.OrganizationID, arg.ThreadID, arg.UserID)
 	return err
+}
+
+const chatReplies = `-- name: ChatReplies :many
+SELECT x.uuid,x.body,x.is_ai,x.client_id,x.created_at,u.uuid AS sender_uuid FROM internal_messages x JOIN users u ON u.id=x.sender_id
+WHERE x.organization_id=$1 AND x.thread_id=$2 AND x.parent_id=$3::bigint AND x.deleted_at IS NULL ORDER BY x.id DESC LIMIT $5 OFFSET $4
+`
+
+type ChatRepliesParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ThreadID       int64 `json:"thread_id"`
+	ParentID       int64 `json:"parent_id"`
+	OffsetCount    int32 `json:"offset_count"`
+	LimitCount     int32 `json:"limit_count"`
+}
+
+type ChatRepliesRow struct {
+	Uuid       uuid.UUID          `json:"uuid"`
+	Body       string             `json:"body"`
+	IsAi       bool               `json:"is_ai"`
+	ClientID   uuid.UUID          `json:"client_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	SenderUuid uuid.UUID          `json:"sender_uuid"`
+}
+
+func (q *Queries) ChatReplies(ctx context.Context, arg ChatRepliesParams) ([]ChatRepliesRow, error) {
+	rows, err := q.db.Query(ctx, chatReplies,
+		arg.OrganizationID,
+		arg.ThreadID,
+		arg.ParentID,
+		arg.OffsetCount,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatRepliesRow{}
+	for rows.Next() {
+		var i ChatRepliesRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Body,
+			&i.IsAi,
+			&i.ClientID,
+			&i.CreatedAt,
+			&i.SenderUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const chatRootMessage = `-- name: ChatRootMessage :one
+SELECT id FROM internal_messages WHERE organization_id=$1 AND thread_id=$2 AND uuid=$3 AND parent_id IS NULL
+`
+
+type ChatRootMessageParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ThreadID       int64     `json:"thread_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+func (q *Queries) ChatRootMessage(ctx context.Context, arg ChatRootMessageParams) (int64, error) {
+	row := q.db.QueryRow(ctx, chatRootMessage, arg.OrganizationID, arg.ThreadID, arg.Uuid)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const chatThreadMembers = `-- name: ChatThreadMembers :many

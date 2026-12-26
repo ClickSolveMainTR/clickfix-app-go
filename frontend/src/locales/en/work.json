@@ -270,6 +270,7 @@
   "channels.save": "Save",
   "channels.cancel": "Cancel",
   "channels.delete": "Delete",
+  "channels.deleted": "This message was deleted.",
   "channels.delete_title": "Delete message?",
   "channels.delete_description": "This message will be permanently removed from the channel.",
   "channels.action_failed": "Could not complete the action. Try again.",

@@ -636,6 +636,8 @@ type Querier interface {
 	ChatMessages(ctx context.Context, arg ChatMessagesParams) ([]ChatMessagesRow, error)
 	ChatPost(ctx context.Context, arg ChatPostParams) (InternalMessage, error)
 	ChatRead(ctx context.Context, arg ChatReadParams) error
+	ChatReplies(ctx context.Context, arg ChatRepliesParams) ([]ChatRepliesRow, error)
+	ChatRootMessage(ctx context.Context, arg ChatRootMessageParams) (int64, error)
 	ChatThreadMembers(ctx context.Context, arg ChatThreadMembersParams) ([]ChatThreadMembersRow, error)
 	ChatTouch(ctx context.Context, arg ChatTouchParams) error
 	CheckpointAutomationExecution(ctx context.Context, arg CheckpointAutomationExecutionParams) error
@@ -853,6 +855,7 @@ type Querier interface {
 	CountWorkAutomations(ctx context.Context, arg CountWorkAutomationsParams) (int64, error)
 	CountWorkBreakGlass(ctx context.Context, arg CountWorkBreakGlassParams) (int64, error)
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
+	CountWorkChannelReplies(ctx context.Context, arg CountWorkChannelRepliesParams) (int64, error)
 	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkDestructionReports(ctx context.Context, organizationID int64) (int64, error)
@@ -1493,6 +1496,8 @@ type Querier interface {
 	GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error)
 	GetWorkChannelByUUID(ctx context.Context, arg GetWorkChannelByUUIDParams) (GetWorkChannelByUUIDRow, error)
 	GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkChannelMessageByUUIDParams) (GetWorkChannelMessageByUUIDRow, error)
+	// A message that replies can hang on, deleted or not.
+	GetWorkChannelRootMessage(ctx context.Context, arg GetWorkChannelRootMessageParams) (GetWorkChannelRootMessageRow, error)
 	GetWorkCommentByUUID(ctx context.Context, arg GetWorkCommentByUUIDParams) (WorkComment, error)
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
@@ -2172,7 +2177,10 @@ type Querier interface {
 	// see; from is inclusive, to exclusive. Nothing of a deleted task is returned
 	// and a cancelled one is left out.
 	ListWorkCalendarTasks(ctx context.Context, arg ListWorkCalendarTasksParams) ([]ListWorkCalendarTasksRow, error)
+	// The main stream: replies are counted on their message. A deleted message
+	// stays while it has replies.
 	ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error)
+	ListWorkChannelReplies(ctx context.Context, arg ListWorkChannelRepliesParams) ([]ListWorkChannelRepliesRow, error)
 	// department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
 	ListWorkChannels(ctx context.Context, arg ListWorkChannelsParams) ([]ListWorkChannelsRow, error)
 	// Oldest first: previous_body of the first row is the original text.
@@ -2815,6 +2823,9 @@ type Querier interface {
 	ScheduleTimeOff(ctx context.Context, arg ScheduleTimeOffParams) ([]ScheduleTimeOffRow, error)
 	// The copy of the audit log in activity_events may change, and does.
 	ScrubDepartedWorkActivity(ctx context.Context, arg ScrubDepartedWorkActivityParams) error
+	// An old message with newer replies loses its text and stays as the place
+	// the replies hang on; deleting it would delete them too.
+	ScrubWorkChannelRoots(ctx context.Context, arg ScrubWorkChannelRootsParams) (int64, error)
 	SearchCompanyDocs(ctx context.Context, arg SearchCompanyDocsParams) ([]SearchCompanyDocsRow, error)
 	// Merged (CF-84) and deleted contacts are not indexed.
 	SearchContactDocs(ctx context.Context, arg SearchContactDocsParams) ([]SearchContactDocsRow, error)

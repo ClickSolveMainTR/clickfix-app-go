@@ -140,6 +140,48 @@ export function useSendWorkChannelMessage(uuid: string) {
   });
 }
 
+/** Replies of a message, oldest first. Under the messages key, so the
+ * channel's live events refresh them. */
+export function useWorkChannelReplies(uuid: string, messageUuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const query = useQuery({
+    queryKey: [...channelsKeys.messages(slug, uuid), "replies", messageUuid],
+    queryFn: () =>
+      channelsService.replies(slug, uuid, messageUuid, { silent: true }),
+    enabled: Boolean(slug),
+    retry,
+  });
+  const items = useMemo(
+    () => [...(query.data?.items ?? [])].reverse(),
+    [query.data],
+  );
+  return { ...query, items };
+}
+
+export function useSendWorkChannelReply(uuid: string, messageUuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: string) =>
+      channelsService.postMessage(
+        slug,
+        uuid,
+        body,
+        { silent: true },
+        messageUuid,
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: channelsKeys.messages(slug, uuid),
+      });
+      void qc.invalidateQueries({ queryKey: channelsKeys.list(slug) });
+    },
+  });
+}
+
 export function useEditWorkChannelMessage(uuid: string) {
   const { active } = useActiveOrganization();
   const slug = active?.slug ?? "";

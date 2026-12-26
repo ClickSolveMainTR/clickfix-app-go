@@ -68,7 +68,8 @@ export function TeamChatPage() {
 
   const items = threads.data?.items ?? [];
   const active = items.find((th) => th.uuid === activeUuid);
-  const titleOf = (th: Thread) => th.title || t(`team_chat.kind_${th.kind}`);
+  const titleOf = (th: Thread) =>
+    th.title || th.peer_name || t(`team_chat.kind_${th.kind}`);
 
   return (
     <div className="bg-background -mx-4 -mb-6 flex h-[calc(100svh-4.5rem)] min-h-[480px] overflow-hidden border-t md:-mx-6">
@@ -139,7 +140,10 @@ export function TeamChatPage() {
                         </span>
                         <span className="text-muted-foreground truncate text-xs">
                           {[
-                            t(`team_chat.kind_${th.kind}`),
+                            // The name already says it is a direct chat.
+                            th.kind === "direct"
+                              ? null
+                              : t(`team_chat.kind_${th.kind}`),
                             th.closed_at ? t("team_chat.closed") : null,
                             th.updated_at
                               ? shortAgo(th.updated_at, locale)
@@ -178,7 +182,11 @@ export function TeamChatPage() {
             key={activeUuid}
             uuid={activeUuid}
             title={active ? titleOf(active) : t("team_chat.title")}
-            subtitle={active ? t(`team_chat.kind_${active.kind}`) : ""}
+            subtitle={
+              active && active.kind !== "direct"
+                ? t(`team_chat.kind_${active.kind}`)
+                : ""
+            }
             closed={Boolean(active?.closed_at)}
             onBack={() => select(null)}
           />

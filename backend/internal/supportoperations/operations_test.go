@@ -243,6 +243,40 @@ func (f *fakeAI) RunAgent(_ context.Context, _, _ int64, _ aimodel.RunInput, _ a
 	f.calls.Add(1)
 	return aiusecase.RunResult{UUID: uuid.New(), Result: ai.Result{Text: f.text}}, nil
 }
+
+// Replies stay in their message's thread (TMS-40).
+func TestInternalChatReplies(t *testing.T) {
+	f := setup(t)
+	s := &teamchat.Service{Repo: f.repo}
+	th, err := s.Create(f.ctx, f.org, f.actor, teamchat.ThreadInput{Kind: "direct", Members: []uuid.UUID{f.peerUUID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.repo.Q.ChatListThreads(f.ctx, db.ChatListThreadsParams{OrganizationID: f.org, UserID: f.actor, Limit: 20})
+	if err != nil || len(list) != 1 || list[0].PeerName == "" {
+		t.Fatalf("direct chat must carry the other person's name: %+v %v", list, err)
+	}
+	root, err := s.Post(f.ctx, f.org, f.actor, th.Uuid, teamchat.PostInput{Body: "Toplantı kaçta?", Client: uuid.New()}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := s.Post(f.ctx, f.org, f.peer, th.Uuid, teamchat.PostInput{Body: "Üçte", Client: uuid.New(), Parent: &root.Uuid}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	main, err := f.repo.Q.ChatMessages(f.ctx, db.ChatMessagesParams{OrganizationID: f.org, ThreadID: th.ID, Limit: 20})
+	if err != nil || len(main) != 1 || main[0].ReplyCount != 1 {
+		t.Fatalf("main stream = %+v %v", main, err)
+	}
+	replies, err := s.Replies(f.ctx, f.org, f.actor, th.Uuid, root.Uuid, 20, 0)
+	if err != nil || len(replies) != 1 || replies[0].Uuid != reply.Uuid {
+		t.Fatalf("replies = %+v %v", replies, err)
+	}
+	if _, err := s.Post(f.ctx, f.org, f.actor, th.Uuid, teamchat.PostInput{Body: "x", Client: uuid.New(), Parent: &reply.Uuid}, false); !errors.Is(err, supportops.ErrInvalid) {
+		t.Fatalf("reply to a reply = %v", err)
+	}
+}
+
 func TestQualityManualReviewAndUntrustedAI(t *testing.T) {
 	f := setup(t)
 	provider := &fakeAI{text: `{"scores":[{"key":"accuracy","value":101,"rationale":"invalid"}]}`}

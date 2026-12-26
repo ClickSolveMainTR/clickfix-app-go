@@ -171,7 +171,12 @@ func (s *RetentionRun) Destroy(ctx context.Context, org int64) (bool, error) {
 		return false, err
 	}
 	err = run(before(report.ChannelMessageDays, policy.ChannelMessageDays), func(q *db.Queries, _ pgx.Tx, at pgtype.Timestamptz) (int64, db.AddWorkDestroyedParams, error) {
+		scrubbed, err := q.ScrubWorkChannelRoots(ctx, db.ScrubWorkChannelRootsParams{OrganizationID: org, Before: at, LimitCount: purgeBatch})
+		if err != nil {
+			return 0, db.AddWorkDestroyedParams{}, err
+		}
 		n, err := q.PurgeWorkChannelMessages(ctx, db.PurgeWorkChannelMessagesParams{OrganizationID: org, Before: at, LimitCount: purgeBatch})
+		n += scrubbed
 		return n, db.AddWorkDestroyedParams{ChannelMessages: n}, err
 	})
 	if err != nil {

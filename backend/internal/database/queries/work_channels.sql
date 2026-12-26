@@ -108,12 +108,16 @@ WHERE c.organization_id = sqlc.arg(organization_id)
   );
 
 -- name: ListWorkChannelMessages :many
-SELECT x.uuid, x.body, x.is_ai, x.client_id, x.created_at, x.edited_at, u.uuid AS sender_uuid
+-- The main stream: replies are counted on their message. A deleted message
+-- stays while it has replies.
+SELECT x.uuid, x.body, x.is_ai, x.client_id, x.created_at, x.edited_at, x.deleted_at, u.uuid AS sender_uuid,
+       (SELECT count(*) FROM internal_messages c WHERE c.organization_id = x.organization_id AND c.parent_id = x.id AND c.deleted_at IS NULL)::bigint AS reply_count
 FROM internal_messages x
 JOIN users u ON u.id = x.sender_id
 WHERE x.organization_id = sqlc.arg(organization_id)
   AND x.thread_id = sqlc.arg(thread_id)
-  AND x.deleted_at IS NULL
+  AND x.parent_id IS NULL
+  AND (x.deleted_at IS NULL OR (SELECT count(*) FROM internal_messages c WHERE c.organization_id = x.organization_id AND c.parent_id = x.id AND c.deleted_at IS NULL) > 0)
 ORDER BY x.id DESC
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 
@@ -122,20 +126,43 @@ SELECT COUNT(*)::bigint
 FROM internal_messages x
 WHERE x.organization_id = sqlc.arg(organization_id)
   AND x.thread_id = sqlc.arg(thread_id)
-  AND x.deleted_at IS NULL;
+  AND x.parent_id IS NULL
+  AND (x.deleted_at IS NULL OR (SELECT count(*) FROM internal_messages c WHERE c.organization_id = x.organization_id AND c.parent_id = x.id AND c.deleted_at IS NULL) > 0);
+
+-- name: GetWorkChannelRootMessage :one
+-- A message that replies can hang on, deleted or not.
+SELECT id, deleted_at FROM internal_messages
+WHERE organization_id = sqlc.arg(organization_id) AND thread_id = sqlc.arg(thread_id)
+  AND uuid = sqlc.arg(uuid) AND parent_id IS NULL;
+
+-- name: ListWorkChannelReplies :many
+SELECT x.uuid, x.body, x.is_ai, x.client_id, x.created_at, x.edited_at, u.uuid AS sender_uuid
+FROM internal_messages x
+JOIN users u ON u.id = x.sender_id
+WHERE x.organization_id = sqlc.arg(organization_id)
+  AND x.thread_id = sqlc.arg(thread_id)
+  AND x.parent_id = sqlc.arg(parent_id)::bigint
+  AND x.deleted_at IS NULL
+ORDER BY x.id DESC
+LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: CountWorkChannelReplies :one
+SELECT COUNT(*)::bigint FROM internal_messages x
+WHERE x.organization_id = sqlc.arg(organization_id) AND x.thread_id = sqlc.arg(thread_id)
+  AND x.parent_id = sqlc.arg(parent_id)::bigint AND x.deleted_at IS NULL;
 
 -- name: PostWorkChannelMessage :one
-INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id, is_ai)
-VALUES (sqlc.arg(organization_id), sqlc.arg(thread_id), sqlc.arg(sender_id), sqlc.arg(body), sqlc.arg(client_id), false)
+INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id, is_ai, parent_id)
+VALUES (sqlc.arg(organization_id), sqlc.arg(thread_id), sqlc.arg(sender_id), sqlc.arg(body), sqlc.arg(client_id), false, sqlc.narg(parent_id))
 ON CONFLICT (organization_id, thread_id, client_id) DO UPDATE SET client_id = excluded.client_id
 RETURNING id, uuid, organization_id, thread_id, sender_id,
           CASE WHEN deleted_at IS NULL THEN body ELSE '' END AS body,
-          client_id, is_ai, created_at, edited_at, deleted_at;
+          client_id, is_ai, created_at, edited_at, deleted_at, parent_id;
 
 -- name: GetWorkChannelMessageByUUID :one
 SELECT id, uuid, organization_id, thread_id, sender_id,
        CASE WHEN deleted_at IS NULL THEN body ELSE '' END AS body,
-       client_id, is_ai, created_at, edited_at, deleted_at
+       client_id, is_ai, created_at, edited_at, deleted_at, parent_id
 FROM internal_messages
 WHERE organization_id = sqlc.arg(organization_id)
   AND thread_id = sqlc.arg(thread_id)
@@ -151,7 +178,7 @@ WHERE organization_id = sqlc.arg(organization_id)
   AND uuid = sqlc.arg(uuid)
   AND sender_id = sqlc.arg(sender_id)
   AND deleted_at IS NULL
-RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at;
+RETURNING id, uuid, organization_id, thread_id, sender_id, body, client_id, is_ai, created_at, edited_at, deleted_at, parent_id;
 
 -- name: DeleteWorkChannelMessage :one
 UPDATE internal_messages

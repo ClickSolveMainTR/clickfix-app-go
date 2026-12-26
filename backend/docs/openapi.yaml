@@ -173,7 +173,7 @@ paths:
       tags: [Work]
       operationId: listWorkChannelMessages
       summary: List channel messages
-      description: "`tenant.work.access` (TMS-39). Lists non-deleted messages newest first."
+      description: "`tenant.work.access` (TMS-39). Lists messages newest first. Replies are counted on their message (TMS-40)."
       security:
         - bearerAuth: []
       parameters:
@@ -268,6 +268,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/EnvelopeWorkChannelDeleted"
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/replies:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: messageUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Work]
+      operationId: listWorkChannelReplies
+      summary: List the replies of a channel message
+      description: "`tenant.work.access` (TMS-40). Lists non-deleted replies newest first."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChannelMessagePage"
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -18685,6 +18716,43 @@ paths:
         }
       },
       "description": "Explicit participants only. Linked conversation visibility is checked again; realtime invalidations arrive on the member user channel."
+    }
+  }
+  "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/replies": {
+    "get": {
+      "operationId": "c2cGetV1TenantTeamChatUuidMessagesReplies",
+      "summary": "Get the replies of a message",
+      "tags": ["Team chat"],
+      "security": [{ "bearerAuth": [] }],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "success": { "type": "boolean", "const": true },
+                  "data": { "type": "array", "items": { "$ref": "#/components/schemas/InternalMessage" } },
+                  "meta": { "type": "object", "properties": { "request_id": { "type": "string" } } }
+                },
+                "required": ["success", "data", "meta"]
+              }
+            }
+          }
+        },
+        "400": { "$ref": "#/components/responses/BadRequest" },
+        "403": { "$ref": "#/components/responses/Forbidden" },
+        "404": { "$ref": "#/components/responses/NotFound" }
+      },
+      "parameters": [
+        { "name": "uuid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+        { "name": "messageUuid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+        { "name": "X-Organization", "in": "header", "required": true, "schema": { "type": "string" } },
+        { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+        { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+      ],
+      "description": "Explicit participants only. Newest first."
     }
   }
   "/v1/tenant/team-chat/{uuid}/ask-ai": {
@@ -53003,6 +53071,10 @@ components:
     "InternalThread": {
       "type": "object",
       "properties": {
+        "peer_name": {
+          "type": "string",
+          "description": "The other person of a direct chat; set in the list, empty otherwise."
+        },
         "uuid": {
           "type": "string",
           "format": "uuid"
@@ -53042,6 +53114,11 @@ components:
     "InternalMessageInput": {
       "type": "object",
       "properties": {
+        "parent_uuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Reply in this message's thread."
+        },
         "body": {
           "type": "string",
           "minLength": 1,
@@ -53067,6 +53144,11 @@ components:
     "InternalMessage": {
       "type": "object",
       "properties": {
+        "reply_count": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Replies in the message's thread; set in the main list."
+        },
         "uuid": {
           "type": "string",
           "format": "uuid"
@@ -69899,6 +69981,8 @@ components:
         is_ai: { type: boolean }
         created_at: { type: string, format: date-time }
         edited_at: { type: ["string", "null"], format: date-time }
+        reply_count: { type: integer, format: int64, description: "Replies in the message's thread; set in the main list (TMS-40)." }
+        deleted: { type: boolean, description: "A deleted message kept in the main list because it has replies." }
     WorkChannelMessagePage:
       type: object
       required: [items, total, limit, offset]
@@ -69913,6 +69997,7 @@ components:
       properties:
         body: { type: string, maxLength: 8000 }
         client_id: { type: string, format: uuid }
+        parent_uuid: { type: ["string", "null"], format: uuid, description: "Reply in this message's thread (TMS-40)." }
     WorkChannelMessageEditInput:
       type: object
       required: [body]

@@ -270,6 +270,7 @@
   "channels.save": "Kaydet",
   "channels.cancel": "İptal",
   "channels.delete": "Sil",
+  "channels.deleted": "Bu mesaj silindi.",
   "channels.delete_title": "Mesaj silinsin mi?",
   "channels.delete_description": "Bu mesaj kanaldan kalıcı olarak kaldırılacak.",
   "channels.action_failed": "İşlem tamamlanamadı. Tekrar deneyin.",
