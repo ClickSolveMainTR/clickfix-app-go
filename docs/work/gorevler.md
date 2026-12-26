@@ -134,7 +134,7 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 
 ## Olaylar
 
-`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`; sevkte ve geri çekmede `dispatches`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur.
+`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`; sevkte ve geri çekmede `dispatches`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur. Arama indeksi de bu olayları izler ([yetki.md](yetki.md#arama-indeksi)); göreve toplu yazan yeni kod her görev için olay yazmazsa indeks eski kalır.
 
 Yorumlar `work.comment.created`, `work.comment.updated` ve `work.comment.deleted` yazar; varlık `work_comment`. `changed_fields`: `body`, `mentions`.
 

@@ -245,6 +245,19 @@ mine, err := access.SubjectLabels(ctx, orgID, authz.User(userID))    // sorgunun
 - Başlamamış süreli rol de etiketlere girer, çünkü başlangıç anında olay yazılmaz.
 - İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden `ListObjects` ile de süzülür.
 - Etiketler iç id taşır, tarayıcıya gönderilmez.
+- Sevk edilen görev, projeyi göremeyen departmanın aramasında çıkmaz; "Sevk edilenler" listesinden açılır.
+
+### Arama indeksi
+
+Projeler ve görevler Meilisearch'te `work_projects` ve `work_tasks` indekslerindedir (TMS-76, `modules/work/search`). `work.search_index` tüketicisi görev ve proje olaylarında belgeyi veritabanından yeniden yazar; projenin üyeleri, gizliliği, sahip departmanı, adı veya anahtarı değişince bütün görevlerini de. Hata olursa olay yeniden denenir.
+
+```go
+filter, err := index.Filter(ctx, orgID, userID) // organizasyon ve kişinin etiketleri
+```
+
+- Bu indekslere `Filter` olmadan sorgu atılmaz. `/v1/tenant/search` henüz etiketle süzmediği için bu indeksleri göstermez; TMS-77 filtreyi ve dönen sonuçlarda `ListObjects` kontrolünü ekleyince açar.
+- Belgede kod, başlık, açıklama (ilk 4000 karakter) ve proje adı vardır. Atanan, statü, öncelik ve etiket adı yoktur; eklenirse onların değişikliği de izlenmelidir.
+- Yeni kayıt türü (yorum, sohbet, doküman) aynı pakete kendi adaptörü ve olaylarıyla eklenir.
 
 ## Yazmak
 

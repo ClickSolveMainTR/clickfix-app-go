@@ -65,3 +65,27 @@ WHERE co.deleted_at IS NULL
   AND (sqlc.narg(uuid)::uuid IS NULL OR co.uuid = sqlc.narg(uuid)::uuid)
 ORDER BY co.id
 LIMIT sqlc.arg(row_limit);
+
+-- name: SearchWorkProjectDocs :many
+-- Archived projects can still be read, so they are indexed (TMS-76).
+SELECT p.id, p.uuid, p.organization_id, p.key, p.name, left(p.description, sqlc.arg(max_content)::int)::text AS description
+FROM work_projects p
+WHERE p.id > sqlc.arg(after_id)::bigint
+  AND (sqlc.narg(uuid)::uuid IS NULL OR p.uuid = sqlc.narg(uuid)::uuid)
+ORDER BY p.id
+LIMIT sqlc.arg(row_limit);
+
+-- name: SearchWorkTaskDocs :many
+-- With project_uuid only the tasks of that project (TMS-76). People, statuses
+-- and labels are left out: the index would have to follow their every change.
+SELECT t.id, t.uuid, t.organization_id, t.project_id, t.number, t.title,
+       left(t.description, sqlc.arg(max_content)::int)::text AS description,
+       p.key AS project_key, p.name AS project_name
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+WHERE t.deleted_at IS NULL
+  AND t.id > sqlc.arg(after_id)::bigint
+  AND (sqlc.narg(uuid)::uuid IS NULL OR t.uuid = sqlc.narg(uuid)::uuid)
+  AND (sqlc.narg(project_uuid)::uuid IS NULL OR p.uuid = sqlc.narg(project_uuid)::uuid)
+ORDER BY t.id
+LIMIT sqlc.arg(row_limit);

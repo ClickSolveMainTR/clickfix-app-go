@@ -2826,6 +2826,11 @@ type Querier interface {
 	// max_content characters: hits link to the conversation, the snippet only
 	// needs the start of a long message.
 	SearchMessageDocs(ctx context.Context, arg SearchMessageDocsParams) ([]SearchMessageDocsRow, error)
+	// Archived projects can still be read, so they are indexed (TMS-76).
+	SearchWorkProjectDocs(ctx context.Context, arg SearchWorkProjectDocsParams) ([]SearchWorkProjectDocsRow, error)
+	// With project_uuid only the tasks of that project (TMS-76). People, statuses
+	// and labels are left out: the index would have to follow their every change.
+	SearchWorkTaskDocs(ctx context.Context, arg SearchWorkTaskDocsParams) ([]SearchWorkTaskDocsRow, error)
 	// CF-42: a sign-up may pick its plan: a price of the published version of a
 	// public, unarchived plan (with a trial it starts trialing, without one it
 	// waits for the first payment).
