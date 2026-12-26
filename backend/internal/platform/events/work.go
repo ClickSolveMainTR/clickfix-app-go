@@ -229,6 +229,9 @@ type WorkPayload struct {
 	// AddedLabelUUIDs are the labels a task just got: automations (TMS-28)
 	// cannot tell that from the task itself.
 	AddedLabelUUIDs []uuid.UUID `json:"added_label_uuids,omitempty"`
+	// MentionedUserIDs are the people the description mentions and who are to be
+	// told: on an update only those who were not mentioned before (TMS-36).
+	MentionedUserIDs []int64 `json:"mentioned_user_ids,omitempty"`
 	// AutomationTrace are the rules that led to the change. It keeps rules from
 	// starting one another without end.
 	AutomationTrace []string `json:"_automation_trace,omitempty"`

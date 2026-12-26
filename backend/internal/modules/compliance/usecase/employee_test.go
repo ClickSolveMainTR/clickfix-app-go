@@ -59,6 +59,7 @@ func employeeSetup(t *testing.T) employee {
 		comment := f.id(t, "INSERT INTO work_comments (organization_id, task_id, author_user_id, body) VALUES ($1, $2, $3, $4) RETURNING id", f.org, task, u.ID, "yorum "+text)
 		f.exec(t, "INSERT INTO work_comment_edits (organization_id, comment_id, previous_body) VALUES ($1, $2, $3)", f.org, comment, "eski yorum "+text)
 		f.exec(t, "INSERT INTO work_comment_mentions (organization_id, comment_id, user_id) VALUES ($1, $2, $3)", f.org, comment, u.ID)
+		f.exec(t, "INSERT INTO work_task_mentions (organization_id, task_id, user_id) VALUES ($1, $2, $3)", f.org, task, u.ID)
 		f.exec(t, "INSERT INTO work_time_entries (organization_id, project_id, task_id, user_id, started_at, ended_at, note, manual) VALUES ($1, $2, $3, $4, now() - interval '2 hours', now(), $5, true)", f.org, project, task, u.ID, "zaman "+text)
 		f.exec(t, "INSERT INTO work_task_views (organization_id, project_id, owner_user_id, name, filters) VALUES ($1, $2, $3, $4, '{}')", f.org, project, u.ID, "görünüm "+text)
 		f.exec(t, "INSERT INTO work_break_glass (organization_id, user_id, reason, starts_at, expires_at) VALUES ($1, $2, $3, now() - interval '3 hours', now() - interval '1 hour')", f.org, u.ID, "gerekçe "+text)
@@ -168,7 +169,7 @@ func TestEmployeeExport(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[", "goals.json": "[", "automations.json": "[",
-		"tasks.json": "görev ALININ", "comments.json": "eski yorum ALININ", "mentions.json": "comment_uuid", "time_entries.json": "zaman ALININ",
+		"tasks.json": "görev ALININ", "comments.json": "eski yorum ALININ", "mentions.json": "comment_uuid", "task_mentions.json": "task_uuid", "time_entries.json": "zaman ALININ",
 		"task_views.json": "görünüm ALININ", "chat_messages.json": "sohbet ALININ", "customer_messages.json": "müşteri mesajı ALININ",
 		"access_requests.json": "[", "access_reviews.json": "[", "break_glass.json": "gerekçe ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",
 		"activity.json": "10.0.0.7", "attachments.json": "clean.txt",
@@ -306,17 +307,17 @@ func TestEmployeeErasure(t *testing.T) {
 	left := func(u db.User) []int {
 		n := []int{}
 		for _, sql := range []string{
-			"work_time_entries WHERE note <> '' AND user_id", "work_task_views WHERE owner_user_id", "work_comment_mentions WHERE user_id",
+			"work_time_entries WHERE note <> '' AND user_id", "work_task_views WHERE owner_user_id", "work_comment_mentions WHERE user_id", "work_task_mentions WHERE user_id",
 			"notifications WHERE user_id", "work_break_glass WHERE reason LIKE 'gerek%' AND user_id", "activity_events WHERE (ip_address IS NOT NULL OR user_agent IS NOT NULL OR payload <> '{}') AND actor_user_id",
 		} {
 			n = append(n, f.count(t, "SELECT count(*) FROM "+sql+" = $2 AND organization_id = $1", f.org, u.ID))
 		}
 		return n
 	}
-	if got := left(f.ali); !slices.Equal(got, []int{0, 0, 0, 0, 0, 0}) {
+	if got := left(f.ali); !slices.Equal(got, []int{0, 0, 0, 0, 0, 0, 0}) {
 		t.Errorf("left of ali: %v", got)
 	}
-	if got := left(f.veli); !slices.Equal(got, []int{1, 1, 1, 1, 1, 1}) {
+	if got := left(f.veli); !slices.Equal(got, []int{1, 1, 1, 1, 1, 1, 1}) {
 		t.Errorf("left of veli: %v", got)
 	}
 	// The work stays, and so do the hours, the record of reading and the other organization.

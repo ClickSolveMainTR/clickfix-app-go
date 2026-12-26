@@ -4,7 +4,6 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
-import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loading } from "@/components/common/loading";
 import { TaskCommentForm } from "@/features/work/components/task-comment-form";
+import { TaskMarkdown } from "@/features/work/components/task-markdown";
 import { PagedList } from "@/features/work/components/task-parts";
 import {
   useCommentEdits,
@@ -36,11 +36,11 @@ function EditsDialog({
   onClose,
 }: {
   task: string;
-  comment: string;
+  comment: WorkComment;
   onClose: () => void;
 }) {
   const { t, locale } = useLocale();
-  const edits = useCommentEdits(task, comment);
+  const edits = useCommentEdits(task, comment.uuid);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
@@ -59,7 +59,11 @@ function EditsDialog({
                     time: datetime(edit.edited_at, undefined, locale),
                   })}
                 </p>
-                <MarkdownContent markdown={edit.previous_body} />
+                <TaskMarkdown
+                  task={task}
+                  markdown={edit.previous_body}
+                  mentions={comment.mentions}
+                />
               </li>
             ))}
           </ol>
@@ -88,7 +92,7 @@ export function TaskComments({
   const { query, items } = useTaskComments(task.uuid);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<WorkComment | null>(null);
-  const [history, setHistory] = useState<string | null>(null);
+  const [history, setHistory] = useState<WorkComment | null>(null);
   const add = useTaskMutation((slug, body: WorkCommentInput) =>
     tasksService.addComment(slug, task.uuid, body),
   );
@@ -133,7 +137,7 @@ export function TaskComments({
                     type="button"
                     variant="link"
                     className="text-muted-foreground h-auto p-0 text-xs"
-                    onClick={() => setHistory(comment.uuid)}
+                    onClick={() => setHistory(comment)}
                   >
                     {t("work.tasks.edited")}
                   </Button>
@@ -181,7 +185,11 @@ export function TaskComments({
                   onCancel={() => setEditing(null)}
                 />
               ) : (
-                <MarkdownContent markdown={comment.body} />
+                <TaskMarkdown
+                  task={task.uuid}
+                  markdown={comment.body}
+                  mentions={comment.mentions}
+                />
               )}
             </li>
           ))}

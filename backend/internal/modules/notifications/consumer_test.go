@@ -399,6 +399,45 @@ func TestWorkCommentNotifications(t *testing.T) {
 	}
 }
 
+// TestWorkDescriptionNotifications: a description tells those it newly mentions,
+// beside the person the task is given to (TMS-36).
+func TestWorkDescriptionNotifications(t *testing.T) {
+	ctx, task, author, assignee := context.Background(), uuid.New(), int64(3), int64(7)
+	lookup := fakeTaskLookup{
+		tasks:   map[uuid.UUID]TaskInfo{task: {Title: "Giriş", ProjectName: "Çekirdek", AssigneeUserID: &assignee}},
+		canView: map[int64]bool{author: true, 7: true, 8: true},
+	}
+	run := func(name string, changed []string, people ...int64) (first, mentioned *notifusecase.NotifyInput) {
+		t.Helper()
+		ev, err := events.NewDomain(name, 1, events.WorkPayload{EntityUUID: task, ChangedFields: changed, MentionedUserIDs: people})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev = ev.WithActor(author)
+		if first, err = notifyInput(ctx, fakeLookup{}, lookup, ev); err != nil {
+			t.Fatal(err)
+		}
+		if mentioned, err = notifyDescriptionInput(ctx, fakeLookup{}, lookup, ev, first); err != nil {
+			t.Fatal(err)
+		}
+		if mentioned != nil && mentioned.DedupeKey == ev.EventID.String() {
+			t.Fatal("the two notifications of an event need their own keys")
+		}
+		return first, mentioned
+	}
+	first, in := run(events.WorkTaskCreated, nil, author, 7, 8, 9)
+	if first == nil || first.Event != "work.task.assigned" || in == nil || in.Event != "work.task.mentioned" || !slices.Equal(in.UserIDs, []int64{8}) {
+		t.Fatalf("created -> %+v, %+v", first, in)
+	}
+	first, in = run(events.WorkTaskUpdated, []string{"description", "mentions"}, 7, 8)
+	if first != nil || in == nil || !slices.Equal(in.UserIDs, []int64{7, 8}) || in.Vars["title"] != "Giriş" {
+		t.Fatalf("updated -> %+v, %+v", first, in)
+	}
+	if _, in = run(events.WorkTaskUpdated, []string{"description"}); in != nil {
+		t.Fatalf("without mentions -> %+v", in)
+	}
+}
+
 func TestWorkTaskNotifications(t *testing.T) {
 	ctx := context.Background()
 	taskID := uuid.MustParse("11111111-2222-3333-4444-555555555555")

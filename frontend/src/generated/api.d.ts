@@ -2418,6 +2418,26 @@ export interface paths {
         patch: operations["updateWorkTaskView"];
         trace?: never;
     };
+    "/v1/work/task-refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find tasks by code
+         * @description For the links in descriptions and comments (TMS-36). A code without a task and one of a task the caller does not see are left out alike.
+         */
+        get: operations["listWorkTaskRefs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/tasks/{uuid}": {
         parameters: {
             query?: never;
@@ -35414,6 +35434,8 @@ export interface components {
         WorkTaskDetail: components["schemas"]["WorkTask"] & {
             /** @description Markdown. */
             description: string;
+            /** @description People the description mentions. */
+            mentions: components["schemas"]["WorkTaskPerson"][];
             project: {
                 /** Format: uuid */
                 uuid: string;
@@ -35476,6 +35498,8 @@ export interface components {
             title: string;
             /** @description Markdown. */
             description?: string;
+            /** @description People the description mentions. They must see the task (`400`, code `no_access`), and those who were not mentioned before are notified. Left out, they stay. */
+            mention_uuids?: string[];
             /** Format: uuid */
             status_uuid?: string;
             /** Format: uuid */
@@ -35501,6 +35525,8 @@ export interface components {
             title?: string;
             /** @description Markdown. */
             description?: string;
+            /** @description People the description mentions. They must see the task (`400`, code `no_access`), and those who were not mentioned before are notified. Left out, they stay. */
+            mention_uuids?: string[];
             /** Format: uuid */
             status_uuid?: string;
             /** Format: uuid */
@@ -35521,6 +35547,14 @@ export interface components {
             story_points?: number | null;
             /** @description Answers `409 WORK_TASK_BLOCKED`. */
             ignore_blockers?: boolean;
+        };
+        EnvelopeWorkTaskRefs: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskRef"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkTaskDetail: {
             /** @enum {boolean} */
@@ -43181,6 +43215,38 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskRefs: {
+        parameters: {
+            query: {
+                /** @description 1-50 codes, separated by commas: `MOB-12,MOB-15`. */
+                codes: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskRefs"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
         };
     };
     getWorkTask: {

@@ -34,7 +34,7 @@ var fullAccess = taskAccess{project: true, edit: true}
 // department the task is dispatched to moves it on and says who does it; the
 // rest is up to the project.
 func (a taskAccess) mayChange(in model.TaskInput) bool {
-	return a.edit || a.dispatched && in.Title == nil && in.Description == nil && in.PriorityUUID == nil && in.LabelUUIDs == nil &&
+	return a.edit || a.dispatched && in.Title == nil && in.Description == nil && in.MentionUUIDs == nil && in.PriorityUUID == nil && in.LabelUUIDs == nil &&
 		!in.ParentUUID.Set && !in.StartDate.Set && !in.DueDate.Set
 }
 

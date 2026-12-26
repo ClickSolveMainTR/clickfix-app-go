@@ -113,8 +113,10 @@ type DispatchedTask struct {
 type TaskDetail struct {
 	Task
 	// Description is Markdown.
-	Description string     `json:"description"`
-	Project     ProjectRef `json:"project"`
+	Description string `json:"description"`
+	// Mentions are the people the description mentions (TMS-36).
+	Mentions []UserRef  `json:"mentions"`
+	Project  ProjectRef `json:"project"`
 	// CanEdit covers every field; CanWork only the status, the assignee and the
 	// story points, for a department the task is dispatched to.
 	CanEdit     bool       `json:"can_edit"`
@@ -147,9 +149,11 @@ func (o *Optional[T]) UnmarshalJSON(raw []byte) error {
 // null clears the ones that may be empty.
 type TaskInput struct {
 	// Version is what the caller has seen. Changes only, and required there.
-	Version      *int64              `json:"version"`
-	Title        *string             `json:"title"`
-	Description  *string             `json:"description"`
+	Version     *int64  `json:"version"`
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	// MentionUUIDs are the people the description mentions; left out they stay.
+	MentionUUIDs *[]uuid.UUID        `json:"mention_uuids"`
 	StatusUUID   *uuid.UUID          `json:"status_uuid"`
 	PriorityUUID *uuid.UUID          `json:"priority_uuid"`
 	LabelUUIDs   *[]uuid.UUID        `json:"label_uuids"`

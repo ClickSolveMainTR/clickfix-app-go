@@ -31,6 +31,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_projects", Columns: []string{"description", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_project_members", Columns: []string{"user_id", "role", "added_by"}, Subjects: employees, Purpose: purposeAccess, LegalBasis: basisInterest},
 	{Table: "work_tasks", Columns: []string{"title", "description", "assignee_user_id", "created_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_task_mentions", Columns: []string{"user_id"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_task_dispatches", Columns: []string{"dispatched_by", "ended_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_task_views", Columns: []string{"owner_user_id", "name", "filters"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_comments", Columns: []string{"author_user_id", "body"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},

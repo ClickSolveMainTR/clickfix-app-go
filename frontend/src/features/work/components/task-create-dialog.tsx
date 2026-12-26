@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
 import { ErrorState } from "@/components/common/error-state";
@@ -12,9 +12,9 @@ import {
   AppInput,
   AppMultiCombobox,
   AppSelect,
-  AppTextarea,
 } from "@/components/forms";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -26,9 +26,13 @@ import {
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { personName } from "@/features/teams/types";
 import { EstimateSuggestion } from "@/features/work/components/estimate-suggestion";
+import { TaskEditor } from "@/features/work/components/task-editor";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useProjectMembers } from "@/features/work/hooks/use-projects";
-import { useCreateTask } from "@/features/work/hooks/use-tasks";
+import {
+  useCreateTask,
+  useProjectPeople,
+} from "@/features/work/hooks/use-tasks";
 import { showFormError } from "@/features/work/lib/form-errors";
 import { pointOptions } from "@/features/work/lib/story-points";
 import {
@@ -79,6 +83,8 @@ function TaskForm({
     resolver: zodResolver(schema),
     defaultValues,
   });
+  const searchPeople = useProjectPeople(project.uuid);
+  const [mentioned, setMentioned] = useState<string[]>([]);
   const points = useWatch({ control: form.control, name: "story_points" });
   const searchTasks = useCallback(
     async (q: string) => {
@@ -95,7 +101,10 @@ function TaskForm({
   );
   const submit = form.handleSubmit(async (values) => {
     try {
-      const task = await create.mutateAsync(formToTaskInput(values));
+      const task = await create.mutateAsync({
+        ...formToTaskInput(values),
+        mention_uuids: mentioned,
+      });
       onClose();
       onCreated?.(task);
     } catch (error) {
@@ -118,11 +127,26 @@ function TaskForm({
           maxLength={300}
           autoFocus
         />
-        <AppTextarea
-          name="description"
-          label={t("work.tasks.fields.description")}
-          rows={4}
-        />
+        <div className="space-y-2">
+          <Label>{t("work.tasks.fields.description")}</Label>
+          <TaskEditor
+            scope={project.uuid}
+            projectKey={project.key}
+            label={t("work.tasks.fields.description")}
+            className="min-h-24!"
+            searchPeople={searchPeople}
+            searchTasks={searchTasks}
+            onChange={({ markdown, mention_uuids }) => {
+              form.setValue("description", markdown, { shouldDirty: true });
+              setMentioned(mention_uuids);
+            }}
+          />
+          {form.formState.errors.description ? (
+            <p role="alert" className="text-destructive text-sm">
+              {form.formState.errors.description.message}
+            </p>
+          ) : null}
+        </div>
         <EstimateSuggestion project={project.uuid} />
         <div className="grid gap-4 sm:grid-cols-2">
           <AppSelect
@@ -227,7 +251,15 @@ export function TaskCreateDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        onEscapeKeyDown={(event) => {
+          // In the editor it closes the list of people or tasks.
+          if ((event.target as Element).closest("[data-lexical-editor]")) {
+            event.preventDefault();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(parent ? "work.tasks.subtask_title" : "work.tasks.create_title")}
