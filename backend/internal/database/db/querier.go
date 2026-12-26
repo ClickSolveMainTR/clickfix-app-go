@@ -1192,6 +1192,7 @@ type Querier interface {
 	ExportEmployeePrivacyReads(ctx context.Context, arg ExportEmployeePrivacyReadsParams) ([]ExportEmployeePrivacyReadsRow, error)
 	ExportEmployeeProjects(ctx context.Context, arg ExportEmployeeProjectsParams) ([]ExportEmployeeProjectsRow, error)
 	ExportEmployeeSprints(ctx context.Context, arg ExportEmployeeSprintsParams) ([]ExportEmployeeSprintsRow, error)
+	ExportEmployeeTaskMentions(ctx context.Context, arg ExportEmployeeTaskMentionsParams) ([]ExportEmployeeTaskMentionsRow, error)
 	// Tasks the person has or opened. The description only when they opened it.
 	ExportEmployeeTasks(ctx context.Context, arg ExportEmployeeTasksParams) ([]ExportEmployeeTasksRow, error)
 	ExportEmployeeTeams(ctx context.Context, arg ExportEmployeeTeamsParams) ([]ExportEmployeeTeamsRow, error)
@@ -2268,12 +2269,17 @@ type Querier interface {
 	// The open dispatches of one task.
 	ListWorkTaskDispatches(ctx context.Context, arg ListWorkTaskDispatchesParams) ([]ListWorkTaskDispatchesRow, error)
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
+	// People the description mentions (TMS-36).
+	ListWorkTaskMentions(ctx context.Context, arg ListWorkTaskMentionsParams) ([]ListWorkTaskMentionsRow, error)
 	// Saved views of the task list of a project (TMS-26). One without an owner is
 	// shared; a personal one is read by its owner only.
 	ListWorkTaskViews(ctx context.Context, arg ListWorkTaskViewsParams) ([]WorkTaskView, error)
 	// Newest first, or by sort_field with empty values last. With ids only those
 	// tasks; root leaves subtasks out.
 	ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([]ListWorkTasksRow, error)
+	// keys and numbers are the halves of the codes, pair by pair (TMS-36). The
+	// caller checks who may see the tasks.
+	ListWorkTasksByCode(ctx context.Context, arg ListWorkTasksByCodeParams) ([]ListWorkTasksByCodeRow, error)
 	// Entries of one task, newest first; with id only that entry.
 	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
 	LockAgentPresence(ctx context.Context, arg LockAgentPresenceParams) (AgentPresence, error)
@@ -2936,6 +2942,8 @@ type Querier interface {
 	SetWorkRequestProject(ctx context.Context, arg SetWorkRequestProjectParams) error
 	// Makes the labels of the task equal to label_ids.
 	SetWorkTaskLabels(ctx context.Context, arg SetWorkTaskLabelsParams) error
+	// Makes the people the description mentions equal to user_ids.
+	SetWorkTaskMentions(ctx context.Context, arg SetWorkTaskMentionsParams) error
 	SetWorkTaskMilestone(ctx context.Context, arg SetWorkTaskMilestoneParams) error
 	SetWorkTaskSprint(ctx context.Context, arg SetWorkTaskSprintParams) error
 	// Keeps the permissions as they are until the role is given.

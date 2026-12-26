@@ -169,6 +169,7 @@ func (f *retention) addTask() uuid.UUID {
 	comment := f.count("INSERT INTO work_comments (organization_id, task_id, author_user_id, body) VALUES ($1, $2, $3, 'Yorum') RETURNING id", org, t.ID, gone)
 	f.exec("INSERT INTO work_comment_mentions (organization_id, comment_id, user_id) VALUES ($1, $2, $3)", org, comment, gone)
 	f.exec("INSERT INTO work_comment_edits (organization_id, comment_id, previous_body) VALUES ($1, $2, 'Eski')", org, comment)
+	f.exec("INSERT INTO work_task_mentions (organization_id, task_id, user_id) VALUES ($1, $2, $3)", org, t.ID, gone)
 	f.exec("INSERT INTO work_time_entries (organization_id, project_id, task_id, user_id, started_at, ended_at, manual) VALUES ($1, $2, $3, $4, now() - interval '1 hour', now(), true)", org, f.project, t.ID, gone)
 	key := "files/" + t.Uuid.String()
 	f.must(f.store.Upload(ctx, storage.File{Body: bytes.NewReader([]byte("x")), Size: 1, ContentType: "text/plain", Filename: "x"}, key))

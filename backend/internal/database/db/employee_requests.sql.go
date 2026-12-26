@@ -110,6 +110,7 @@ func (q *Queries) CreateEmployeeRequest(ctx context.Context, arg CreateEmployeeR
 const eraseEmployeeWorkData = `-- name: EraseEmployeeWorkData :exec
 WITH views AS (DELETE FROM work_task_views v WHERE v.organization_id = $1::bigint AND v.owner_user_id = $2::bigint),
      mentions AS (DELETE FROM work_comment_mentions m WHERE m.organization_id = $1::bigint AND m.user_id = $2::bigint),
+     task_mentions AS (DELETE FROM work_task_mentions k WHERE k.organization_id = $1::bigint AND k.user_id = $2::bigint),
      reads AS (DELETE FROM work_channel_reads r WHERE r.organization_id = $1::bigint AND r.user_id = $2::bigint),
      requests AS (DELETE FROM work_access_requests q WHERE q.organization_id = $1::bigint AND q.user_id = $2::bigint),
      notices AS (DELETE FROM notifications n WHERE n.organization_id = $1::bigint AND n.user_id = $2::bigint),
@@ -1002,6 +1003,50 @@ func (q *Queries) ExportEmployeeSprints(ctx context.Context, arg ExportEmployeeS
 			&i.EndDate,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportEmployeeTaskMentions = `-- name: ExportEmployeeTaskMentions :many
+SELECT t.id, t.uuid AS task_uuid
+FROM work_task_mentions m JOIN work_tasks t ON t.organization_id = m.organization_id AND t.id = m.task_id
+WHERE m.organization_id = $1 AND m.user_id = $2 AND t.id > $3
+ORDER BY t.id LIMIT $4
+`
+
+type ExportEmployeeTaskMentionsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+	AfterID        int64 `json:"after_id"`
+	LimitCount     int32 `json:"limit_count"`
+}
+
+type ExportEmployeeTaskMentionsRow struct {
+	ID       int64     `json:"id"`
+	TaskUuid uuid.UUID `json:"task_uuid"`
+}
+
+func (q *Queries) ExportEmployeeTaskMentions(ctx context.Context, arg ExportEmployeeTaskMentionsParams) ([]ExportEmployeeTaskMentionsRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeeTaskMentions,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.AfterID,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeeTaskMentionsRow{}
+	for rows.Next() {
+		var i ExportEmployeeTaskMentionsRow
+		if err := rows.Scan(&i.ID, &i.TaskUuid); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

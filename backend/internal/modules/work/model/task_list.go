@@ -16,6 +16,8 @@ const (
 const (
 	// MaxTaskFilterValues is how many values one filter of the list takes.
 	MaxTaskFilterValues = 50
+	// MaxTaskCodes is how many codes one lookup takes (TMS-36).
+	MaxTaskCodes = 50
 	// MaxBulkTasks is how many tasks one bulk change takes: a page of the list.
 	MaxBulkTasks = 100
 )

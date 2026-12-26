@@ -187,6 +187,83 @@ func TestComments(t *testing.T) {
 	list := "/tasks/" + task.UUID.String() + "/comments"
 	path := func(c model.Comment) string { return list + "/" + c.UUID.String() }
 
+	// TMS-36: the description mentions people as well, and only new ones are told.
+	toldBy := func(name string, id uuid.UUID) []int64 {
+		t.Helper()
+		var raw []byte
+		if err := pool.QueryRow(ctx, "SELECT payload FROM outbox_events WHERE organization_id = $1 AND event_name = $2 AND payload::text LIKE '%' || $3 || '%' ORDER BY id DESC LIMIT 1", orgs["a"], name, id.String()).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		var ev struct {
+			Data struct {
+				MentionedUserIDs []int64 `json:"mentioned_user_ids"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			t.Fatal(err)
+		}
+		return ev.Data.MentionedUserIDs
+	}
+	mentioned := func(d model.TaskDetail) (out []string) {
+		for _, m := range d.Mentions {
+			out = append(out, m.Name)
+		}
+		return out
+	}
+	var d1 model.TaskDetail
+	create := "/projects/" + mob.UUID.String() + "/tasks"
+	call("eda", "a", post, create, obj{"title": "x", "mention_uuids": people("outsider")}, 400, nil)
+	call("eda", "a", post, create, obj{"title": "Metin", "description": "@ali T bak", "mention_uuids": people("ali")}, 201, &d1)
+	if got := toldBy("work.task.created", d1.UUID); !slices.Equal(mentioned(d1), []string{"ali"}) || !slices.Equal(got, []int64{users["ali"].ID}) {
+		t.Fatalf("created = %v, told %v", mentioned(d1), got)
+	}
+	one := "/tasks/" + d1.UUID.String()
+	call("eda", "a", patch, one, obj{"version": d1.Version, "description": "@ali T @can T", "mention_uuids": people("ali", "can")}, 200, &d1)
+	if got := toldBy("work.task.updated", d1.UUID); !slices.Equal(mentioned(d1), []string{"ali", "can"}) || !slices.Equal(got, []int64{users["can"].ID}) {
+		t.Fatalf("updated = %v, told %v", mentioned(d1), got)
+	}
+	call("eda", "a", patch, one, obj{"version": d1.Version, "mention_uuids": people("can", "ali")}, 200, &d1) // no change
+	if d1.Version != 2 {
+		t.Fatalf("version = %d", d1.Version)
+	}
+	call("eda", "a", patch, one, obj{"version": d1.Version, "description": "yeni"}, 200, &d1)
+	if got := toldBy("work.task.updated", d1.UUID); len(d1.Mentions) != 2 || len(got) != 0 {
+		t.Fatalf("mentions left out must stay: %v, told %v", mentioned(d1), got)
+	}
+	call("eda", "a", patch, one, obj{"version": d1.Version, "mention_uuids": people("outsider")}, 400, nil)
+	call("ali", "a", patch, one, obj{"version": d1.Version, "mention_uuids": people()}, 403, nil)
+	call("eda", "a", patch, one, obj{"version": d1.Version, "mention_uuids": people()}, 200, &d1)
+	if len(d1.Mentions) != 0 {
+		t.Fatalf("mentions = %v", mentioned(d1))
+	}
+
+	// Codes in a text turn into tasks, but only into those the caller sees.
+	refs := func(as, org, codes string) (out []string) {
+		t.Helper()
+		var data struct{ Items []model.TaskRef }
+		raw := call(as, org, get, "/task-refs?codes="+codes, nil, 200, &data)
+		if data.Items == nil {
+			t.Fatalf("items must be a list: %s", raw)
+		}
+		for _, r := range data.Items {
+			out = append(out, r.Code+" "+r.Title)
+		}
+		return out
+	}
+	if got := refs("ali", "a", "mob-2,MOB-1,MOB-1,MOB-99,NONE-1"); !slices.Equal(got, []string{"MOB-1 Giriş", "MOB-2 Çıkış"}) {
+		t.Fatalf("refs = %v", got)
+	}
+	if got := append(refs("outsider", "a", "MOB-1"), refs("admin", "b", "MOB-1")...); len(got) != 0 {
+		t.Fatalf("refs of somebody else = %v", got)
+	}
+	for _, bad := range []string{"", "MOB", "MOB-0", "MOB-1x", strings.Repeat("MOB-1,", 51)} {
+		call("ali", "a", get, "/task-refs?codes="+bad, nil, 400, nil)
+	}
+	call("eda", "a", del, one, nil, 200, nil)
+	if got := refs("eda", "a", d1.Code); len(got) != 0 {
+		t.Fatalf("a deleted task = %v", got)
+	}
+
 	// Whoever sees the task comments on it, a viewer too.
 	var c model.Comment
 	call("ali", "a", post, list, obj{"body": "  @eda T bu ekran bozuk ", "mention_uuids": people("eda", "eda")}, 201, &c)

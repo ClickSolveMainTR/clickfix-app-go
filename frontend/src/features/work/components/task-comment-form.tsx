@@ -1,26 +1,25 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { TaskEditor } from "@/features/work/components/task-editor";
 import {
-  insertMention,
-  mentionQueryAt,
-  serializeMentions,
-  type Mention,
-} from "@/features/team-chat/lib/mentions";
-import { useTaskPeople } from "@/features/work/hooks/use-tasks";
+  useAttachFiles,
+  useSearchTasks,
+  useTaskPeople,
+} from "@/features/work/hooks/use-tasks";
+import { toMention } from "@/features/work/lib/task-text";
 import type {
   WorkComment,
   WorkCommentInput,
   WorkTaskDetail,
 } from "@/features/work/types";
-import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
-/** Writes a comment, or changes `comment`. `@` offers people to mention. */
+const MAX_LENGTH = 10_000;
+
+/** Writes a comment, or changes `comment`. `@` offers people, `#` tasks. */
 export function TaskCommentForm({
   task,
   comment,
@@ -36,74 +35,25 @@ export function TaskCommentForm({
   onCancel?: () => void;
 }) {
   const { t } = useLocale();
-  const loadPeople = useTaskPeople(task);
-  const area = useRef<HTMLTextAreaElement>(null);
-  const caret = useRef<number | null>(null);
-  const [text, setText] = useState(comment?.body ?? "");
-  const [mentions, setMentions] = useState<Mention[]>(
-    () =>
-      comment?.mentions.map((person) => ({
-        uuid: person.uuid,
-        name: `${person.name} ${person.surname}`.trim(),
-      })) ?? [],
-  );
-  const [search, setSearch] = useState<string | null>(null);
-  const [index, setIndex] = useState(0);
-  const people = useQuery({
-    queryKey: ["work", "mention-people", task.uuid, search],
-    queryFn: () => loadPeople(search ?? ""),
-    enabled: search !== null,
-    staleTime: 30_000,
+  const searchPeople = useTaskPeople(task);
+  const except = useMemo(() => [task.uuid], [task.uuid]);
+  const searchTasks = useSearchTasks(task.project.uuid, except);
+  const attach = useAttachFiles(task.uuid);
+  const mentions = comment?.mentions.map(toMention);
+  const [round, setRound] = useState(0);
+  const [text, setText] = useState({
+    markdown: comment?.body ?? "",
+    mention_uuids: mentions?.map((person) => person.uuid) ?? [],
   });
-  const offered = search === null ? [] : (people.data ?? []).slice(0, 6);
+  const body = text.markdown.trim();
+  const tooLong = body.length > MAX_LENGTH;
 
-  useEffect(() => {
-    if (caret.current === null) return;
-    area.current?.focus();
-    area.current?.setSelectionRange(caret.current, caret.current);
-    caret.current = null;
-  }, [text]);
-
-  const pick = (person: { value: string; label: string }) => {
-    if (!area.current) return;
-    const next = insertMention(text, area.current.selectionStart, person.label);
-    caret.current = next.caret;
-    setText(next.text);
-    setMentions((now) => [
-      ...now.filter((mention) => mention.uuid !== person.value),
-      { uuid: person.value, name: person.label },
-    ]);
-    setSearch(null);
-  };
   const submit = () => {
-    const body = text.trim();
-    if (!body || isPending) return;
-    onSubmit({ body, mention_uuids: serializeMentions(body, mentions) }, () => {
-      setText("");
-      setMentions([]);
-      setSearch(null);
+    if (!body || tooLong || isPending) return;
+    onSubmit({ body, mention_uuids: text.mention_uuids }, () => {
+      setText({ markdown: "", mention_uuids: [] });
+      setRound((now) => now + 1);
     });
-  };
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      submit();
-      return;
-    }
-    if (!offered.length) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setIndex((now) => (now + step + offered.length) % offered.length);
-    } else if (event.key === "Enter" || event.key === "Tab") {
-      const person = offered[index];
-      if (!person) return;
-      event.preventDefault();
-      pick(person);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      setSearch(null);
-    }
   };
 
   return (
@@ -114,49 +64,27 @@ export function TaskCommentForm({
         submit();
       }}
     >
-      <div className="relative">
-        <Textarea
-          ref={area}
-          value={text}
-          rows={3}
-          maxLength={10000}
-          autoFocus={Boolean(comment)}
-          placeholder={t("work.tasks.comment_placeholder")}
-          aria-label={t("work.tasks.comment_placeholder")}
-          onChange={(event) => {
-            setText(event.target.value);
-            setSearch(
-              mentionQueryAt(event.target.value, event.target.selectionStart),
-            );
-            setIndex(0);
-          }}
-          onKeyDown={onKeyDown}
-          onBlur={() => setSearch(null)}
-        />
-        {offered.length ? (
-          <ul className="bg-popover absolute inset-x-0 top-full z-20 mt-1 rounded-md border p-1 shadow-md">
-            {offered.map((person, at) => (
-              <li key={person.value}>
-                <button
-                  type="button"
-                  className={cn(
-                    "w-full rounded-sm px-2 py-1.5 text-start text-sm",
-                    at === index && "bg-accent",
-                  )}
-                  // Keeps the caret in the text.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => pick(person)}
-                >
-                  {person.label}{" "}
-                  <span className="text-muted-foreground text-xs">
-                    {person.description}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      <TaskEditor
+        key={round}
+        scope={task.uuid}
+        projectKey={task.project.key}
+        initial={round ? "" : comment?.body}
+        mentions={mentions}
+        label={t("work.tasks.comment_placeholder")}
+        placeholder={t("work.tasks.comment_placeholder")}
+        autoFocus={Boolean(comment)}
+        className="min-h-20!"
+        searchPeople={searchPeople}
+        searchTasks={task.via_dispatch ? undefined : searchTasks}
+        onAttach={task.can_edit ? attach : undefined}
+        onChange={setText}
+        onSubmit={submit}
+      />
+      {tooLong ? (
+        <p role="alert" className="text-destructive text-sm">
+          {t("work.tasks.validation.comment_too_long")}
+        </p>
+      ) : null}
       <div className="flex justify-end gap-2">
         {onCancel ? (
           <Button
@@ -169,7 +97,11 @@ export function TaskCommentForm({
             {t("form.cancel")}
           </Button>
         ) : null}
-        <Button type="submit" size="sm" disabled={isPending || !text.trim()}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={isPending || !body || tooLong}
+        >
           {t(
             comment ? "work.tasks.actions.save" : "work.tasks.actions.comment",
           )}

@@ -80,6 +80,17 @@ export function useTask(uuid: string) {
   });
 }
 
+/** Tasks behind the codes of a text (TMS-36). */
+export function useTaskRefs(codes: string[]) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...tasksKeys.all(slug), "refs", codes.join()],
+    queryFn: () => tasksService.refs(slug, codes),
+    enabled: Boolean(slug && codes.length),
+    retry,
+  });
+}
+
 type Paged<T> = { items: T[]; total: number };
 
 /**
@@ -238,6 +249,18 @@ export function useTaskPeople(task: WorkTaskDetail) {
   // Who may work on the task but not edit it got it through a dispatch.
   const dispatched = task.via_dispatch || (task.can_work && !task.can_edit);
   return useProjectPeople(dispatched ? null : task.project.uuid);
+}
+
+/** Adds files to the task and returns them, one by one for the quota. */
+export function useAttachFiles(task: string) {
+  const { mutateAsync } = useTaskMutation(async (slug, files: File[]) => {
+    const added = [];
+    for (const file of files) {
+      added.push(await tasksService.upload(slug, task, file));
+    }
+    return added;
+  });
+  return mutateAsync;
 }
 
 /** Tasks of the project for a combobox, without `except`. */

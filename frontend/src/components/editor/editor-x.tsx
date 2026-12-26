@@ -66,7 +66,6 @@ import { EmojiPickerPlugin } from "@/components/editor/plugins/emoji-picker-plug
 import { FloatingLinkEditorPlugin } from "@/components/editor/plugins/floating-link-editor-plugin";
 import { FloatingTextFormatToolbarPlugin } from "@/components/editor/plugins/floating-text-format-plugin";
 import { LayoutPlugin } from "@/components/editor/plugins/layout-plugin";
-import { MentionsPlugin } from "@/components/editor/plugins/mentions-plugin";
 import { DateTimePickerPlugin } from "@/components/editor/plugins/picker/date-time-picker-plugin";
 import { SpecialTextPlugin } from "@/components/editor/plugins/special-text-plugin";
 import { TabFocusPlugin } from "@/components/editor/plugins/tab-focus-plugin";
@@ -347,7 +346,6 @@ export function EditorX({
                 ]}
               />
               <EmojiPickerPlugin />
-              <MentionsPlugin />
               <ContextMenuPlugin />
               <SpecialTextPlugin />
               <TabFocusPlugin />

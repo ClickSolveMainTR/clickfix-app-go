@@ -131,6 +131,12 @@ FROM work_comment_mentions m JOIN work_comments c ON c.organization_id = m.organ
 WHERE m.organization_id = sqlc.arg(organization_id) AND m.user_id = sqlc.arg(user_id) AND c.id > sqlc.arg(after_id)
 ORDER BY c.id LIMIT sqlc.arg(limit_count);
 
+-- name: ExportEmployeeTaskMentions :many
+SELECT t.id, t.uuid AS task_uuid
+FROM work_task_mentions m JOIN work_tasks t ON t.organization_id = m.organization_id AND t.id = m.task_id
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.user_id = sqlc.arg(user_id) AND t.id > sqlc.arg(after_id)
+ORDER BY t.id LIMIT sqlc.arg(limit_count);
+
 -- name: ExportEmployeeTime :many
 SELECT e.id, e.uuid, t.uuid AS task_uuid, e.started_at, e.ended_at, e.note, e.manual
 FROM work_time_entries e JOIN work_tasks t ON t.organization_id = e.organization_id AND t.id = e.task_id
@@ -198,6 +204,7 @@ ORDER BY a.id;
 -- hours stay, and so does everything they wrote for the organization.
 WITH views AS (DELETE FROM work_task_views v WHERE v.organization_id = sqlc.arg(organization_id)::bigint AND v.owner_user_id = sqlc.arg(user_id)::bigint),
      mentions AS (DELETE FROM work_comment_mentions m WHERE m.organization_id = sqlc.arg(organization_id)::bigint AND m.user_id = sqlc.arg(user_id)::bigint),
+     task_mentions AS (DELETE FROM work_task_mentions k WHERE k.organization_id = sqlc.arg(organization_id)::bigint AND k.user_id = sqlc.arg(user_id)::bigint),
      reads AS (DELETE FROM work_channel_reads r WHERE r.organization_id = sqlc.arg(organization_id)::bigint AND r.user_id = sqlc.arg(user_id)::bigint),
      requests AS (DELETE FROM work_access_requests q WHERE q.organization_id = sqlc.arg(organization_id)::bigint AND q.user_id = sqlc.arg(user_id)::bigint),
      notices AS (DELETE FROM notifications n WHERE n.organization_id = sqlc.arg(organization_id)::bigint AND n.user_id = sqlc.arg(user_id)::bigint),

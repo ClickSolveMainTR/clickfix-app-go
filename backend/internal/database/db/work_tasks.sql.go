@@ -363,6 +363,52 @@ func (q *Queries) ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabels
 	return items, nil
 }
 
+const listWorkTaskMentions = `-- name: ListWorkTaskMentions :many
+SELECT m.user_id, u.uuid, u.name, u.surname
+FROM work_task_mentions m
+JOIN users u ON u.id = m.user_id
+WHERE m.organization_id = $1 AND m.task_id = $2
+ORDER BY u.name, u.surname, u.id
+`
+
+type ListWorkTaskMentionsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	TaskID         int64 `json:"task_id"`
+}
+
+type ListWorkTaskMentionsRow struct {
+	UserID  int64     `json:"user_id"`
+	Uuid    uuid.UUID `json:"uuid"`
+	Name    string    `json:"name"`
+	Surname string    `json:"surname"`
+}
+
+// People the description mentions (TMS-36).
+func (q *Queries) ListWorkTaskMentions(ctx context.Context, arg ListWorkTaskMentionsParams) ([]ListWorkTaskMentionsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkTaskMentions, arg.OrganizationID, arg.TaskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkTaskMentionsRow{}
+	for rows.Next() {
+		var i ListWorkTaskMentionsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Uuid,
+			&i.Name,
+			&i.Surname,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkTasks = `-- name: ListWorkTasks :many
 SELECT t.id, t.uuid, p.key AS project_key, t.number, t.title, t.start_date, t.due_date, t.story_points, t.version, t.created_at, t.updated_at,
        s.uuid AS status_uuid, s.name AS status_name, s.color AS status_color, s.category AS status_category,
@@ -543,6 +589,59 @@ func (q *Queries) ListWorkTasks(ctx context.Context, arg ListWorkTasksParams) ([
 	return items, nil
 }
 
+const listWorkTasksByCode = `-- name: ListWorkTasksByCode :many
+SELECT t.id, t.uuid, t.project_id, p.key AS project_key, t.number, t.title
+FROM (SELECT unnest($1::text[]) AS key, unnest($2::bigint[]) AS number) c
+JOIN work_projects p ON p.organization_id = $3 AND p.key = c.key
+JOIN work_tasks t ON t.organization_id = p.organization_id AND t.project_id = p.id AND t.number = c.number
+WHERE t.deleted_at IS NULL
+ORDER BY p.key, t.number
+`
+
+type ListWorkTasksByCodeParams struct {
+	Keys           []string `json:"keys"`
+	Numbers        []int64  `json:"numbers"`
+	OrganizationID int64    `json:"organization_id"`
+}
+
+type ListWorkTasksByCodeRow struct {
+	ID         int64     `json:"id"`
+	Uuid       uuid.UUID `json:"uuid"`
+	ProjectID  int64     `json:"project_id"`
+	ProjectKey string    `json:"project_key"`
+	Number     int64     `json:"number"`
+	Title      string    `json:"title"`
+}
+
+// keys and numbers are the halves of the codes, pair by pair (TMS-36). The
+// caller checks who may see the tasks.
+func (q *Queries) ListWorkTasksByCode(ctx context.Context, arg ListWorkTasksByCodeParams) ([]ListWorkTasksByCodeRow, error) {
+	rows, err := q.db.Query(ctx, listWorkTasksByCode, arg.Keys, arg.Numbers, arg.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkTasksByCodeRow{}
+	for rows.Next() {
+		var i ListWorkTasksByCodeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.ProjectID,
+			&i.ProjectKey,
+			&i.Number,
+			&i.Title,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockWorkConfig = `-- name: LockWorkConfig :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended('work-config:' || $1::bigint::text, 0))
@@ -633,6 +732,29 @@ type SetWorkTaskLabelsParams struct {
 // Makes the labels of the task equal to label_ids.
 func (q *Queries) SetWorkTaskLabels(ctx context.Context, arg SetWorkTaskLabelsParams) error {
 	_, err := q.db.Exec(ctx, setWorkTaskLabels, arg.OrganizationID, arg.TaskID, arg.LabelIds)
+	return err
+}
+
+const setWorkTaskMentions = `-- name: SetWorkTaskMentions :exec
+WITH gone AS (
+    DELETE FROM work_task_mentions d
+    WHERE d.organization_id = $1 AND d.task_id = $2
+      AND NOT d.user_id = ANY($3::bigint[])
+)
+INSERT INTO work_task_mentions (organization_id, task_id, user_id)
+SELECT $1, $2, unnest($3::bigint[])
+ON CONFLICT DO NOTHING
+`
+
+type SetWorkTaskMentionsParams struct {
+	OrganizationID int64   `json:"organization_id"`
+	TaskID         int64   `json:"task_id"`
+	UserIds        []int64 `json:"user_ids"`
+}
+
+// Makes the people the description mentions equal to user_ids.
+func (q *Queries) SetWorkTaskMentions(ctx context.Context, arg SetWorkTaskMentionsParams) error {
+	_, err := q.db.Exec(ctx, setWorkTaskMentions, arg.OrganizationID, arg.TaskID, arg.UserIds)
 	return err
 }
 

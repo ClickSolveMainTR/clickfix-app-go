@@ -5393,6 +5393,12 @@ type WorkTaskLabel struct {
 	LabelKind      string `json:"label_kind"`
 }
 
+type WorkTaskMention struct {
+	OrganizationID int64 `json:"organization_id"`
+	TaskID         int64 `json:"task_id"`
+	UserID         int64 `json:"user_id"`
+}
+
 type WorkTaskView struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
