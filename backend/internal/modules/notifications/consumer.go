@@ -328,26 +328,39 @@ func EventConsumer(svc *notifusecase.Service, lookup Lookup, tasks TaskLookup) e
 				}
 				return err
 			}
-			if in == nil {
-				return nil
+			if err := send(ctx, svc, ev, in); err != nil {
+				return err
 			}
-			if ev.ActorUserID != nil {
-				in.UserIDs = without(in.UserIDs, *ev.ActorUserID)
+			// A task may be given to one person and mention others at once.
+			mentioned, err := notifyDescriptionInput(ctx, lookup, tasks, ev, in)
+			if err != nil {
+				return err
 			}
-			if len(in.UserIDs) == 0 {
-				return nil
-			}
-			in.OrganizationID = ev.TenantID
-			if in.Payload == nil {
-				in.Payload = map[string]any{}
-			}
-			in.Payload["event_id"] = ev.EventID.String()
-			if in.DedupeKey == "" {
-				in.DedupeKey = ev.EventID.String()
-			}
-			return svc.NotifyEvent(ctx, *in)
+			return send(ctx, svc, ev, mentioned)
 		},
 	}
+}
+
+// send delivers what an event gave, except to who caused it.
+func send(ctx context.Context, svc *notifusecase.Service, ev events.Event, in *notifusecase.NotifyInput) error {
+	if in == nil {
+		return nil
+	}
+	if ev.ActorUserID != nil {
+		in.UserIDs = without(in.UserIDs, *ev.ActorUserID)
+	}
+	if len(in.UserIDs) == 0 {
+		return nil
+	}
+	in.OrganizationID = ev.TenantID
+	if in.Payload == nil {
+		in.Payload = map[string]any{}
+	}
+	in.Payload["event_id"] = ev.EventID.String()
+	if in.DedupeKey == "" {
+		in.DedupeKey = ev.EventID.String()
+	}
+	return svc.NotifyEvent(ctx, *in)
 }
 
 func without(ids []int64, drop int64) []int64 {
@@ -671,6 +684,54 @@ func notifyTaskInput(ctx context.Context, org int64, lookup Lookup, taskLookup T
 	}, nil
 }
 
+// notifyDescriptionInput tells the people the description of a task mentions
+// (TMS-36), except who hears about the same change through first already.
+func notifyDescriptionInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev events.Event, first *notifusecase.NotifyInput) (*notifusecase.NotifyInput, error) {
+	if taskLookup == nil || ev.TenantID == nil || (ev.Name != events.WorkTaskCreated && ev.Name != events.WorkTaskUpdated) {
+		return nil, nil
+	}
+	p, err := events.DecodePayload[events.WorkPayload](ev)
+	if err != nil || len(p.MentionedUserIDs) == 0 {
+		return nil, err
+	}
+	org, people := *ev.TenantID, p.MentionedUserIDs
+	if first != nil {
+		for _, id := range first.UserIDs {
+			people = without(people, id)
+		}
+	}
+	info, ok, err := taskLookup.Task(ctx, org, p.EntityUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	if people, err = viewers(ctx, org, taskLookup, ev, p.EntityUUID, people); err != nil || len(people) == 0 {
+		return nil, err
+	}
+	return &notifusecase.NotifyInput{
+		Event: notifusecase.EventWorkTaskMentioned, UserIDs: people, Vars: taskVars(ctx, lookup, info, p.EntityUUID, ev),
+		ActionURL: workTaskURL(p.EntityUUID), DedupeKey: ev.EventID.String() + ":mentioned",
+	}, nil
+}
+
+// viewers are those of the people who see the task by now, without who caused
+// the event.
+func viewers(ctx context.Context, org int64, taskLookup TaskLookup, ev events.Event, task uuid.UUID, people []int64) ([]int64, error) {
+	var out []int64
+	for _, id := range people {
+		if ev.ActorUserID != nil && *ev.ActorUserID == id {
+			continue
+		}
+		canView, err := taskLookup.CanView(ctx, org, id, task)
+		if err != nil {
+			return nil, err
+		}
+		if canView {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // notifyCommentInput tells the people a comment mentions (TMS-24). Who cannot
 // see the task by now is left out, and nobody is told about a deleted comment.
 func notifyCommentInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
@@ -689,21 +750,9 @@ func notifyCommentInput(ctx context.Context, org int64, lookup Lookup, taskLooku
 	if err != nil || !ok {
 		return nil, err
 	}
-	var people []int64
-	for _, id := range p.MentionedUserIDs {
-		if ev.ActorUserID != nil && *ev.ActorUserID == id {
-			continue
-		}
-		canView, err := taskLookup.CanView(ctx, org, id, p.TaskUUID)
-		if err != nil {
-			return nil, err
-		}
-		if canView {
-			people = append(people, id)
-		}
-	}
-	if len(people) == 0 {
-		return nil, nil
+	people, err := viewers(ctx, org, taskLookup, ev, p.TaskUUID, p.MentionedUserIDs)
+	if err != nil || len(people) == 0 {
+		return nil, err
 	}
 	vars := taskVars(ctx, lookup, info, p.TaskUUID, ev)
 	if !info.Private {

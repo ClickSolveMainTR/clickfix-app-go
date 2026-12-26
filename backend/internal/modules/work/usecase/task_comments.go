@@ -168,7 +168,11 @@ func (s *Tasks) EditComment(ctx context.Context, org, user int64, task, id uuid.
 	if err != nil {
 		return model.Comment{}, "", err
 	}
-	mentioned, err := s.mentions(ctx, t, old, in.MentionUUIDs)
+	known := make(map[uuid.UUID]int64, len(old))
+	for _, m := range old {
+		known[m.Uuid] = m.UserID
+	}
+	mentioned, err := s.mentions(ctx, t, known, in.MentionUUIDs)
 	if err != nil {
 		return model.Comment{}, "", err
 	}
@@ -301,10 +305,10 @@ func commentBody(in string) (string, error) {
 	return body, nil
 }
 
-// mentions returns the people the comment mentions from now on. Who was not
-// mentioned before must be able to see the task; the others may have lost that
+// mentions returns the people a comment or a description mentions from now on.
+// Who is not in old, mentioned before, must be able to see the task; the others may have lost that
 // since.
-func (s *Tasks) mentions(ctx context.Context, t db.WorkTask, old []db.ListWorkCommentMentionsRow, in *[]uuid.UUID) ([]int64, error) {
+func (s *Tasks) mentions(ctx context.Context, t db.WorkTask, old map[uuid.UUID]int64, in *[]uuid.UUID) ([]int64, error) {
 	out := []int64{}
 	if in == nil {
 		return out, nil
@@ -313,8 +317,8 @@ func (s *Tasks) mentions(ctx context.Context, t db.WorkTask, old []db.ListWorkCo
 		return nil, invalid("mention_uuids", "too_many", fmt.Sprintf("at most %d people", maxMentions))
 	}
 	for _, person := range *in {
-		if i := slices.IndexFunc(old, func(m db.ListWorkCommentMentionsRow) bool { return m.Uuid == person }); i >= 0 {
-			out = append(out, old[i].UserID)
+		if id, ok := old[person]; ok {
+			out = append(out, id)
 			continue
 		}
 		id, err := s.projects.q.GetOrganizationMemberUserID(ctx, db.GetOrganizationMemberUserIDParams{OrganizationID: t.OrganizationID, UserUuid: person})

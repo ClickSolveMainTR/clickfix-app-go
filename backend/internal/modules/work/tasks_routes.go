@@ -32,6 +32,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	route("POST /v1/work/projects/{uuid}/task-views", h.CreateView)
 	route("PATCH /v1/work/projects/{uuid}/task-views/{view_uuid}", h.PatchView)
 	route("DELETE /v1/work/projects/{uuid}/task-views/{view_uuid}", h.DeleteView)
+	route("GET /v1/work/task-refs", h.ListRefs)
 	route("GET /v1/work/tasks/{uuid}", h.Get)
 	route("PATCH /v1/work/tasks/{uuid}", h.Patch)
 	route("DELETE /v1/work/tasks/{uuid}", h.Delete)

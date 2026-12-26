@@ -14,6 +14,7 @@ import type {
   WorkTaskInput,
   WorkTaskPage,
   WorkTaskPatch,
+  WorkTaskRef,
   WorkTaskView,
   WorkTaskViewCreate,
   WorkTaskViewPatch,
@@ -101,6 +102,17 @@ export const tasksService = {
       ),
       silent,
     ),
+
+  /** The tasks behind the codes, without those the caller does not see. */
+  refs: async (slug: string, codes: string[]) => {
+    const data = await unwrap<{ items: WorkTaskRef[] }>(
+      await apiClient.GET("/v1/work/task-refs", {
+        params: { header: header(slug), query: { codes: codes.join() } },
+      }),
+      silent,
+    );
+    return data.items;
+  },
 
   get: async (slug: string, uuid: string) =>
     unwrap<WorkTaskDetail>(

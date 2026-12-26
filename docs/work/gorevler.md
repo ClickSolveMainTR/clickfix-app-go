@@ -62,6 +62,17 @@ TMS-29. Ekran: `/work/tasks/{uuid}` (`features/work/components/task-detail-page.
 - Görev bildirimleri bu sayfaya götürür.
 - Başkasının değişikliği yenilemeden görünür (TMS-17). `work.task_live` tüketicisi görev, yorum ve dosya olaylarında görevin ve üst görevin kanalına `work.task.changed`, proje kanalına `work.tasks.changed` gönderir. Mesaj yalnız kimlik taşır, ekran veriyi kendi yetkisiyle yeniden okur. Detay ekranı proje kanalını da dinler: üst görev, bağımlılıklar ve ağacın alt katları değişince görevi ve açık alt görev listelerini yeniden okur. Sevk edilen departman projeyi görmediği için yalnız görev kanalını dinler. Kopan bağlantı kurulunca da yeniden okunur. Zaman kayıtları canlı yenilenmez.
 
+## Metin editörü
+
+TMS-36. Ekran: `features/work/components/task-editor.tsx` (yazma), `task-markdown.tsx` (gösterme); kurallar: `features/work/lib/task-text.ts`. Kod: `usecase/task_refs.go`; tablo: `work_task_mentions` (migration 000289).
+
+- Açıklama, yorum ve yeni görev penceresi aynı editörü kullanır. Saklanan metin Markdown'dır; eski metinler olduğu gibi açılır ve değiştirilmeden kaydedilirse değişmez.
+- `@` kişi, `#` aynı projeden görev önerir. Metne yalnız `@Ad Soyad` ve `MOB-123` yazılır.
+- Açıklamada bahsedilenler `mention_uuids` ile gönderilir; kurallar yorumdakiyle aynıdır. Alan gönderilmezse eski kişiler kalır. Bildirim yalnız yeni eklenenlere gider. Aynı işlemde görev kendisine atanan kişi yalnız atama bildirimi alır.
+- `GET /v1/work/task-refs?codes=MOB-1,API-2` kodları (en çok 50) göreve çevirir. Görülemeyen görev ile olmayan kod aynı şekilde yanıtta yer almaz; ekranda düz yazı kalır.
+- Dosya, görevin ekidir ve aynı yoldan yüklenir (virüs taraması, kota). Metinde `[ad](#file-<uuid>)` olarak durur; tıklanınca kısa ömürlü bağlantı alınır. Vazgeçilen metinde de dosya eklerde kalır. Yeni görev penceresinde görev henüz olmadığı için dosya eklenmez; yalnız yorum yazabilen kişi de ekleyemez.
+- Altı çizili ve vurgulu yazı yoktur, Markdown'da karşılığı olmadığı için kaybolurdu.
+
 ## Görev listesi
 
 TMS-26. Ekran: proje sayfasının ilk sekmesi, `/work/projects/{uuid}` (`features/work/components/project-tasks-tab.tsx`). Kod: `usecase/task_bulk.go`, `usecase/task_views.go`; tablo: `work_task_views` (migration 000276).
@@ -134,7 +145,7 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 
 ## Olaylar
 
-`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`; sevkte ve geri çekmede `dispatches`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur. Arama indeksi de bu olayları izler ([yetki.md](yetki.md#arama-indeksi)); göreve toplu yazan yeni kod her görev için olay yazmazsa indeks eski kalır.
+`work.task.created`, `work.task.updated`, `work.task.deleted`; varlık `work_task`. `changed_fields`: `title`, `description`, `status`, `priority`, `labels`, `assignee`, `parent`, `start_date`, `due_date`, `story_points`, `mentions`; bağımlılık değişince bekleyen görevde `blocked_by`, engelleyende `blocks`; sevkte ve geri çekmede `dispatches`. Silmede her alt görev kendi olayını yazar. Bildirimler ve canlı görev kanalı görevi `usecase.TaskFacts` ile bulur. Arama indeksi de bu olayları izler ([yetki.md](yetki.md#arama-indeksi)); göreve toplu yazan yeni kod her görev için olay yazmazsa indeks eski kalır.
 
 Yorumlar `work.comment.created`, `work.comment.updated` ve `work.comment.deleted` yazar; varlık `work_comment`. `changed_fields`: `body`, `mentions`.
 

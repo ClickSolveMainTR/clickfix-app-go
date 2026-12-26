@@ -376,6 +376,9 @@ func (s *Service) exportEmployee(ctx context.Context, q *db.Queries, r db.DataSu
 		{"mentions", pages(func(after int64) ([]db.ExportEmployeeMentionsRow, error) {
 			return q.ExportEmployeeMentions(ctx, db.ExportEmployeeMentionsParams{OrganizationID: org, UserID: user, AfterID: after, LimitCount: exportPage})
 		}, func(v db.ExportEmployeeMentionsRow) int64 { return v.ID })},
+		{"task_mentions", pages(func(after int64) ([]db.ExportEmployeeTaskMentionsRow, error) {
+			return q.ExportEmployeeTaskMentions(ctx, db.ExportEmployeeTaskMentionsParams{OrganizationID: org, UserID: user, AfterID: after, LimitCount: exportPage})
+		}, func(v db.ExportEmployeeTaskMentionsRow) int64 { return v.ID })},
 		{"time_entries", pages(func(after int64) ([]db.ExportEmployeeTimeRow, error) {
 			return q.ExportEmployeeTime(ctx, db.ExportEmployeeTimeParams{OrganizationID: org, UserID: user, AfterID: after, LimitCount: exportPage})
 		}, func(v db.ExportEmployeeTimeRow) int64 { return v.ID })},

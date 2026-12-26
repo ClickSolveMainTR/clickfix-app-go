@@ -228,3 +228,32 @@ FROM work_tasks t
 JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
 LEFT JOIN work_tasks parent ON parent.organization_id = t.organization_id AND parent.id = t.parent_id
 WHERE t.organization_id = sqlc.arg(organization_id) AND t.uuid = sqlc.arg(uuid);
+
+-- name: ListWorkTaskMentions :many
+-- People the description mentions (TMS-36).
+SELECT m.user_id, u.uuid, u.name, u.surname
+FROM work_task_mentions m
+JOIN users u ON u.id = m.user_id
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.task_id = sqlc.arg(task_id)
+ORDER BY u.name, u.surname, u.id;
+
+-- name: SetWorkTaskMentions :exec
+-- Makes the people the description mentions equal to user_ids.
+WITH gone AS (
+    DELETE FROM work_task_mentions d
+    WHERE d.organization_id = sqlc.arg(organization_id) AND d.task_id = sqlc.arg(task_id)
+      AND NOT d.user_id = ANY(sqlc.arg(user_ids)::bigint[])
+)
+INSERT INTO work_task_mentions (organization_id, task_id, user_id)
+SELECT sqlc.arg(organization_id), sqlc.arg(task_id), unnest(sqlc.arg(user_ids)::bigint[])
+ON CONFLICT DO NOTHING;
+
+-- name: ListWorkTasksByCode :many
+-- keys and numbers are the halves of the codes, pair by pair (TMS-36). The
+-- caller checks who may see the tasks.
+SELECT t.id, t.uuid, t.project_id, p.key AS project_key, t.number, t.title
+FROM (SELECT unnest(sqlc.arg(keys)::text[]) AS key, unnest(sqlc.arg(numbers)::bigint[]) AS number) c
+JOIN work_projects p ON p.organization_id = sqlc.arg(organization_id) AND p.key = c.key
+JOIN work_tasks t ON t.organization_id = p.organization_id AND t.project_id = p.id AND t.number = c.number
+WHERE t.deleted_at IS NULL
+ORDER BY p.key, t.number;

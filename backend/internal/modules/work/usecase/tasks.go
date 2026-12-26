@@ -157,6 +157,14 @@ func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask, acce
 	if out.BlockedBy, out.Blocks, err = dependencies(ctx, s.projects.q, p.Key, t); err != nil {
 		return model.TaskDetail{}, err
 	}
+	mentions, err := s.projects.q.ListWorkTaskMentions(ctx, db.ListWorkTaskMentionsParams{OrganizationID: org, TaskID: t.ID})
+	if err != nil {
+		return model.TaskDetail{}, err
+	}
+	out.Mentions = make([]model.UserRef, 0, len(mentions))
+	for _, m := range mentions {
+		out.Mentions = append(out.Mentions, model.UserRef{UUID: m.Uuid, Name: m.Name, Surname: m.Surname})
+	}
 	return out, s.addDispatch(ctx, user, t, p, access, &out)
 }
 
@@ -174,6 +182,10 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 		return model.TaskDetail{}, invalid("title", "required", "title is required")
 	}
 	assignee, err := s.assignee(ctx, org, in.AssigneeUUID, object(p.ID))
+	if err != nil {
+		return model.TaskDetail{}, err
+	}
+	mentioned, err := s.mentions(ctx, db.WorkTask{OrganizationID: org, ProjectID: p.ID}, nil, in.MentionUUIDs)
 	if err != nil {
 		return model.TaskDetail{}, err
 	}
@@ -201,7 +213,10 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 		if err := q.SetWorkTaskLabels(ctx, db.SetWorkTaskLabelsParams{OrganizationID: org, TaskID: created.ID, LabelIds: labels}); err != nil {
 			return err
 		}
-		if err := enqueueLabeled(ctx, q, events.WorkTaskCreated, org, user, created, nil); err != nil {
+		if err := q.SetWorkTaskMentions(ctx, db.SetWorkTaskMentionsParams{OrganizationID: org, TaskID: created.ID, UserIds: mentioned}); err != nil {
+			return err
+		}
+		if err := enqueueLabeled(ctx, q, events.WorkTaskCreated, org, user, created, nil, mentioned); err != nil {
 			return err
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "created", created.Uuid, map[string]any{"code": taskCode(cur.Key, created.Number)}))
@@ -227,6 +242,21 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 	assignee, err := s.assignee(ctx, org, in.AssigneeUUID, taskObjects(t)...)
 	if err != nil {
 		return model.TaskDetail{}, nil, err
+	}
+	mentionsOf := db.ListWorkTaskMentionsParams{OrganizationID: org, TaskID: t.ID}
+	var mentioned []int64
+	if in.MentionUUIDs != nil {
+		rows, err := s.projects.q.ListWorkTaskMentions(ctx, mentionsOf)
+		if err != nil {
+			return model.TaskDetail{}, nil, err
+		}
+		known := make(map[uuid.UUID]int64, len(rows))
+		for _, m := range rows {
+			known[m.Uuid] = m.UserID
+		}
+		if mentioned, err = s.mentions(ctx, t, known, in.MentionUUIDs); err != nil {
+			return model.TaskDetail{}, nil, err
+		}
 	}
 	var changed []string
 	err = s.write(ctx, org, t.ProjectID, func(q *db.Queries, p db.WorkProject) error {
@@ -259,6 +289,24 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 		if t.AssigneeUserID != cur.AssigneeUserID {
 			changed = append(changed, "assignee")
 		}
+		var told []int64
+		if in.MentionUUIDs != nil {
+			was, err := q.ListWorkTaskMentions(ctx, mentionsOf)
+			if err != nil {
+				return err
+			}
+			for _, person := range mentioned {
+				if !slices.ContainsFunc(was, func(m db.ListWorkTaskMentionsRow) bool { return m.UserID == person }) {
+					told = append(told, person)
+				}
+			}
+			if len(told) > 0 || len(mentioned) != len(was) {
+				if err := q.SetWorkTaskMentions(ctx, db.SetWorkTaskMentionsParams{OrganizationID: org, TaskID: cur.ID, UserIds: mentioned}); err != nil {
+					return err
+				}
+				changed = append(changed, "mentions")
+			}
+		}
 		if len(changed) == 0 {
 			return nil
 		}
@@ -284,7 +332,7 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 		}); err != nil {
 			return err
 		}
-		if err := enqueueLabeled(ctx, q, events.WorkTaskUpdated, org, user, t, old, changed...); err != nil {
+		if err := enqueueLabeled(ctx, q, events.WorkTaskUpdated, org, user, t, old, told, changed...); err != nil {
 			return err
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "updated", t.Uuid, map[string]any{"code": taskCode(p.Key, t.Number), "changed_fields": changed}))
@@ -615,8 +663,8 @@ func findParent(ctx context.Context, q *db.Queries, t db.WorkTask, id *uuid.UUID
 }
 
 // enqueueLabeled is enqueueTask for a task whose labels may have changed; old
-// are those it had.
-func enqueueLabeled(ctx context.Context, q *db.Queries, name string, org, user int64, t db.WorkTask, old []int64, changed ...string) error {
+// are those it had, and told are the people its description now mentions.
+func enqueueLabeled(ctx context.Context, q *db.Queries, name string, org, user int64, t db.WorkTask, old, told []int64, changed ...string) error {
 	added := []uuid.UUID{}
 	if name == events.WorkTaskCreated || slices.Contains(changed, "labels") {
 		rows, err := q.ListWorkTaskLabels(ctx, db.ListWorkTaskLabelsParams{OrganizationID: org, TaskIds: []int64{t.ID}})
@@ -629,7 +677,7 @@ func enqueueLabeled(ctx context.Context, q *db.Queries, name string, org, user i
 			}
 		}
 	}
-	return enqueueTaskPayload(ctx, q, name, org, user, t.ID, events.WorkPayload{EntityUUID: t.Uuid, ChangedFields: changed, AddedLabelUUIDs: added})
+	return enqueueTaskPayload(ctx, q, name, org, user, t.ID, events.WorkPayload{EntityUUID: t.Uuid, ChangedFields: changed, AddedLabelUUIDs: added, MentionedUserIDs: told})
 }
 
 func enqueueTask(ctx context.Context, q *db.Queries, name string, org, user, id int64, uid uuid.UUID, changed ...string) error {

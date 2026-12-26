@@ -76,6 +76,17 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
 }
 
+// ListRefs serves GET /v1/work/task-refs.
+func (h *Tasks) ListRefs(w http.ResponseWriter, r *http.Request) {
+	org, user := caller(r)
+	items, err := h.svc.Refs(r.Context(), org, user, apiquery.SplitCSV(r.URL.Query().Get("codes")))
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
+}
+
 // Create serves POST /v1/work/projects/{uuid}/tasks.
 func (h *Tasks) Create(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathUUID(w, r, "uuid")
