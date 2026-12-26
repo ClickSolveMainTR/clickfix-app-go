@@ -18,3 +18,4 @@ export type {
   WorkChannelMessage,
   WorkProject,
 } from "./types";
+export { WorkCalendarPage } from "./components/work-calendar-page";

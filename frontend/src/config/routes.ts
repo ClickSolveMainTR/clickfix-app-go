@@ -146,6 +146,7 @@ export const routes = {
     /** Work management (TMS-1). */
     work: "/work",
     workChannels: "/work/channels",
+    workCalendar: "/work/calendar",
     workProjectCreate: "/work/projects/create",
     workSettings: "/work/settings",
     /** Who can see what and why, roles, break-glass access (TMS-14); tabs in `?tab=`. */

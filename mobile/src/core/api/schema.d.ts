@@ -1593,6 +1593,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dated things of the visible projects
+         * @description Task due dates, sprints and milestones between `from` (inclusive) and `to` (exclusive), at most 100 days. Without `project_uuid` every project that is not archived and that the caller may see. Cancelled and deleted tasks are left out.
+         */
+        get: operations["getWorkCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/departments/{uuid}/estimation": {
         parameters: {
             query?: never;
@@ -35769,6 +35789,37 @@ export interface components {
             data: components["schemas"]["WorkSprintCloseResult"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkCalendarItem: {
+            /** @enum {string} */
+            kind: "task" | "sprint" | "milestone";
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            project_uuid: string;
+            project_name: string;
+            /** @description Set for tasks only. */
+            code: string;
+            title: string;
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Inclusive.
+             */
+            end_date: string;
+            done: boolean;
+        };
+        WorkCalendar: {
+            items: components["schemas"]["WorkCalendarItem"][];
+            /** @description Not every task of the range is here. */
+            truncated: boolean;
+        };
+        EnvelopeWorkCalendar: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCalendar"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkMilestone: {
             /** Format: uuid */
             uuid: string;
@@ -40479,6 +40530,40 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkCalendar: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                project_uuid?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCalendar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getWorkDepartmentEstimation: {

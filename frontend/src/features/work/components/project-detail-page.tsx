@@ -22,6 +22,7 @@ import { ProjectEnvironmentsTab } from "@/features/work/components/project-envir
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
 import { ProjectRequestsTab } from "@/features/work/components/project-requests-tab";
+import { WorkCalendarView } from "@/features/work/components/work-calendar-view";
 import { ProjectMilestonesTab } from "@/features/work/components/project-milestones-tab";
 import { ProjectSprintsTab } from "@/features/work/components/project-sprints-tab";
 import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
@@ -50,6 +51,7 @@ const TABS = [
   "members",
   "sprints",
   "milestones",
+  "calendar",
   "time",
   "customers",
   "config",
@@ -243,7 +245,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             }
             className="space-y-4"
           >
-            <TabsList>
+            <TabsList className="max-w-full justify-start overflow-x-auto">
               {tabs.map((value) => (
                 <TabsTrigger key={value} value={value}>
                   {t(`work.projects.tabs.${value}`)}
@@ -277,6 +279,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             </TabsContent>
             <TabsContent value="milestones">
               <ProjectMilestonesTab project={project.uuid} />
+            </TabsContent>
+            <TabsContent value="calendar">
+              <WorkCalendarView project={project.uuid} />
             </TabsContent>
             <TabsContent value="time">
               <ProjectTimeTab project={project.uuid} />
