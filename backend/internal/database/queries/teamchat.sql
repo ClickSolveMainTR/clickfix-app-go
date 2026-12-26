@@ -21,6 +21,10 @@ WHERE m.organization_id=$1 AND m.thread_id=$2 AND u.status='active' ORDER BY u.i
 SELECT x.uuid,x.body,x.is_ai,x.client_id,x.created_at,u.uuid AS sender_uuid,
  (SELECT count(*) FROM internal_messages c WHERE c.organization_id=x.organization_id AND c.parent_id=x.id AND c.deleted_at IS NULL)::bigint AS reply_count
 FROM internal_messages x JOIN users u ON u.id=x.sender_id WHERE x.organization_id=$1 AND x.thread_id=$2 AND x.parent_id IS NULL ORDER BY x.id DESC LIMIT $3 OFFSET $4;
+-- name: ChatMessageByUUID :one
+SELECT id, uuid, sender_id, deleted_at FROM internal_messages
+WHERE organization_id = sqlc.arg(organization_id) AND thread_id = sqlc.arg(thread_id) AND uuid = sqlc.arg(uuid);
+
 -- name: ChatRootMessage :one
 SELECT id FROM internal_messages WHERE organization_id=$1 AND thread_id=$2 AND uuid=$3 AND parent_id IS NULL;
 -- name: ChatReplies :many

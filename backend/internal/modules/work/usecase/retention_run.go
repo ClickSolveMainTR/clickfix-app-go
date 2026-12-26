@@ -176,6 +176,9 @@ func (s *RetentionRun) Destroy(ctx context.Context, org int64) (bool, error) {
 		return false, err
 	}
 	err = run(before(report.ChannelMessageDays, policy.ChannelMessageDays), func(q *db.Queries, _ pgx.Tx, at pgtype.Timestamptz) (int64, db.AddWorkDestroyedParams, error) {
+		if err := s.channelFiles(ctx, q, org, at); err != nil {
+			return 0, db.AddWorkDestroyedParams{}, err
+		}
 		scrubbed, err := q.ScrubWorkChannelRoots(ctx, db.ScrubWorkChannelRootsParams{OrganizationID: org, Before: at, LimitCount: purgeBatch})
 		if err != nil {
 			return 0, db.AddWorkDestroyedParams{}, err
@@ -195,6 +198,35 @@ func (s *RetentionRun) Destroy(ctx context.Context, org int64) (bool, error) {
 		return false, err
 	}
 	return s.finish(ctx, report)
+}
+
+// channelFiles removes the files of channel messages past their period. The
+// bytes go first, as for the files of tasks.
+func (s *RetentionRun) channelFiles(ctx context.Context, q *db.Queries, org int64, before pgtype.Timestamptz) error {
+	for {
+		rows, err := q.ListExpiredChannelFiles(ctx, db.ListExpiredChannelFilesParams{OrganizationID: org, Before: before, LimitCount: purgeBatch})
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		if s.store == nil {
+			return errors.New("work retention: no file storage")
+		}
+		ids := make([]int64, 0, len(rows))
+		for _, a := range rows {
+			for _, key := range []string{a.ObjectKey, a.ThumbKey.String} {
+				if key == "" {
+					continue
+				}
+				if err := storage.PurgeObject(ctx, s.store, key); err != nil {
+					return err
+				}
+			}
+			ids = append(ids, a.ID)
+		}
+		if err := q.DropAttachmentRows(ctx, db.DropAttachmentRowsParams{OrganizationID: org, Ids: ids}); err != nil {
+			return err
+		}
+	}
 }
 
 // batch destroys one batch and adds it to the report, both or neither. It

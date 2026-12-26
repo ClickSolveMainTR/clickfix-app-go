@@ -36,5 +36,8 @@
   "reply": "Reply",
   "replies": "{{count}} replies",
   "reply_placeholder": "Write a reply",
-  "delete_reply": "Delete reply"
+  "delete_reply": "Delete reply",
+  "attach_file": "Attach a file",
+  "remove_file": "Remove the file",
+  "file_quarantined": "Failed the security scan"
 }

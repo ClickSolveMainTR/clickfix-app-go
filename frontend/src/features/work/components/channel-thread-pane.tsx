@@ -19,7 +19,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { initials } from "@/features/inbox/lib/format";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { useTeamPresence } from "@/features/presence/hooks/use-presence";
-import { RepliesPanel, RepliesToggle } from "@/features/team-chat";
+import {
+  FilePicker,
+  MessageFiles,
+  openSignedFile,
+  RepliesPanel,
+  RepliesToggle,
+} from "@/features/team-chat";
 import {
   channelsKeys,
   useDeleteWorkChannelMessage,
@@ -30,6 +36,7 @@ import {
   useWorkChannelMessages,
   useWorkChannelReplies,
 } from "@/features/work/hooks/use-channels";
+import { channelsService } from "@/features/work/services/channels.service";
 import { useWorkLive } from "@/features/work/hooks/use-work-live";
 import type { WorkChannel, WorkChannelMessage } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
@@ -410,6 +417,26 @@ export function ChannelThreadPane({
                           }
                         />
                       </div>
+                      <MessageFiles
+                        files={m.files}
+                        onOpen={(file) =>
+                          void openSignedFile(() =>
+                            channelsService.fileUrl(
+                              active?.slug ?? "",
+                              channel.uuid,
+                              m.uuid,
+                              file,
+                              { silent: true },
+                            ),
+                          ).catch((err: unknown) =>
+                            appToast.error(
+                              isApiError(err)
+                                ? err.message
+                                : t("work.channels.action_failed"),
+                            ),
+                          )
+                        }
+                      />
                       {openThread === m.uuid ? (
                         <ChannelReplies
                           uuid={channel.uuid}
@@ -494,24 +521,35 @@ function ChannelComposer({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const send = useSendWorkChannelMessage(uuid);
   const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  // A file may go without a text: its name then stands for the message.
   const ok =
-    Boolean(text.trim()) &&
+    Boolean(text.trim() || file) &&
     text.trim().length <= MAX_BODY_LENGTH &&
     !send.isPending;
 
   const submit = () => {
     if (!ok) return;
-    send.mutate(text.trim(), {
-      onSuccess: () => setText(""),
-      onError: (err) =>
-        appToast.error(
-          isApiError(err) ? err.message : t("work.channels.action_failed"),
-        ),
-    });
+    const fail = (err: unknown) =>
+      appToast.error(
+        isApiError(err) ? err.message : t("work.channels.action_failed"),
+      );
+    send.mutate(
+      { body: text.trim() || file!.name, file },
+      {
+        onSuccess: ({ uploadError }) => {
+          setText("");
+          setFile(null);
+          if (uploadError) fail(uploadError);
+        },
+        onError: fail,
+      },
+    );
   };
 
   return (
     <div className="flex items-end gap-2 border-t p-3">
+      <FilePicker file={file} onPick={setFile} disabled={send.isPending} />
       <Textarea
         value={text}
         onChange={(e) => setText(e.target.value)}

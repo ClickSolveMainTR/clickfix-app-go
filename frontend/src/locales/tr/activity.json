@@ -164,6 +164,7 @@
   "actions.companies.health_dropped": "Şirket sağlık skoru eşiğin altına düştü",
   "actions.customer_health.settings_updated": "Müşteri sağlığı ayarları güncellendi",
   "actions.contacts.exported": "Kişi/şirket listesi dışa aktarıldı",
+  "actions.teamchat.attachment_added": "Ekip sohbetine dosya eklendi",
   "actions.support_operations.updated": "Destek işlemi güncellendi",
   "resources.support_operations": "Destek işlemleri",
   "actions.companies.note_added": "Şirkete not eklendi",

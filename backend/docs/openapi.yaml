@@ -302,6 +302,148 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: messageUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Work]
+      operationId: createWorkChannelFile
+      summary: Add a file to a chat message
+      description: "`tenant.work.access` (TMS-41). Only the sender of the message, at most 10 files. The checks, limits and quota are those of `POST /v1/tenant/attachments`. `422 FILE_REJECTED` when the security scan finds something: the file is kept in quarantine and cannot be read."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeChatFile"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: messageUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: attachmentUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Work]
+      operationId: createWorkChannelFileUrl
+      summary: Get a short-lived link to a file of a chat message
+      description: "`tenant.work.access` (TMS-41). For whoever reads the chat. `404` for a file in quarantine."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeAttachmentSignedUrl"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/tenant/team-chat/{uuid}/messages/{messageUuid}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: messageUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Team chat]
+      operationId: createTeamChatFile
+      summary: Add a file to a chat message
+      description: "`tenant.team_chat.use` (TMS-41). Only the sender of the message, at most 10 files. The checks, limits and quota are those of `POST /v1/tenant/attachments`. `422 FILE_REJECTED` when the security scan finds something: the file is kept in quarantine and cannot be read."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeChatFile"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/tenant/team-chat/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - name: uuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: messageUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: attachmentUuid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Team chat]
+      operationId: createTeamChatFileUrl
+      summary: Get a short-lived link to a file of a chat message
+      description: "`tenant.team_chat.use` (TMS-41). For whoever reads the chat. `404` for a file in quarantine."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeAttachmentSignedUrl"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/tenant/work/channels/{uuid}/read:
     parameters:
       - $ref: "#/components/parameters/XOrganization"
@@ -53335,6 +53477,12 @@ components:
     "InternalMessage": {
       "type": "object",
       "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ChatFile"
+          }
+        },
         "reply_count": {
           "type": "integer",
           "format": "int64",
@@ -70284,6 +70432,23 @@ components:
         edited_at: { type: ["string", "null"], format: date-time }
         reply_count: { type: integer, format: int64, description: "Replies in the message's thread; set in the main list (TMS-40)." }
         deleted: { type: boolean, description: "A deleted message kept in the main list because it has replies." }
+        files: { type: array, items: { $ref: "#/components/schemas/ChatFile" } }
+    ChatFile:
+      type: object
+      required: [uuid, filename, content_type, size_bytes, quarantined]
+      properties:
+        uuid: { type: string, format: uuid }
+        filename: { type: string }
+        content_type: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        quarantined: { type: boolean, description: "Failed the security scan and cannot be downloaded." }
+    EnvelopeChatFile:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/ChatFile" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkChannelMessagePage:
       type: object
       required: [items, total, limit, offset]

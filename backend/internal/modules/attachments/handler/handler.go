@@ -64,10 +64,15 @@ func (h *Handler) WithOwnerAccess(a OwnerAccess) *Handler {
 	return h
 }
 
+// servedElsewhere marks the owners whose files have their own access rules.
+func servedElsewhere(ownerType string) bool {
+	return ownerType == model.OwnerWorkTask || ownerType == model.OwnerChatMessage
+}
+
 // canSee reports whether the caller may read a file linked to an owner.
 func (h *Handler) canSee(r *http.Request, scope orgctx.Scope, ownerType *string, ownerID *uuid.UUID) (bool, error) {
-	if ownerType != nil && *ownerType == model.OwnerWorkTask {
-		return false, nil // served by /v1/work only
+	if ownerType != nil && servedElsewhere(*ownerType) {
+		return false, nil // served by the owner's own endpoints only
 	}
 	if h.owners == nil || ownerType == nil || ownerID == nil {
 		return true, nil
@@ -149,8 +154,8 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 		OwnerType:        strings.TrimSpace(r.FormValue("owner_type")),
 		Body:             file,
 	}
-	if in.OwnerType == model.OwnerWorkTask {
-		response.BadRequest(w, r, response.CodeValidationError, "files of a task are uploaded to the task")
+	if servedElsewhere(in.OwnerType) {
+		response.BadRequest(w, r, response.CodeValidationError, "files of a task or a chat message are uploaded there")
 		return
 	}
 	if raw := strings.TrimSpace(r.FormValue("owner_id")); raw != "" {
@@ -406,6 +411,20 @@ func writeFile(w http.ResponseWriter, f model.OpenFile, forceDownload bool, cach
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, f.Body)
+}
+
+// Owns tells whether WriteError knows the error, for owner modules that serve
+// their files themselves.
+func Owns(err error) bool {
+	for _, own := range []error{
+		usecase.ErrNotFound, usecase.ErrInvalidRequest, usecase.ErrTooLarge, usecase.ErrQuotaExceeded,
+		usecase.ErrUnsupportedType, usecase.ErrInfected, usecase.ErrScanUnavailable,
+	} {
+		if errors.Is(err, own) {
+			return true
+		}
+	}
+	return false
 }
 
 // WriteError answers with the status and code of a service error.

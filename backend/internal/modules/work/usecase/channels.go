@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/chatfiles"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
@@ -37,6 +38,7 @@ type Channels struct {
 	q      *db.Queries
 	check  authz.Checker
 	labels SubjectLabeler
+	files  chatfiles.Store
 }
 
 // NewChannels builds the Channels use case.
@@ -267,6 +269,9 @@ func (s *Channels) ListMessages(ctx context.Context, org, user int64, channelUUI
 		}
 		out = append(out, msg)
 	}
+	if err := s.addFiles(ctx, org, out); err != nil {
+		return nil, 0, err
+	}
 	return out, total, nil
 }
 
@@ -301,6 +306,9 @@ func (s *Channels) ListReplies(ctx context.Context, org, user int64, channelUUID
 			msg.EditedAt = &t
 		}
 		out = append(out, msg)
+	}
+	if err := s.addFiles(ctx, org, out); err != nil {
+		return nil, 0, err
 	}
 	return out, total, nil
 }
@@ -469,7 +477,8 @@ func (s *Channels) DeleteMessage(ctx context.Context, org, user int64, channelUU
 	if err != nil {
 		return err
 	}
-	return s.withTx(ctx, func(q *db.Queries) error {
+	var files []db.Attachment
+	err = s.withTx(ctx, func(q *db.Queries) error {
 		cur, err := q.GetWorkChannelMessageByUUID(ctx, db.GetWorkChannelMessageByUUIDParams{
 			OrganizationID: org,
 			ThreadID:       ch.ThreadID,
@@ -496,6 +505,9 @@ func (s *Channels) DeleteMessage(ctx context.Context, org, user int64, channelUU
 		if err != nil {
 			return err
 		}
+		if files, err = q.DeleteChatFiles(ctx, db.DeleteChatFilesParams{OrganizationID: org, MessageUuids: []uuid.UUID{messageUUID}}); err != nil {
+			return err
+		}
 		if err := enqueueChannelEvent(ctx, q, events.WorkChannelMessageDeleted, org, user, ch.ID, ch.ThreadUuid, &deleted.Uuid, ""); err != nil {
 			return err
 		}
@@ -503,6 +515,13 @@ func (s *Channels) DeleteMessage(ctx context.Context, org, user int64, channelUU
 			"message_uuid": deleted.Uuid.String(),
 		})
 	})
+	if err != nil {
+		return err
+	}
+	if s.files != nil {
+		s.files.RemoveBytes(context.WithoutCancel(ctx), files...)
+	}
+	return nil
 }
 
 // MarkRead records the caller's read marker on a channel.

@@ -186,6 +186,36 @@ func (q *Queries) ChatListThreads(ctx context.Context, arg ChatListThreadsParams
 	return items, nil
 }
 
+const chatMessageByUUID = `-- name: ChatMessageByUUID :one
+SELECT id, uuid, sender_id, deleted_at FROM internal_messages
+WHERE organization_id = $1 AND thread_id = $2 AND uuid = $3
+`
+
+type ChatMessageByUUIDParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ThreadID       int64     `json:"thread_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+type ChatMessageByUUIDRow struct {
+	ID        int64              `json:"id"`
+	Uuid      uuid.UUID          `json:"uuid"`
+	SenderID  int64              `json:"sender_id"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) ChatMessageByUUID(ctx context.Context, arg ChatMessageByUUIDParams) (ChatMessageByUUIDRow, error) {
+	row := q.db.QueryRow(ctx, chatMessageByUUID, arg.OrganizationID, arg.ThreadID, arg.Uuid)
+	var i ChatMessageByUUIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.SenderID,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const chatMessages = `-- name: ChatMessages :many
 SELECT x.uuid,x.body,x.is_ai,x.client_id,x.created_at,u.uuid AS sender_uuid,
  (SELECT count(*) FROM internal_messages c WHERE c.organization_id=x.organization_id AND c.parent_id=x.id AND c.deleted_at IS NULL)::bigint AS reply_count

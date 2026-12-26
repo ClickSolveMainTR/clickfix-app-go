@@ -164,6 +164,7 @@
   "actions.companies.health_dropped": "Company health dropped below threshold",
   "actions.customer_health.settings_updated": "Customer health settings updated",
   "actions.contacts.exported": "Contacts / companies exported",
+  "actions.teamchat.attachment_added": "File added to team chat",
   "actions.support_operations.updated": "Support operation updated",
   "resources.support_operations": "Support operations",
   "actions.companies.note_added": "Company note added",

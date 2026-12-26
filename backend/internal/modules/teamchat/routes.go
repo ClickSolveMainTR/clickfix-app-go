@@ -9,6 +9,7 @@ import (
 )
 
 func RegisterRoutes(rt supportops.Router, s *Service) {
+	registerFileRoutes(rt, s)
 	rt.Tenant("GET /v1/tenant/team-chat/meta", "tenant.team_chat.use", func(r *http.Request) (any, error) { return supportops.Meta("tenant.team_chat"), nil })
 
 	rt.Tenant("GET /v1/tenant/team-chat", "tenant.team_chat.use", func(r *http.Request) (any, error) {
@@ -41,7 +42,11 @@ func RegisterRoutes(rt supportops.Router, s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return s.Repo.Q.ChatMessages(r.Context(), db.ChatMessagesParams{OrganizationID: org, ThreadID: t.ID, Limit: q.Limit, Offset: q.Offset})
+		rows, err := s.Repo.Q.ChatMessages(r.Context(), db.ChatMessagesParams{OrganizationID: org, ThreadID: t.ID, Limit: q.Limit, Offset: q.Offset})
+		if err != nil {
+			return nil, err
+		}
+		return s.messagesWithFiles(r.Context(), org, rows)
 	})
 	rt.Tenant("GET /v1/tenant/team-chat/{uuid}/messages/{messageUuid}/replies", "tenant.team_chat.use", func(r *http.Request) (any, error) {
 		q, err := supportops.List(r)
@@ -52,7 +57,12 @@ func RegisterRoutes(rt supportops.Router, s *Service) {
 		if err != nil {
 			return nil, supportops.ErrInvalid
 		}
-		return s.Replies(r.Context(), orgctx.Must(r.Context()).ID, supportops.Actor(r.Context()), supportops.ID(r), message, q.Limit, q.Offset)
+		org := orgctx.Must(r.Context()).ID
+		rows, err := s.Replies(r.Context(), org, supportops.Actor(r.Context()), supportops.ID(r), message, q.Limit, q.Offset)
+		if err != nil {
+			return nil, err
+		}
+		return s.repliesWithFiles(r.Context(), org, rows)
 	})
 	rt.Tenant("POST /v1/tenant/team-chat/{uuid}/messages", "tenant.team_chat.use", func(r *http.Request) (any, error) {
 		in, err := supportops.Read[PostInput](r)

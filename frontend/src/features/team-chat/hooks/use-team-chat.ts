@@ -134,16 +134,32 @@ export function useSendThreadMessage(uuid: string) {
   const qc = useQueryClient();
   const key = teamChatKeys.messages(org, uuid);
   return useAppMutation({
-    mutationFn: (v: { body: string; mentions: string[] }) =>
-      teamChatService.send(uuid, v.body, v.mentions),
+    // The message goes first and the file onto it. A failed upload does not
+    // fail the send, or trying again would post the message twice.
+    mutationFn: async (v: {
+      body: string;
+      mentions: string[];
+      file?: File | null;
+    }) => {
+      const message = await teamChatService.send(uuid, v.body, v.mentions);
+      let uploadError: unknown;
+      if (v.file) {
+        await teamChatService
+          .upload(uuid, message.uuid, v.file)
+          .catch((e: unknown) => (uploadError = e));
+      }
+      return { message, uploadError };
+    },
     // The POST answer has no `sender_uuid` (the list does), so the sender is
     // filled in here; otherwise the bubble would show as someone else's.
-    onSuccess: (m) =>
+    onSuccess: ({ message: m }, v) => {
       qc.setQueryData<ThreadMessage[]>(key, (cur) =>
         cur && !cur.some((x) => x.uuid === m.uuid)
           ? [{ ...m, sender_uuid: m.sender_uuid ?? user?.uuid }, ...cur]
           : cur,
-      ),
+      );
+      if (v.file) void qc.invalidateQueries({ queryKey: key });
+    },
     // The thread list is refreshed by useMarkThreadRead once the new message
     // is marked read: refreshing it here could land before that and leave the
     // sender's own message counted as unread.

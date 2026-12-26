@@ -18,7 +18,7 @@ WHERE organization_id = $1 AND uuid = $2 AND deleted_at IS NULL AND (expires_at 
 SELECT * FROM attachments
 WHERE organization_id = sqlc.arg(organization_id)
   AND deleted_at IS NULL
-  AND owner_type IS DISTINCT FROM 'work_task' -- served by /v1/work only
+  AND COALESCE(owner_type, '') NOT IN ('work_task', 'chat_message') -- served by their owners only
   AND (sqlc.narg(owner_type)::text IS NULL OR owner_type = sqlc.narg(owner_type))
   AND (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id))
   AND (sqlc.narg(q)::text IS NULL OR filename ILIKE '%' || sqlc.narg(q) || '%')
@@ -36,7 +36,7 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 SELECT COUNT(*)::bigint FROM attachments
 WHERE organization_id = sqlc.arg(organization_id)
   AND deleted_at IS NULL
-  AND owner_type IS DISTINCT FROM 'work_task' -- served by /v1/work only
+  AND COALESCE(owner_type, '') NOT IN ('work_task', 'chat_message') -- served by their owners only
   AND (sqlc.narg(owner_type)::text IS NULL OR owner_type = sqlc.narg(owner_type))
   AND (sqlc.narg(owner_id)::uuid IS NULL OR owner_id = sqlc.narg(owner_id))
   AND (sqlc.narg(q)::text IS NULL OR filename ILIKE '%' || sqlc.narg(q) || '%');

@@ -129,8 +129,20 @@ export function useSendWorkChannelMessage(uuid: string) {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (body: string) =>
-      channelsService.postMessage(slug, uuid, body, { silent: true }),
+    // The message goes first and the file onto it. A failed upload does not
+    // fail the send, or trying again would post the message twice.
+    mutationFn: async (v: { body: string; file?: File | null }) => {
+      const message = await channelsService.postMessage(slug, uuid, v.body, {
+        silent: true,
+      });
+      let uploadError: unknown;
+      if (v.file) {
+        await channelsService
+          .upload(slug, uuid, message.uuid, v.file, { silent: true })
+          .catch((e: unknown) => (uploadError = e));
+      }
+      return { message, uploadError };
+    },
     onSuccess: () => {
       void qc.invalidateQueries({
         queryKey: channelsKeys.messages(slug, uuid),

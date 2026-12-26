@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/chatfiles"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	aimodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/model"
 	aiusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/usecase"
@@ -19,8 +20,9 @@ import (
 )
 
 type Service struct {
-	Repo *repository.Repository
-	AI   supportops.AI
+	Repo  *repository.Repository
+	AI    supportops.AI
+	Files chatfiles.Store
 }
 type ThreadInput struct {
 	Kind         string      `json:"kind"`
