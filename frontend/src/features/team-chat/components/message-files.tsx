@@ -5,6 +5,7 @@ import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 export type ChatFile = {
   uuid: string;
@@ -58,6 +59,13 @@ export function MessageFiles({
   );
 }
 
+// What the server accepts (attachments/usecase/policy.go). Checked when the
+// file is picked, or the message would go without it.
+const DOCUMENTS =
+  /\.(pdf|zip|json|rtf|gz|docx?|xlsx?|pptx?|odt|ods|txt|csv|md)$/i;
+const accepted = (f: File) =>
+  DOCUMENTS.test(f.name) || /^(image|audio|video)\//.test(f.type);
+
 /** Paperclip of a composer; the chosen file is shown until it is sent. */
 export function FilePicker({
   file,
@@ -77,8 +85,13 @@ export function FilePicker({
         type="file"
         hidden
         onChange={(e) => {
-          onPick(e.target.files?.[0] ?? null);
+          const picked = e.target.files?.[0] ?? null;
           e.target.value = "";
+          if (picked && !accepted(picked)) {
+            appToast.error(t("team_chat.file_unsupported"));
+            return;
+          }
+          onPick(picked);
         }}
       />
       <Button

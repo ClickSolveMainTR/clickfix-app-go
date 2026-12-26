@@ -39,5 +39,6 @@
   "delete_reply": "Delete reply",
   "attach_file": "Attach a file",
   "remove_file": "Remove the file",
-  "file_quarantined": "Failed the security scan"
+  "file_quarantined": "Failed the security scan",
+  "file_unsupported": "This file type cannot be sent. Choose an image, audio, video, PDF, Office, text or zip file."
 }
