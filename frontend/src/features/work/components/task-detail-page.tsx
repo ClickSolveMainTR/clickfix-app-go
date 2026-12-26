@@ -105,7 +105,10 @@ export function TaskDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
   const query = useTask(uuid);
-  useTaskLive(uuid);
+  useTaskLive(
+    uuid,
+    query.data?.via_dispatch ? undefined : query.data?.project.uuid,
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const remove = useTaskMutation((slug, id: string) =>
     tasksService.remove(slug, id),
