@@ -1,6 +1,7 @@
 import {
   FlaskConical,
   Globe,
+  LifeBuoy,
   Mail,
   MessagesSquare,
   Phone,
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 const GLYPHS: Record<string, { icon: LucideIcon; tone: string }> = {
   email: { icon: Mail, tone: "text-violet-600" },
   widget: { icon: Globe, tone: "text-foreground" },
+  portal: { icon: LifeBuoy, tone: "text-sky-600" },
   sms: { icon: Smartphone, tone: "text-amber-600" },
   voice: { icon: Phone, tone: "text-teal-600" },
   api: { icon: Webhook, tone: "text-slate-600" },

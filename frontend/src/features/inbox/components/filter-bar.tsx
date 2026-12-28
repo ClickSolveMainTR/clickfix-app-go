@@ -41,6 +41,7 @@ const CHANNELS = [
   "telegram",
   "email",
   "widget",
+  "portal",
 ];
 
 type Props = {

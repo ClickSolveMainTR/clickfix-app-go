@@ -467,6 +467,14 @@ func (s *Service) recipient(ctx context.Context, orgID int64, conv db.Conversati
 	if err != nil {
 		return channels.Recipient{}, err
 	}
+	if inst.Type == channels.TypePortal {
+		// The customer reads it with their portal account (TMS-47).
+		id, err := s.store.Q().WorkPortalAccountOfContact(ctx, db.WorkPortalAccountOfContactParams{OrganizationID: orgID, ContactID: contact.ID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = ErrNoRecipient
+		}
+		return channels.Recipient{ExternalID: id.String(), Name: contact.Name}, err
+	}
 	ids, err := s.store.Q().ListContactIdentities(ctx, db.ListContactIdentitiesParams{OrganizationID: orgID, ContactID: conv.ContactID})
 	if err != nil {
 		return channels.Recipient{}, err

@@ -100,6 +100,7 @@
   "channel.instagram": "Instagram",
   "channel.messenger": "Messenger",
   "channel.telegram": "Telegram",
+  "channel.portal": "Destek portalı",
   "fields.company_tiers": "Şirket seviyesi",
   "fields.company_tiers_placeholder": "enterprise, premium",
   "policy.contracted": "{{count}} sözleşmeli şirket",

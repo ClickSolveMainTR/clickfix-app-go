@@ -77,7 +77,8 @@ export function ChannelCard({
     channel.credential_hints.from_number ??
     channel.credential_hints.msgheader ??
     (channel.settings.display_phone_number as string | undefined) ??
-    channel.external_id;
+    // The portal has no account of its own.
+    (channel.type === "portal" ? "" : channel.external_id);
   const total = h.sent_24h + h.failed_24h;
 
   return (
@@ -126,14 +127,19 @@ export function ChannelCard({
                     ? t("channels.actions.resume")
                     : t("channels.actions.pause")}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => actions.onDelete(channel)}
-                >
-                  <Trash2 className="size-4" />
-                  {t("channels.actions.disconnect")}
-                </DropdownMenuItem>
+                {/* The support portal can be paused, not removed (TMS-47). */}
+                {channel.type === "portal" ? null : (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => actions.onDelete(channel)}
+                    >
+                      <Trash2 className="size-4" />
+                      {t("channels.actions.disconnect")}
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </CardAction>

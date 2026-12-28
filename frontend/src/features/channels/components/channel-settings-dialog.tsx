@@ -311,7 +311,14 @@ export function ChannelSettingsDialog({
             </Link>
           </p>
 
-          {mode !== "none" || !setup ? (
+          {channel.type === "portal" ? (
+            <CopyField
+              id="channel-portal"
+              label={t("work.portal.address")}
+              value={`${window.location.origin}${routes.portal.home(slug)}`}
+              hint={t("work.portal.address_hint")}
+            />
+          ) : mode !== "none" || !setup ? (
             <CopyField
               id="channel-webhook"
               label={

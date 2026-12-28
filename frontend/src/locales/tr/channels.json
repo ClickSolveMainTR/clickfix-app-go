@@ -6,6 +6,7 @@
   "types.instagram": "Instagram",
   "types.messenger": "Messenger",
   "types.telegram": "Telegram",
+  "types.portal": "Destek portalı",
   "fields.webhook_secret": "Webhook gizli anahtarı",
   "fields.identity_secret": "Kimlik doğrulama anahtarı",
   "status.active": "Etkin",

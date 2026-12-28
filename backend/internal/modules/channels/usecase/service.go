@@ -135,6 +135,9 @@ func (s *Service) Registry() *channels.Registry { return s.registry }
 func (s *Service) Types() []TypeInfo {
 	out := []TypeInfo{}
 	for _, t := range s.registry.Types() {
+		if t == channels.TypePortal { // nobody connects it (TMS-47)
+			continue
+		}
 		a, _ := s.registry.Get(t)
 		out = append(out, TypeInfo{Type: t, Capabilities: a.Capabilities(), Fields: a.Fields()})
 	}
@@ -178,7 +181,7 @@ func (s *Service) Get(ctx context.Context, orgID int64, id uuid.UUID) (InstanceV
 // Create validates the credentials with the provider and stores the instance.
 func (s *Service) Create(ctx context.Context, in CreateInput) (InstanceView, error) {
 	adapter, ok := s.registry.Get(in.Type)
-	if !ok {
+	if !ok || in.Type == channels.TypePortal {
 		return InstanceView{}, ErrUnknownType
 	}
 	name := strings.TrimSpace(in.Name)
@@ -324,6 +327,10 @@ func (s *Service) Delete(ctx context.Context, orgID int64, id uuid.UUID) (Instan
 	row, err := s.q.GetChannelInstanceByUUID(ctx, db.GetChannelInstanceByUUIDParams{OrganizationID: orgID, Uuid: id})
 	if err != nil {
 		return InstanceView{}, notFound(err)
+	}
+	if row.ChannelType == channels.TypePortal {
+		// Its open requests could not be answered anymore; it can be paused.
+		return InstanceView{}, fmt.Errorf("%w: the portal inbox cannot be disconnected", ErrInvalid)
 	}
 	if inst, adapter, err := s.open(row); err == nil {
 		if d, ok := adapter.(Disconnecter); ok {

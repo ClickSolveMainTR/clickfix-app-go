@@ -5221,6 +5221,13 @@ type WorkPortalSession struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type WorkPortalVisibleMessage struct {
+	OrganizationID int64       `json:"organization_id"`
+	AccountID      pgtype.Int8 `json:"account_id"`
+	ConversationID int64       `json:"conversation_id"`
+	MessageID      int64       `json:"message_id"`
+}
+
 type WorkPortalVisibleRequest struct {
 	OrganizationID int64       `json:"organization_id"`
 	AccountID      pgtype.Int8 `json:"account_id"`

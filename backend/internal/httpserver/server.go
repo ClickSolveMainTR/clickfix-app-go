@@ -639,7 +639,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterRetentionRoutes(mux, workSvc, workhandler.NewRetention(workusecase.NewRetention(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workCustomers := workusecase.NewCustomers(workProjects, notifSvc, workLimiter, cfg.Auth.FrontendURL, log)
 	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
-	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries), activityRec)
+	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries).WithInbox(inboxCore.Conversations, attachmentsSvc), activityRec)
 	workmodule.RegisterRequestRoutes(mux, workSvc, workRequests, workPortal, tokens, loader, tenantResolver)
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)

@@ -474,7 +474,8 @@ func setRequestProject(ctx context.Context, q *db.Queries, user int64, conv db.C
 		return err
 	}
 	return q.SetWorkRequestProject(ctx, db.SetWorkRequestProjectParams{
-		OrganizationID: p.OrganizationID, ConversationID: conv.ID, ProjectID: p.ID, CategoryID: id, LinkedBy: int8Of(user),
+		OrganizationID: p.OrganizationID, ConversationID: conv.ID, ProjectID: p.ID, CategoryID: id,
+		LinkedBy: pgtype.Int8{Int64: user, Valid: user > 0}, // 0: a customer in the portal
 	})
 }
 

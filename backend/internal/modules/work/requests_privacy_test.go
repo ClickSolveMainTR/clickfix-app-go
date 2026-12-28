@@ -103,10 +103,10 @@ func TestCustomerPrivacy(t *testing.T) {
 
 	// Everything the portal says about Ayşe's request, and nothing more.
 	fields := map[string][]string{
-		base + "/projects":            {"name", "role", "uuid"},
+		base + "/projects":            {"archived", "name", "role", "uuid"},
 		at(one):                       {"category", "contact_name", "created_at", "number", "own", "project", "status", "subject", "uuid"},
 		request("ayse"):               {"category", "contact_name", "created_at", "number", "own", "project", "status", "subject", "uuid"},
-		request("ayse") + "/messages": {"content", "created_at", "edited_at", "sender", "sender_name", "uuid"},
+		request("ayse") + "/messages": {"attachments", "content", "created_at", "edited_at", "sender", "sender_name", "uuid"},
 	}
 	for path, want := range fields {
 		var data map[string]any

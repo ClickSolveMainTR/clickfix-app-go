@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
@@ -10,6 +11,7 @@ import { AppForm, AppInput } from "@/components/forms";
 import { LocaleSwitch } from "@/components/layout/locale-switch";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { routes } from "@/config/routes";
 import { AuthCard } from "@/features/auth/components/auth-card";
 import { createPortalNameSchema } from "@/features/work/schemas/customer-form";
 import { portalInvitationService } from "@/features/work/services/customers.service";
@@ -34,8 +36,8 @@ function closedBy(error: unknown) {
 
 /**
  * `/portal/{organization}/invite/{token}`: a customer accepts the invitation
- * to a project and opens their portal account (TMS-45). It signs nobody in;
- * the portal itself comes with TMS-47.
+ * to a project and opens their portal account (TMS-45). It signs nobody in:
+ * the portal asks for a mailed code (TMS-47).
  */
 export function PortalInvitationPage({
   organization,
@@ -63,6 +65,13 @@ export function PortalInvitationPage({
     closedBy(accept.error) ??
     (data ? CLOSED[data.status] : undefined);
 
+  const enter = (
+    <Button asChild className="w-full">
+      <Link href={routes.portal.home(organization)}>
+        {t("work.portal.invite.enter")}
+      </Link>
+    </Button>
+  );
   let body: ReactNode;
   if (preview.isLoading) {
     body = <Loading label={t("common.loading")} />;
@@ -75,7 +84,10 @@ export function PortalInvitationPage({
           email: data?.email_masked ?? "",
         })}
       >
-        <CheckCircle2 className="text-primary mx-auto size-10" aria-hidden />
+        <div className="space-y-6">
+          <CheckCircle2 className="text-primary mx-auto size-10" aria-hidden />
+          {enter}
+        </div>
       </AuthCard>
     );
   } else if (closed) {
@@ -84,6 +96,7 @@ export function PortalInvitationPage({
         <p className="text-muted-foreground text-center text-sm">
           {t(`work.portal.invite.${closed}_body`)}
         </p>
+        {closed === "used" ? <div className="mt-6">{enter}</div> : null}
       </AuthCard>
     );
   } else if (!data) {

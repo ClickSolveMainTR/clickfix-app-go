@@ -100,6 +100,7 @@
   "channel.instagram": "Instagram",
   "channel.messenger": "Messenger",
   "channel.telegram": "Telegram",
+  "channel.portal": "Support portal",
   "fields.company_tiers": "Company tier",
   "fields.company_tiers_placeholder": "enterprise, premium",
   "policy.contracted": "{{count}} contracted companies",

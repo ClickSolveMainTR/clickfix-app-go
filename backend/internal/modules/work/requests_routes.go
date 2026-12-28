@@ -35,11 +35,17 @@ func RegisterRequestRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	panel("PATCH /v1/work/requests/{uuid}", h.Patch, manage)
 	panel("DELETE /v1/work/requests/{uuid}", h.Delete, manage)
 
-	customer := func(pattern string, fn http.HandlerFunc) {
-		mux.Handle(pattern, middleware.Chain(fn, portal.Organization, moduleGate(svc), portal.Authenticate))
+	customer := func(pattern string, fn http.HandlerFunc, guards ...func(http.Handler) http.Handler) {
+		mux.Handle(pattern, middleware.Chain(fn, append([]func(http.Handler) http.Handler{
+			portal.Organization, moduleGate(svc), portal.Authenticate,
+		}, guards...)...))
 	}
 	customer("GET /v1/work/portal/{organization}/projects", h.PortalProjects)
 	customer("GET /v1/work/portal/{organization}/projects/{uuid}/requests", h.PortalList)
 	customer("GET /v1/work/portal/{organization}/requests/{uuid}", h.PortalGet)
 	customer("GET /v1/work/portal/{organization}/requests/{uuid}/messages", h.PortalMessages)
+	customer("GET /v1/work/portal/{organization}/projects/{uuid}/request-categories", h.PortalCategories)
+	customer("POST /v1/work/portal/{organization}/projects/{uuid}/requests", h.PortalCreate, portal.Throttle("portal-request", 10))
+	customer("POST /v1/work/portal/{organization}/requests/{uuid}/messages", h.PortalReply, portal.Throttle("portal-message", 60))
+	customer("POST /v1/work/portal/{organization}/requests/{uuid}/attachments/{attachment_uuid}/signed-url", h.PortalFileURL)
 }

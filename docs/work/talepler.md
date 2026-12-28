@@ -57,9 +57,38 @@ Gelen kutusunda konuşmanın proje bölümündeki "Özetle" butonu müşteriyle 
 
 ## Müşteri portalı
 
-Uçlar `/v1/work/portal/{organizasyon}/` altındadır ve yalnız okur: `projects`, `projects/{uuid}/requests`, `requests/{uuid}`, `requests/{uuid}/messages`. Yazmak ve talep açmak TMS-47'dedir.
+Adresi `/portal/{organizasyon}`dır (TMS-47). Panelden ayrı bir sitedir: kendi rota grubu (`frontend/src/app/(portal)`), kendi girişi ve kendi oturumu vardır. Ekip adresi projenin "Müşteriler" sekmesinden veya kanal ayarlarından kopyalar.
 
-Müşterinin görebildikleri **yalnız** `work_portal_visible_requests` view'undan okunur; yeni bir portal sorgusu da oradan okumalıdır:
+| Uç (`/v1/work/portal/{organizasyon}/` altında) | Ne yapar |
+| --- | --- |
+| `GET projects`, `GET projects/{uuid}/request-categories` | Müşterinin projeleri; yeni talepte seçilebilen kategoriler |
+| `GET projects/{uuid}/requests`, `GET requests/{uuid}`, `GET requests/{uuid}/messages` | Talepler ve mesajları |
+| `POST projects/{uuid}/requests` | Talep açar (konu, kategori, mesaj, dosyalar) |
+| `POST requests/{uuid}/messages` | Mesaj yazar veya dosya ekler |
+| `POST requests/{uuid}/attachments/{uuid}/signed-url` | Dosya için kısa ömürlü bağlantı |
+
+### Yazma (TMS-47)
+
+Kod: `usecase/portal_messages.go`, konuşma tarafı `conversations/usecase/portal.go`, kanal `platform/channels/portal`.
+
+- Portaldan açılan talep, `portal` türündeki gelen kutusunda **normal bir konuşmadır**. Ekip onu öteki kanallar gibi gelen kutusundan yanıtlar; ayrı bir yanıt ekranı yoktur. Kutu, organizasyonun ilk portal talebinde kendiliğinden açılır, elle bağlanamaz ve silinemez, planın kanal sayısına girmez.
+- Kutu duraklatılırsa yeni talep açılamaz (`409 PORTAL_PAUSED`); var olan taleplere yazılabilir. Arşivdeki proje de yalnız yeni talebi kapatır (`409 PROJECT_ARCHIVED`).
+- `all` rolündeki müşteri iş arkadaşının talebine de yazabilir. Mesaj kendi adıyla görünür.
+- Çözülmüş veya kapatılmış talebe müşteri yazınca talep yeniden açılır.
+- Müşterinin portal hesabı kapalıysa ekibin yanıtı `no_recipient` ile başarısız olur; ekip bunu gelen kutusunda görür.
+- Bir mesajda en çok 5 dosya olur. Hepsinin toplamı organizasyonun tek dosya sınırını aşamaz ve depolama kotasından düşer. Taramadan geçemeyen tek dosya bile varsa mesaj da kaydedilmez.
+- `key` her mesajda yenidir. Yanıtı kaybolan istek aynı `key` ile yinelenirse mesaj ikinci kez kaydedilmez.
+- Müşteri başına 15 dakikada en çok 10 talep ve 60 mesaj.
+- Talep açmak denetim kaydına müşteri adına yazılır (`work.requests.opened`). Mesajlar ayrıca yazılmaz; kayıt mesajın kendisidir.
+- Portal açık talebi 15 saniyede bir yeniler. Müşteriye "yanıt geldi" e-postası gitmez.
+
+### Tarayıcıdaki oturum
+
+Portal jetonu tarayıcıdaki koda verilmez. `frontend/src/app/api/v1/work/portal/[organization]/[...path]/route.ts` girişte jetonu cevaptan çıkarıp `HttpOnly` çereze koyar ve sonraki isteklere kendisi ekler. Çerezin yolu tek organizasyonun portalıdır. Bu rota panel oturumunu hiç okumaz.
+
+### Müşteri ne görür
+
+Talepler **yalnız** `work_portal_visible_requests`, mesajlar yalnız `work_portal_visible_messages` view'undan okunur; yeni bir portal sorgusu da oradan okumalıdır:
 
 - Müşteri projeye kabul edilmiş olmalı; hesabı açık, kişi engelsiz olmalıdır.
 - `own` rolü kendi taleplerini görür. `all` rolü, projede veya hesapta verilmiş olsun, **kendi şirketinin** taleplerini görür; başka şirketinkini asla görmez. Şirketi olmayan müşteri yalnız kendi taleplerini görür.

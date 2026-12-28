@@ -1572,7 +1572,11 @@ export interface paths {
          */
         get: operations["listWorkPortalRequests"];
         put?: never;
-        post?: never;
+        /**
+         * Open a request
+         * @description A new conversation in the portal's inbox, which opens with the first request (TMS-47). `409 PROJECT_ARCHIVED` in an archived project, `409 PORTAL_PAUSED` while the organization has paused that inbox. The files count against the quota of the organization; together they may be as large as one file of the panel (`413`). `415` for a type that is not accepted, `422 FILE_REJECTED` when the security scan finds something: then nothing is stored.
+         */
+        post: operations["createWorkPortalRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1612,7 +1616,51 @@ export interface paths {
          */
         get: operations["listWorkPortalMessages"];
         put?: never;
+        /**
+         * Answer a request
+         * @description For whoever sees the request: with the role `all` also those of colleagues, under the customer's own name. Needs text or a file. A resolved request opens again. Answers the request as it is now. The files count against the quota of the organization; together they may be as large as one file of the panel (`413`). `415` for a type that is not accepted, `422 FILE_REJECTED` when the security scan finds something: then nothing is stored.
+         */
+        post: operations["createWorkPortalMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/projects/{uuid}/request-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a new request can be about
+         * @description The request categories of the project (TMS-47).
+         */
+        get: operations["listWorkPortalCategories"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/requests/{uuid}/attachments/{attachment_uuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a message
+         * @description For a file of a message the customer sees; any other one is `404`. The link needs no session and lives for `ATTACHMENT_SIGNED_URL_TTL` (5 minutes by default).
+         */
+        post: operations["createWorkPortalAttachmentUrl"];
         delete?: never;
         options?: never;
         head?: never;
@@ -37848,6 +37896,8 @@ export interface components {
              * @enum {string}
              */
             role: "own" | "all";
+            /** @description Its requests can be answered, but it takes no new ones. */
+            archived: boolean;
         };
         WorkPortalProjectList: {
             items: components["schemas"]["WorkPortalProject"][];
@@ -37894,6 +37944,31 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             edited_at: string | null;
+            attachments: components["schemas"]["WorkPortalAttachment"][];
+        };
+        WorkPortalAttachment: {
+            /** Format: uuid */
+            uuid: string;
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            has_thumbnail: boolean;
+        };
+        WorkPortalCategory: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+        };
+        WorkPortalCategoryList: {
+            items: components["schemas"]["WorkPortalCategory"][];
+        };
+        EnvelopeWorkPortalCategoryList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalCategoryList"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         WorkPortalMessagePage: {
             items: components["schemas"]["WorkPortalMessage"][];
@@ -42061,6 +42136,86 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    createWorkPortalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    subject: string;
+                    /** Format: uuid */
+                    category_uuid?: string;
+                    content: string;
+                    /**
+                     * Format: uuid
+                     * @description New for each message. Sent again with the same one, a message is stored once.
+                     */
+                    key: string;
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Files too large (`FILE_TOO_LARGE`) or organization quota exceeded (`STORAGE_QUOTA_EXCEEDED`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File type not allowed (`UNSUPPORTED_FILE_TYPE`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A file failed the security scan (`FILE_REJECTED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Scanner unavailable (`SCAN_UNAVAILABLE`); nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getWorkPortalRequest: {
         parameters: {
             query?: never;
@@ -42111,6 +42266,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkPortalMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    content?: string;
+                    /**
+                     * Format: uuid
+                     * @description New for each message. Sent again with the same one, a message is stored once.
+                     */
+                    key: string;
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Files too large (`FILE_TOO_LARGE`) or organization quota exceeded (`STORAGE_QUOTA_EXCEEDED`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File type not allowed (`UNSUPPORTED_FILE_TYPE`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A file failed the security scan (`FILE_REJECTED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Scanner unavailable (`SCAN_UNAVAILABLE`); nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listWorkPortalCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalCategoryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalAttachmentUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+                attachment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    variant?: "original" | "thumb";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
                 };
             };
             400: components["responses"]["BadRequest"];

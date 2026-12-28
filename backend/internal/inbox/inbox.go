@@ -31,6 +31,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/googlechat"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/instagram"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/messenger"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/portal"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/slack"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/sms"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/teams"
@@ -119,6 +120,7 @@ func DefaultRegistry(cfg config.Config) (*channels.Registry, Adapters) {
 	a.Slack = slack.New(slack.Config{ClientID: ch.SlackClientID, ClientSecret: ch.SlackClientSecret, SigningSecret: ch.SlackSigningSecret, RedirectURL: ch.SlackRedirectURL})
 	reg.Register(a.Slack)
 	reg.Register(apichannel.New(nil))
+	reg.Register(portal.New())
 	reg.Register(sms.New(sms.Config{PublicBaseURL: ch.PublicAPIURL, Consent: sms.IYSConsentCheck(nil, "")}))
 	reg.Register(teams.New(teams.Config{}))
 	// Google Chat credentials are per organization (service account), no env.

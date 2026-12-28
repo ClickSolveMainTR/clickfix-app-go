@@ -30,6 +30,7 @@
   "channel.instagram": "Instagram",
   "channel.messenger": "Messenger",
   "channel.telegram": "Telegram",
+  "channel.portal": "Support portal",
   "channel.test": "Test",
   "settings.enabled": "Automatic routing",
   "settings.enabled_hint": "New unassigned conversations go to available agents.",

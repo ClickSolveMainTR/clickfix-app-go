@@ -21,6 +21,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { routes } from "@/config/routes";
+import { CopyField } from "@/features/channels/components/setup-fields";
+import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import {
   useInviteCustomer,
   useProjectCustomers,
@@ -118,6 +121,7 @@ export function ProjectCustomersTab({
   project: WorkProjectDetail;
   canManage: boolean;
 }) {
+  const { active } = useActiveOrganization();
   const { t, locale } = useLocale();
   const query = useProjectCustomers(project.uuid);
   const resend = useResendCustomerInvitation(project.uuid);
@@ -256,6 +260,16 @@ export function ProjectCustomersTab({
           }}
         />
       )}
+      {active ? (
+        <div className="mt-4 max-w-xl">
+          <CopyField
+            id="portal-address"
+            label={t("work.portal.address")}
+            value={`${window.location.origin}${routes.portal.home(active.slug)}`}
+            hint={t("work.portal.address_hint")}
+          />
+        </div>
+      ) : null}
 
       <Dialog open={inviting} onOpenChange={setInviting}>
         <DialogContent>

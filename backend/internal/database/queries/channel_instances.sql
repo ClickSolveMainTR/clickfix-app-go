@@ -89,7 +89,8 @@ WHERE deleted_at IS NULL AND status IN ('active', 'error')
 ORDER BY id;
 
 -- name: CountChannelInstances :one
-SELECT COUNT(*)::bigint FROM channel_instances WHERE organization_id = $1 AND deleted_at IS NULL;
+-- The portal's own inbox (TMS-47) opens by itself and is not in the plan's limit.
+SELECT COUNT(*)::bigint FROM channel_instances WHERE organization_id = $1 AND deleted_at IS NULL AND channel_type <> 'portal';
 
 -- name: ChannelInstanceOutboundStats :many
 -- Outbound messages per instance and status since a time (error rate).
@@ -116,3 +117,15 @@ SELECT * FROM channel_email_domains WHERE organization_id = $1 AND domain = $2;
 -- records them); channel health turns them into a warning.
 SELECT channel_instance_id, code, rejected_at FROM widget_identity_rejections
 WHERE organization_id = sqlc.arg(organization_id) AND rejected_at > now() - interval '7 days';
+
+-- name: GetPortalChannelInstance :one
+-- The inbox of the support portal of an organization (TMS-47).
+SELECT * FROM channel_instances
+WHERE organization_id = $1 AND channel_type = 'portal' AND deleted_at IS NULL;
+
+-- name: CreatePortalChannelInstance :exec
+-- One per organization: its uuid is the account id, so a parallel request
+-- that opens it too changes nothing.
+INSERT INTO channel_instances (organization_id, channel_type, name, external_id)
+SELECT o.id, 'portal', sqlc.arg(name), o.uuid::text FROM organizations o WHERE o.id = sqlc.arg(organization_id)
+ON CONFLICT (channel_type, external_id) WHERE deleted_at IS NULL AND external_id IS NOT NULL DO NOTHING;

@@ -38,6 +38,15 @@ export const routes = {
     forumTopic: (org: string, slug: string, locale = "tr") =>
       `/help/${encodeURIComponent(org)}/community/topic/${encodeURIComponent(slug)}${helpLang(locale)}`,
   },
+  /** The customer's support portal (TMS-47); a session of its own. */
+  portal: {
+    home: (org: string, project?: string) =>
+      `/portal/${encodeURIComponent(org)}${project ? `?project=${encodeURIComponent(project)}` : ""}`,
+    create: (org: string, project: string) =>
+      `/portal/${encodeURIComponent(org)}/new?project=${encodeURIComponent(project)}`,
+    request: (org: string, uuid: string) =>
+      `/portal/${encodeURIComponent(org)}/requests/${encodeURIComponent(uuid)}`,
+  },
   /** Public booking pages (CF-138, no session). */
   booking: {
     index: (org: string) => `/book/${encodeURIComponent(org)}`,

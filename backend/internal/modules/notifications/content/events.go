@@ -134,6 +134,8 @@ func ChannelLabel(kind, lang string) string {
 		return t(lang, "Telefon", "Phone")
 	case "api":
 		return "API"
+	case "portal":
+		return t(lang, "Destek portalı", "Support portal")
 	case "":
 		return ""
 	}

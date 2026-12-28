@@ -40,6 +40,8 @@ const (
 	TypeSMS        = "sms"
 	TypeAPI        = "api"
 	TypeVoice      = "voice"
+	// TypePortal is the support portal (TMS-47); it opens by itself.
+	TypePortal = "portal"
 )
 
 // Capabilities describe what a channel supports; the inbox UI and the

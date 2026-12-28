@@ -179,7 +179,8 @@ of a project (TMS-46). The entity is `work_request` with the uuid of the
 conversation. Moving to another project is `work.request.updated` with
 `project`. A change of the conversation itself, also of its status, writes the
 `conversation.*` events only; so do merges and splits, which take the project
-along.
+along. A customer who opens a request in the support portal (TMS-47) writes
+`work.request.created`; their messages are those of the conversation.
 
 `work.privacy_notice.*` (`published`, `read`) names a version of a privacy notice
 (TMS-82). `read` has the user as its actor, and none when a customer read it in
