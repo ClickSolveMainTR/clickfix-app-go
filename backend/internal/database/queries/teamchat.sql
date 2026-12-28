@@ -26,7 +26,7 @@ SELECT id, uuid, sender_id, deleted_at FROM internal_messages
 WHERE organization_id = sqlc.arg(organization_id) AND thread_id = sqlc.arg(thread_id) AND uuid = sqlc.arg(uuid);
 
 -- name: ChatRootMessage :one
-SELECT id FROM internal_messages WHERE organization_id=$1 AND thread_id=$2 AND uuid=$3 AND parent_id IS NULL;
+SELECT id,deleted_at FROM internal_messages WHERE organization_id=$1 AND thread_id=$2 AND uuid=$3 AND parent_id IS NULL;
 -- name: ChatReplies :many
 SELECT x.uuid,x.body,x.is_ai,x.client_id,x.created_at,u.uuid AS sender_uuid FROM internal_messages x JOIN users u ON u.id=x.sender_id
 WHERE x.organization_id=sqlc.arg(organization_id) AND x.thread_id=sqlc.arg(thread_id) AND x.parent_id=sqlc.arg(parent_id)::bigint AND x.deleted_at IS NULL ORDER BY x.id DESC LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);

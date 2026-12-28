@@ -57,7 +57,11 @@ func (s *Channels) List(ctx context.Context, org, user int64, limit, offset int3
 	if err != nil {
 		return nil, 0, err
 	}
-	if len(deptIDs) == 0 && len(teamIDs) == 0 && len(projIDs) == 0 {
+	managed, err := s.managedScopes(ctx, org, user)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(deptIDs) == 0 && len(teamIDs) == 0 && len(projIDs) == 0 && managed.empty() {
 		return []model.Channel{}, 0, nil
 	}
 	deptIDs = nonNilIDs(deptIDs)
@@ -65,22 +69,28 @@ func (s *Channels) List(ctx context.Context, org, user int64, limit, offset int3
 	projIDs = nonNilIDs(projIDs)
 
 	rows, err := s.q.ListWorkChannels(ctx, db.ListWorkChannelsParams{
-		UserID:         user,
-		OrganizationID: org,
-		DepartmentIds:  deptIDs,
-		TeamIds:        teamIDs,
-		ProjectIds:     projIDs,
-		OffsetCount:    offset,
-		LimitCount:     limit,
+		UserID:               user,
+		OrganizationID:       org,
+		DepartmentIds:        deptIDs,
+		TeamIds:              teamIDs,
+		ProjectIds:           projIDs,
+		ManagedDepartmentIds: managed.departments,
+		ManagedTeamIds:       managed.teams,
+		ManagedProjectIds:    managed.projects,
+		OffsetCount:          offset,
+		LimitCount:           limit,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := s.q.CountWorkChannels(ctx, db.CountWorkChannelsParams{
-		OrganizationID: org,
-		DepartmentIds:  deptIDs,
-		TeamIds:        teamIDs,
-		ProjectIds:     projIDs,
+		OrganizationID:       org,
+		DepartmentIds:        deptIDs,
+		TeamIds:              teamIDs,
+		ProjectIds:           projIDs,
+		ManagedDepartmentIds: managed.departments,
+		ManagedTeamIds:       managed.teams,
+		ManagedProjectIds:    managed.projects,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -96,6 +106,9 @@ func (s *Channels) List(ctx context.Context, org, user int64, limit, offset int3
 			Unread:    r.Unread,
 			CreatedAt: r.CreatedAt.Time,
 			UpdatedAt: r.UpdatedAt.Time,
+
+			Announcement: r.Announcement,
+			CanPost:      !r.Announcement || managed.has(r.Scope, r.ScopeID),
 		})
 	}
 	return out, total, nil
@@ -112,7 +125,11 @@ func (s *Channels) ListAvailable(ctx context.Context, org, user int64) ([]model.
 	if err != nil {
 		return nil, err
 	}
-	if len(deptIDs) == 0 && len(teamIDs) == 0 && len(projIDs) == 0 {
+	managed, err := s.managedScopes(ctx, org, user)
+	if err != nil {
+		return nil, err
+	}
+	if len(deptIDs) == 0 && len(teamIDs) == 0 && len(projIDs) == 0 && managed.empty() {
 		return []model.AvailableChannelScope{}, nil
 	}
 	rows, err := s.q.ListAvailableWorkChannelScopes(ctx, db.ListAvailableWorkChannelScopesParams{
@@ -120,6 +137,10 @@ func (s *Channels) ListAvailable(ctx context.Context, org, user int64) ([]model.
 		DepartmentIds:  nonNilIDs(deptIDs),
 		TeamIds:        nonNilIDs(teamIDs),
 		ProjectIds:     nonNilIDs(projIDs),
+
+		ManagedDepartmentIds: managed.departments,
+		ManagedTeamIds:       managed.teams,
+		ManagedProjectIds:    managed.projects,
 	})
 	if err != nil {
 		return nil, err
@@ -130,6 +151,8 @@ func (s *Channels) ListAvailable(ctx context.Context, org, user int64) ([]model.
 			Scope: r.Scope,
 			UUID:  r.Uuid,
 			Name:  r.Name,
+
+			Announcement: r.Announcement,
 		})
 	}
 	return out, nil
@@ -147,15 +170,15 @@ func (s *Channels) Open(ctx context.Context, org, user int64, in model.OpenChann
 		return model.Channel{}, false, invalid("scope", "invalid", "must be department, team, or project")
 	}
 
-	targetID, title, err := s.resolveAndAuthorizeScope(ctx, org, user, in.Scope, in.UUID)
+	targetID, title, err := s.resolveAndAuthorizeScope(ctx, org, user, in.Scope, in.UUID, in.Announcement)
 	if err != nil {
 		return model.Channel{}, false, err
 	}
 
-	if existing, found, err := s.findByScope(ctx, org, in.Scope, targetID); err != nil {
+	if existing, found, err := s.findByScope(ctx, org, in.Scope, targetID, in.Announcement); err != nil {
 		return model.Channel{}, false, err
 	} else if found {
-		return s.toChannel(existing, in.Scope, in.UUID, title), false, nil
+		return s.opened(ctx, org, user, existing, in, targetID, title)
 	}
 
 	var createdThread db.InternalThread
@@ -176,18 +199,21 @@ func (s *Channels) Open(ctx context.Context, org, user int64, in model.OpenChann
 				OrganizationID: org,
 				ThreadID:       createdThread.ID,
 				DepartmentID:   pgtype.Int8{Int64: targetID, Valid: true},
+				Announcement:   in.Announcement,
 			})
 		case authz.TypeTeam:
 			createdChannel, err = q.InsertWorkChannelForTeam(ctx, db.InsertWorkChannelForTeamParams{
 				OrganizationID: org,
 				ThreadID:       createdThread.ID,
 				TeamID:         pgtype.Int8{Int64: targetID, Valid: true},
+				Announcement:   in.Announcement,
 			})
 		case authz.TypeProject:
 			createdChannel, err = q.InsertWorkChannelForProject(ctx, db.InsertWorkChannelForProjectParams{
 				OrganizationID: org,
 				ThreadID:       createdThread.ID,
 				ProjectID:      pgtype.Int8{Int64: targetID, Valid: true},
+				Announcement:   in.Announcement,
 			})
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -202,17 +228,19 @@ func (s *Channels) Open(ctx context.Context, org, user int64, in model.OpenChann
 		return auditChannel(ctx, q, org, user, "created", createdThread.Uuid, map[string]any{
 			"scope":      in.Scope,
 			"scope_uuid": in.UUID.String(),
+
+			"announcement": in.Announcement,
 		})
 	})
 	if errors.Is(err, errChannelOpenRace) {
-		existing, found, findErr := s.findByScope(ctx, org, in.Scope, targetID)
+		existing, found, findErr := s.findByScope(ctx, org, in.Scope, targetID, in.Announcement)
 		if findErr != nil {
 			return model.Channel{}, false, findErr
 		}
 		if !found {
 			return model.Channel{}, false, model.ErrChannelNotFound
 		}
-		return s.toChannel(existing, in.Scope, in.UUID, title), false, nil
+		return s.opened(ctx, org, user, existing, in, targetID, title)
 	}
 	if err != nil {
 		return model.Channel{}, false, err
@@ -226,6 +254,9 @@ func (s *Channels) Open(ctx context.Context, org, user int64, in model.OpenChann
 		Unread:    0,
 		CreatedAt: createdThread.CreatedAt.Time,
 		UpdatedAt: createdThread.UpdatedAt.Time,
+
+		Announcement: in.Announcement,
+		CanPost:      true,
 	}, true, nil
 }
 
@@ -325,8 +356,8 @@ func (s *Channels) PostMessage(ctx context.Context, org, user int64, channelUUID
 	if err != nil {
 		return model.ChannelMessage{}, err
 	}
-	if ch.ClosedAt.Valid {
-		return model.ChannelMessage{}, model.ErrChannelClosed
+	if err := s.mayWrite(ctx, org, user, ch); err != nil {
+		return model.ChannelMessage{}, err
 	}
 
 	var row db.PostWorkChannelMessageRow
@@ -402,8 +433,8 @@ func (s *Channels) EditMessage(ctx context.Context, org, user int64, channelUUID
 	if err != nil {
 		return model.ChannelMessage{}, err
 	}
-	if ch.ClosedAt.Valid {
-		return model.ChannelMessage{}, model.ErrChannelClosed
+	if err := s.mayWrite(ctx, org, user, ch); err != nil {
+		return model.ChannelMessage{}, err
 	}
 
 	var updated db.InternalMessage
@@ -548,17 +579,7 @@ func (s *Channels) loadChannel(ctx context.Context, org, user int64, channelUUID
 	if err != nil {
 		return ch, err
 	}
-	var ok bool
-	switch {
-	case ch.DepartmentID.Valid:
-		ok, err = s.isScopeMember(ctx, org, user, authz.TypeDepartment, ch.DepartmentID.Int64)
-	case ch.TeamID.Valid:
-		ok, err = s.isScopeMember(ctx, org, user, authz.TypeTeam, ch.TeamID.Int64)
-	case ch.ProjectID.Valid:
-		ok, err = s.check.Check(ctx, org, authz.User(user), authz.CanView, authz.Object{Type: authz.TypeProject, ID: ch.ProjectID.Int64})
-	default:
-		return ch, model.ErrChannelNotFound
-	}
+	ok, err := s.reads(ctx, org, user, ch)
 	if err != nil {
 		return ch, err
 	}
@@ -568,7 +589,29 @@ func (s *Channels) loadChannel(ctx context.Context, org, user int64, channelUUID
 	return ch, nil
 }
 
-func (s *Channels) resolveAndAuthorizeScope(ctx context.Context, org, user int64, scope string, scopeUUID uuid.UUID) (int64, string, error) {
+// reads tells whether the user reads the channel: a member of its department or
+// team, a viewer of its project and, for announcements, a manager of the scope.
+func (s *Channels) reads(ctx context.Context, org, user int64, ch db.GetWorkChannelByUUIDRow) (bool, error) {
+	var ok bool
+	var err error
+	switch {
+	case ch.DepartmentID.Valid:
+		ok, err = s.isScopeMember(ctx, org, user, authz.TypeDepartment, ch.DepartmentID.Int64)
+	case ch.TeamID.Valid:
+		ok, err = s.isScopeMember(ctx, org, user, authz.TypeTeam, ch.TeamID.Int64)
+	case ch.ProjectID.Valid:
+		ok, err = s.check.Check(ctx, org, authz.User(user), authz.CanView, authz.Object{Type: authz.TypeProject, ID: ch.ProjectID.Int64})
+	default:
+		return false, nil
+	}
+	if err != nil || ok || !ch.Announcement {
+		return ok, err
+	}
+	scopeType, scopeID := channelScope(ch)
+	return s.manages(ctx, org, user, scopeType, scopeID)
+}
+
+func (s *Channels) resolveAndAuthorizeScope(ctx context.Context, org, user int64, scope string, scopeUUID uuid.UUID, announcement bool) (int64, string, error) {
 	var id int64
 	var title string
 	var ok bool
@@ -617,6 +660,20 @@ func (s *Channels) resolveAndAuthorizeScope(ctx context.Context, org, user int64
 		return 0, "", model.ErrChannelNotFound
 	}
 
+	// Only a manager opens the announcement channel. A reader learns that they
+	// may not, somebody else learns nothing about the scope.
+	if announcement {
+		manages, err := s.manages(ctx, org, user, scope, id)
+		if err != nil {
+			return 0, "", err
+		}
+		if manages {
+			return id, title, nil
+		}
+		if ok {
+			return 0, "", model.ErrAnnouncementReadOnly
+		}
+	}
 	if !ok {
 		return 0, "", model.ErrChannelNotFound
 	}
@@ -667,12 +724,13 @@ type channelRow struct {
 	ThreadUpdatedAt pgtype.Timestamptz
 }
 
-func (s *Channels) findByScope(ctx context.Context, org int64, scope string, targetID int64) (channelRow, bool, error) {
+func (s *Channels) findByScope(ctx context.Context, org int64, scope string, targetID int64, announcement bool) (channelRow, bool, error) {
 	switch scope {
 	case authz.TypeDepartment:
 		r, err := s.q.GetWorkChannelByDepartment(ctx, db.GetWorkChannelByDepartmentParams{
 			OrganizationID: org,
 			DepartmentID:   pgtype.Int8{Int64: targetID, Valid: true},
+			Announcement:   announcement,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return channelRow{}, false, nil
@@ -685,6 +743,7 @@ func (s *Channels) findByScope(ctx context.Context, org int64, scope string, tar
 		r, err := s.q.GetWorkChannelByTeam(ctx, db.GetWorkChannelByTeamParams{
 			OrganizationID: org,
 			TeamID:         pgtype.Int8{Int64: targetID, Valid: true},
+			Announcement:   announcement,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return channelRow{}, false, nil
@@ -697,6 +756,7 @@ func (s *Channels) findByScope(ctx context.Context, org int64, scope string, tar
 		r, err := s.q.GetWorkChannelByProject(ctx, db.GetWorkChannelByProjectParams{
 			OrganizationID: org,
 			ProjectID:      pgtype.Int8{Int64: targetID, Valid: true},
+			Announcement:   announcement,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return channelRow{}, false, nil
@@ -778,4 +838,80 @@ func auditChannel(ctx context.Context, q *db.Queries, org, user int64, action st
 		ResourceUUID: channelUUID,
 		Payload:      payload,
 	})
+}
+
+// opened answers Open with a channel that was already there.
+func (s *Channels) opened(ctx context.Context, org, user int64, r channelRow, in model.OpenChannelInput, scopeID int64, name string) (model.Channel, bool, error) {
+	out := s.toChannel(r, in.Scope, in.UUID, name)
+	out.Announcement, out.CanPost = in.Announcement, true
+	if in.Announcement {
+		ok, err := s.manages(ctx, org, user, in.Scope, scopeID)
+		if err != nil {
+			return model.Channel{}, false, err
+		}
+		out.CanPost = ok
+	}
+	return out, false, nil
+}
+
+func channelScope(ch db.GetWorkChannelByUUIDRow) (string, int64) {
+	switch {
+	case ch.DepartmentID.Valid:
+		return authz.TypeDepartment, ch.DepartmentID.Int64
+	case ch.TeamID.Valid:
+		return authz.TypeTeam, ch.TeamID.Int64
+	default:
+		return authz.TypeProject, ch.ProjectID.Int64
+	}
+}
+
+func (s *Channels) manages(ctx context.Context, org, user int64, scopeType string, scopeID int64) (bool, error) {
+	return s.check.Check(ctx, org, authz.User(user), authz.CanManage, authz.Object{Type: scopeType, ID: scopeID})
+}
+
+// mayWrite refuses a closed channel, and an announcement channel to everybody
+// but the managers of its scope.
+func (s *Channels) mayWrite(ctx context.Context, org, user int64, ch db.GetWorkChannelByUUIDRow) error {
+	if ch.ClosedAt.Valid {
+		return model.ErrChannelClosed
+	}
+	if !ch.Announcement {
+		return nil
+	}
+	scopeType, scopeID := channelScope(ch)
+	ok, err := s.manages(ctx, org, user, scopeType, scopeID)
+	if err == nil && !ok {
+		return model.ErrAnnouncementReadOnly
+	}
+	return err
+}
+
+type scopeIDs struct{ departments, teams, projects []int64 }
+
+func (m scopeIDs) empty() bool { return len(m.departments)+len(m.teams)+len(m.projects) == 0 }
+
+func (m scopeIDs) has(scopeType string, id int64) bool {
+	switch scopeType {
+	case authz.TypeDepartment:
+		return slices.Contains(m.departments, id)
+	case authz.TypeTeam:
+		return slices.Contains(m.teams, id)
+	default:
+		return slices.Contains(m.projects, id)
+	}
+}
+
+// managedScopes are the departments, teams and projects the user manages.
+func (s *Channels) managedScopes(ctx context.Context, org, user int64) (scopeIDs, error) {
+	var out scopeIDs
+	for objectType, into := range map[string]*[]int64{
+		authz.TypeDepartment: &out.departments, authz.TypeTeam: &out.teams, authz.TypeProject: &out.projects,
+	} {
+		ids, err := s.check.ListObjects(ctx, org, authz.User(user), authz.CanManage, objectType)
+		if err != nil {
+			return scopeIDs{}, err
+		}
+		*into = nonNilIDs(ids)
+	}
+	return out, nil
 }

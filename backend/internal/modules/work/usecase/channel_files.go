@@ -57,10 +57,11 @@ func (s *Channels) MayAttach(ctx context.Context, org, user int64, channelUUID, 
 	switch {
 	case err != nil:
 		return 0, err
-	case ch.ClosedAt.Valid:
-		return 0, model.ErrChannelClosed
 	case sender != user:
 		return 0, model.ErrMessageForbidden
+	}
+	if err := s.mayWrite(ctx, org, user, ch); err != nil {
+		return 0, err
 	}
 	return s.files.MaxFileBytes(ctx, org)
 }

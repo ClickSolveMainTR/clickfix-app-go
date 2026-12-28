@@ -67,6 +67,8 @@ func (h *Channels) Open(w http.ResponseWriter, r *http.Request) {
 		h.record(r, "created", ch.UUID, map[string]any{
 			"scope":      ch.Scope,
 			"scope_uuid": ch.ScopeUUID.String(),
+
+			"announcement": ch.Announcement,
 		})
 	}
 	response.JSON(w, r, status, ch)
@@ -212,7 +214,7 @@ func writeChannelError(w http.ResponseWriter, r *http.Request, err error) {
 		response.ValidationError(w, r, []response.Detail{{Field: ve.Field, Message: ve.Message, Code: ve.Code}})
 	case errors.Is(err, model.ErrChannelNotFound), errors.Is(err, model.ErrMessageNotFound):
 		response.NotFound(w, r, err.Error())
-	case errors.Is(err, model.ErrMessageForbidden):
+	case errors.Is(err, model.ErrMessageForbidden), errors.Is(err, model.ErrAnnouncementReadOnly):
 		response.Forbidden(w, r, err.Error())
 	case errors.Is(err, model.ErrChannelClosed), errors.Is(err, model.ErrMessageConflict):
 		response.Conflict(w, r, response.CodeConflict, err.Error())

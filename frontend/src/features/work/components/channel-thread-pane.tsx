@@ -211,6 +211,9 @@ export function ChannelThreadPane({
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">{channel.title}</h2>
           <p className="text-muted-foreground truncate text-xs">
+            {channel.announcement
+              ? `${t("work.channels.announcement")} · `
+              : null}
             {t(`work.channels.scope_${channel.scope}`)}
           </p>
         </div>
@@ -387,17 +390,19 @@ export function ChannelThreadPane({
                         </span>
                         {mine && !isEditing && !m.deleted ? (
                           <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-within:opacity-100">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditing({ uuid: m.uuid, body: m.body })
-                              }
-                              aria-label={t("work.channels.edit")}
-                              title={t("work.channels.edit")}
-                              className="hover:bg-muted hover:text-foreground focus-visible:ring-ring rounded p-1 focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                              <Pencil className="size-3" />
-                            </button>
+                            {channel.can_post ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditing({ uuid: m.uuid, body: m.body })
+                                }
+                                aria-label={t("work.channels.edit")}
+                                title={t("work.channels.edit")}
+                                className="hover:bg-muted hover:text-foreground focus-visible:ring-ring rounded p-1 focus-visible:ring-2 focus-visible:outline-none"
+                              >
+                                <Pencil className="size-3" />
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               onClick={() => setDeletingUuid(m.uuid)}
@@ -409,13 +414,17 @@ export function ChannelThreadPane({
                             </button>
                           </span>
                         ) : null}
-                        <RepliesToggle
-                          count={m.reply_count ?? 0}
-                          open={openThread === m.uuid}
-                          onToggle={() =>
-                            setOpenThread(openThread === m.uuid ? null : m.uuid)
-                          }
-                        />
+                        {channel.can_post || (m.reply_count ?? 0) > 0 ? (
+                          <RepliesToggle
+                            count={m.reply_count ?? 0}
+                            open={openThread === m.uuid}
+                            onToggle={() =>
+                              setOpenThread(
+                                openThread === m.uuid ? null : m.uuid,
+                              )
+                            }
+                          />
+                        ) : null}
                       </div>
                       <MessageFiles
                         files={m.files}
@@ -442,7 +451,7 @@ export function ChannelThreadPane({
                           uuid={channel.uuid}
                           messageUuid={m.uuid}
                           names={names}
-                          closed={Boolean(m.deleted)}
+                          closed={Boolean(m.deleted) || !channel.can_post}
                           onDelete={setDeletingUuid}
                         />
                       ) : null}
@@ -455,7 +464,13 @@ export function ChannelThreadPane({
         )}
       </div>
 
-      <ChannelComposer uuid={channel.uuid} />
+      {channel.can_post ? (
+        <ChannelComposer uuid={channel.uuid} />
+      ) : (
+        <p className="text-muted-foreground border-t p-3 text-center text-xs">
+          {t("work.channels.read_only")}
+        </p>
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingUuid)}

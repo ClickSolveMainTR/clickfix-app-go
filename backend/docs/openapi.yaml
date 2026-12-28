@@ -93,7 +93,7 @@ paths:
       tags: [Work]
       operationId: listWorkChannels
       summary: List work channels
-      description: "`tenant.work.access` (TMS-39). Lists department, team, and project channels the caller is a member of or can view, with unread counts."
+      description: "`tenant.work.access` (TMS-39). Lists department, team, and project channels the caller is a member of or can view, plus announcement channels of scopes they manage (TMS-42), with unread counts."
       security:
         - bearerAuth: []
       parameters:
@@ -148,7 +148,7 @@ paths:
       tags: [Work]
       operationId: listAvailableWorkChannels
       summary: List available work channel scopes
-      description: "`tenant.work.access` (TMS-39). Lists departments and teams the caller is a member of and non-archived projects the caller can view that do not have a channel yet."
+      description: "`tenant.work.access` (TMS-39). Lists departments and teams the caller is a member of and non-archived projects the caller can view that do not have a channel yet, and those they manage that do not have an announcement channel yet (TMS-42)."
       security:
         - bearerAuth: []
       responses:
@@ -70410,7 +70410,7 @@ components:
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkChannel:
       type: object
-      required: [uuid, scope, scope_uuid, scope_name, title, unread, created_at, updated_at]
+      required: [uuid, scope, scope_uuid, scope_name, title, unread, created_at, updated_at, announcement, can_post]
       properties:
         uuid: { type: string, format: uuid }
         scope: { type: string, enum: [department, team, project] }
@@ -70420,6 +70420,8 @@ components:
         unread: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        announcement: { type: boolean, description: "Written by the managers of the scope only (TMS-42)." }
+        can_post: { type: boolean, description: "Whether the caller may write in the channel." }
     WorkChannelPage:
       type: object
       required: [items, total, limit, offset]
@@ -70434,6 +70436,7 @@ components:
       properties:
         scope: { type: string, enum: [department, team, project] }
         uuid: { type: string, format: uuid }
+        announcement: { type: boolean, description: "Open the announcement channel of the scope; needs can_manage on it (TMS-42)." }
     WorkChannelMessage:
       type: object
       required: [uuid, body, sender_uuid, client_id, is_ai, created_at, edited_at]
@@ -70536,11 +70539,12 @@ components:
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkChannelAvailableScope:
       type: object
-      required: [scope, uuid, name]
+      required: [scope, uuid, name, announcement]
       properties:
         scope: { type: string, enum: [department, team, project] }
         uuid: { type: string, format: uuid }
         name: { type: string }
+        announcement: { type: boolean, description: "The missing channel is the announcement channel (TMS-42)." }
     WorkChannelAvailableList:
       type: object
       required: [items]

@@ -263,6 +263,13 @@ type fakeTaskLookup struct {
 	// comments are the texts by uuid.
 	comments map[uuid.UUID]string
 	requests map[uuid.UUID]AccessRequestInfo
+	// announcements by message uuid.
+	announcements map[uuid.UUID]AnnouncementInfo
+}
+
+func (f fakeTaskLookup) Announcement(_ context.Context, _ int64, _, message uuid.UUID) (AnnouncementInfo, bool, error) {
+	info, ok := f.announcements[message]
+	return info, ok, nil
 }
 
 func (f fakeTaskLookup) AccessRequest(_ context.Context, _ int64, request uuid.UUID) (AccessRequestInfo, bool, error) {

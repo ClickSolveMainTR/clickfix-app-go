@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * List work channels
-         * @description `tenant.work.access` (TMS-39). Lists department, team, and project channels the caller is a member of or can view, with unread counts.
+         * @description `tenant.work.access` (TMS-39). Lists department, team, and project channels the caller is a member of or can view, plus announcement channels of scopes they manage (TMS-42), with unread counts.
          */
         get: operations["listWorkChannels"];
         put?: never;
@@ -66,7 +66,7 @@ export interface paths {
         };
         /**
          * List available work channel scopes
-         * @description `tenant.work.access` (TMS-39). Lists departments and teams the caller is a member of and non-archived projects the caller can view that do not have a channel yet.
+         * @description `tenant.work.access` (TMS-39). Lists departments and teams the caller is a member of and non-archived projects the caller can view that do not have a channel yet, and those they manage that do not have an announcement channel yet (TMS-42).
          */
         get: operations["listAvailableWorkChannels"];
         put?: never;
@@ -37839,6 +37839,10 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Written by the managers of the scope only (TMS-42). */
+            announcement: boolean;
+            /** @description Whether the caller may write in the channel. */
+            can_post: boolean;
         };
         WorkChannelPage: {
             items: components["schemas"]["WorkChannel"][];
@@ -37852,6 +37856,8 @@ export interface components {
             scope: "department" | "team" | "project";
             /** Format: uuid */
             uuid: string;
+            /** @description Open the announcement channel of the scope; needs can_manage on it (TMS-42). */
+            announcement?: boolean;
         };
         WorkChannelMessage: {
             /** Format: uuid */
@@ -37957,6 +37963,8 @@ export interface components {
             /** Format: uuid */
             uuid: string;
             name: string;
+            /** @description The missing channel is the announcement channel (TMS-42). */
+            announcement: boolean;
         };
         WorkChannelAvailableList: {
             items: components["schemas"]["WorkChannelAvailableScope"][];
