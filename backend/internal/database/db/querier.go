@@ -1041,6 +1041,7 @@ type Querier interface {
 	// Personal data erasure; accepted ones go with the account.
 	DeleteOpenWorkPortalInvitations(ctx context.Context, arg DeleteOpenWorkPortalInvitationsParams) error
 	DeleteOrganizationMember(ctx context.Context, arg DeleteOrganizationMemberParams) (int64, error)
+	DeleteOtherWorkTaskGitLinks(ctx context.Context, arg DeleteOtherWorkTaskGitLinksParams) ([]int64, error)
 	DeleteOutboundWebhook(ctx context.Context, arg DeleteOutboundWebhookParams) (int64, error)
 	DeletePushDeviceForUser(ctx context.Context, arg DeletePushDeviceForUserParams) (int64, error)
 	DeletePushSubscription(ctx context.Context, arg DeletePushSubscriptionParams) error
@@ -1575,6 +1576,7 @@ type Querier interface {
 	// Where a change of a task shows (TMS-17). Deleted tasks are included.
 	GetWorkTaskLive(ctx context.Context, arg GetWorkTaskLiveParams) (GetWorkTaskLiveRow, error)
 	GetWorkTaskSource(ctx context.Context, arg GetWorkTaskSourceParams) (GetWorkTaskSourceRow, error)
+	GetWorkTaskUUID(ctx context.Context, arg GetWorkTaskUUIDParams) (uuid.UUID, error)
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
@@ -2343,6 +2345,7 @@ type Querier interface {
 	ListWorkTaskDependencies(ctx context.Context, arg ListWorkTaskDependenciesParams) ([]ListWorkTaskDependenciesRow, error)
 	// The open dispatches of one task.
 	ListWorkTaskDispatches(ctx context.Context, arg ListWorkTaskDispatchesParams) ([]ListWorkTaskDispatchesRow, error)
+	ListWorkTaskGitLinks(ctx context.Context, arg ListWorkTaskGitLinksParams) ([]ListWorkTaskGitLinksRow, error)
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
 	// People the description mentions (TMS-36).
 	ListWorkTaskMentions(ctx context.Context, arg ListWorkTaskMentionsParams) ([]ListWorkTaskMentionsRow, error)
@@ -2356,6 +2359,9 @@ type Querier interface {
 	// caller checks who may see the tasks.
 	ListWorkTasksByCode(ctx context.Context, arg ListWorkTasksByCodeParams) ([]ListWorkTasksByCodeRow, error)
 	ListWorkTasksByMessages(ctx context.Context, arg ListWorkTasksByMessagesParams) ([]ListWorkTasksByMessagesRow, error)
+	// Branches, commits and pull requests of a task (TMS-55). Every query is scoped
+	// by organization_id.
+	ListWorkTasksByNumbers(ctx context.Context, arg ListWorkTasksByNumbersParams) ([]ListWorkTasksByNumbersRow, error)
 	// Entries of one task, newest first; with id only that entry.
 	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
 	LockAgentPresence(ctx context.Context, arg LockAgentPresenceParams) (AgentPresence, error)
@@ -3266,6 +3272,7 @@ type Querier interface {
 	UpsertUserTOTPSetup(ctx context.Context, arg UpsertUserTOTPSetupParams) (UserTotp, error)
 	UpsertWebphoneEvent(ctx context.Context, arg UpsertWebphoneEventParams) error
 	UpsertWidgetDraft(ctx context.Context, arg UpsertWidgetDraftParams) (WidgetDraft, error)
+	UpsertWorkTaskGitLink(ctx context.Context, arg UpsertWorkTaskGitLinkParams) (bool, error)
 	// Marking the code used is the claim; an expired or used code returns no row.
 	UseMCPOAuthCode(ctx context.Context, arg UseMCPOAuthCodeParams) (McpOauthCode, error)
 	UseWorkPortalCode(ctx context.Context, arg UseWorkPortalCodeParams) (int64, error)

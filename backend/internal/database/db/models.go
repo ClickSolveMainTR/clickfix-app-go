@@ -5463,6 +5463,18 @@ type WorkTaskDraft struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkTaskGitLink struct {
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	RepositoryID   int64              `json:"repository_id"`
+	Kind           string             `json:"kind"`
+	ExternalID     string             `json:"external_id"`
+	Title          string             `json:"title"`
+	Url            string             `json:"url"`
+	State          string             `json:"state"`
+	SourceAt       pgtype.Timestamptz `json:"source_at"`
+}
+
 type WorkTaskLabel struct {
 	OrganizationID int64  `json:"organization_id"`
 	TaskID         int64  `json:"task_id"`

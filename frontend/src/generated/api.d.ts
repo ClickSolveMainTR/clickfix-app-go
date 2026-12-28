@@ -3007,6 +3007,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/tasks/{uuid}/git-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the branches, commits and pull requests of a task
+         * @description TMS-55. Filled by the webhooks of the repositories linked to the project: codes such as `APP-12` in a branch name, commit message or pull request title, body or head branch.
+         */
+        get: operations["listWorkTaskGitLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/task-refs": {
         parameters: {
             query?: never;
@@ -36068,6 +36088,28 @@ export interface components {
             message_uuid: string;
             title: string;
         };
+        WorkTaskGitLink: {
+            /** @enum {string} */
+            kind: "branch" | "commit" | "pull_request";
+            /** @description Branch name, commit hash or pull request number. */
+            external_id: string;
+            title: string;
+            /** @description https address, or empty. */
+            url: string;
+            /** @enum {string} */
+            state: "" | "open" | "draft" | "merged" | "closed" | "deleted";
+            repository: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        EnvelopeWorkTaskGitLinks: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskGitLink"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkGitRepository: {
             /** Format: uuid */
             uuid: string;
@@ -45456,6 +45498,37 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTaskGitLinks: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskGitLinks"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
         };
     };

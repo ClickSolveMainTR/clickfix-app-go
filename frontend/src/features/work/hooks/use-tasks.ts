@@ -102,6 +102,17 @@ export function useMessageTasks(messages: string[]) {
   });
 }
 
+/** Branches, commits and pull requests of a task (TMS-55). */
+export function useTaskGitLinks(uuid: string) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...tasksKeys.all(slug), "git-links", uuid],
+    queryFn: () => tasksService.gitLinks(slug, uuid),
+    enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
 type Paged<T> = { items: T[]; total: number };
 
 /**

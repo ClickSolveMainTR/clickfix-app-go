@@ -98,6 +98,21 @@ func (h *Tasks) ListMessageTasks(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
 }
 
+// ListGitLinks serves GET /v1/work/tasks/{uuid}/git-links (TMS-55).
+func (h *Tasks) ListGitLinks(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	items, err := h.svc.GitLinks(r.Context(), org, user, id)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
+}
+
 // Create serves POST /v1/work/projects/{uuid}/tasks.
 func (h *Tasks) Create(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathUUID(w, r, "uuid")

@@ -312,6 +312,8 @@
   "actions.work.projects.environment_deleted": "Project environment deleted",
   "actions.work.projects.repository_linked": "Repository linked to the project",
   "actions.work.projects.repository_unlinked": "Repository unlinked from the project",
+  "actions.work.tasks.git_linked": "Git link added to the task",
+  "actions.work.tasks.git_unlinked": "Git link removed from the task",
   "actions.work.projects.task_view_created": "Shared task view added",
   "actions.work.projects.task_view_updated": "Shared task view changed",
   "actions.work.projects.task_view_deleted": "Shared task view deleted",

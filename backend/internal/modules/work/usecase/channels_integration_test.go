@@ -483,6 +483,53 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	if err != nil || len(repos) != 1 || repos[0].LastDeliveryAt == nil {
 		t.Fatalf("repositories = (%+v, %v)", repos, err)
 	}
+	// TMS-55: codes of the project link branch, commit and pull request.
+	taskTitle := "Git işi"
+	gitTask, err := usecase.NewTasks(projUC).Create(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.TaskInput{Title: &taskTitle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deliver := func(event, body string) {
+		t.Helper()
+		mac := hmac.New(sha256.New, []byte(linked54.WebhookSecret))
+		mac.Write([]byte(body))
+		h := http.Header{}
+		h.Set("X-GitHub-Event", event)
+		h.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		if err := gitUC.Receive(ctx, linked54.UUID, h, []byte(body)); err != nil {
+			t.Fatalf("%s delivery: %v", event, err)
+		}
+	}
+	code := strings.ToLower(gitTask.Code)
+	push := `{"repository":{"full_name":"acme/app"},"ref":"refs/heads/` + code + `-fix","commits":[{"id":"abc","message":"` + gitTask.Code + `: fix"},{"id":"def","message":"OTHER-1 and ` + gitTask.Code + `9"}]}`
+	pull := func(title, at string) string {
+		return `{"repository":{"full_name":"acme/app"},"pull_request":{"number":7,"title":"` + title + `","state":"open","updated_at":"` + at + `","head":{"ref":"x"}}}`
+	}
+	deliver("push", push)
+	deliver("push", push) // a repeated delivery adds nothing
+	deliver("pull_request", pull(gitTask.Code+" ready", "2026-12-28T10:00:00Z"))
+	links := func() []model.TaskGitLink {
+		t.Helper()
+		out, err := usecase.NewTasks(projUC).GitLinks(adminCtx, org.ID, users["admin"].ID, gitTask.UUID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := links(); len(got) != 3 {
+		t.Fatalf("git links = %+v, want branch, commit and pull request", got)
+	}
+	if _, err := usecase.NewTasks(projUC).GitLinks(ctx, org.ID, outsiderID, gitTask.UUID); err == nil {
+		t.Fatal("outsider reads git links")
+	}
+	deliver("pull_request", pull("no code", "2026-12-28T09:00:00Z")) // older: ignored
+	if got := links(); len(got) != 3 {
+		t.Fatalf("after an older delivery = %+v", got)
+	}
+	deliver("pull_request", pull("no code", "2026-12-28T11:00:00Z"))
+	if got := links(); len(got) != 2 {
+		t.Fatalf("after the code left the pull request = %+v", got)
+	}
 	if err := gitUC.Unlink(adminCtx, org.ID, users["admin"].ID, proj.UUID, linked54.UUID); err != nil {
 		t.Fatalf("unlink: %v", err)
 	}

@@ -712,5 +712,9 @@ func enqueueTaskPayload(ctx context.Context, q *db.Queries, name string, org, us
 	if err != nil {
 		return err
 	}
-	return outbox.EnqueueQueries(ctx, q, ev.WithEntity("work_task", &id, &p.EntityUUID).WithActor(user))
+	ev = ev.WithEntity("work_task", &id, &p.EntityUUID)
+	if user > 0 { // 0: a git host delivery (TMS-55)
+		ev = ev.WithActor(user)
+	}
+	return outbox.EnqueueQueries(ctx, q, ev)
 }
