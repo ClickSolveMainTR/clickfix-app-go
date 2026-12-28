@@ -33,6 +33,17 @@ type LinkedGitRepository struct {
 	WebhookSecret string `json:"webhook_secret"`
 }
 
+// TaskGitLink is a branch, commit or pull request that names a task (TMS-55).
+type TaskGitLink struct {
+	Kind       string    `json:"kind"`
+	ExternalID string    `json:"external_id"`
+	Title      string    `json:"title"`
+	URL        string    `json:"url"`
+	State      string    `json:"state"`
+	Repository string    `json:"repository"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
 // GitRepositoryInput links a repository.
 type GitRepositoryInput struct {
 	Repository string `json:"repository"`

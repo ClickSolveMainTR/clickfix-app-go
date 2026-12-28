@@ -113,8 +113,7 @@ func (s *Git) Unlink(ctx context.Context, org, user int64, project, link uuid.UU
 }
 
 // Receive takes a delivery of the webhook of a link. An unknown link and a
-// wrong signature answer alike, so the address tells nothing. Acting on the
-// events is TMS-55.
+// wrong signature answer alike, so the address tells nothing.
 func (s *Git) Receive(ctx context.Context, link uuid.UUID, header http.Header, body []byte) error {
 	row, err := s.projects.q.GetWorkGitRepositoryForWebhook(ctx, link)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -140,6 +139,9 @@ func (s *Git) Receive(ctx context.Context, link uuid.UUID, header http.Header, b
 	}
 	if !strings.EqualFold(event.Repository, row.Repository) {
 		return invalid("repository", "mismatch", "the delivery is of another repository")
+	}
+	if err := s.record(ctx, row, event.Refs); err != nil {
+		return err
 	}
 	return s.projects.q.TouchWorkGitDelivery(ctx, db.TouchWorkGitDeliveryParams{OrganizationID: row.OrganizationID, ID: row.ID})
 }

@@ -28,6 +28,8 @@ type Event struct {
 	Name string
 	// Repository is the full name the event is about.
 	Repository string
+	// Refs are the branches, commits and pull requests the event tells about.
+	Refs []Ref
 }
 
 // Driver is one git host.
@@ -88,5 +90,9 @@ func (GitHub) Receive(secret string, header http.Header, body []byte) (Event, er
 	if json.Unmarshal(body, &payload) != nil || event == "" || payload.Repository.FullName == "" {
 		return Event{}, ErrPayload
 	}
-	return Event{Name: event, Repository: payload.Repository.FullName}, nil
+	refs, err := githubRefs(event, body)
+	if err != nil {
+		return Event{}, ErrPayload
+	}
+	return Event{Name: event, Repository: payload.Repository.FullName, Refs: refs}, nil
 }

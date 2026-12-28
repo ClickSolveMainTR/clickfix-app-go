@@ -16,6 +16,7 @@ import type {
   WorkTaskPage,
   WorkTaskPatch,
   WorkMessageTask,
+  WorkTaskGitLink,
   WorkTaskRef,
   WorkTaskView,
   WorkTaskViewCreate,
@@ -124,6 +125,17 @@ export const tasksService = {
           query: { messages: messages.join() },
         },
       }),
+      silent,
+    );
+    return data.items;
+  },
+
+  gitLinks: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ items: WorkTaskGitLink[] }>(
+      await apiClient.GET(
+        "/v1/work/tasks/{uuid}/git-links",
+        at(slug, { uuid }),
+      ),
       silent,
     );
     return data.items;

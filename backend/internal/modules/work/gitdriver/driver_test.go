@@ -36,7 +36,7 @@ func TestGitHubReceive(t *testing.T) {
 		return h
 	}
 	event, err := (GitHub{}).Receive("secret", sign("secret"), body)
-	if err != nil || event != (Event{Name: "push", Repository: "acme/app"}) {
+	if err != nil || event.Name != "push" || event.Repository != "acme/app" || len(event.Refs) != 0 {
 		t.Fatalf("signed delivery = %+v, %v", event, err)
 	}
 	unsigned := http.Header{}
@@ -48,5 +48,18 @@ func TestGitHubReceive(t *testing.T) {
 	}
 	if _, err := (GitHub{}).Receive("secret", sign("secret"), append(body, ' ')); !errors.Is(err, ErrSignature) {
 		t.Errorf("changed body = %v, want ErrSignature", err)
+	}
+}
+
+func TestGitHubRefs(t *testing.T) {
+	push := `{"ref":"refs/heads/feature/app-1","repository":{"html_url":"https://github.com/acme/app"},"commits":[{"id":"abc","message":"APP-2: fix\n\nbody","url":"javascript:alert(1)"}]}`
+	refs, err := githubRefs("push", []byte(push))
+	if err != nil || len(refs) != 2 || refs[0].URL != "https://github.com/acme/app/tree/feature/app-1" || refs[1].Title != "APP-2: fix" || refs[1].URL != "" {
+		t.Fatalf("push = %+v, %v", refs, err)
+	}
+	pull := `{"pull_request":{"number":7,"title":"x","state":"closed","merged":true,"head":{"ref":"app-3"}}}`
+	refs, err = githubRefs("pull_request", []byte(pull))
+	if err != nil || len(refs) != 1 || refs[0].ID != "7" || refs[0].State != "merged" {
+		t.Fatalf("pull_request = %+v, %v", refs, err)
 	}
 }

@@ -27,6 +27,7 @@ import { TaskDispatchesCard } from "@/features/work/components/task-dispatches-c
 import { TaskFieldsCard } from "@/features/work/components/task-fields-card";
 import { TaskSubtasksCard } from "@/features/work/components/task-subtasks-card";
 import { TASK_LINK } from "@/features/work/components/task-markdown";
+import { TaskGitCard } from "@/features/work/components/task-git-card";
 import { TaskTextCard } from "@/features/work/components/task-text-card";
 import { TaskTimePanel } from "@/features/work/components/task-time-panel";
 import { useProject } from "@/features/work/hooks/use-projects";
@@ -63,6 +64,7 @@ function TaskBody({ task }: { task: WorkTaskDetail }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <TaskTextCard task={task} />
+          <TaskGitCard task={task.uuid} />
           {task.source ? (
             <Link
               href={`${

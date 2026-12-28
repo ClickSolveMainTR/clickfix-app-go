@@ -1,0 +1,2 @@
+DROP TABLE work_task_git_links;
+ALTER TABLE work_git_repositories DROP CONSTRAINT uq_work_git_repositories_org_id;
