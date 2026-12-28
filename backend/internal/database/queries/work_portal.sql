@@ -121,3 +121,8 @@ DELETE FROM work_portal_sessions WHERE organization_id = sqlc.arg(organization_i
 -- name: DeleteExpiredWorkPortalSessions :exec
 DELETE FROM work_portal_sessions
 WHERE organization_id = sqlc.arg(organization_id) AND account_id = sqlc.arg(account_id) AND expires_at <= NOW();
+
+-- name: WorkPortalAccountOfContact :one
+-- The portal account that reads the replies to a contact (TMS-47).
+SELECT uuid FROM work_portal_accounts
+WHERE organization_id = sqlc.arg(organization_id) AND contact_id = sqlc.arg(contact_id) AND status = 'active';

@@ -118,6 +118,55 @@ func (q *Queries) DeleteWorkRequest(ctx context.Context, arg DeleteWorkRequestPa
 	return result.RowsAffected(), nil
 }
 
+const getWorkPortalConversationID = `-- name: GetWorkPortalConversationID :one
+SELECT v.conversation_id FROM work_portal_visible_requests v
+JOIN conversations c ON c.organization_id = v.organization_id AND c.id = v.conversation_id
+WHERE v.organization_id = $1 AND v.account_id = $2 AND c.uuid = $3
+`
+
+type GetWorkPortalConversationIDParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	AccountID      pgtype.Int8 `json:"account_id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+}
+
+// The conversation of a request a customer sees, and may answer.
+func (q *Queries) GetWorkPortalConversationID(ctx context.Context, arg GetWorkPortalConversationIDParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getWorkPortalConversationID, arg.OrganizationID, arg.AccountID, arg.Uuid)
+	var conversation_id int64
+	err := row.Scan(&conversation_id)
+	return conversation_id, err
+}
+
+const getWorkPortalMessageFile = `-- name: GetWorkPortalMessageFile :one
+SELECT f.uuid FROM work_portal_visible_messages v
+JOIN conversations c ON c.organization_id = v.organization_id AND c.id = v.conversation_id
+JOIN messages m ON m.organization_id = v.organization_id AND m.id = v.message_id
+JOIN attachments f ON f.organization_id = v.organization_id AND f.owner_type = 'message' AND f.owner_id = m.uuid
+WHERE v.organization_id = $1 AND v.account_id = $2 AND c.uuid = $3
+  AND f.uuid = $4 AND f.deleted_at IS NULL AND f.scan_status <> 'infected'
+`
+
+type GetWorkPortalMessageFileParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	AccountID      pgtype.Int8 `json:"account_id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	FileUuid       uuid.UUID   `json:"file_uuid"`
+}
+
+// A file of a message a customer sees.
+func (q *Queries) GetWorkPortalMessageFile(ctx context.Context, arg GetWorkPortalMessageFileParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getWorkPortalMessageFile,
+		arg.OrganizationID,
+		arg.AccountID,
+		arg.Uuid,
+		arg.FileUuid,
+	)
+	var uuid uuid.UUID
+	err := row.Scan(&uuid)
+	return uuid, err
+}
+
 const getWorkPortalProjectID = `-- name: GetWorkPortalProjectID :one
 SELECT p.id FROM work_projects p
 JOIN work_project_customers pc ON pc.organization_id = p.organization_id AND pc.project_id = p.id
@@ -168,22 +217,11 @@ func (q *Queries) GetWorkRequest(ctx context.Context, arg GetWorkRequestParams) 
 
 const listWorkPortalMessages = `-- name: ListWorkPortalMessages :many
 SELECT m.uuid, m.direction, m.content, m.created_at, m.edited_at, ct.name AS contact_name
-FROM work_portal_visible_requests v
+FROM work_portal_visible_messages v
 JOIN conversations c ON c.organization_id = v.organization_id AND c.id = v.conversation_id
-JOIN messages m ON m.organization_id = c.organization_id AND m.conversation_id = c.id
+JOIN messages m ON m.organization_id = v.organization_id AND m.id = v.message_id
 LEFT JOIN contacts ct ON ct.organization_id = m.organization_id AND ct.id = m.sender_contact_id
 WHERE v.organization_id = $1 AND v.account_id = $2 AND c.uuid = $3
-  AND NOT m.private AND m.deleted_at IS NULL AND m.kind NOT IN ('note', 'event')
-  AND ((m.direction = 'in' AND (m.sender_contact_id IS NULL OR m.sender_contact_id = c.contact_id OR ct.company_id = c.company_id))
-       OR (m.direction = 'out' AND m.status IN ('sent', 'delivered', 'read')
-           AND NOT EXISTS (
-               SELECT 1 FROM conversations o
-               WHERE o.organization_id = c.organization_id
-                 AND (o.merged_into_id = c.id OR o.merged_into_id IN (
-                      SELECT l.from_id FROM conversation_links l
-                      WHERE l.organization_id = c.organization_id AND l.to_id = c.id AND l.kind = 'parent'))
-                 AND o.contact_id <> c.contact_id AND (o.company_id = c.company_id) IS NOT TRUE
-                 AND o.merged_at >= m.created_at)))
 ORDER BY m.id DESC
 LIMIT $5 OFFSET $4
 `
@@ -205,11 +243,7 @@ type ListWorkPortalMessagesRow struct {
 	ContactName pgtype.Text        `json:"contact_name"`
 }
 
-// The messages of a request a customer sees, newest first: never notes, events
-// or replies that were not sent. When a conversation of somebody outside their
-// company was merged into this one (or into the one it was split from), the
-// other customer's messages stay hidden, and so do the replies up to then:
-// nothing tells anymore whom they answered.
+// The messages of a request a customer sees, newest first.
 func (q *Queries) ListWorkPortalMessages(ctx context.Context, arg ListWorkPortalMessagesParams) ([]ListWorkPortalMessagesRow, error) {
 	rows, err := q.db.Query(ctx, listWorkPortalMessages,
 		arg.OrganizationID,
@@ -244,7 +278,7 @@ func (q *Queries) ListWorkPortalMessages(ctx context.Context, arg ListWorkPortal
 }
 
 const listWorkPortalProjects = `-- name: ListWorkPortalProjects :many
-SELECT p.uuid, p.name, (CASE WHEN a.role = 'all' THEN 'all' ELSE pc.role END)::text AS role
+SELECT p.uuid, p.name, (CASE WHEN a.role = 'all' THEN 'all' ELSE pc.role END)::text AS role, (p.archived_at IS NOT NULL)::boolean AS archived
 FROM work_project_customers pc
 JOIN work_portal_accounts a ON a.organization_id = pc.organization_id AND a.id = pc.account_id AND a.status = 'active'
 JOIN work_projects p ON p.organization_id = pc.organization_id AND p.id = pc.project_id
@@ -258,9 +292,10 @@ type ListWorkPortalProjectsParams struct {
 }
 
 type ListWorkPortalProjectsRow struct {
-	Uuid uuid.UUID `json:"uuid"`
-	Name string    `json:"name"`
-	Role string    `json:"role"`
+	Uuid     uuid.UUID `json:"uuid"`
+	Name     string    `json:"name"`
+	Role     string    `json:"role"`
+	Archived bool      `json:"archived"`
 }
 
 // The projects of a customer.
@@ -273,7 +308,12 @@ func (q *Queries) ListWorkPortalProjects(ctx context.Context, arg ListWorkPortal
 	items := []ListWorkPortalProjectsRow{}
 	for rows.Next() {
 		var i ListWorkPortalProjectsRow
-		if err := rows.Scan(&i.Uuid, &i.Name, &i.Role); err != nil {
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Name,
+			&i.Role,
+			&i.Archived,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

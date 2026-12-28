@@ -511,6 +511,24 @@ func (q *Queries) UseWorkPortalCode(ctx context.Context, arg UseWorkPortalCodePa
 	return result.RowsAffected(), nil
 }
 
+const workPortalAccountOfContact = `-- name: WorkPortalAccountOfContact :one
+SELECT uuid FROM work_portal_accounts
+WHERE organization_id = $1 AND contact_id = $2 AND status = 'active'
+`
+
+type WorkPortalAccountOfContactParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ContactID      int64 `json:"contact_id"`
+}
+
+// The portal account that reads the replies to a contact (TMS-47).
+func (q *Queries) WorkPortalAccountOfContact(ctx context.Context, arg WorkPortalAccountOfContactParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, workPortalAccountOfContact, arg.OrganizationID, arg.ContactID)
+	var uuid uuid.UUID
+	err := row.Scan(&uuid)
+	return uuid, err
+}
+
 const workPortalContact = `-- name: WorkPortalContact :one
 SELECT id, email FROM contacts
 WHERE organization_id = $1 AND uuid = $2 AND deleted_at IS NULL

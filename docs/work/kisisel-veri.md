@@ -24,7 +24,7 @@
 | `GET /v1/work/privacy/notice`, `POST /v1/work/privacy/notices/{uuid}/read` | İş Yönetimi kullanıcısı |
 | `GET /v1/work/portal/{organization}/privacy-notice`, `POST .../privacy-notices/{uuid}/read` | Portal oturumu |
 
-**Portal ekranı (TMS-47) son satırdaki uçları bağlamalıdır:** girişten sonra `must_read` doğruysa metni gösterir ve okumayı kaydeder. `409 PRIVACY_NOTICE_SUPERSEDED` gelirse metni yeniden ister. O ekran gelene kadar müşteri metni göremez.
+Portal ekranı (TMS-47) girişten sonra `must_read` doğruysa metni gösterir; müşteri "Okudum" demeden portalı kullanamaz, yalnız çıkabilir. `409 PRIVACY_NOTICE_SUPERSEDED` gelirse yeni sürümü gösterir. Metin sonradan sayfanın altından açılır.
 
 Verinin ne kadar saklandığı ve ayrılan kişilerin anonimleştirilmesi: [saklama-imha.md](saklama-imha.md).
 

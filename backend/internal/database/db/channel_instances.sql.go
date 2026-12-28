@@ -89,14 +89,33 @@ func (q *Queries) ClaimEmailDomain(ctx context.Context, arg ClaimEmailDomainPara
 }
 
 const countChannelInstances = `-- name: CountChannelInstances :one
-SELECT COUNT(*)::bigint FROM channel_instances WHERE organization_id = $1 AND deleted_at IS NULL
+SELECT COUNT(*)::bigint FROM channel_instances WHERE organization_id = $1 AND deleted_at IS NULL AND channel_type <> 'portal'
 `
 
+// The portal's own inbox (TMS-47) opens by itself and is not in the plan's limit.
 func (q *Queries) CountChannelInstances(ctx context.Context, organizationID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countChannelInstances, organizationID)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createPortalChannelInstance = `-- name: CreatePortalChannelInstance :exec
+INSERT INTO channel_instances (organization_id, channel_type, name, external_id)
+SELECT o.id, 'portal', $1, o.uuid::text FROM organizations o WHERE o.id = $2
+ON CONFLICT (channel_type, external_id) WHERE deleted_at IS NULL AND external_id IS NOT NULL DO NOTHING
+`
+
+type CreatePortalChannelInstanceParams struct {
+	Name           string `json:"name"`
+	OrganizationID int64  `json:"organization_id"`
+}
+
+// One per organization: its uuid is the account id, so a parallel request
+// that opens it too changes nothing.
+func (q *Queries) CreatePortalChannelInstance(ctx context.Context, arg CreatePortalChannelInstanceParams) error {
+	_, err := q.db.Exec(ctx, createPortalChannelInstance, arg.Name, arg.OrganizationID)
+	return err
 }
 
 const getChannelInstanceByExternal = `-- name: GetChannelInstanceByExternal :one
@@ -277,6 +296,43 @@ func (q *Queries) GetEmailDomain(ctx context.Context, arg GetEmailDomainParams) 
 		&i.ResendDomainID,
 		&i.CreatedBy,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getPortalChannelInstance = `-- name: GetPortalChannelInstance :one
+SELECT id, uuid, organization_id, channel_type, name, status, external_id, credentials_enc, settings, last_inbound_at, last_outbound_at, last_error, last_error_at, created_by, created_at, updated_at, deleted_at, last_webhook_at, health_ok, health_detail, health_checked_at, token_expires_at, brand_id FROM channel_instances
+WHERE organization_id = $1 AND channel_type = 'portal' AND deleted_at IS NULL
+`
+
+// The inbox of the support portal of an organization (TMS-47).
+func (q *Queries) GetPortalChannelInstance(ctx context.Context, organizationID int64) (ChannelInstance, error) {
+	row := q.db.QueryRow(ctx, getPortalChannelInstance, organizationID)
+	var i ChannelInstance
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.ChannelType,
+		&i.Name,
+		&i.Status,
+		&i.ExternalID,
+		&i.CredentialsEnc,
+		&i.Settings,
+		&i.LastInboundAt,
+		&i.LastOutboundAt,
+		&i.LastError,
+		&i.LastErrorAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.LastWebhookAt,
+		&i.HealthOk,
+		&i.HealthDetail,
+		&i.HealthCheckedAt,
+		&i.TokenExpiresAt,
+		&i.BrandID,
 	)
 	return i, err
 }

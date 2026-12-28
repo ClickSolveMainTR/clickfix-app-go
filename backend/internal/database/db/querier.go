@@ -299,6 +299,9 @@ type Querier interface {
 	AssistantUsageSummary(ctx context.Context, since pgtype.Timestamptz) (AssistantUsageSummaryRow, error)
 	// Calls since the start of the current UTC day (the per-organization limit).
 	AssistantUsageToday(ctx context.Context, organizationID pgtype.Int8) (int64, error)
+	// Files a customer sent with a portal message (TMS-47): stored ownerless just
+	// before, by nobody of the team.
+	AttachPortalFilesToMessage(ctx context.Context, arg AttachPortalFilesToMessageParams) (int64, error)
 	// Composer uploads are stored ownerless first and claimed by the message.
 	AttachToMessage(ctx context.Context, arg AttachToMessageParams) (int64, error)
 	AuthenticateIntegrationKey(ctx context.Context, tokenHash string) (AuthenticateIntegrationKeyRow, error)
@@ -793,6 +796,7 @@ type Querier interface {
 	CountBulkJobsForActor(ctx context.Context, actorID int64) (int64, error)
 	CountCategoryLabels(ctx context.Context, organizationID int64) (int64, error)
 	CountCategoryReviewQueue(ctx context.Context, arg CountCategoryReviewQueueParams) (int64, error)
+	// The portal's own inbox (TMS-47) opens by itself and is not in the plan's limit.
 	CountChannelInstances(ctx context.Context, organizationID int64) (int64, error)
 	CountChannelVoiceCalls(ctx context.Context, arg CountChannelVoiceCallsParams) (int64, error)
 	CountCompanies(ctx context.Context, arg CountCompaniesParams) (int64, error)
@@ -927,6 +931,9 @@ type Querier interface {
 	CreateOrganization(ctx context.Context, arg CreateOrganizationParams) (Organization, error)
 	CreateOrganizationOnboarding(ctx context.Context, organizationID int64) error
 	CreateOutboundWebhook(ctx context.Context, arg CreateOutboundWebhookParams) (OutboundWebhook, error)
+	// One per organization: its uuid is the account id, so a parallel request
+	// that opens it too changes nothing.
+	CreatePortalChannelInstance(ctx context.Context, arg CreatePortalChannelInstanceParams) error
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error)
 	// Support access grants (CF-14). Organization-side queries filter by
@@ -1466,6 +1473,8 @@ type Querier interface {
 	GetOutboundWebhook(ctx context.Context, arg GetOutboundWebhookParams) (OutboundWebhook, error)
 	GetOutboundWebhookByID(ctx context.Context, arg GetOutboundWebhookByIDParams) (OutboundWebhook, error)
 	GetPermissionBySlug(ctx context.Context, slug string) (Permission, error)
+	// The inbox of the support portal of an organization (TMS-47).
+	GetPortalChannelInstance(ctx context.Context, organizationID int64) (ChannelInstance, error)
 	GetRequestFormByUUID(ctx context.Context, arg GetRequestFormByUUIDParams) (RequestForm, error)
 	GetRoleByID(ctx context.Context, id int64) (Role, error)
 	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
@@ -1548,8 +1557,12 @@ type Querier interface {
 	GetWorkPageDraft(ctx context.Context, arg GetWorkPageDraftParams) ([]byte, error)
 	GetWorkPageVersion(ctx context.Context, arg GetWorkPageVersionParams) (GetWorkPageVersionRow, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
+	// The conversation of a request a customer sees, and may answer.
+	GetWorkPortalConversationID(ctx context.Context, arg GetWorkPortalConversationIDParams) (int64, error)
 	// The invitation of a link. Archived projects take no customers.
 	GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortalInvitationParams) (GetWorkPortalInvitationRow, error)
+	// A file of a message a customer sees.
+	GetWorkPortalMessageFile(ctx context.Context, arg GetWorkPortalMessageFileParams) (uuid.UUID, error)
 	GetWorkPortalProjectID(ctx context.Context, arg GetWorkPortalProjectIDParams) (int64, error)
 	// Read on every portal request, so a disabled account or a blocked contact is
 	// out at once.
@@ -2300,11 +2313,7 @@ type Querier interface {
 	ListWorkPages(ctx context.Context, arg ListWorkPagesParams) ([]ListWorkPagesRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
-	// The messages of a request a customer sees, newest first: never notes, events
-	// or replies that were not sent. When a conversation of somebody outside their
-	// company was merged into this one (or into the one it was split from), the
-	// other customer's messages stay hidden, and so do the replies up to then:
-	// nothing tells anymore whom they answered.
+	// The messages of a request a customer sees, newest first.
 	ListWorkPortalMessages(ctx context.Context, arg ListWorkPortalMessagesParams) ([]ListWorkPortalMessagesRow, error)
 	// The projects of a customer.
 	ListWorkPortalProjects(ctx context.Context, arg ListWorkPortalProjectsParams) ([]ListWorkPortalProjectsRow, error)
@@ -2815,6 +2824,9 @@ type Querier interface {
 	ReportsSchedules(ctx context.Context, arg ReportsSchedulesParams) ([]ReportsSchedulesRow, error)
 	ReportsStoreDelivery(ctx context.Context, arg ReportsStoreDeliveryParams) (uuid.UUID, error)
 	ReportsUpdate(ctx context.Context, arg ReportsUpdateParams) (CustomReport, error)
+	// A customer writes in the portal to a conversation that is closed. There it
+	// is shown as resolved, so it wakes up like a resolved one (TMS-47).
+	ResolveClosedConversation(ctx context.Context, arg ResolveClosedConversationParams) error
 	ResolveOrganizationScopeBySlug(ctx context.Context, arg ResolveOrganizationScopeBySlugParams) (ResolveOrganizationScopeBySlugRow, error)
 	ResolveOrganizationScopeByUUID(ctx context.Context, arg ResolveOrganizationScopeByUUIDParams) (ResolveOrganizationScopeByUUIDRow, error)
 	// public help endpoint resolves active organization by slug and brand UUID before scoped article reads
@@ -3473,6 +3485,8 @@ type Querier interface {
 	// is not here.
 	WorkPersonGrants(ctx context.Context, arg WorkPersonGrantsParams) ([]WorkPersonGrantsRow, error)
 	WorkPortalAccountByEmail(ctx context.Context, arg WorkPortalAccountByEmailParams) (WorkPortalAccountByEmailRow, error)
+	// The portal account that reads the replies to a contact (TMS-47).
+	WorkPortalAccountOfContact(ctx context.Context, arg WorkPortalAccountOfContactParams) (uuid.UUID, error)
 	// Locked so the contact cannot be deleted while its account is created.
 	WorkPortalContact(ctx context.Context, arg WorkPortalContactParams) (WorkPortalContactRow, error)
 	WorkPortalContactBlocked(ctx context.Context, arg WorkPortalContactBlockedParams) (bool, error)

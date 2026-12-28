@@ -132,6 +132,43 @@ type PortalProject struct {
 	Name string    `json:"name"`
 	// Role is own or all (of their company).
 	Role string `json:"role"`
+	// Archived: its requests can be answered, but it takes no new ones.
+	Archived bool `json:"archived"`
+}
+
+// MaxPortalFiles is how many files one message of a customer has.
+const MaxPortalFiles = 5
+
+// ErrPortalPaused: the organization paused the portal's inbox.
+var ErrPortalPaused = errors.New("the portal takes no new requests at the moment")
+
+// PortalMessageInput is a message a customer sends (TMS-47). Key is a uuid the
+// client makes for it: sent again with the same one, it is stored once.
+type PortalMessageInput struct {
+	Content string
+	Key     uuid.UUID
+}
+
+// PortalRequestInput opens a request.
+type PortalRequestInput struct {
+	Subject      string
+	CategoryUUID *uuid.UUID
+	PortalMessageInput
+}
+
+// PortalCategory is what a new request can be about.
+type PortalCategory struct {
+	UUID uuid.UUID `json:"uuid"`
+	PortalLabel
+}
+
+// PortalAttachment is a file of a message; its link is asked for separately.
+type PortalAttachment struct {
+	UUID         uuid.UUID `json:"uuid"`
+	Filename     string    `json:"filename"`
+	ContentType  string    `json:"content_type"`
+	SizeBytes    int64     `json:"size_bytes"`
+	HasThumbnail bool      `json:"has_thumbnail"`
 }
 
 // PortalLabel is a status or category as customers see it.
@@ -169,6 +206,8 @@ type PortalMessage struct {
 	Content    string     `json:"content"`
 	CreatedAt  time.Time  `json:"created_at"`
 	EditedAt   *time.Time `json:"edited_at"`
+	// Attachments leaves out files that did not pass the scan.
+	Attachments []PortalAttachment `json:"attachments"`
 }
 
 // PortalMessages is one page, newest first.

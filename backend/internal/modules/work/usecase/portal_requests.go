@@ -14,7 +14,11 @@ import (
 // PortalRequests shows customers their projects and requests (TMS-46). What
 // they see is decided in one place, the view work_portal_visible_requests;
 // anything else is answered as if it did not exist.
-type PortalRequests struct{ q *db.Queries }
+type PortalRequests struct {
+	q     *db.Queries
+	inbox PortalInbox
+	files Files
+}
 
 // NewPortalRequests builds the use case.
 func NewPortalRequests(q *db.Queries) *PortalRequests { return &PortalRequests{q: q} }
@@ -27,7 +31,7 @@ func (s *PortalRequests) Projects(ctx context.Context, org int64, me model.Porta
 	}
 	out := make([]model.PortalProject, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.PortalProject{UUID: r.Uuid, Name: r.Name, Role: r.Role})
+		out = append(out, model.PortalProject{UUID: r.Uuid, Name: r.Name, Role: r.Role, Archived: r.Archived})
 	}
 	return out, nil
 }
@@ -85,8 +89,25 @@ func (s *PortalRequests) Messages(ctx context.Context, org int64, me model.Porta
 	if out.HasMore = len(rows) > int(limit); out.HasMore {
 		rows = rows[:limit]
 	}
+	owners := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
-		m := model.PortalMessage{UUID: r.Uuid, Sender: model.PortalSenderSupport, Content: r.Content, CreatedAt: r.CreatedAt.Time, EditedAt: timePtr(r.EditedAt)}
+		owners = append(owners, r.Uuid)
+	}
+	files, err := s.q.ListMessageAttachmentsByOwners(ctx, db.ListMessageAttachmentsByOwnersParams{OrganizationID: org, OwnerIds: owners})
+	if err != nil {
+		return out, err
+	}
+	of := map[uuid.UUID][]model.PortalAttachment{}
+	for _, f := range files {
+		of[f.OwnerID.Bytes] = append(of[f.OwnerID.Bytes], model.PortalAttachment{
+			UUID: f.Uuid, Filename: f.Filename, ContentType: f.ContentType, SizeBytes: f.SizeBytes, HasThumbnail: f.ThumbKey.Valid,
+		})
+	}
+	for _, r := range rows {
+		m := model.PortalMessage{UUID: r.Uuid, Sender: model.PortalSenderSupport, Content: r.Content, CreatedAt: r.CreatedAt.Time, EditedAt: timePtr(r.EditedAt), Attachments: of[r.Uuid]}
+		if m.Attachments == nil {
+			m.Attachments = []model.PortalAttachment{}
+		}
 		if r.Direction == "in" {
 			m.Sender = model.PortalSenderCustomer
 			if r.ContactName.Valid {

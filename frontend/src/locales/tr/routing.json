@@ -30,6 +30,7 @@
   "channel.instagram": "Instagram",
   "channel.messenger": "Messenger",
   "channel.telegram": "Telegram",
+  "channel.portal": "Destek portalı",
   "channel.test": "Test",
   "settings.enabled": "Otomatik yönlendirme",
   "settings.enabled_hint": "Atanmamış yeni konuşmalar müsait temsilcilere dağıtılır.",

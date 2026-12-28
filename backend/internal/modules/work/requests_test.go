@@ -12,7 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	attachmentsrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/repository"
+	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
 	convrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
 	convusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
@@ -28,6 +31,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ratelimit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/storage"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -72,6 +76,8 @@ type requestFixture struct {
 	inbox   *convusecase.Service
 	guard   *refuseResolve
 	mail    *portalMail
+	files   *attachmentsusecase.Service
+	scanner *wordScanner
 }
 
 // newRequestFixture has the organizations a and b, both with an inbox, and
@@ -126,6 +132,8 @@ func newRequestFixture(t *testing.T) *requestFixture {
 	f.access, err = authz.New(pool, f.q, nil, "test")
 	f.must(err)
 	f.inbox = convusecase.New(convrepository.New(pool, f.q), nil, nil).WithResolveGuard(f.guard)
+	f.scanner = &wordScanner{}
+	f.files = attachmentsusecase.New(attachmentsrepository.NewPostgres(pool, f.q), storage.NewMemory(), "work-test-secret", config.AttachmentConfig{MaxFileBytes: 1 << 10}, nil).WithScanner(f.scanner)
 
 	// The portal reads the organization by its slug.
 	resolver := requestResolver{orgs: map[string]int64{"a": f.orgs["a"], "b": f.orgs["b"], f.slugs["a"]: f.orgs["a"], f.slugs["b"]: f.orgs["b"]}, perms: perms}
@@ -134,7 +142,7 @@ func newRequestFixture(t *testing.T) *requestFixture {
 	portal := handler.NewPortal(usecase.NewPortal(pool, f.q, f.mail, nil), rec, ratelimit.New(nil, "test"))
 	work.RegisterConfigRoutes(f.mux, svc, handler.NewConfig(usecase.NewConfig(projects), rec), f.tokens, ids, resolver)
 	work.RegisterPortalRoutes(f.mux, svc, portal, f.tokens, ids, resolver)
-	work.RegisterRequestRoutes(f.mux, svc, handler.NewRequests(usecase.NewRequests(projects, f.inbox), usecase.NewPortalRequests(f.q), rec), portal, f.tokens, ids, resolver)
+	work.RegisterRequestRoutes(f.mux, svc, handler.NewRequests(usecase.NewRequests(projects, f.inbox), usecase.NewPortalRequests(f.q).WithInbox(f.inbox, f.files), rec), portal, f.tokens, ids, resolver)
 	return f
 }
 

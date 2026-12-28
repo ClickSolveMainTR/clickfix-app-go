@@ -106,7 +106,7 @@ ON CONFLICT (conversation_id) DO NOTHING;
 
 -- name: ListWorkPortalProjects :many
 -- The projects of a customer.
-SELECT p.uuid, p.name, (CASE WHEN a.role = 'all' THEN 'all' ELSE pc.role END)::text AS role
+SELECT p.uuid, p.name, (CASE WHEN a.role = 'all' THEN 'all' ELSE pc.role END)::text AS role, (p.archived_at IS NOT NULL)::boolean AS archived
 FROM work_project_customers pc
 JOIN work_portal_accounts a ON a.organization_id = pc.organization_id AND a.id = pc.account_id AND a.status = 'active'
 JOIN work_projects p ON p.organization_id = pc.organization_id AND p.id = pc.project_id
@@ -145,27 +145,27 @@ SELECT count(*) FROM work_portal_visible_requests v
 WHERE v.organization_id = sqlc.arg(organization_id) AND v.account_id = sqlc.arg(account_id) AND v.project_id = sqlc.arg(project_id);
 
 -- name: ListWorkPortalMessages :many
--- The messages of a request a customer sees, newest first: never notes, events
--- or replies that were not sent. When a conversation of somebody outside their
--- company was merged into this one (or into the one it was split from), the
--- other customer's messages stay hidden, and so do the replies up to then:
--- nothing tells anymore whom they answered.
+-- The messages of a request a customer sees, newest first.
 SELECT m.uuid, m.direction, m.content, m.created_at, m.edited_at, ct.name AS contact_name
-FROM work_portal_visible_requests v
+FROM work_portal_visible_messages v
 JOIN conversations c ON c.organization_id = v.organization_id AND c.id = v.conversation_id
-JOIN messages m ON m.organization_id = c.organization_id AND m.conversation_id = c.id
+JOIN messages m ON m.organization_id = v.organization_id AND m.id = v.message_id
 LEFT JOIN contacts ct ON ct.organization_id = m.organization_id AND ct.id = m.sender_contact_id
 WHERE v.organization_id = sqlc.arg(organization_id) AND v.account_id = sqlc.arg(account_id) AND c.uuid = sqlc.arg(uuid)
-  AND NOT m.private AND m.deleted_at IS NULL AND m.kind NOT IN ('note', 'event')
-  AND ((m.direction = 'in' AND (m.sender_contact_id IS NULL OR m.sender_contact_id = c.contact_id OR ct.company_id = c.company_id))
-       OR (m.direction = 'out' AND m.status IN ('sent', 'delivered', 'read')
-           AND NOT EXISTS (
-               SELECT 1 FROM conversations o
-               WHERE o.organization_id = c.organization_id
-                 AND (o.merged_into_id = c.id OR o.merged_into_id IN (
-                      SELECT l.from_id FROM conversation_links l
-                      WHERE l.organization_id = c.organization_id AND l.to_id = c.id AND l.kind = 'parent'))
-                 AND o.contact_id <> c.contact_id AND (o.company_id = c.company_id) IS NOT TRUE
-                 AND o.merged_at >= m.created_at)))
 ORDER BY m.id DESC
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: GetWorkPortalConversationID :one
+-- The conversation of a request a customer sees, and may answer.
+SELECT v.conversation_id FROM work_portal_visible_requests v
+JOIN conversations c ON c.organization_id = v.organization_id AND c.id = v.conversation_id
+WHERE v.organization_id = sqlc.arg(organization_id) AND v.account_id = sqlc.arg(account_id) AND c.uuid = sqlc.arg(uuid);
+
+-- name: GetWorkPortalMessageFile :one
+-- A file of a message a customer sees.
+SELECT f.uuid FROM work_portal_visible_messages v
+JOIN conversations c ON c.organization_id = v.organization_id AND c.id = v.conversation_id
+JOIN messages m ON m.organization_id = v.organization_id AND m.id = v.message_id
+JOIN attachments f ON f.organization_id = v.organization_id AND f.owner_type = 'message' AND f.owner_id = m.uuid
+WHERE v.organization_id = sqlc.arg(organization_id) AND v.account_id = sqlc.arg(account_id) AND c.uuid = sqlc.arg(uuid)
+  AND f.uuid = sqlc.arg(file_uuid) AND f.deleted_at IS NULL AND f.scan_status <> 'infected';

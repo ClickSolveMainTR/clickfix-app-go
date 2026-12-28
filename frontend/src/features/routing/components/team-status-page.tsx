@@ -47,6 +47,7 @@ const CHANNELS = [
   "instagram",
   "messenger",
   "telegram",
+  "portal",
 ];
 const STATUS_DOT: Record<string, string> = {
   online: "bg-emerald-500",

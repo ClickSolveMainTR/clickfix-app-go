@@ -403,6 +403,7 @@
   "actions.work.subject_requests.downloaded": "Çalışan verisi indirildi",
   "resources.work.subject_requests": "Çalışan başvuruları",
   "actions.work.requests.created": "Müşteri adına talep açıldı",
+  "actions.work.requests.opened": "Müşteri portaldan talep açtı",
   "actions.work.requests.linked": "Konuşma projeye bağlandı",
   "actions.work.requests.updated": "Talep güncellendi",
   "actions.work.requests.unlinked": "Konuşma projeden ayrıldı",

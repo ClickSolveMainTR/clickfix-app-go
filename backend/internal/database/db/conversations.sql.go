@@ -249,6 +249,28 @@ func (q *Queries) ApplyOutboundToConversation(ctx context.Context, arg ApplyOutb
 	return i, err
 }
 
+const attachPortalFilesToMessage = `-- name: AttachPortalFilesToMessage :execrows
+UPDATE attachments SET owner_type = 'message', owner_id = $1
+WHERE organization_id = $2 AND uuid = ANY($3::uuid[])
+  AND owner_type IS NULL AND deleted_at IS NULL AND uploaded_by IS NULL
+`
+
+type AttachPortalFilesToMessageParams struct {
+	MessageUuid    pgtype.UUID `json:"message_uuid"`
+	OrganizationID int64       `json:"organization_id"`
+	Uuids          []uuid.UUID `json:"uuids"`
+}
+
+// Files a customer sent with a portal message (TMS-47): stored ownerless just
+// before, by nobody of the team.
+func (q *Queries) AttachPortalFilesToMessage(ctx context.Context, arg AttachPortalFilesToMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachPortalFilesToMessage, arg.MessageUuid, arg.OrganizationID, arg.Uuids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const attachToMessage = `-- name: AttachToMessage :execrows
 UPDATE attachments SET owner_type = 'message', owner_id = $1
 WHERE organization_id = $2 AND uuid = ANY($3::uuid[])
@@ -3118,6 +3140,23 @@ func (q *Queries) RemoveConversationTag(ctx context.Context, arg RemoveConversat
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const resolveClosedConversation = `-- name: ResolveClosedConversation :exec
+UPDATE conversations SET status = 'resolved', resolved_at = COALESCE(resolved_at, now()), closed_at = NULL
+WHERE organization_id = $1 AND id = $2 AND status = 'closed'
+`
+
+type ResolveClosedConversationParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// A customer writes in the portal to a conversation that is closed. There it
+// is shown as resolved, so it wakes up like a resolved one (TMS-47).
+func (q *Queries) ResolveClosedConversation(ctx context.Context, arg ResolveClosedConversationParams) error {
+	_, err := q.db.Exec(ctx, resolveClosedConversation, arg.OrganizationID, arg.ID)
+	return err
 }
 
 const setConversationReadMarker = `-- name: SetConversationReadMarker :exec

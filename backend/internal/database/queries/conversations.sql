@@ -675,6 +675,19 @@ UPDATE attachments SET owner_type = 'message', owner_id = sqlc.arg(message_uuid)
 WHERE organization_id = sqlc.arg(organization_id) AND uuid = ANY(sqlc.arg(uuids)::uuid[])
   AND owner_type IS NULL AND deleted_at IS NULL AND uploaded_by = sqlc.arg(uploaded_by);
 
+-- name: AttachPortalFilesToMessage :execrows
+-- Files a customer sent with a portal message (TMS-47): stored ownerless just
+-- before, by nobody of the team.
+UPDATE attachments SET owner_type = 'message', owner_id = sqlc.arg(message_uuid)
+WHERE organization_id = sqlc.arg(organization_id) AND uuid = ANY(sqlc.arg(uuids)::uuid[])
+  AND owner_type IS NULL AND deleted_at IS NULL AND uploaded_by IS NULL;
+
+-- name: ResolveClosedConversation :exec
+-- A customer writes in the portal to a conversation that is closed. There it
+-- is shown as resolved, so it wakes up like a resolved one (TMS-47).
+UPDATE conversations SET status = 'resolved', resolved_at = COALESCE(resolved_at, now()), closed_at = NULL
+WHERE organization_id = $1 AND id = $2 AND status = 'closed';
+
 -- name: GetTagsByUUIDs :many
 SELECT * FROM tags WHERE organization_id = $1 AND uuid = ANY(sqlc.arg(uuids)::uuid[]);
 

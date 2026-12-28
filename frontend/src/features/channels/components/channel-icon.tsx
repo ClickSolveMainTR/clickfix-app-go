@@ -1,5 +1,6 @@
 import {
   FlaskConical,
+  LifeBuoy,
   Mail,
   MessagesSquare,
   Phone,
@@ -14,6 +15,7 @@ import { BrandLogo, isBrandSlug } from "@/components/brand-logos";
 const icons: Record<string, LucideIcon> = {
   email: Mail,
   widget: MessagesSquare,
+  portal: LifeBuoy,
   sms: Smartphone,
   voice: Phone,
   api: Webhook,
