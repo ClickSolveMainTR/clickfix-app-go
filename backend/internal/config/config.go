@@ -27,6 +27,7 @@ type Config struct {
 	Queue             QueueConfig
 	Bulk              BulkConfig
 	Centrifugo        CentrifugoConfig
+	Collab            CollabConfig
 	Auth              AuthConfig
 	JWT               JWTConfig
 	Log               LogConfig
@@ -318,6 +319,19 @@ type CentrifugoConfig struct {
 	TokenTTL  time.Duration
 }
 
+// CollabConfig connects the service that carries live editing of texts
+// (TMS-37). Without both values people edit alone.
+type CollabConfig struct {
+	// Secret is shared with the service: it signs in with it, and the tokens
+	// of the people are signed with it.
+	Secret string
+	// WSURL is the address browsers dial.
+	WSURL string
+}
+
+// Enabled reports whether live editing is set up.
+func (c CollabConfig) Enabled() bool { return c.Secret != "" && c.WSURL != "" }
+
 // SearchConfig controls Meilisearch-backed command palette indexing.
 type SearchConfig struct {
 	Enabled     bool
@@ -404,6 +418,10 @@ func Load() (Config, error) {
 			TokenHMAC: getEnv("CENTRIFUGO_TOKEN_HMAC_SECRET", defaultCentrifugoTokenHMAC),
 			WSURL:     getEnv("CENTRIFUGO_WS_URL", "ws://127.0.0.1:8000/connection/websocket"),
 			TokenTTL:  getDuration("CENTRIFUGO_TOKEN_TTL", time.Hour),
+		},
+		Collab: CollabConfig{
+			Secret: getEnv("COLLAB_SECRET", ""),
+			WSURL:  getEnv("COLLAB_WS_URL", ""),
 		},
 		Auth: AuthConfig{
 			AdapterSecret:        getEnv("AUTH_ADAPTER_SECRET", defaultAdapterSecret),
@@ -509,10 +527,11 @@ func Load() (Config, error) {
 
 // Public development/test fallbacks. validate() rejects them in other environments.
 const (
-	defaultEncryptionKey       = "app-dev-encryption-key-32bytes!!"      // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
-	defaultAdapterSecret       = "app-dev-auth-adapter-secret-change-me" // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
-	defaultCentrifugoAPIKey    = "app-centrifugo-api-key-change-me"      // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
-	defaultCentrifugoTokenHMAC = "app-centrifugo-token-hmac-change-me"   // #nosec G101 -- public development/test HMAC placeholder; validate rejects it in other environments
+	defaultEncryptionKey       = "app-dev-encryption-key-32bytes!!"         // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
+	defaultAdapterSecret       = "app-dev-auth-adapter-secret-change-me"    // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
+	defaultCollabSecret        = "app-dev-collab-secret-change-me-32-chars" // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
+	defaultCentrifugoAPIKey    = "app-centrifugo-api-key-change-me"         // #nosec G101 -- public development/test placeholder; validate rejects it in other environments
+	defaultCentrifugoTokenHMAC = "app-centrifugo-token-hmac-change-me"      // #nosec G101 -- public development/test HMAC placeholder; validate rejects it in other environments
 )
 
 func (c Config) validate() error {
@@ -573,6 +592,9 @@ func (c Config) validate() error {
 		if c.Centrifugo.Enabled && (c.Centrifugo.TokenHMAC == defaultCentrifugoTokenHMAC ||
 			c.Centrifugo.APIKey == defaultCentrifugoAPIKey) {
 			return fmt.Errorf("config: replace default CENTRIFUGO_TOKEN_HMAC_SECRET / CENTRIFUGO_API_KEY outside development")
+		}
+		if c.Collab.Enabled() && (len(c.Collab.Secret) < 32 || c.Collab.Secret == defaultCollabSecret) {
+			return fmt.Errorf("config: COLLAB_SECRET must be a unique value of at least 32 characters outside development")
 		}
 	}
 	if c.JWT.AccessSecret == "" {

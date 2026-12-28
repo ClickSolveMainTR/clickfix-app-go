@@ -22,6 +22,7 @@ export type ReferenceSource = {
   search: (query: string) => Promise<ReferenceItem[]>;
   /** The text that takes the place of the query. */
   text: (item: ReferenceItem) => string;
+  /** Called before the text goes in. */
   onPick?: (item: ReferenceItem) => void;
 };
 
@@ -104,13 +105,13 @@ export function ReferenceMenuPlugin({
         closeMenu: () => void,
       ) => {
         if (!source) return;
+        source.onPick?.(option.item);
         editor.update(() => {
           const text = $createTextNode(`${source.text(option.item)} `);
           if (typed) typed.replace(text);
           text.select();
           closeMenu();
         });
-        source.onPick?.(option.item);
       }}
       menuRenderFn={(
         _anchor,

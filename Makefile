@@ -18,7 +18,7 @@ endef
 
 FRONTEND_PORT ?= 3000
 
-.PHONY: infra infra-down infra-logs infra-ps migrate-up backend-dev frontend-dev local-dev \
+.PHONY: infra infra-down infra-logs infra-ps migrate-up backend-dev frontend-dev collab-dev local-dev \
 	free-dev-ports prod-config prod-up prod-down tools create-super-admin seed-demo search-reindex check-i18n
 
 infra:
@@ -52,6 +52,13 @@ frontend-dev:
 	cd frontend && \
 	if [ ! -d node_modules ]; then pnpm install; fi && \
 	pnpm dev
+
+# Live editing of texts (TMS-37); idle without COLLAB_SECRET.
+collab-dev:
+	@$(load_env) \
+	cd frontend && \
+	if [ ! -d node_modules ]; then pnpm install; fi && \
+	pnpm collab:dev
 
 # Host ports bound by air + Next.js. Leaves Docker-mapped infra ports alone.
 free-dev-ports:
@@ -103,10 +110,11 @@ local-dev: infra
 	done
 	@$(load_env) $(MAKE) -C backend migrate-up || true
 	@$(MAKE) free-dev-ports
-	@echo "Starting backend (air) + frontend (pnpm) — Ctrl+C stops both"
+	@echo "Starting backend (air) + frontend (pnpm) + live editing — Ctrl+C stops all"
 	@trap 'kill 0' INT TERM; \
 	$(MAKE) backend-dev & \
 	$(MAKE) frontend-dev & \
+	$(MAKE) collab-dev & \
 	wait
 
 prod-config:

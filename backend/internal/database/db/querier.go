@@ -1072,6 +1072,7 @@ type Querier interface {
 	DeleteWorkSprint(ctx context.Context, arg DeleteWorkSprintParams) error
 	// The files of deleted tasks; the caller removes the bytes after the commit.
 	DeleteWorkTaskAttachments(ctx context.Context, arg DeleteWorkTaskAttachmentsParams) ([]Attachment, error)
+	DeleteWorkTaskDrafts(ctx context.Context, arg DeleteWorkTaskDraftsParams) error
 	// The task and everything below it.
 	DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTreeParams) ([]DeleteWorkTaskTreeRow, error)
 	DeleteWorkTaskView(ctx context.Context, arg DeleteWorkTaskViewParams) (int64, error)
@@ -1539,6 +1540,8 @@ type Querier interface {
 	GetWorkRole(ctx context.Context, arg GetWorkRoleParams) (WorkRole, error)
 	GetWorkSprint(ctx context.Context, arg GetWorkSprintParams) (WorkSprint, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
+	// TMS-37.
+	GetWorkTaskDraft(ctx context.Context, arg GetWorkTaskDraftParams) ([]byte, error)
 	// Where a change of a task shows (TMS-17). Deleted tasks are included.
 	GetWorkTaskLive(ctx context.Context, arg GetWorkTaskLiveParams) (GetWorkTaskLiveRow, error)
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
@@ -2842,6 +2845,8 @@ type Querier interface {
 	SaveKnowledgeArticleAudience(ctx context.Context, arg SaveKnowledgeArticleAudienceParams) error
 	SaveWorkAISettings(ctx context.Context, arg SaveWorkAISettingsParams) (WorkAiSetting, error)
 	SaveWorkRetentionPolicy(ctx context.Context, arg SaveWorkRetentionPolicyParams) (WorkRetentionPolicy, error)
+	// No row when the task was deleted meanwhile.
+	SaveWorkTaskDraft(ctx context.Context, arg SaveWorkTaskDraftParams) (int64, error)
 	ScheduleAvailable(ctx context.Context, arg ScheduleAvailableParams) (bool, error)
 	ScheduleCancelLeave(ctx context.Context, arg ScheduleCancelLeaveParams) (int64, error)
 	ScheduleCreateShift(ctx context.Context, arg ScheduleCreateShiftParams) (AgentShift, error)

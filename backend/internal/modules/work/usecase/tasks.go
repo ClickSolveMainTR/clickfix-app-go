@@ -372,6 +372,9 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		if files, err = q.DeleteWorkTaskAttachments(ctx, db.DeleteWorkTaskAttachmentsParams{OrganizationID: org, TaskUuids: uuids}); err != nil {
 			return err
 		}
+		if err := q.DeleteWorkTaskDrafts(ctx, db.DeleteWorkTaskDraftsParams{OrganizationID: org, TaskIds: ids}); err != nil {
+			return err
+		}
 		timers, err := q.StopWorkTaskTimers(ctx, db.StopWorkTaskTimersParams{OrganizationID: org, TaskIds: ids})
 		if err != nil {
 			return err

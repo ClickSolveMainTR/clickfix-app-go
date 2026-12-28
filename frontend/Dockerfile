@@ -46,6 +46,8 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app/public ./public
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
+# The live editing service (TMS-37) runs from this image with its own command.
+COPY --from=build --chown=app:app /app/collab/dist/collab.mjs ./collab.mjs
 
 USER app
 
