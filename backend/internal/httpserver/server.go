@@ -641,6 +641,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
 	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries).WithInbox(inboxCore.Conversations, attachmentsSvc), activityRec)
 	workmodule.RegisterRequestRoutes(mux, workSvc, workRequests, workPortal, tokens, loader, tenantResolver)
+	workmodule.RegisterMailboxRoutes(mux, workSvc, workhandler.NewMailboxes(workusecase.NewMailboxes(workProjects, inboxCore.Channels), activityRec), tokens, loader, tenantResolver)
+	inboxCore.Conversations.WithOpenedHook(workusecase.NewMailboxRouter(workSvc))
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{

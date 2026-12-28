@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
+	"strings"
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
@@ -11,6 +12,27 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/email"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// EmailAddress is the address customers write to for an e-mail instance: the
+// organization's own, else the one ClickFix receives on.
+func (s *Service) EmailAddress(ctx context.Context, orgID, id int64) (string, error) {
+	inst, adapter, err := s.Instance(ctx, orgID, id)
+	if err != nil {
+		return "", err
+	}
+	if from := strings.TrimSpace(inst.Credentials[email.FieldFromAddress]); from != "" {
+		return from, nil
+	}
+	a, ok := adapter.(*email.Adapter)
+	if !ok {
+		return "", ErrUnknownType
+	}
+	// Mail is routed by the external id, the alias on the receiving domain.
+	if strings.Contains(inst.ExternalID, "@") {
+		return inst.ExternalID, nil
+	}
+	return inst.ExternalID + "@" + a.InboundDomain(), nil
+}
 
 // IMAPLocker serializes polling of one instance across worker processes.
 type IMAPLocker interface {

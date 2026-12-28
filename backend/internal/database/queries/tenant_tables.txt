@@ -418,6 +418,7 @@ work_ai_settings
 
 # TMS-46 requests: conversations of a project
 work_requests
+work_mailboxes
 
 # TMS-82 privacy notices and who has read them
 work_privacy_notices

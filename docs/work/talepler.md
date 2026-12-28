@@ -28,6 +28,27 @@ Hepsi `tenant.work.access` ve `tenant.conversations.read` ister; değiştirenler
 
 Panelden talep açarken yazılan ilk not, talep açıldıktan sonra konuşmanın kendi mesaj ucuyla **iç not** olarak eklenir. Not kaydedilemezse talep açık kalır ve ekran yalnız notu yeniden dener.
 
+## E-posta kutuları (TMS-48)
+
+Kod: `usecase/mailboxes.go`; ekran: kanal ayarlarında "Gelen e-postalar nereye gitsin?" (`mailbox-target-field.tsx`), projenin Talepler sekmesinde adresler (`project-mailboxes.tsx`). Tablo: `work_mailboxes` (migration 000298).
+
+Bir e-posta kanalı **bir projeye** veya **bir departmana** bağlanabilir. Bağlı değilse e-postalar eskisi gibi yalnız gelen kutusunda açılır. Bir projenin birden çok kutusu olabilir. E-postanın nasıl alındığı fark etmez: IMAP ve Resend Inbound aynı yoldan (`conversations` `Receive`) geçer. POP yoktur; IMAP aynı sunucularda onun yerini tutar.
+
+- Projeye bağlı kutuda **konuşma açan** e-posta projenin talebi olur. Bağ, ilk mesajla aynı transaction'da yazılır.
+- Departmana bağlı kutuda yeni konuşma o departmanda açılır (`department_source = rule`); AI departman tahmini çalışmaz.
+- Yanıtlar var olan konuşmaya düşer ve bağı değiştirmez: projeden ayrılmış konuşma, müşteri yazınca geri bağlanmaz. Kutuyu bağlamak eski konuşmalara dokunmaz.
+- Ekibin gelen kutusundan kendisinin başlattığı konuşma kendiliğinden bağlanmaz.
+- E-posta hiçbir durumda kaybolmaz: proje arşivdeyse veya modül kapalıysa konuşma yalnız gelen kutusunda açılır.
+- Bağlanan talep denetim kaydına sistem aktörüyle `work.requests.received`, yönlendirme değişikliği `work.mailboxes.routed` veya `.cleared` olarak yazılır.
+
+| Uç | Kim |
+| --- | --- |
+| `GET /v1/work/projects/{uuid}/mailboxes` | Projeyi gören |
+| `GET /v1/work/mailboxes/{kanal uuid}` | `tenant.channels.read`; görmediği projenin adı yerine `hidden` döner |
+| `PUT /v1/work/mailboxes/{kanal uuid}` | `tenant.channels.manage` ve projede `can_edit_settings`; kutu başka projeden alınıyorsa orada da |
+
+`409` kodları: `WORK_MAILBOX_LINKED` (görmediği projeye bağlı), `WORK_MAILBOX_CHANGED` (başkası daha hızlıydı), `PROJECT_ARCHIVED`.
+
 ## Statü ve kategori
 
 Liste olarak [görev ayarlarındaki](yapilandirma.md) gibi miras alınırlar: `request_status` ve `request_category`.

@@ -104,5 +104,6 @@ func (s *seeder) seedRequests(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	// New mail to the support address becomes a request of the project (TMS-48).
+	return s.q.SetWorkMailbox(ctx, db.SetWorkMailboxParams{OrganizationID: s.org.ID, ChannelInstanceID: s.channels["email"].ID, ProjectID: i8(project.ID)})
 }

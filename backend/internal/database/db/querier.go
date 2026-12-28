@@ -1080,6 +1080,7 @@ type Querier interface {
 	DeleteWorkGitRepository(ctx context.Context, arg DeleteWorkGitRepositoryParams) (WorkGitRepository, error)
 	// The goals below it go with it.
 	DeleteWorkGoal(ctx context.Context, arg DeleteWorkGoalParams) error
+	DeleteWorkMailbox(ctx context.Context, arg DeleteWorkMailboxParams) error
 	DeleteWorkMilestone(ctx context.Context, arg DeleteWorkMilestoneParams) error
 	DeleteWorkPageDrafts(ctx context.Context, arg DeleteWorkPageDraftsParams) error
 	// Moves pages to the trash together.
@@ -1552,6 +1553,9 @@ type Querier interface {
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
 	GetWorkGitRepositoryForWebhook(ctx context.Context, argUuid uuid.UUID) (WorkGitRepository, error)
+	// E-mail inboxes of projects and departments (TMS-48).
+	// Where the new conversations of an inbox go; no row: just the inbox.
+	GetWorkMailbox(ctx context.Context, arg GetWorkMailboxParams) (GetWorkMailboxRow, error)
 	GetWorkMilestone(ctx context.Context, arg GetWorkMilestoneParams) (WorkMilestone, error)
 	GetWorkPage(ctx context.Context, arg GetWorkPageParams) (WorkPage, error)
 	GetWorkPageDraft(ctx context.Context, arg GetWorkPageDraftParams) ([]byte, error)
@@ -2329,6 +2333,7 @@ type Querier interface {
 	ListWorkProjectCustomersForExport(ctx context.Context, arg ListWorkProjectCustomersForExportParams) ([]ListWorkProjectCustomersForExportRow, error)
 	ListWorkProjectDepartments(ctx context.Context, arg ListWorkProjectDepartmentsParams) ([]ListWorkProjectDepartmentsRow, error)
 	ListWorkProjectEnvironments(ctx context.Context, arg ListWorkProjectEnvironmentsParams) ([]WorkProjectEnvironment, error)
+	ListWorkProjectMailboxes(ctx context.Context, arg ListWorkProjectMailboxesParams) ([]ListWorkProjectMailboxesRow, error)
 	// Temporary members are listed until they expire, also before they start.
 	ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error)
 	// ids are the projects the caller may see (authz ListObjects).
@@ -2412,6 +2417,8 @@ type Querier interface {
 	LockWorkDestructionReport(ctx context.Context, arg LockWorkDestructionReportParams) (int64, error)
 	// Serializes changes of the goal tree of one organization.
 	LockWorkGoalOrganization(ctx context.Context, organizationID int64) error
+	// Two changes of one inbox wait for each other; incoming mail does not.
+	LockWorkMailboxChannel(ctx context.Context, arg LockWorkMailboxChannelParams) (int64, error)
 	// Serializes changes of the pages of one organization.
 	LockWorkPages(ctx context.Context, organizationID int64) error
 	// Read again under the project's lock: the link may have been used, renewed or
@@ -3057,6 +3064,7 @@ type Querier interface {
 	// Makes the people the comment mentions equal to user_ids.
 	SetWorkCommentMentions(ctx context.Context, arg SetWorkCommentMentionsParams) error
 	SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDepartmentEstimationParams) error
+	SetWorkMailbox(ctx context.Context, arg SetWorkMailboxParams) error
 	SetWorkPortalCode(ctx context.Context, arg SetWorkPortalCodeParams) error
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
 	// Without starts_at and expires_at the membership is permanent.

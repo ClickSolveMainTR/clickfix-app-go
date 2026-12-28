@@ -311,6 +311,8 @@ func main() {
 	})
 	routingAssign.Conversations = inboxCore.Conversations
 	inboxCore.Conversations.WithHours(slaSvc)
+	// Mail to an inbox of a project becomes its request (TMS-48).
+	inboxCore.Conversations.WithOpenedHook(workusecase.NewMailboxRouter(workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env))))
 	autoReplySvc.WithPoster(inboxCore.Conversations)
 	surveysSvc.WithSender(inboxCore.Conversations)
 	statusSvc.WithSender(inboxCore.Conversations)
