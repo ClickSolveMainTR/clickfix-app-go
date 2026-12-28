@@ -62,6 +62,7 @@ export type WorkComment = Schemas["WorkComment"];
 export type WorkCommentInput = Schemas["WorkCommentCreate"];
 export type WorkCommentPage = Schemas["EnvelopeWorkCommentPage"]["data"];
 export type WorkCommentEdit = Schemas["WorkCommentEdit"];
+export type WorkTaskDraftSession = Schemas["WorkTaskDraftSession"];
 export type WorkTaskAttachment = Schemas["WorkTaskAttachment"];
 export type WorkTaskAttachmentPage =
   Schemas["EnvelopeWorkTaskAttachmentPage"]["data"];
@@ -104,6 +105,13 @@ export type WorkAccessReviewPage = Schemas["WorkAccessReviewPage"];
 export type WorkAccessReviewPerson = Schemas["WorkAccessReviewPerson"];
 export type WorkAccessReviewPersonPage = Schemas["WorkAccessReviewPersonPage"];
 export type WorkAccessGrant = Schemas["WorkAccessGrant"];
+/** Reviews of work channels (TMS-64). */
+export type WorkChatReview = Schemas["WorkChatReview"];
+export type WorkChatReviewPage = Schemas["WorkChatReviewPage"];
+export type WorkChatReviewInput = Schemas["WorkChatReviewInput"];
+export type WorkChatReviewRejection = Schemas["WorkChatReviewRejection"];
+export type WorkChatReviewChannelPage = Schemas["WorkChatReviewChannelPage"];
+export type WorkChatReviewMessagePage = Schemas["WorkChatReviewMessagePage"];
 /** Requests for temporary access to a project (TMS-62). */
 export type WorkAccessRequest = Schemas["WorkAccessRequest"];
 export type WorkAccessRequestPage = Schemas["WorkAccessRequestPage"];

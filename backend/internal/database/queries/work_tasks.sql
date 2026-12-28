@@ -257,3 +257,20 @@ JOIN work_projects p ON p.organization_id = sqlc.arg(organization_id) AND p.key 
 JOIN work_tasks t ON t.organization_id = p.organization_id AND t.project_id = p.id AND t.number = c.number
 WHERE t.deleted_at IS NULL
 ORDER BY p.key, t.number;
+
+-- name: GetWorkTaskDraft :one
+-- TMS-37.
+SELECT d.state FROM work_task_drafts d
+WHERE d.organization_id = sqlc.arg(organization_id) AND d.task_id = sqlc.arg(task_id);
+
+-- name: SaveWorkTaskDraft :execrows
+-- No row when the task was deleted meanwhile.
+INSERT INTO work_task_drafts (organization_id, task_id, state)
+SELECT t.organization_id, t.id, sqlc.arg(state)::bytea FROM work_tasks t
+WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = sqlc.arg(task_id) AND t.deleted_at IS NULL
+FOR SHARE
+ON CONFLICT (organization_id, task_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now();
+
+-- name: DeleteWorkTaskDrafts :exec
+DELETE FROM work_task_drafts d
+WHERE d.organization_id = sqlc.arg(organization_id) AND d.task_id = ANY(sqlc.arg(task_ids)::bigint[]);

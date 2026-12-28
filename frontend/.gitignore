@@ -41,6 +41,9 @@ next-env.d.ts
 # web widget SDK build output (pnpm widget:build)
 /public/widget.js
 /public/widget-recorder.js
+
+# live editing service build output (pnpm collab:build)
+/collab/dist/
 e2e/meta-review/out/
 e2e/app/out/
 e2e/app/report/

@@ -9,8 +9,9 @@ WHERE h.seq > COALESCE(c.seq, 0)
 ORDER BY h.organization_id;
 
 -- name: LockWorkAlertCursor :one
--- One worker at a time reads the log of an organization.
-INSERT INTO work_alert_cursors (organization_id, seq) VALUES (sqlc.arg(organization_id), 0)
+-- One worker at a time reads the log of an organization. No row: it was deleted.
+INSERT INTO work_alert_cursors (organization_id, seq)
+SELECT o.id, 0 FROM organizations o WHERE o.id = sqlc.arg(organization_id) FOR KEY SHARE
 ON CONFLICT (organization_id) DO UPDATE SET seq = work_alert_cursors.seq
 RETURNING seq;
 

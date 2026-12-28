@@ -307,6 +307,44 @@ func workAccessRequestRejected(lang string, v Vars, _ time.Time) Message {
 	}
 }
 
+// workChatReviewCreated tells who can approve that somebody asks to read a
+// channel (TMS-64). The messages about reviews never quote the reason: it may
+// name the person it is about.
+func workChatReviewCreated(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Sohbet incelemesi talebi", "Chat review request")
+	actor, channel := strings.TrimSpace(v["actor"]), strings.TrimSpace(v["channel"])
+	return Message{
+		Title:   withSuffix(title, channel),
+		Lead:    t(lang, actor+", “"+channel+"” kanalını incelemek istiyor. Karar için ikinci bir yönetici gerekiyor.", actor+" asks to review the channel “"+channel+"”. A second person has to decide."),
+		Actions: openRequests(lang, v),
+		Push:    Push{Title: title, Body: t(lang, "Bir sohbet incelemesi talebi kararınızı bekliyor.", "A chat review request waits for your decision.")},
+	}
+}
+
+func workChatReviewApproved(lang string, v Vars, _ time.Time) Message {
+	title, channel := t(lang, "Sohbet incelemeniz onaylandı", "Your chat review was approved"), strings.TrimSpace(v["channel"])
+	m := Message{
+		Title:   withSuffix(title, channel),
+		Lead:    t(lang, "“"+channel+"” kanalını süreli olarak okuyabilirsiniz. Her okuma kaydedilir.", "You can read the channel “"+channel+"” for a limited time. Every read is recorded."),
+		Actions: openRequests(lang, v),
+		Push:    Push{Title: title, Body: t(lang, "Kanalı süreli olarak okuyabilirsiniz.", "You can read the channel for a limited time.")},
+	}
+	if end, ok := parseTime(v["end"]); ok {
+		m.Details = []Detail{{Label: t(lang, "Bitiş", "Ends"), Value: When(end, v["timezone"], lang)}}
+	}
+	return m
+}
+
+func workChatReviewRejected(lang string, v Vars, _ time.Time) Message {
+	title, channel := t(lang, "Sohbet incelemeniz reddedildi", "Your chat review was rejected"), strings.TrimSpace(v["channel"])
+	return Message{
+		Title:   withSuffix(title, channel),
+		Lead:    t(lang, "“"+channel+"” kanalını inceleme talebiniz reddedildi.", "Your request to review the channel “"+channel+"” was rejected."),
+		Actions: openRequests(lang, v),
+		Push:    Push{Title: title, Body: t(lang, "Bir sohbet incelemesi talebiniz reddedildi.", "Your request for a chat review was rejected.")},
+	}
+}
+
 func accessRequestDetails(lang string, v Vars) []Detail {
 	role := map[string]string{"viewer": t(lang, "Görüntüleyen", "Viewer"), "editor": t(lang, "Düzenleyen", "Editor")}[v["role"]]
 	if role == "" {

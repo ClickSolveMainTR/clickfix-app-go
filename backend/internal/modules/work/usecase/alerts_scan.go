@@ -76,6 +76,9 @@ func (s *AlertScan) scan(ctx context.Context, org int64) ([]db.WorkAlert, error)
 		err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 			q := s.q.WithTx(tx)
 			after, err := q.LockWorkAlertCursor(ctx, org)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil // deleted since the list was read
+			}
 			if err != nil {
 				return err
 			}
@@ -178,7 +181,9 @@ func (s *AlertScan) verify(ctx context.Context, org int64) ([]db.WorkAlert, erro
 	var out []db.WorkAlert
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if _, err := q.LockWorkAlertCursor(ctx, org); err != nil {
+		if _, err := q.LockWorkAlertCursor(ctx, org); errors.Is(err, pgx.ErrNoRows) {
+			return nil // deleted since the list was read
+		} else if err != nil {
 			return err
 		}
 		shorter, err := q.RewindWorkAlertCursor(ctx, org)

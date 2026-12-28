@@ -73,6 +73,19 @@ TMS-36. Ekran: `features/work/components/task-editor.tsx` (yazma), `task-markdow
 - Dosya, görevin ekidir ve aynı yoldan yüklenir (virüs taraması, kota). Metinde `[ad](#file-<uuid>)` olarak durur; tıklanınca kısa ömürlü bağlantı alınır. Vazgeçilen metinde de dosya eklerde kalır. Yeni görev penceresinde görev henüz olmadığı için dosya eklenmez; yalnız yorum yazabilen kişi de ekleyemez.
 - Altı çizili ve vurgulu yazı yoktur, Markdown'da karşılığı olmadığı için kaybolurdu.
 
+## Ortak düzenleme
+
+TMS-37. Görev açıklamasını birkaç kişi aynı anda yazar; yorumlar tek kişiliktir. Servis: `frontend/collab/` (Hocuspocus, compose servisi `collab`); Go: `usecase/drafts.go`, `handler/drafts.go`; ekran: `features/work/lib/live-draft.ts`, `components/live-draft-plugin.tsx`. Tablo: `work_task_drafts` (migration 000292).
+
+- Düzenleyenler ortak bir taslak yazar. Görevin açıklaması ancak biri **Kaydet**'e basınca, her zamanki `PATCH /v1/work/tasks/{uuid}` ile değişir; yetki, denetim, olay ve bahsetme bildirimi aynıdır. Taslağın kendisi denetime ve outbox'a yazılmaz.
+- **Kapat** taslağı silmez, sonra açan kaldığı yerden sürdürür. **Taslağı sil** kayıtlı metne döner. Başlık ortak değildir.
+- Kayıtlı metin başka yoldan değişirse (API, otomasyon, tek başına düzenleyen) dokunulmamış taslak yeni metni alır. Dokunulmuşsa ilk kaydetme uyarır, ikincisi taslağı geçerli kılar.
+- Bağlantı `POST /v1/work/tasks/{uuid}/draft-session` ile alınan bir dakikalık anahtarla kurulur. Servis her bağlantıda Go'ya sorar, açık bağlantıları 30 saniyede bir yeniden sorar; yetkisi biten kişi metinden çıkarılır. İmleçteki adı tarayıcı değil Go verir.
+- Servis veritabanına bağlanmaz. Taslağı `/v1/internal/work/drafts/*` uçlarıyla okur ve yazar; bu uçlar `COLLAB_SECRET` ister ve BFF'ten geçmez.
+- İlk metni taslağa tek bir tarayıcı yazar, sırayı servis verir. İki tarayıcı birden yazsaydı metin iki kez görünürdü.
+- Bağlantı koparsa yazmaya devam edilir, dönünce metinler birleşir. Servise 8 saniyede ulaşılamazsa kişi tek başına düzenler. `COLLAB_SECRET` ve `COLLAB_WS_URL` boşsa özellik kapalıdır.
+- Servis tek kopya çalışır: iki kopyadaki kişiler birbirini görmezdi.
+
 ## Görev listesi
 
 TMS-26. Ekran: proje sayfasının ilk sekmesi, `/work/projects/{uuid}` (`features/work/components/project-tasks-tab.tsx`). Kod: `usecase/task_bulk.go`, `usecase/task_views.go`; tablo: `work_task_views` (migration 000276).
@@ -127,6 +140,7 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 | `GET /v1/work/tasks/{uuid}` | Projeyi görebilen veya görevin sevk edildiği departmanın üyesi |
 | `PATCH /v1/work/tasks/{uuid}` | Projede `can_edit`; sevk edilen departman üç alanı değiştirir |
 | `DELETE /v1/work/tasks/{uuid}` | Projede `can_edit` |
+| `POST /v1/work/tasks/{uuid}/draft-session` | Projede `can_edit` |
 | `PUT /v1/work/tasks/{uuid}/dispatches/{department_uuid}` | Projede kalıcı `can_edit` ve `can_manage_members` |
 | `DELETE /v1/work/tasks/{uuid}/dispatches/{department_uuid}` | Projede `can_edit` ve `can_manage_members` |
 | `GET /v1/work/dispatched-tasks` | Herkes; yalnız kendi departmanlarına sevk edilenler döner |

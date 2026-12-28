@@ -403,6 +403,7 @@ work_comment_edits
 work_task_dispatches
 work_task_mentions
 work_task_sources
+work_task_drafts
 
 # TMS-62 requests for access to a project
 work_access_requests
@@ -439,3 +440,6 @@ work_goal_milestones
 work_access_review_settings
 work_access_reviews
 work_access_review_people
+
+# TMS-64 reviews of work channels
+work_chat_reviews

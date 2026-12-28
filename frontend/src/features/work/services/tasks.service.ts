@@ -11,6 +11,7 @@ import type {
   WorkTaskBulkResult,
   WorkTaskDependencyType,
   WorkTaskDetail,
+  WorkTaskDraftSession,
   WorkTaskInput,
   WorkTaskPage,
   WorkTaskPatch,
@@ -234,6 +235,15 @@ export const tasksService = {
       await apiClient.DELETE(
         "/v1/work/tasks/{uuid}/comments/{comment_uuid}",
         at(slug, { uuid, comment_uuid: comment }),
+      ),
+      silent,
+    ),
+
+  draftSession: async (slug: string, uuid: string) =>
+    unwrap<WorkTaskDraftSession>(
+      await apiClient.POST(
+        "/v1/work/tasks/{uuid}/draft-session",
+        at(slug, { uuid }),
       ),
       silent,
     ),

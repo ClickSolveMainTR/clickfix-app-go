@@ -4998,6 +4998,26 @@ type WorkChannelRead struct {
 	LastReadAt     pgtype.Timestamptz `json:"last_read_at"`
 }
 
+type WorkChatReview struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ThreadID       int64              `json:"thread_id"`
+	RequestedBy    int64              `json:"requested_by"`
+	Reason         string             `json:"reason"`
+	RangeFrom      pgtype.Timestamptz `json:"range_from"`
+	RangeTo        pgtype.Timestamptz `json:"range_to"`
+	DurationHours  int32              `json:"duration_hours"`
+	Status         string             `json:"status"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy      pgtype.Int8        `json:"decided_by"`
+	DecisionReason pgtype.Text        `json:"decision_reason"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt      pgtype.Timestamptz `json:"revoked_at"`
+	RevokedBy      pgtype.Int8        `json:"revoked_by"`
+}
+
 type WorkComment struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -5385,6 +5405,13 @@ type WorkTaskDispatch struct {
 	EndedAt        pgtype.Timestamptz `json:"ended_at"`
 	EndReason      pgtype.Text        `json:"end_reason"`
 	EndedBy        pgtype.Int8        `json:"ended_by"`
+}
+
+type WorkTaskDraft struct {
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	State          []byte             `json:"state"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type WorkTaskLabel struct {

@@ -33,12 +33,14 @@ import {
   COMMAND_PRIORITY_HIGH,
   configExtension,
   defineExtension,
+  type EditorState,
   FORMAT_TEXT_COMMAND,
   KEY_ENTER_COMMAND,
   mergeRegister,
   type TextNode,
 } from "lexical";
 import { Paperclip } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ContentEditable } from "@/components/editor/editor-ui/content-editable";
@@ -72,6 +74,8 @@ import { TABLE } from "@/components/editor/transformers/markdown-table-transform
 import { validateUrl } from "@/components/editor/utils/url";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { LiveDraft } from "@/features/work/lib/live-draft";
+import type { SavedText } from "@/features/work/lib/live-draft-state";
 import { TASK_LINK } from "@/features/work/components/task-markdown";
 import {
   fileHref,
@@ -97,10 +101,28 @@ const TRANSFORMERS = [
 ];
 const $toMarkdown = () =>
   plainAddresses($convertToMarkdownString(TRANSFORMERS));
+const $fromMarkdown = (markdown: string) =>
+  $convertFromMarkdownString(indentLists(markdown), TRANSFORMERS);
+// Only who edits together loads what that takes.
+const LiveDraftPlugin = dynamic(
+  () =>
+    import("@/features/work/components/live-draft-plugin").then(
+      (module) => module.LiveDraftPlugin,
+    ),
+  { ssr: false },
+);
 const FORMATS = ["bold", "italic", "strikethrough"] as const;
 const KEPT_FORMATS: readonly string[] = [...FORMATS, "code"];
 
 export type TaskText = { markdown: string; mention_uuids: string[] };
+/** Uuid to name of everybody mentioned; shared in a live draft. */
+type People = {
+  set: (uuid: string, name: string) => unknown;
+  entries: () => IterableIterator<[string, string]>;
+};
+const listed = (people: People): Mention[] =>
+  Array.from(people.entries(), ([uuid, name]) => ({ uuid, name }));
+
 type Attach = (files: File[]) => Promise<WorkTaskAttachment[]>;
 
 function KeysPlugin({ onSubmit }: { onSubmit?: () => void }) {
@@ -204,11 +226,19 @@ function AttachPlugin({ onAttach }: { onAttach: Attach }) {
   );
 }
 
-/** Marks mentions and codes while they are written. */
-function MarksPlugin({ names, project }: { names: string; project: string }) {
-  const match = useMemo(
-    () => markedAt(names.split("\n"), project),
-    [names, project],
+/**
+ * Marks mentions and codes while they are written. The names are looked up each
+ * time: registering again for a new name would mark the whole text at once,
+ * and in a live draft each open page would add a mark of its own.
+ */
+function MarksPlugin({ people, project }: { people: People; project: string }) {
+  const match = useCallback(
+    (text: string) =>
+      markedAt(
+        listed(people).map((person) => person.name),
+        project,
+      )(text),
+    [people, project],
   );
   const create = useCallback(
     (text: TextNode) =>
@@ -224,29 +254,58 @@ function MarksPlugin({ names, project }: { names: string; project: string }) {
 function ChangePlugin({
   initial,
   people,
+  live,
   onChange,
 }: {
   initial: string;
-  people: Mention[];
+  people: People;
+  live?: LiveDraft;
   onChange: (text: TaskText) => void;
 }) {
   const [editor] = useLexicalComposerContext();
   const [first] = useState(() => editor.read(() => $toMarkdown()));
+  const report = useCallback(
+    (state: EditorState) =>
+      state.read(() => {
+        const markdown = $toMarkdown();
+        const shared = live?.snapshot();
+        const written = shared ? shared.written : first;
+        onChange({
+          // Opening a text must not rewrite it.
+          markdown: markdown === written ? (shared?.base ?? initial) : markdown,
+          mention_uuids: mentionedIn(
+            $getRoot().getTextContent(),
+            listed(people),
+          ),
+        });
+      }),
+    [first, initial, live, onChange, people],
+  );
+  // OnChangePlugin says nothing when an empty editor is filled, which is how
+  // a kept draft arrives. What counts as unchanged moves when somebody saves.
+  useEffect(() => {
+    if (!live) return;
+    let { base, written } = live.snapshot();
+    return mergeRegister(
+      editor.registerUpdateListener(
+        ({ editorState, dirtyElements, dirtyLeaves }) => {
+          if (dirtyElements.size || dirtyLeaves.size) report(editorState);
+        },
+      ),
+      live.subscribe(() => {
+        const now = live.snapshot();
+        if (now.base === base && now.written === written) return;
+        ({ base, written } = now);
+        report(editor.getEditorState());
+      }),
+    );
+  }, [editor, live, report]);
+  if (live) return null;
   return (
     <OnChangePlugin
       ignoreSelectionChange
-      // A pick is known one update later, when the name gets its mark.
       ignoreHistoryMergeTagChange={false}
-      onChange={(state) =>
-        state.read(() => {
-          const markdown = $toMarkdown();
-          onChange({
-            // Opening a text must not rewrite it.
-            markdown: markdown === first ? initial : markdown,
-            mention_uuids: mentionedIn($getRoot().getTextContent(), people),
-          });
-        })
-      }
+      onChange={report}
     />
   );
 }
@@ -254,6 +313,7 @@ function ChangePlugin({
 /**
  * Editor of descriptions and comments (TMS-36). Reads and gives Markdown;
  * `initial` and `mentions` count when it opens, so a new `key` empties it.
+ * With `live` the text is a draft several people write together (TMS-37).
  */
 export function TaskEditor({
   scope,
@@ -264,6 +324,7 @@ export function TaskEditor({
   placeholder = "",
   autoFocus = false,
   className,
+  live,
   searchPeople,
   searchTasks,
   onChange,
@@ -280,6 +341,7 @@ export function TaskEditor({
   autoFocus?: boolean;
   /** Of the text area. */
   className?: string;
+  live?: { draft: LiveDraft; saved: SavedText; discards: number };
   searchPeople: (query: string) => Promise<ReferenceItem[]>;
   /** Labels start with the code. */
   searchTasks?: (query: string) => Promise<ReferenceItem[]>;
@@ -291,17 +353,16 @@ export function TaskEditor({
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const [isLinkEditMode, setIsLinkEditMode] = useState(false);
-  const [people, setPeople] = useState<Mention[]>(mentions);
+  const [own] = useState(
+    () => new Map(mentions.map((person) => [person.uuid, person.name])),
+  );
+  const people: People = live?.draft.people ?? own;
   const sources: ReferenceSource[] = [
     {
       trigger: "@",
       search: searchPeople,
       text: (person) => `@${person.label}`,
-      onPick: (person) =>
-        setPeople((now) => [
-          ...now.filter((one) => one.uuid !== person.value),
-          { uuid: person.value, name: person.label },
-        ]),
+      onPick: (person) => people.set(person.value, person.label),
     },
   ];
   if (searchTasks) {
@@ -316,9 +377,12 @@ export function TaskEditor({
       defineExtension({
         name: "@clickfix/task-editor",
         namespace: "TaskEditor",
+        // What is written before the draft is there would be lost.
+        editable: !live,
         dependencies: [
           RichTextExtension,
-          HistoryExtension,
+          // A live draft has its own history, of what this person wrote.
+          ...(live ? [] : [HistoryExtension]),
           configExtension(AutoFocusExtension, { disabled: !autoFocus }),
           configExtension(LinkExtension, {
             validateUrl,
@@ -340,9 +404,7 @@ export function TaskEditor({
           TableCellNode,
           TableRowNode,
         ],
-        $initialEditorState() {
-          $convertFromMarkdownString(indentLists(initial), TRANSFORMERS);
-        },
+        $initialEditorState: live ? null : () => $fromMarkdown(initial),
         // Links look as they will once saved.
         theme: { ...editorTheme, link: TASK_LINK },
       }),
@@ -395,12 +457,23 @@ export function TaskEditor({
           />
           <CodeHighlightPlugin />
           <TablePlugin />
-          <MarksPlugin
-            names={people.map((person) => person.name).join("\n")}
-            project={projectKey}
-          />
+          <MarksPlugin people={people} project={projectKey} />
           <KeysPlugin onSubmit={onSubmit} />
-          <ChangePlugin initial={initial} people={people} onChange={onChange} />
+          <ChangePlugin
+            initial={initial}
+            people={people}
+            live={live?.draft}
+            onChange={onChange}
+          />
+          {live ? (
+            <LiveDraftPlugin
+              {...live}
+              mentions={mentions}
+              container={anchor}
+              $write={$fromMarkdown}
+              $read={$toMarkdown}
+            />
+          ) : null}
         </TooltipProvider>
       </LexicalExtensionComposer>
     </div>

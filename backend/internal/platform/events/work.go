@@ -166,6 +166,16 @@ const (
 	WorkAccessReviewSettingsUpdated = "work.access_review.settings_updated"
 )
 
+// Chat review events (TMS-64): the entity is the review. Reading is no event;
+// it is in the audit log only.
+const (
+	WorkChatReviewCreated   = "work.chat_review.created"
+	WorkChatReviewApproved  = "work.chat_review.approved"
+	WorkChatReviewRejected  = "work.chat_review.rejected"
+	WorkChatReviewCancelled = "work.chat_review.cancelled"
+	WorkChatReviewRevoked   = "work.chat_review.revoked"
+)
+
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
 // priority, request_status, request_category). Everything below it that inherits the set is affected too.

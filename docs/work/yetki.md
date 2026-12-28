@@ -117,7 +117,7 @@ Ekranlar (TMS-63):
 
 - `/work/approvals` **Onaylar** sayfasıdır; `/work` üstündeki düğmeyle açılır. "Karar bekleyenler" sekmesinde onaylanır veya reddedilir, "Taleplerim" (`?tab=mine`) kendi taleplerini gösterir ve geri çektirir. Bildirimler bu sekmeleri açar.
 - Talep, projenin "bulunamadı" ekranından veya proje sayfasındaki "Erişim iste" / "Erişimi uzat" düğmesinden açılır. "Bulunamadı" ekranı projenin var olup olmadığını söylemez.
-- Yeni bir onay türü (sohbet incelemesi, MCP onayları) kendi uçlarını ve kartını ekler; kart `work-approvals-page.tsx` içinde aynı sekmelere konur. Ortak bir onay tablosu yoktur.
+- Yeni bir onay türü (MCP onayları) kendi uçlarını ve kartını ekler; kart `work-approvals-page.tsx` içinde aynı sekmelere konur. Ortak bir onay tablosu yoktur.
 
 ### Acil durum erişimi
 
@@ -131,6 +131,26 @@ Ekranlar (TMS-63):
 - ClickFix destek personeli ve başkası adına açılmış oturum kullanamaz.
 
 Erişim yetki kaydı (tuple) olarak yazılmaz; yetki sorguları açık kaydı `work_break_glass` tablosundan okur. Bu yüzden rol listesinde görünmez ve kişinin mevcut rolünü değiştirmez.
+
+### Sohbet incelemesi
+
+Bir şikâyet veya soruşturmada, üyesi olunmayan bir İş Yönetimi kanalı iki kişinin kararıyla okunabilir (TMS-64). İkisinde de `tenant.work.chat_review` izni gerekir; izin başlangıçta owner ve admin rollerindedir, özel bir role de verilebilir.
+
+- `POST /v1/work/chat-reviews` kanal, tarih aralığı (en çok 90 gün, geleceğe uzanamaz) ve gerekçeyle ister. İzni olan başka aktif üye yoksa talep açılamaz (`409 WORK_CHAT_REVIEW_NO_APPROVER`).
+- **Dört göz:** kimse kendi talebine karar veremez. Kural hem kodda hem veritabanındadır (`chk_work_chat_reviews_four_eyes`). Onay step-up doğrulaması ister.
+- Erişim onaylandığı anda başlar: varsayılan 24 saat, 1–72 saat. Mesajları **yalnız talep eden** okur, onaylayan okuyamaz. İzin sahibi herkes erken bitirebilir. Süre veritabanı saatiyle kendiliğinden dolar, ayrı iş veya olay yoktur.
+- Her sayfa ve her dosya açma denetim kaydına yazılır; yazılamazsa mesaj dönmez ([denetim.md](denetim.md#sohbet-incelemesi)).
+- Gizli projelerin kanalları istenemez. Proje sonradan gizli yapılırsa onay da okuma da durur, kanalın adı gizlenir.
+- İzin geri alınınca okuma hemen durur. ClickFix destek personeli ve başkası adına açılmış oturum hiçbir uca giremez; yoksa tek kişi iki kişinin yerine geçebilirdi.
+- Kanal üyelerine bildirim gitmez. Ekranlar: `/work/approvals` ve salt okunur `/work/chat-reviews/{uuid}`.
+
+Bilinen sınırlar:
+
+- Birebir, grup ve yapay zekâ (`swarm`) sohbetleri kapsam dışıdır.
+- Silinen mesajın metni veritabanında da yoktur, yalnız silindiği görünür. Düzenlenen mesajın son hali görünür.
+- Proje kanalını, projeyi görebilen herkes incelemesiz ve kayıtsız okuyabilir; buna owner, organizasyon geneli rolü olan ve acil durum erişimi açık olan kişi de girer. İnceleme asıl olarak departman ve ekip kanallarını korur.
+- `channel_message_days` süresi dolan mesajlar inceleme açıkken de silinir.
+- Hakkında inceleme istenen kişide de izin varsa talep bildirimini o da alır.
 
 ### Ekip ve departman üyeliği
 

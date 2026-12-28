@@ -115,6 +115,9 @@ WITH views AS (DELETE FROM work_task_views v WHERE v.organization_id = $1::bigin
      requests AS (DELETE FROM work_access_requests q WHERE q.organization_id = $1::bigint AND q.user_id = $2::bigint),
      notices AS (DELETE FROM notifications n WHERE n.organization_id = $1::bigint AND n.user_id = $2::bigint),
      glass AS (UPDATE work_break_glass b SET reason = 'Silindi (KVKK)' WHERE b.organization_id = $1::bigint AND b.user_id = $2::bigint),
+     chats AS (UPDATE work_chat_reviews k SET reason = CASE WHEN k.requested_by = $2::bigint THEN 'Silindi (KVKK)' ELSE k.reason END,
+         decision_reason = CASE WHEN k.decided_by = $2::bigint AND k.decision_reason IS NOT NULL THEN 'Silindi (KVKK)' ELSE k.decision_reason END
+         WHERE k.organization_id = $1::bigint AND $2::bigint IN (k.requested_by, k.decided_by)),
      hours AS (UPDATE work_time_entries e SET note = '' WHERE e.organization_id = $1::bigint AND e.user_id = $2::bigint AND e.note <> '')
 UPDATE activity_events a SET payload = '{}', ip_address = NULL, user_agent = NULL
 WHERE a.organization_id = $1::bigint AND a.actor_user_id = $2::bigint
@@ -514,6 +517,68 @@ func (q *Queries) ExportEmployeeChat(ctx context.Context, arg ExportEmployeeChat
 			&i.CreatedAt,
 			&i.EditedAt,
 			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportEmployeeChatReviews = `-- name: ExportEmployeeChatReviews :many
+SELECT k.uuid, (k.requested_by = $1::bigint)::boolean AS by_the_person, k.range_from, k.range_to, k.status,
+       (CASE WHEN k.requested_by = $1::bigint THEN k.reason ELSE '' END)::text AS reason,
+       (CASE WHEN k.decided_by = $1::bigint THEN COALESCE(k.decision_reason, '') ELSE '' END)::text AS decision_reason,
+       k.created_at, k.decided_at, k.expires_at, k.revoked_at
+FROM work_chat_reviews k
+WHERE k.organization_id = $2 AND $1::bigint IN (k.requested_by, k.decided_by, k.revoked_by) ORDER BY k.id
+`
+
+type ExportEmployeeChatReviewsParams struct {
+	UserID         int64 `json:"user_id"`
+	OrganizationID int64 `json:"organization_id"`
+}
+
+type ExportEmployeeChatReviewsRow struct {
+	Uuid           uuid.UUID          `json:"uuid"`
+	ByThePerson    bool               `json:"by_the_person"`
+	RangeFrom      pgtype.Timestamptz `json:"range_from"`
+	RangeTo        pgtype.Timestamptz `json:"range_to"`
+	Status         string             `json:"status"`
+	Reason         string             `json:"reason"`
+	DecisionReason string             `json:"decision_reason"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt      pgtype.Timestamptz `json:"revoked_at"`
+}
+
+// Reviews of a channel the person asked for or decided on. The reason of a
+// request is only in it when it is theirs.
+func (q *Queries) ExportEmployeeChatReviews(ctx context.Context, arg ExportEmployeeChatReviewsParams) ([]ExportEmployeeChatReviewsRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeeChatReviews, arg.UserID, arg.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeeChatReviewsRow{}
+	for rows.Next() {
+		var i ExportEmployeeChatReviewsRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.ByThePerson,
+			&i.RangeFrom,
+			&i.RangeTo,
+			&i.Status,
+			&i.Reason,
+			&i.DecisionReason,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.ExpiresAt,
+			&i.RevokedAt,
 		); err != nil {
 			return nil, err
 		}

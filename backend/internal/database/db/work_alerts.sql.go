@@ -318,12 +318,13 @@ func (q *Queries) ListWorkAlerts(ctx context.Context, arg ListWorkAlertsParams) 
 }
 
 const lockWorkAlertCursor = `-- name: LockWorkAlertCursor :one
-INSERT INTO work_alert_cursors (organization_id, seq) VALUES ($1, 0)
+INSERT INTO work_alert_cursors (organization_id, seq)
+SELECT o.id, 0 FROM organizations o WHERE o.id = $1 FOR KEY SHARE
 ON CONFLICT (organization_id) DO UPDATE SET seq = work_alert_cursors.seq
 RETURNING seq
 `
 
-// One worker at a time reads the log of an organization.
+// One worker at a time reads the log of an organization. No row: it was deleted.
 func (q *Queries) LockWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, lockWorkAlertCursor, organizationID)
 	var seq int64
