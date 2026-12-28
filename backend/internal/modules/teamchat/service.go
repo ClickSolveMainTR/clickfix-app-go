@@ -116,11 +116,12 @@ type PostInput struct {
 	Parent *uuid.UUID `json:"parent_uuid"`
 }
 
-// root resolves the message replies hang on; a reply has no replies.
-func root(ctx context.Context, r *repository.Repository, org, thread int64, id uuid.UUID) (int64, error) {
+// root resolves the message replies hang on, deleted or not; a reply has no
+// replies.
+func root(ctx context.Context, r *repository.Repository, org, thread int64, id uuid.UUID) (db.ChatRootMessageRow, error) {
 	m, err := r.Q.ChatRootMessage(ctx, db.ChatRootMessageParams{OrganizationID: org, ThreadID: thread, Uuid: id})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, supportops.ErrInvalid
+		return m, supportops.ErrInvalid
 	}
 	return m, err
 }
@@ -135,7 +136,7 @@ func (s *Service) Replies(ctx context.Context, org, actor int64, id, message uui
 	if err != nil {
 		return nil, err
 	}
-	return s.Repo.Q.ChatReplies(ctx, db.ChatRepliesParams{OrganizationID: org, ThreadID: t.ID, ParentID: parent, LimitCount: limit, OffsetCount: offset})
+	return s.Repo.Q.ChatReplies(ctx, db.ChatRepliesParams{OrganizationID: org, ThreadID: t.ID, ParentID: parent.ID, LimitCount: limit, OffsetCount: offset})
 }
 
 func (s *Service) Post(ctx context.Context, org, actor int64, id uuid.UUID, in PostInput, isAI bool) (db.InternalMessage, error) {
@@ -170,7 +171,11 @@ func (s *Service) Post(ctx context.Context, org, actor int64, id uuid.UUID, in P
 			if err != nil {
 				return err
 			}
-			parent = repository.Int(&m)
+			// A deleted message keeps its replies but takes no new ones.
+			if m.DeletedAt.Valid {
+				return supportops.ErrInvalid
+			}
+			parent = repository.Int(&m.ID)
 		}
 		out, err = r.Q.ChatPost(ctx, db.ChatPostParams{OrganizationID: org, ThreadID: t.ID, SenderID: actor, Body: in.Body, ClientID: in.Client, IsAi: isAI, ParentID: parent})
 		if err != nil {

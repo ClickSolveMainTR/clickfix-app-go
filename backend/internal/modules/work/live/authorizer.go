@@ -73,6 +73,8 @@ type ChannelScope struct {
 	ObjectType string
 	ObjectID   int64
 	Relation   string
+	// Announcement channels are also read by the managers of the scope (TMS-42).
+	Announcement bool
 }
 
 // ChannelResolver resolves a work chat channel UUID in an organization to its
@@ -103,11 +105,11 @@ func (r DBChannelResolver) ChannelScope(ctx context.Context, orgID int64, channe
 	}
 	switch {
 	case ch.DepartmentID.Valid:
-		return ChannelScope{ObjectType: authz.TypeDepartment, ObjectID: ch.DepartmentID.Int64, Relation: authz.Member}, true, nil
+		return ChannelScope{ObjectType: authz.TypeDepartment, ObjectID: ch.DepartmentID.Int64, Relation: authz.Member, Announcement: ch.Announcement}, true, nil
 	case ch.TeamID.Valid:
-		return ChannelScope{ObjectType: authz.TypeTeam, ObjectID: ch.TeamID.Int64, Relation: authz.Member}, true, nil
+		return ChannelScope{ObjectType: authz.TypeTeam, ObjectID: ch.TeamID.Int64, Relation: authz.Member, Announcement: ch.Announcement}, true, nil
 	case ch.ProjectID.Valid:
-		return ChannelScope{ObjectType: authz.TypeProject, ObjectID: ch.ProjectID.Int64, Relation: authz.CanView}, true, nil
+		return ChannelScope{ObjectType: authz.TypeProject, ObjectID: ch.ProjectID.Int64, Relation: authz.CanView, Announcement: ch.Announcement}, true, nil
 	default:
 		return ChannelScope{}, false, nil
 	}
@@ -201,7 +203,13 @@ func (a Authorizer) CanSubscribeChannel(ctx context.Context, userUUID uuid.UUID,
 			if err != nil {
 				return false, err
 			}
-			return slices.Contains(labels, fmt.Sprintf("%s:%d#%s", cs.ObjectType, cs.ObjectID, authz.Member)), nil
+			if slices.Contains(labels, fmt.Sprintf("%s:%d#%s", cs.ObjectType, cs.ObjectID, authz.Member)) {
+				return true, nil
+			}
+			if !cs.Announcement {
+				return false, nil
+			}
+			return a.Checker.Check(ctx, scope.ID, authz.User(user.ID), authz.CanManage, authz.Object{Type: cs.ObjectType, ID: cs.ObjectID})
 		}
 		return a.Checker.Check(ctx, scope.ID, authz.User(user.ID), cs.Relation, authz.Object{Type: cs.ObjectType, ID: cs.ObjectID})
 	}

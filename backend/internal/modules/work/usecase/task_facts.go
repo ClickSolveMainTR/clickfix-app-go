@@ -79,6 +79,49 @@ func (f TaskFacts) Comment(ctx context.Context, org int64, comment uuid.UUID) (s
 	return c.Body, err == nil, err
 }
 
+// Announcement implements notifications.TaskLookup (TMS-42): the audience is
+// everybody who reads the channel.
+func (f TaskFacts) Announcement(ctx context.Context, org int64, channel, message uuid.UUID) (notifications.AnnouncementInfo, bool, error) {
+	var out notifications.AnnouncementInfo
+	ch, err := f.Queries.GetWorkChannelByUUID(ctx, db.GetWorkChannelByUUIDParams{OrganizationID: org, Uuid: channel})
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !ch.Announcement {
+		return out, false, nil
+	}
+	if err != nil {
+		return out, false, err
+	}
+	m, err := f.Queries.GetWorkChannelMessageByUUID(ctx, db.GetWorkChannelMessageByUUIDParams{OrganizationID: org, ThreadID: ch.ThreadID, Uuid: message})
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && m.ParentID.Valid {
+		return out, false, nil
+	}
+	if err != nil {
+		return out, false, err
+	}
+	out.Channel, out.Body, out.AuthorID = ch.Title, m.Body, m.SenderID
+	if ch.ProjectID.Valid {
+		p, err := f.Queries.GetWorkProjectByID(ctx, db.GetWorkProjectByIDParams{OrganizationID: org, ID: ch.ProjectID.Int64})
+		if err != nil {
+			return out, false, err
+		}
+		out.Private = p.Privacy == private
+	}
+	people, err := f.Queries.ListWorkOrganizationMemberIDs(ctx, org)
+	if err != nil {
+		return out, false, err
+	}
+	channels := NewChannels(nil, f.Queries, f.Checker)
+	for _, user := range people {
+		ok, err := channels.reads(ctx, org, user, ch)
+		if err != nil {
+			return out, false, err
+		}
+		if ok {
+			out.AudienceIDs = append(out.AudienceIDs, user)
+		}
+	}
+	return out, true, nil
+}
+
 // AccessRequest implements notifications.TaskLookup (TMS-62).
 func (f TaskFacts) AccessRequest(ctx context.Context, org int64, request uuid.UUID) (notifications.AccessRequestInfo, bool, error) {
 	r, err := f.Queries.WorkAccessRequestNotice(ctx, db.WorkAccessRequestNoticeParams{OrganizationID: org, Uuid: request})

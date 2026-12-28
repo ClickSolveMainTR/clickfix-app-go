@@ -638,7 +638,7 @@ type Querier interface {
 	ChatPost(ctx context.Context, arg ChatPostParams) (InternalMessage, error)
 	ChatRead(ctx context.Context, arg ChatReadParams) error
 	ChatReplies(ctx context.Context, arg ChatRepliesParams) ([]ChatRepliesRow, error)
-	ChatRootMessage(ctx context.Context, arg ChatRootMessageParams) (int64, error)
+	ChatRootMessage(ctx context.Context, arg ChatRootMessageParams) (ChatRootMessageRow, error)
 	ChatThreadMembers(ctx context.Context, arg ChatThreadMembersParams) ([]ChatThreadMembersRow, error)
 	ChatTouch(ctx context.Context, arg ChatTouchParams) error
 	CheckpointAutomationExecution(ctx context.Context, arg CheckpointAutomationExecutionParams) error
@@ -1854,6 +1854,8 @@ type Querier interface {
 	ListAutomationConversations(ctx context.Context, arg ListAutomationConversationsParams) ([]uuid.UUID, error)
 	ListAutomationExecutions(ctx context.Context, arg ListAutomationExecutionsParams) ([]AutomationExecution, error)
 	ListAutomationRules(ctx context.Context, arg ListAutomationRulesParams) ([]AutomationRule, error)
+	// Chat channels the caller can open as a member and announcement channels as a
+	// manager.
 	ListAvailableWorkChannelScopes(ctx context.Context, arg ListAvailableWorkChannelScopesParams) ([]ListAvailableWorkChannelScopesRow, error)
 	ListBrandEmailTemplates(ctx context.Context, arg ListBrandEmailTemplatesParams) ([]BrandEmailTemplate, error)
 	ListBrands(ctx context.Context, organizationID int64) ([]Brand, error)
@@ -2229,6 +2231,8 @@ type Querier interface {
 	// The milestones of a project with what is linked to them; with id only that
 	// one. Cancelled and deleted tasks do not count.
 	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
+	// Who an announcement can be for; the caller keeps those of its channel.
+	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The messages of a request a customer sees, newest first: never notes, events

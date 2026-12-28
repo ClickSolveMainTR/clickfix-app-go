@@ -4988,6 +4988,7 @@ type WorkChannel struct {
 	ProjectID      pgtype.Int8        `json:"project_id"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	Announcement   bool               `json:"announcement"`
 }
 
 type WorkChannelRead struct {
