@@ -2226,6 +2226,9 @@ type Querier interface {
 	// stays while it has replies.
 	ListWorkChannelMessages(ctx context.Context, arg ListWorkChannelMessagesParams) ([]ListWorkChannelMessagesRow, error)
 	ListWorkChannelReplies(ctx context.Context, arg ListWorkChannelRepliesParams) ([]ListWorkChannelRepliesRow, error)
+	// A message with its replies, for a summary (TMS-73): the message first, then
+	// the replies, newest first. Deleted ones are left out.
+	ListWorkChannelThreadText(ctx context.Context, arg ListWorkChannelThreadTextParams) ([]ListWorkChannelThreadTextRow, error)
 	// department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
 	ListWorkChannels(ctx context.Context, arg ListWorkChannelsParams) ([]ListWorkChannelsRow, error)
 	// Reviews of work channels with two pairs of eyes (TMS-64). Open means

@@ -1280,5 +1280,12 @@
   "automations.run_errors.estimate_required": "Görev, tahmin veya süre girilmeden bitirilemiyor.",
   "automations.run_errors.label_required": "Bu projede görevin en az bir etiketi olmalı.",
   "automations.run_errors.invalid": "Değişiklik kabul edilmedi.",
-  "automations.run_errors.internal": "Beklenmeyen bir hata oldu."
+  "automations.run_errors.internal": "Beklenmeyen bir hata oldu.",
+  "summary.action": "Özetle",
+  "summary.again": "Yeniden özetle",
+  "summary.loading": "Özet hazırlanıyor…",
+  "summary.open_items": "Açık kalanlar",
+  "summary.no_text": "Özetlenecek yeterli metin yok.",
+  "summary.partial": "Bazı metinler özete girmedi.",
+  "summary.hint": "AI hazırladı ve kaydedilmedi. Önemli bilgileri asıl metinden kontrol edin."
 }

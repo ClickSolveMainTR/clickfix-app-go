@@ -2,7 +2,7 @@
 
 İş Yönetimi verisinin hangi koşulda bir AI sağlayıcısına gidebileceği burada belirlenir. Kod: `usecase/ai.go`; tablo: `work_ai_settings`, proje kolonu: `work_projects.ai_enabled` (migration 000275).
 
-**İş Yönetimi verisi bir modele yalnız `usecase.AI.Run` ile gider.** Asistana, MCP'ye veya otomasyona eklenecek araçlar da buna uyar; `aicore` doğrudan çağrılmaz.
+**İş Yönetimi verisi bir modele yalnız `usecase.AI.Run` ile, projesi olmayan metin (departman ve ekip kanalı) `RunInOrganization` ile gider.** Asistana, MCP'ye veya otomasyona eklenecek araçlar da buna uyar; `aicore` doğrudan çağrılmaz.
 
 ## Kurallar
 
@@ -39,6 +39,26 @@ Proje ucu `reply` görevinin sağlayıcısına bakar. `triage` ve `complex` içi
 
 - Tahmin önerisi (TMS-75, [gorevler.md](gorevler.md#tahmin-önerisi-tms-75)): yeni görevin ve bitmiş görevlerin başlığını ve açıklamasını gönderir. Görevleri yalnız üyeler yazdığı için `AIContentInternal` kullanır. Müşterinin yazdığı metinden görev açılmaya başlarsa o görevler geçmişten çıkarılmalı veya çağrı `AIContentCustomer` olmalıdır.
 - Kategori ve etiket önerisi (TMS-74, [talepler.md](talepler.md#kategori-ve-etiket-önerisi-tms-74)): talebin konusunu ve mesajlarını `AIContentCustomer` ile gönderir.
+- Özet (TMS-73, [aşağıda](#özet-tms-73)): görev ve kanal zinciri `AIContentInternal`, talep `AIContentCustomer` ile gider.
+
+## Özet (TMS-73)
+
+Kod: `usecase/summary.go`; ekran: `ai-summary.tsx` (görev detayı, gelen kutusunda konuşmanın proje bölümü, kanalda açık yanıt zinciri).
+
+| Uç | Kim | AI'a giden |
+| --- | --- | --- |
+| `POST /v1/work/tasks/{uuid}/summary` | Görevi görebilen | Başlık, açıklama, son 100 yorum |
+| `POST /v1/work/requests/{uuid}/summary` | Projeyi ve konuşmayı görebilen (`tenant.conversations.read`) | Konu, son 40 mesaj; iç not gitmez |
+| `POST /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/summary` | Kanalı okuyabilen | Mesaj ve son 100 yanıtı |
+
+- **Özet kaydedilmez**, denetim ve olay kaydı yoktur. Dili istekteki `locale` belirler.
+- Yazarların adı gönderilmez. Metnin içinde geçen adlar (mention gibi) gider.
+- Silinmiş metinler gitmez. Uzun metin kısaltılır, sığmazsa en eskiler çıkar; bir şey dışarıda kaldıysa `partial` döner.
+- Metin yoksa AI çağrılmaz, `no_text` döner. Arşivli projede de çalışır.
+- Proje kanalında projenin, departman ve ekip kanalında yalnız şirketin AI ayarı geçerlidir.
+- Ekip Sohbeti'ndeki birebir ve grup mesajları özetlenmez.
+
+Bilinen sınırlar: gizli bir proje departman veya ekip kanalında konuşulmuşsa projenin AI ayarı bunu durdurmaz. Gelen kutusundaki copilot'un özeti bu kurallara bakmaz; o, konuşmaların genel AI ayarına uyar.
 
 ## Yeni bir AI özelliği eklerken
 

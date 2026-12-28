@@ -33,4 +33,8 @@ func RegisterAIRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.AI, t
 	// The permissions a change of the request takes.
 	route("POST /v1/work/requests/{uuid}/label-suggestion", h.SuggestRequestLabels,
 		middleware.RequireTenantPermission(rbac.PermTenantConversationsRead), middleware.RequireTenantPermission(rbac.PermTenantConversationsManage))
+	// Summaries only read (TMS-73).
+	route("POST /v1/work/tasks/{uuid}/summary", h.SummarizeTask)
+	route("POST /v1/work/requests/{uuid}/summary", h.SummarizeRequest, middleware.RequireTenantPermission(rbac.PermTenantConversationsRead))
+	route("POST /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/summary", h.SummarizeChannelThread)
 }
