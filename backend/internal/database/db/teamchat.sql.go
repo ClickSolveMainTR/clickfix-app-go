@@ -387,7 +387,7 @@ func (q *Queries) ChatReplies(ctx context.Context, arg ChatRepliesParams) ([]Cha
 }
 
 const chatRootMessage = `-- name: ChatRootMessage :one
-SELECT id FROM internal_messages WHERE organization_id=$1 AND thread_id=$2 AND uuid=$3 AND parent_id IS NULL
+SELECT id,deleted_at FROM internal_messages WHERE organization_id=$1 AND thread_id=$2 AND uuid=$3 AND parent_id IS NULL
 `
 
 type ChatRootMessageParams struct {
@@ -396,11 +396,16 @@ type ChatRootMessageParams struct {
 	Uuid           uuid.UUID `json:"uuid"`
 }
 
-func (q *Queries) ChatRootMessage(ctx context.Context, arg ChatRootMessageParams) (int64, error) {
+type ChatRootMessageRow struct {
+	ID        int64              `json:"id"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) ChatRootMessage(ctx context.Context, arg ChatRootMessageParams) (ChatRootMessageRow, error) {
 	row := q.db.QueryRow(ctx, chatRootMessage, arg.OrganizationID, arg.ThreadID, arg.Uuid)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+	var i ChatRootMessageRow
+	err := row.Scan(&i.ID, &i.DeletedAt)
+	return i, err
 }
 
 const chatThreadMembers = `-- name: ChatThreadMembers :many

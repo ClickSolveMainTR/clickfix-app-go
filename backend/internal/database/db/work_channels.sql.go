@@ -62,14 +62,23 @@ WHERE c.organization_id = $1
       c.department_id = ANY($2::bigint[])
       OR c.team_id = ANY($3::bigint[])
       OR c.project_id = ANY($4::bigint[])
+      -- A manager reads and writes the announcements without being a member.
+      OR (c.announcement AND (
+          c.department_id = ANY($5::bigint[])
+          OR c.team_id = ANY($6::bigint[])
+          OR c.project_id = ANY($7::bigint[])
+      ))
   )
 `
 
 type CountWorkChannelsParams struct {
-	OrganizationID int64   `json:"organization_id"`
-	DepartmentIds  []int64 `json:"department_ids"`
-	TeamIds        []int64 `json:"team_ids"`
-	ProjectIds     []int64 `json:"project_ids"`
+	OrganizationID       int64   `json:"organization_id"`
+	DepartmentIds        []int64 `json:"department_ids"`
+	TeamIds              []int64 `json:"team_ids"`
+	ProjectIds           []int64 `json:"project_ids"`
+	ManagedDepartmentIds []int64 `json:"managed_department_ids"`
+	ManagedTeamIds       []int64 `json:"managed_team_ids"`
+	ManagedProjectIds    []int64 `json:"managed_project_ids"`
 }
 
 func (q *Queries) CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error) {
@@ -78,6 +87,9 @@ func (q *Queries) CountWorkChannels(ctx context.Context, arg CountWorkChannelsPa
 		arg.DepartmentIds,
 		arg.TeamIds,
 		arg.ProjectIds,
+		arg.ManagedDepartmentIds,
+		arg.ManagedTeamIds,
+		arg.ManagedProjectIds,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -222,12 +234,14 @@ FROM work_channels c
 JOIN internal_threads t ON t.organization_id = c.organization_id AND t.id = c.thread_id
 WHERE c.organization_id = $1
   AND c.department_id = $2
+  AND c.announcement = $3
   AND t.kind = 'channel'
 `
 
 type GetWorkChannelByDepartmentParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	DepartmentID   pgtype.Int8 `json:"department_id"`
+	Announcement   bool        `json:"announcement"`
 }
 
 type GetWorkChannelByDepartmentRow struct {
@@ -247,7 +261,7 @@ type GetWorkChannelByDepartmentRow struct {
 }
 
 func (q *Queries) GetWorkChannelByDepartment(ctx context.Context, arg GetWorkChannelByDepartmentParams) (GetWorkChannelByDepartmentRow, error) {
-	row := q.db.QueryRow(ctx, getWorkChannelByDepartment, arg.OrganizationID, arg.DepartmentID)
+	row := q.db.QueryRow(ctx, getWorkChannelByDepartment, arg.OrganizationID, arg.DepartmentID, arg.Announcement)
 	var i GetWorkChannelByDepartmentRow
 	err := row.Scan(
 		&i.ID,
@@ -275,12 +289,14 @@ FROM work_channels c
 JOIN internal_threads t ON t.organization_id = c.organization_id AND t.id = c.thread_id
 WHERE c.organization_id = $1
   AND c.project_id = $2
+  AND c.announcement = $3
   AND t.kind = 'channel'
 `
 
 type GetWorkChannelByProjectParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	ProjectID      pgtype.Int8 `json:"project_id"`
+	Announcement   bool        `json:"announcement"`
 }
 
 type GetWorkChannelByProjectRow struct {
@@ -300,7 +316,7 @@ type GetWorkChannelByProjectRow struct {
 }
 
 func (q *Queries) GetWorkChannelByProject(ctx context.Context, arg GetWorkChannelByProjectParams) (GetWorkChannelByProjectRow, error) {
-	row := q.db.QueryRow(ctx, getWorkChannelByProject, arg.OrganizationID, arg.ProjectID)
+	row := q.db.QueryRow(ctx, getWorkChannelByProject, arg.OrganizationID, arg.ProjectID, arg.Announcement)
 	var i GetWorkChannelByProjectRow
 	err := row.Scan(
 		&i.ID,
@@ -328,12 +344,14 @@ FROM work_channels c
 JOIN internal_threads t ON t.organization_id = c.organization_id AND t.id = c.thread_id
 WHERE c.organization_id = $1
   AND c.team_id = $2
+  AND c.announcement = $3
   AND t.kind = 'channel'
 `
 
 type GetWorkChannelByTeamParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	TeamID         pgtype.Int8 `json:"team_id"`
+	Announcement   bool        `json:"announcement"`
 }
 
 type GetWorkChannelByTeamRow struct {
@@ -353,7 +371,7 @@ type GetWorkChannelByTeamRow struct {
 }
 
 func (q *Queries) GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelByTeamParams) (GetWorkChannelByTeamRow, error) {
-	row := q.db.QueryRow(ctx, getWorkChannelByTeam, arg.OrganizationID, arg.TeamID)
+	row := q.db.QueryRow(ctx, getWorkChannelByTeam, arg.OrganizationID, arg.TeamID, arg.Announcement)
 	var i GetWorkChannelByTeamRow
 	err := row.Scan(
 		&i.ID,
@@ -374,7 +392,7 @@ func (q *Queries) GetWorkChannelByTeam(ctx context.Context, arg GetWorkChannelBy
 }
 
 const getWorkChannelByUUID = `-- name: GetWorkChannelByUUID :one
-SELECT c.id, c.organization_id, c.thread_id, c.department_id, c.team_id, c.project_id,
+SELECT c.id, c.organization_id, c.thread_id, c.department_id, c.team_id, c.project_id, c.announcement,
        c.created_at, c.updated_at,
        t.uuid AS thread_uuid, t.title, t.closed_at, t.created_at AS thread_created_at, t.updated_at AS thread_updated_at
 FROM work_channels c
@@ -396,6 +414,7 @@ type GetWorkChannelByUUIDRow struct {
 	DepartmentID    pgtype.Int8        `json:"department_id"`
 	TeamID          pgtype.Int8        `json:"team_id"`
 	ProjectID       pgtype.Int8        `json:"project_id"`
+	Announcement    bool               `json:"announcement"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	ThreadUuid      uuid.UUID          `json:"thread_uuid"`
@@ -415,6 +434,7 @@ func (q *Queries) GetWorkChannelByUUID(ctx context.Context, arg GetWorkChannelBy
 		&i.DepartmentID,
 		&i.TeamID,
 		&i.ProjectID,
+		&i.Announcement,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ThreadUuid,
@@ -504,20 +524,26 @@ func (q *Queries) GetWorkChannelRootMessage(ctx context.Context, arg GetWorkChan
 }
 
 const insertWorkChannelForDepartment = `-- name: InsertWorkChannelForDepartment :one
-INSERT INTO work_channels (organization_id, thread_id, department_id)
-VALUES ($1, $2, $3)
-ON CONFLICT (organization_id, department_id) WHERE department_id IS NOT NULL DO NOTHING
-RETURNING id, organization_id, thread_id, department_id, team_id, project_id, created_at, updated_at
+INSERT INTO work_channels (organization_id, thread_id, department_id, announcement)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (organization_id, department_id, announcement) WHERE department_id IS NOT NULL DO NOTHING
+RETURNING id, organization_id, thread_id, department_id, team_id, project_id, created_at, updated_at, announcement
 `
 
 type InsertWorkChannelForDepartmentParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	ThreadID       int64       `json:"thread_id"`
 	DepartmentID   pgtype.Int8 `json:"department_id"`
+	Announcement   bool        `json:"announcement"`
 }
 
 func (q *Queries) InsertWorkChannelForDepartment(ctx context.Context, arg InsertWorkChannelForDepartmentParams) (WorkChannel, error) {
-	row := q.db.QueryRow(ctx, insertWorkChannelForDepartment, arg.OrganizationID, arg.ThreadID, arg.DepartmentID)
+	row := q.db.QueryRow(ctx, insertWorkChannelForDepartment,
+		arg.OrganizationID,
+		arg.ThreadID,
+		arg.DepartmentID,
+		arg.Announcement,
+	)
 	var i WorkChannel
 	err := row.Scan(
 		&i.ID,
@@ -528,25 +554,32 @@ func (q *Queries) InsertWorkChannelForDepartment(ctx context.Context, arg Insert
 		&i.ProjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Announcement,
 	)
 	return i, err
 }
 
 const insertWorkChannelForProject = `-- name: InsertWorkChannelForProject :one
-INSERT INTO work_channels (organization_id, thread_id, project_id)
-VALUES ($1, $2, $3)
-ON CONFLICT (organization_id, project_id) WHERE project_id IS NOT NULL DO NOTHING
-RETURNING id, organization_id, thread_id, department_id, team_id, project_id, created_at, updated_at
+INSERT INTO work_channels (organization_id, thread_id, project_id, announcement)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (organization_id, project_id, announcement) WHERE project_id IS NOT NULL DO NOTHING
+RETURNING id, organization_id, thread_id, department_id, team_id, project_id, created_at, updated_at, announcement
 `
 
 type InsertWorkChannelForProjectParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	ThreadID       int64       `json:"thread_id"`
 	ProjectID      pgtype.Int8 `json:"project_id"`
+	Announcement   bool        `json:"announcement"`
 }
 
 func (q *Queries) InsertWorkChannelForProject(ctx context.Context, arg InsertWorkChannelForProjectParams) (WorkChannel, error) {
-	row := q.db.QueryRow(ctx, insertWorkChannelForProject, arg.OrganizationID, arg.ThreadID, arg.ProjectID)
+	row := q.db.QueryRow(ctx, insertWorkChannelForProject,
+		arg.OrganizationID,
+		arg.ThreadID,
+		arg.ProjectID,
+		arg.Announcement,
+	)
 	var i WorkChannel
 	err := row.Scan(
 		&i.ID,
@@ -557,25 +590,32 @@ func (q *Queries) InsertWorkChannelForProject(ctx context.Context, arg InsertWor
 		&i.ProjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Announcement,
 	)
 	return i, err
 }
 
 const insertWorkChannelForTeam = `-- name: InsertWorkChannelForTeam :one
-INSERT INTO work_channels (organization_id, thread_id, team_id)
-VALUES ($1, $2, $3)
-ON CONFLICT (organization_id, team_id) WHERE team_id IS NOT NULL DO NOTHING
-RETURNING id, organization_id, thread_id, department_id, team_id, project_id, created_at, updated_at
+INSERT INTO work_channels (organization_id, thread_id, team_id, announcement)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (organization_id, team_id, announcement) WHERE team_id IS NOT NULL DO NOTHING
+RETURNING id, organization_id, thread_id, department_id, team_id, project_id, created_at, updated_at, announcement
 `
 
 type InsertWorkChannelForTeamParams struct {
 	OrganizationID int64       `json:"organization_id"`
 	ThreadID       int64       `json:"thread_id"`
 	TeamID         pgtype.Int8 `json:"team_id"`
+	Announcement   bool        `json:"announcement"`
 }
 
 func (q *Queries) InsertWorkChannelForTeam(ctx context.Context, arg InsertWorkChannelForTeamParams) (WorkChannel, error) {
-	row := q.db.QueryRow(ctx, insertWorkChannelForTeam, arg.OrganizationID, arg.ThreadID, arg.TeamID)
+	row := q.db.QueryRow(ctx, insertWorkChannelForTeam,
+		arg.OrganizationID,
+		arg.ThreadID,
+		arg.TeamID,
+		arg.Announcement,
+	)
 	var i WorkChannel
 	err := row.Scan(
 		&i.ID,
@@ -586,62 +626,75 @@ func (q *Queries) InsertWorkChannelForTeam(ctx context.Context, arg InsertWorkCh
 		&i.ProjectID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Announcement,
 	)
 	return i, err
 }
 
 const listAvailableWorkChannelScopes = `-- name: ListAvailableWorkChannelScopes :many
-SELECT s.scope, s.uuid, s.name
+SELECT s.scope, s.uuid, s.name, s.announcement::boolean AS announcement
 FROM (
-    SELECT 'department'::text AS scope, d.uuid, d.name
+    SELECT 'department'::text AS scope, d.uuid, d.name, k.announcement
     FROM departments d
+    CROSS JOIN (SELECT false AS announcement UNION ALL SELECT true) AS k
     WHERE d.organization_id = $1
-      AND d.id = ANY($2::bigint[])
+      AND d.id = ANY(CASE WHEN k.announcement THEN $2::bigint[] ELSE $3::bigint[] END)
       AND NOT EXISTS (
           SELECT 1 FROM work_channels c
-          WHERE c.organization_id = d.organization_id AND c.department_id = d.id
+          WHERE c.organization_id = d.organization_id AND c.department_id = d.id AND c.announcement = k.announcement
       )
     UNION ALL
-    SELECT 'team'::text AS scope, t.uuid, t.name
+    SELECT 'team'::text AS scope, t.uuid, t.name, k.announcement
     FROM teams t
+    CROSS JOIN (SELECT false AS announcement UNION ALL SELECT true) AS k
     WHERE t.organization_id = $1
-      AND t.id = ANY($3::bigint[])
+      AND t.id = ANY(CASE WHEN k.announcement THEN $4::bigint[] ELSE $5::bigint[] END)
       AND NOT EXISTS (
           SELECT 1 FROM work_channels c
-          WHERE c.organization_id = t.organization_id AND c.team_id = t.id
+          WHERE c.organization_id = t.organization_id AND c.team_id = t.id AND c.announcement = k.announcement
       )
     UNION ALL
-    SELECT 'project'::text AS scope, p.uuid, p.name
+    SELECT 'project'::text AS scope, p.uuid, p.name, k.announcement
     FROM work_projects p
+    CROSS JOIN (SELECT false AS announcement UNION ALL SELECT true) AS k
     WHERE p.organization_id = $1
-      AND p.id = ANY($4::bigint[])
+      AND p.id = ANY(CASE WHEN k.announcement THEN $6::bigint[] ELSE $7::bigint[] END)
       AND p.archived_at IS NULL
       AND NOT EXISTS (
           SELECT 1 FROM work_channels c
-          WHERE c.organization_id = p.organization_id AND c.project_id = p.id
+          WHERE c.organization_id = p.organization_id AND c.project_id = p.id AND c.announcement = k.announcement
       )
 ) s
-ORDER BY s.scope, lower(s.name), s.uuid
+ORDER BY s.announcement, s.scope, lower(s.name), s.uuid
 `
 
 type ListAvailableWorkChannelScopesParams struct {
-	OrganizationID int64   `json:"organization_id"`
-	DepartmentIds  []int64 `json:"department_ids"`
-	TeamIds        []int64 `json:"team_ids"`
-	ProjectIds     []int64 `json:"project_ids"`
+	OrganizationID       int64   `json:"organization_id"`
+	ManagedDepartmentIds []int64 `json:"managed_department_ids"`
+	DepartmentIds        []int64 `json:"department_ids"`
+	ManagedTeamIds       []int64 `json:"managed_team_ids"`
+	TeamIds              []int64 `json:"team_ids"`
+	ManagedProjectIds    []int64 `json:"managed_project_ids"`
+	ProjectIds           []int64 `json:"project_ids"`
 }
 
 type ListAvailableWorkChannelScopesRow struct {
-	Scope string    `json:"scope"`
-	Uuid  uuid.UUID `json:"uuid"`
-	Name  string    `json:"name"`
+	Scope        string    `json:"scope"`
+	Uuid         uuid.UUID `json:"uuid"`
+	Name         string    `json:"name"`
+	Announcement bool      `json:"announcement"`
 }
 
+// Chat channels the caller can open as a member and announcement channels as a
+// manager.
 func (q *Queries) ListAvailableWorkChannelScopes(ctx context.Context, arg ListAvailableWorkChannelScopesParams) ([]ListAvailableWorkChannelScopesRow, error) {
 	rows, err := q.db.Query(ctx, listAvailableWorkChannelScopes,
 		arg.OrganizationID,
+		arg.ManagedDepartmentIds,
 		arg.DepartmentIds,
+		arg.ManagedTeamIds,
 		arg.TeamIds,
+		arg.ManagedProjectIds,
 		arg.ProjectIds,
 	)
 	if err != nil {
@@ -651,7 +704,12 @@ func (q *Queries) ListAvailableWorkChannelScopes(ctx context.Context, arg ListAv
 	items := []ListAvailableWorkChannelScopesRow{}
 	for rows.Next() {
 		var i ListAvailableWorkChannelScopesRow
-		if err := rows.Scan(&i.Scope, &i.Uuid, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.Scope,
+			&i.Uuid,
+			&i.Name,
+			&i.Announcement,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -796,7 +854,8 @@ func (q *Queries) ListWorkChannelReplies(ctx context.Context, arg ListWorkChanne
 }
 
 const listWorkChannels = `-- name: ListWorkChannels :many
-SELECT t.uuid, t.title, t.created_at, t.updated_at,
+SELECT t.uuid, t.title, t.created_at, t.updated_at, c.announcement,
+       COALESCE(c.department_id, c.team_id, c.project_id)::bigint AS scope_id,
        CASE
            WHEN c.department_id IS NOT NULL THEN 'department'
            WHEN c.team_id IS NOT NULL THEN 'team'
@@ -822,30 +881,41 @@ WHERE c.organization_id = $2
       c.department_id = ANY($3::bigint[])
       OR c.team_id = ANY($4::bigint[])
       OR c.project_id = ANY($5::bigint[])
+      -- A manager reads and writes the announcements without being a member.
+      OR (c.announcement AND (
+          c.department_id = ANY($6::bigint[])
+          OR c.team_id = ANY($7::bigint[])
+          OR c.project_id = ANY($8::bigint[])
+      ))
   )
 ORDER BY t.updated_at DESC, t.id DESC
-LIMIT $7 OFFSET $6
+LIMIT $10 OFFSET $9
 `
 
 type ListWorkChannelsParams struct {
-	UserID         int64   `json:"user_id"`
-	OrganizationID int64   `json:"organization_id"`
-	DepartmentIds  []int64 `json:"department_ids"`
-	TeamIds        []int64 `json:"team_ids"`
-	ProjectIds     []int64 `json:"project_ids"`
-	OffsetCount    int32   `json:"offset_count"`
-	LimitCount     int32   `json:"limit_count"`
+	UserID               int64   `json:"user_id"`
+	OrganizationID       int64   `json:"organization_id"`
+	DepartmentIds        []int64 `json:"department_ids"`
+	TeamIds              []int64 `json:"team_ids"`
+	ProjectIds           []int64 `json:"project_ids"`
+	ManagedDepartmentIds []int64 `json:"managed_department_ids"`
+	ManagedTeamIds       []int64 `json:"managed_team_ids"`
+	ManagedProjectIds    []int64 `json:"managed_project_ids"`
+	OffsetCount          int32   `json:"offset_count"`
+	LimitCount           int32   `json:"limit_count"`
 }
 
 type ListWorkChannelsRow struct {
-	Uuid      uuid.UUID          `json:"uuid"`
-	Title     string             `json:"title"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-	Scope     string             `json:"scope"`
-	ScopeUuid uuid.UUID          `json:"scope_uuid"`
-	ScopeName string             `json:"scope_name"`
-	Unread    int64              `json:"unread"`
+	Uuid         uuid.UUID          `json:"uuid"`
+	Title        string             `json:"title"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	Announcement bool               `json:"announcement"`
+	ScopeID      int64              `json:"scope_id"`
+	Scope        string             `json:"scope"`
+	ScopeUuid    uuid.UUID          `json:"scope_uuid"`
+	ScopeName    string             `json:"scope_name"`
+	Unread       int64              `json:"unread"`
 }
 
 // department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
@@ -856,6 +926,9 @@ func (q *Queries) ListWorkChannels(ctx context.Context, arg ListWorkChannelsPara
 		arg.DepartmentIds,
 		arg.TeamIds,
 		arg.ProjectIds,
+		arg.ManagedDepartmentIds,
+		arg.ManagedTeamIds,
+		arg.ManagedProjectIds,
 		arg.OffsetCount,
 		arg.LimitCount,
 	)
@@ -871,6 +944,8 @@ func (q *Queries) ListWorkChannels(ctx context.Context, arg ListWorkChannelsPara
 			&i.Title,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Announcement,
+			&i.ScopeID,
 			&i.Scope,
 			&i.ScopeUuid,
 			&i.ScopeName,
@@ -879,6 +954,34 @@ func (q *Queries) ListWorkChannels(ctx context.Context, arg ListWorkChannelsPara
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkOrganizationMemberIDs = `-- name: ListWorkOrganizationMemberIDs :many
+SELECT m.user_id FROM organization_members m
+JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL AND u.status = 'active'
+WHERE m.organization_id = $1
+ORDER BY m.user_id
+`
+
+// Who an announcement can be for; the caller keeps those of its channel.
+func (q *Queries) ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listWorkOrganizationMemberIDs, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var user_id int64
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -3,6 +3,7 @@
 import {
   Building2,
   FolderKanban,
+  Megaphone,
   MessagesSquare,
   Plus,
   UsersRound,
@@ -172,7 +173,9 @@ export function WorkChannelsPage() {
           ) : (
             <ul>
               {items.map((ch) => {
-                const Icon = SCOPE_ICON[ch.scope] ?? MessagesSquare;
+                const Icon = ch.announcement
+                  ? Megaphone
+                  : (SCOPE_ICON[ch.scope] ?? MessagesSquare);
                 const unread = ch.unread ?? 0;
                 const selected = ch.uuid === activeUuid;
                 return (
@@ -219,6 +222,9 @@ export function WorkChannelsPage() {
                           )}
                         >
                           {[
+                            ch.announcement
+                              ? t("work.channels.announcement")
+                              : null,
                             t(`work.channels.scope_${ch.scope}`),
                             ch.updated_at
                               ? shortAgo(ch.updated_at, locale)
@@ -295,7 +301,11 @@ function OpenChannelDialog({
   const pick = (item: WorkChannelAvailableScope) => {
     if (openChannel.isPending) return;
     openChannel.mutate(
-      { scope: item.scope, uuid: item.uuid },
+      {
+        scope: item.scope,
+        uuid: item.uuid,
+        announcement: item.announcement,
+      },
       {
         onSuccess: (ch) => onOpened(ch.uuid),
         onError: (err) =>
@@ -331,9 +341,11 @@ function OpenChannelDialog({
           ) : (
             <ul className="divide-y rounded-md border">
               {items.map((item) => {
-                const Icon = SCOPE_ICON[item.scope] ?? MessagesSquare;
+                const Icon = item.announcement
+                  ? Megaphone
+                  : (SCOPE_ICON[item.scope] ?? MessagesSquare);
                 return (
-                  <li key={`${item.scope}:${item.uuid}`}>
+                  <li key={`${item.scope}:${item.uuid}:${item.announcement}`}>
                     <button
                       type="button"
                       disabled={openChannel.isPending}
@@ -345,6 +357,9 @@ function OpenChannelDialog({
                         {item.name}
                       </span>
                       <span className="text-muted-foreground shrink-0 text-xs">
+                        {item.announcement
+                          ? `${t("work.channels.announcement")} · `
+                          : null}
                         {t(`work.channels.scope_${item.scope}`)}
                       </span>
                     </button>

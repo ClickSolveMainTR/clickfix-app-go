@@ -101,6 +101,19 @@ type TaskLookup interface {
 	// AccessRequest is false when nobody is to be told: the request or its
 	// project does not exist, or nobody can approve it (TMS-62).
 	AccessRequest(ctx context.Context, orgID int64, request uuid.UUID) (AccessRequestInfo, bool, error)
+	// Announcement is false when the message is not an announcement: it is in
+	// another kind of channel, is a reply or is gone (TMS-42).
+	Announcement(ctx context.Context, orgID int64, channel, message uuid.UUID) (AnnouncementInfo, bool, error)
+}
+
+// AnnouncementInfo is a message of an announcement channel and who it is for.
+type AnnouncementInfo struct {
+	Channel, Body string
+	// Private is set for the channel of a private project: the notification
+	// then carries its name only.
+	Private     bool
+	AuthorID    int64
+	AudienceIDs []int64
 }
 
 // AccessRequestInfo is what the notifications about a request for access to a
@@ -336,6 +349,7 @@ var consumedEvents = []string{
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
 	events.WorkAccessReviewCreated,
 	events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected,
+	events.WorkChannelMessageCreated,
 }
 
 // messageWindow coalesces new-message notifications: one per conversation
@@ -425,6 +439,9 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 	}
 	if ev.Name == events.WorkAccessRequestCreated || ev.Name == events.WorkAccessRequestApproved || ev.Name == events.WorkAccessRequestRejected {
 		return notifyAccessRequestInput(ctx, org, taskLookup, ev)
+	}
+	if ev.Name == events.WorkChannelMessageCreated {
+		return notifyAnnouncementInput(ctx, org, lookup, taskLookup, ev)
 	}
 	conv := func(id int64) (ConversationInfo, map[string]string, error) {
 		c, err := lookup.Conversation(ctx, org, id)
@@ -869,4 +886,32 @@ func taskVars(ctx context.Context, lookup Lookup, info TaskInfo, task uuid.UUID,
 		}
 	}
 	return vars
+}
+
+// notifyAnnouncementInput tells the audience of an announcement channel about a
+// new message in it, ahead of ordinary chat (TMS-42).
+func notifyAnnouncementInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+	if taskLookup == nil {
+		return nil, nil
+	}
+	p, err := events.DecodePayload[events.WorkPayload](ev)
+	if err != nil || p.MessageUUID == nil {
+		return nil, err
+	}
+	a, ok, err := taskLookup.Announcement(ctx, org, p.EntityUUID, *p.MessageUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	people := without(a.AudienceIDs, a.AuthorID)
+	if len(people) == 0 {
+		return nil, nil
+	}
+	url := workActionURL + "/channels?channel=" + p.EntityUUID.String()
+	vars := map[string]string{"title": a.Channel, "url": url, "actor": lookup.UserName(ctx, a.AuthorID)}
+	if a.Private {
+		vars["private"] = "1"
+	} else {
+		vars["preview"] = a.Body
+	}
+	return &notifusecase.NotifyInput{Event: notifusecase.EventWorkAnnouncement, UserIDs: people, Vars: vars, ActionURL: url}, nil
 }

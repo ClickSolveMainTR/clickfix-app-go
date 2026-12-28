@@ -19,6 +19,9 @@ var (
 	ErrChannelClosed    = errors.New("channel is closed")
 	ErrMessageForbidden = errors.New("you can only modify your own messages")
 	ErrMessageConflict  = errors.New("message conflicts with existing client_id")
+	// ErrAnnouncementReadOnly is for a reader of an announcement channel who does
+	// not manage its scope (TMS-42).
+	ErrAnnouncementReadOnly = errors.New("only managers can write in an announcement channel")
 )
 
 // Channel is a work management chat channel for a department, team, or project.
@@ -31,12 +34,18 @@ type Channel struct {
 	Unread    int64     `json:"unread"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Announcement channels are written by the managers of the scope only
+	// (TMS-42). CanPost tells whether the caller may write.
+	Announcement bool `json:"announcement"`
+	CanPost      bool `json:"can_post"`
 }
 
 // OpenChannelInput opens (or returns) the channel for a work scope.
 type OpenChannelInput struct {
 	Scope string    `json:"scope"`
 	UUID  uuid.UUID `json:"uuid"`
+	// Announcement opens the announcement channel of the scope (TMS-42).
+	Announcement bool `json:"announcement"`
 }
 
 // ChannelMessage is one message in a work channel.
@@ -73,4 +82,6 @@ type AvailableChannelScope struct {
 	Scope string    `json:"scope"`
 	UUID  uuid.UUID `json:"uuid"`
 	Name  string    `json:"name"`
+	// Announcement is true when the announcement channel is the one missing.
+	Announcement bool `json:"announcement"`
 }

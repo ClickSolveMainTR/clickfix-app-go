@@ -59,6 +59,7 @@ var builders = map[string]builder{
 	"work.task.status_changed":     workTaskStatusChanged,
 	"work.break_glass.started":     workBreakGlassStarted,
 	"work.alert.raised":            workAlertRaised,
+	"work.announcement.posted":     workAnnouncement,
 	"work.access_review.created":   workAccessReviewCreated,
 	"work.chat_review.created":     workChatReviewCreated,
 	"work.chat_review.approved":    workChatReviewApproved,

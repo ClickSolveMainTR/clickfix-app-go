@@ -8,6 +8,7 @@ import (
 	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/storage"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -557,5 +558,59 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	}
 	if _, err := chUC.FileURL(ctx, org.ID, author, deptCh.UUID, doc.UUID, added.UUID); !errors.Is(err, model.ErrMessageNotFound) {
 		t.Fatalf("file of a deleted message = %v", err)
+	}
+
+	// 4. The announcement channel of a department stands beside its chat channel
+	//    and only a manager writes in it (TMS-42).
+	in := model.OpenChannelInput{Scope: "department", UUID: dept.Uuid, Announcement: true}
+	if _, _, err := chUC.Open(ctx, org.ID, users["submember"].ID, in); !errors.Is(err, model.ErrAnnouncementReadOnly) {
+		t.Fatalf("member opening announcement channel = %v, want ErrAnnouncementReadOnly", err)
+	}
+	if _, _, err := chUC.Open(ctx, org.ID, outsiderID, in); !errors.Is(err, model.ErrChannelNotFound) {
+		t.Fatalf("outsider opening announcement channel = %v, want ErrChannelNotFound", err)
+	}
+	annCh, created, err := chUC.Open(ctx, org.ID, users["admin"].ID, in)
+	if err != nil || !created || annCh.UUID == deptCh.UUID || !annCh.CanPost {
+		t.Fatalf("manager Open announcement = (%+v, %v, %v)", annCh, created, err)
+	}
+	ann, err := chUC.PostMessage(ctx, org.ID, users["admin"].ID, annCh.UUID, model.PostChannelMessageInput{Body: "Yarın bakım var", ClientID: uuid.New()})
+	if err != nil {
+		t.Fatalf("manager PostMessage: %v", err)
+	}
+	for _, c := range []model.PostChannelMessageInput{
+		{Body: "ben de yazayım", ClientID: uuid.New()},
+		{Body: "yanıt", ClientID: uuid.New(), ParentUUID: &ann.UUID},
+	} {
+		if _, err := chUC.PostMessage(ctx, org.ID, users["submember"].ID, annCh.UUID, c); !errors.Is(err, model.ErrAnnouncementReadOnly) {
+			t.Fatalf("member writing an announcement = %v, want ErrAnnouncementReadOnly", err)
+		}
+	}
+	read, _, err := chUC.ListMessages(ctx, org.ID, users["submember"].ID, annCh.UUID, 20, 0)
+	if err != nil || len(read) != 1 {
+		t.Fatalf("member reading announcements = (%d, %v), want 1", len(read), err)
+	}
+	memberList, _, err := chUC.List(ctx, org.ID, users["submember"].ID, 20, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var annListed bool
+	for _, c := range memberList {
+		if c.UUID == annCh.UUID {
+			annListed = c.Announcement && !c.CanPost && c.Unread == 1
+		}
+	}
+	if !annListed {
+		t.Fatalf("member list = %+v, want the announcement channel, read only, 1 unread", memberList)
+	}
+	facts := usecase.TaskFacts{Queries: q, Checker: az}
+	info, ok, err := facts.Announcement(ctx, org.ID, annCh.UUID, ann.UUID)
+	if err != nil || !ok || info.AuthorID != users["admin"].ID || info.Body != "Yarın bakım var" {
+		t.Fatalf("Announcement = (%+v, %v, %v)", info, ok, err)
+	}
+	if !slices.Contains(info.AudienceIDs, users["submember"].ID) || !slices.Contains(info.AudienceIDs, users["parentmember"].ID) || slices.Contains(info.AudienceIDs, outsiderID) {
+		t.Fatalf("audience = %v", info.AudienceIDs)
+	}
+	if _, ok, err := facts.Announcement(ctx, org.ID, deptCh.UUID, msg.UUID); err != nil || ok {
+		t.Fatalf("chat message as announcement = (%v, %v), want none", ok, err)
 	}
 }

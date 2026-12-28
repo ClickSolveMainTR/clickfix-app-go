@@ -71,6 +71,34 @@ func workTaskMentioned(lang string, v Vars, _ time.Time) Message {
 	}
 }
 
+// workAnnouncement carries a new message of an announcement channel (TMS-42).
+// The channel of a private project says only its name.
+func workAnnouncement(lang string, v Vars, _ time.Time) Message {
+	name := strings.TrimSpace(v["title"])
+	title := withSuffix(t(lang, "Yeni duyuru", "New announcement"), name)
+	lead := t(lang, "Bir duyuru kanalında yeni mesaj var.", "There is a new message in an announcement channel.")
+	if name != "" {
+		lead = t(lang, "“"+name+"” duyuru kanalında yeni mesaj var.", "There is a new message in the “"+name+"” announcement channel.")
+		if actor := strings.TrimSpace(v["actor"]); actor != "" {
+			lead = t(lang, actor+", “"+name+"” duyuru kanalında yazdı.", actor+" posted in the “"+name+"” announcement channel.")
+		}
+	}
+	// Who wrote stays off the lock screen.
+	push := Push{Title: title, Body: t(lang, "Bir duyuru kanalında yeni mesaj var.", "There is a new message in an announcement channel.")}
+	m := Message{
+		Title: title,
+		Lead:  lead,
+		Push:  push,
+	}
+	if v["private"] != "1" {
+		m.Quote, m.QuoteLabel = Preview(v["preview"], 280), t(lang, "Duyuru", "Announcement")
+	}
+	if url := v["url"]; url != "" {
+		m.Actions = []Action{{Label: t(lang, "Duyuruyu aç", "Open the announcement"), URL: url}}
+	}
+	return m
+}
+
 func workTaskStatusChanged(lang string, v Vars, _ time.Time) Message {
 	title := strings.TrimSpace(v["title"])
 	push := Push{

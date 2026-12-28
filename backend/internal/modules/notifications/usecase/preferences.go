@@ -100,6 +100,10 @@ var eventCatalog = []model.EventType{
 		Defaults: on(true, true, true),
 	},
 	{
+		Key: EventWorkAnnouncement, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{
 		Key: EventWorkTaskStatusChanged, Group: "work", Priority: model.PriorityNormal,
 		Defaults: on(true, false, true),
 	},
@@ -146,6 +150,7 @@ const (
 	EventVideoBalanceLow       = "video.balance_low"
 	EventWorkTaskAssigned      = "work.task.assigned"
 	EventWorkTaskMentioned     = "work.task.mentioned"
+	EventWorkAnnouncement      = "work.announcement.posted"
 	EventWorkTaskStatusChanged = "work.task.status_changed"
 )
 
