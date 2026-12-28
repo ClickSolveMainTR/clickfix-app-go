@@ -402,6 +402,7 @@ work_comment_mentions
 work_comment_edits
 work_task_dispatches
 work_task_mentions
+work_task_sources
 
 # TMS-62 requests for access to a project
 work_access_requests

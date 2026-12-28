@@ -15,6 +15,12 @@ import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 import {
+  CreateTaskButton,
+  TaskFromMessageDialog,
+  TaskPreviews,
+  useChatTasks,
+} from "@/features/work/components/chat-tasks";
+import {
   useAskAi,
   useMarkThreadRead,
   useSendReply,
@@ -65,6 +71,8 @@ export function ThreadPane({
   const replyCount = items.reduce((n, m) => n + (m.reply_count ?? 0), 0);
   useMarkThreadRead(uuid, newest && `${newest}:${replyCount}`);
   const [openThread, setOpenThread] = useState<string | null>(null);
+  const tasks = useChatTasks(items);
+  const [taskFrom, setTaskFrom] = useState<(typeof items)[number] | null>(null);
 
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -155,6 +163,10 @@ export function ThreadPane({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  <TaskPreviews tasks={tasks.of(m)} />
+                  {tasks.enabled ? (
+                    <CreateTaskButton onClick={() => setTaskFrom(m)} />
+                  ) : null}
                   <MessageFiles
                     files={m.files}
                     onOpen={(file) =>
@@ -188,6 +200,13 @@ export function ThreadPane({
           </ul>
         )}
       </div>
+
+      {taskFrom ? (
+        <TaskFromMessageDialog
+          message={taskFrom}
+          onClose={() => setTaskFrom(null)}
+        />
+      ) : null}
 
       {closed ? (
         <p className="text-muted-foreground border-t px-3 py-3 text-center text-xs">

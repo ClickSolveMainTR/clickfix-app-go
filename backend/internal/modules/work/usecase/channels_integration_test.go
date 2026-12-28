@@ -613,4 +613,33 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	if _, ok, err := facts.Announcement(ctx, org.ID, deptCh.UUID, msg.UUID); err != nil || ok {
 		t.Fatalf("chat message as announcement = (%v, %v), want none", ok, err)
 	}
+
+	// 5. A task opened from a message stays linked to it (TMS-43).
+	note, err := chUC.PostMessage(ctx, org.ID, users["submember"].ID, projCh.UUID, model.PostChannelMessageInput{Body: "Giriş ekranı bozuk", ClientID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskUC := usecase.NewTasks(projUC)
+	title := "Giriş ekranı bozuk"
+	opened, err := taskUC.Create(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.TaskInput{Title: &title, SourceMessageUUID: &note.UUID})
+	if err != nil {
+		t.Fatalf("Create from message: %v", err)
+	}
+	// The owner manages the department, not the project channel's members only.
+	seen, err := taskUC.Get(ctx, org.ID, users["submember"].ID, opened.UUID)
+	if err != nil || seen.Source == nil || seen.Source.MessageUUID != note.UUID || seen.Source.ThreadUUID != projCh.UUID || seen.Source.Kind != "channel" {
+		t.Fatalf("task source = (%+v, %v)", seen.Source, err)
+	}
+	linked, err := taskUC.MessageTasks(ctx, org.ID, users["submember"].ID, []string{note.UUID.String()})
+	if err != nil || len(linked) != 1 || linked[0].UUID != opened.UUID || linked[0].MessageUUID != note.UUID {
+		t.Fatalf("message tasks = (%+v, %v)", linked, err)
+	}
+	if none, err := taskUC.MessageTasks(ctx, org.ID, outsiderID, []string{note.UUID.String()}); err != nil || len(none) != 0 {
+		t.Fatalf("outsider message tasks = (%+v, %v), want none", none, err)
+	}
+	unknown := uuid.New()
+	var invalidSource *usecase.ValidationError
+	if _, err := taskUC.Create(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.TaskInput{Title: &title, SourceMessageUUID: &unknown}); !errors.As(err, &invalidSource) {
+		t.Fatalf("unknown source message = %v, want a validation error", err)
+	}
 }

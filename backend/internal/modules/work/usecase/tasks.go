@@ -154,6 +154,9 @@ func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask, acce
 		return model.TaskDetail{}, err
 	}
 	out := model.TaskDetail{Task: rows[0], Description: t.Description, Project: model.ProjectRef{UUID: p.Uuid, Key: p.Key, Name: p.Name}}
+	if out.Source, err = s.source(ctx, org, user, t.ID); err != nil {
+		return model.TaskDetail{}, err
+	}
 	if out.BlockedBy, out.Blocks, err = dependencies(ctx, s.projects.q, p.Key, t); err != nil {
 		return model.TaskDetail{}, err
 	}
@@ -189,6 +192,12 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 	if err != nil {
 		return model.TaskDetail{}, err
 	}
+	var source int64
+	if in.SourceMessageUUID != nil {
+		if source, err = s.sourceMessage(ctx, org, user, *in.SourceMessageUUID); err != nil {
+			return model.TaskDetail{}, err
+		}
+	}
 	var created db.WorkTask
 	err = s.write(ctx, org, p.ID, func(q *db.Queries, cur db.WorkProject) error {
 		next := db.WorkTask{OrganizationID: org, ProjectID: p.ID, AssigneeUserID: assignee}
@@ -219,7 +228,14 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 		if err := enqueueLabeled(ctx, q, events.WorkTaskCreated, org, user, created, nil, mentioned); err != nil {
 			return err
 		}
-		return audit.Append(ctx, q, org, taskAudit(user, "created", created.Uuid, map[string]any{"code": taskCode(cur.Key, created.Number)}))
+		record := map[string]any{"code": taskCode(cur.Key, created.Number)}
+		if source != 0 {
+			if err := q.InsertWorkTaskSource(ctx, db.InsertWorkTaskSourceParams{OrganizationID: org, TaskID: created.ID, MessageID: source}); err != nil {
+				return err
+			}
+			record["source_message_uuid"] = in.SourceMessageUUID.String()
+		}
+		return audit.Append(ctx, q, org, taskAudit(user, "created", created.Uuid, record))
 	})
 	if err != nil {
 		return model.TaskDetail{}, err
@@ -235,6 +251,9 @@ func (s *Tasks) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 	}
 	if !access.mayChange(in) {
 		return model.TaskDetail{}, nil, model.ErrTaskForbidden
+	}
+	if in.SourceMessageUUID != nil {
+		return model.TaskDetail{}, nil, invalid("source_message_uuid", "invalid", "set when the task is opened only")
 	}
 	if in.Version == nil {
 		return model.TaskDetail{}, nil, invalid("version", "required", "version is required")

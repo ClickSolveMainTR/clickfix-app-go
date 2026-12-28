@@ -91,6 +91,17 @@ export function useTaskRefs(codes: string[]) {
   });
 }
 
+/** Tasks opened from chat messages (TMS-43). */
+export function useMessageTasks(messages: string[]) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...tasksKeys.all(slug), "messages", messages.join()],
+    queryFn: () => tasksService.messageTasks(slug, messages),
+    enabled: Boolean(slug && messages.length),
+    retry,
+  });
+}
+
 type Paged<T> = { items: T[]; total: number };
 
 /**

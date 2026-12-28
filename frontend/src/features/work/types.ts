@@ -56,6 +56,7 @@ export type WorkTaskBulkResult = Schemas["EnvelopeWorkTaskBulkResult"]["data"];
 export type WorkTaskLink = Schemas["WorkTaskLink"];
 export type WorkTaskPerson = Schemas["WorkTaskPerson"];
 export type WorkTaskRef = Schemas["WorkTaskRef"];
+export type WorkMessageTask = Schemas["WorkMessageTask"];
 export type WorkTaskDependencyType = Schemas["WorkTaskDependencyInput"]["type"];
 export type WorkComment = Schemas["WorkComment"];
 export type WorkCommentInput = Schemas["WorkCommentCreate"];

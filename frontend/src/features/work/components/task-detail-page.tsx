@@ -1,6 +1,7 @@
 "use client";
 
-import { Archive, Building2, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Archive, Building2, Trash2, MessagesSquare } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -24,6 +25,7 @@ import { TaskDependenciesCard } from "@/features/work/components/task-dependenci
 import { TaskDispatchesCard } from "@/features/work/components/task-dispatches-card";
 import { TaskFieldsCard } from "@/features/work/components/task-fields-card";
 import { TaskSubtasksCard } from "@/features/work/components/task-subtasks-card";
+import { TASK_LINK } from "@/features/work/components/task-markdown";
 import { TaskTextCard } from "@/features/work/components/task-text-card";
 import { TaskTimePanel } from "@/features/work/components/task-time-panel";
 import { useProject } from "@/features/work/hooks/use-projects";
@@ -60,6 +62,21 @@ function TaskBody({ task }: { task: WorkTaskDetail }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <TaskTextCard task={task} />
+          {task.source ? (
+            <Link
+              href={`${
+                task.source.kind === "channel"
+                  ? `${routes.cms.workChannels}?channel=`
+                  : `${routes.cms.teamChat}?thread=`
+              }${task.source.thread_uuid}`}
+              className={`${TASK_LINK} flex items-center gap-1.5 text-sm`}
+            >
+              <MessagesSquare className="size-4 shrink-0" />
+              {t("work.chat_task.source", {
+                title: task.source.title || t("layout.nav_team_chat"),
+              })}
+            </Link>
+          ) : null}
           {task.via_dispatch ? null : (
             <>
               <TaskSubtasksCard task={task} project={project} />

@@ -130,6 +130,24 @@ type TaskDetail struct {
 	// BlockedBy are the tasks this one waits for, Blocks those that wait for it.
 	BlockedBy []TaskLink `json:"blocked_by"`
 	Blocks    []TaskLink `json:"blocks"`
+	// Source is the chat message the task was opened from (TMS-43), for who
+	// reads that conversation.
+	Source *TaskSource `json:"source,omitempty"`
+}
+
+// TaskSource is the message a task was opened from. Kind is channel (a work
+// channel) or chat (team chat).
+type TaskSource struct {
+	Kind        string    `json:"kind"`
+	ThreadUUID  uuid.UUID `json:"thread_uuid"`
+	MessageUUID uuid.UUID `json:"message_uuid"`
+	Title       string    `json:"title"`
+}
+
+// MessageTask is a task opened from a chat message.
+type MessageTask struct {
+	MessageUUID uuid.UUID `json:"message_uuid"`
+	TaskRef
 }
 
 // Optional tells a field that was left out (Set is false) from one that is
@@ -162,6 +180,8 @@ type TaskInput struct {
 	StartDate    Optional[string]    `json:"start_date"`
 	DueDate      Optional[string]    `json:"due_date"`
 	StoryPoints  Optional[int]       `json:"story_points"`
+	// SourceMessageUUID is the chat message a new task comes from (TMS-43).
+	SourceMessageUUID *uuid.UUID `json:"source_message_uuid"`
 	// IgnoreBlockers answers a BlockedError. Changes only.
 	IgnoreBlockers bool `json:"ignore_blockers"`
 }

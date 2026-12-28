@@ -53,16 +53,25 @@ import { useLocale } from "@/providers/locale-provider";
 const toOptions = (items: WorkConfigItem[]) =>
   items.map(({ uuid, name }) => ({ value: uuid, label: name }));
 
+/** What a task opened from a chat message starts with (TMS-43). */
+export type TaskFromSource = {
+  title: string;
+  description: string;
+  source_message_uuid: string;
+};
+
 function TaskForm({
   project,
   config,
   parent,
+  source,
   onClose,
   onCreated,
 }: {
   project: WorkProjectDetail;
   config: WorkConfig;
   parent?: { uuid: string };
+  source?: TaskFromSource;
   onClose: () => void;
   onCreated?: (task: WorkTaskDetail) => void;
 }) {
@@ -76,8 +85,12 @@ function TaskForm({
     [project.label_required, t],
   );
   const defaultValues = useMemo(
-    () => emptyTaskForm(config, parent?.uuid),
-    [config, parent?.uuid],
+    () => ({
+      ...emptyTaskForm(config, parent?.uuid),
+      title: source?.title ?? "",
+      description: source?.description ?? "",
+    }),
+    [config, parent?.uuid, source?.title, source?.description],
   );
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(schema),
@@ -104,6 +117,7 @@ function TaskForm({
       const task = await create.mutateAsync({
         ...formToTaskInput(values),
         mention_uuids: mentioned,
+        source_message_uuid: source?.source_message_uuid,
       });
       onClose();
       onCreated?.(task);
@@ -133,6 +147,7 @@ function TaskForm({
             scope={project.uuid}
             projectKey={project.key}
             label={t("work.tasks.fields.description")}
+            initial={source?.description}
             className="min-h-24!"
             searchPeople={searchPeople}
             searchTasks={searchTasks}
@@ -234,11 +249,13 @@ function TaskForm({
 export function TaskCreateDialog({
   project,
   parent,
+  source,
   onClose,
   onCreated,
 }: {
   project: WorkProjectDetail;
   parent?: { uuid: string; code: string; title: string };
+  source?: TaskFromSource;
   onClose: () => void;
   onCreated?: (task: WorkTaskDetail) => void;
 }) {
@@ -277,6 +294,7 @@ export function TaskCreateDialog({
             project={project}
             config={config.data}
             parent={parent}
+            source={source}
             onClose={onClose}
             onCreated={onCreated}
           />

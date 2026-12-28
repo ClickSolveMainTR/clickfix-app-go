@@ -2556,6 +2556,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/message-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find the tasks opened from chat messages
+         * @description TMS-43. Only tasks the caller sees are listed.
+         */
+        get: operations["listWorkMessageTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/tasks/{uuid}": {
         parameters: {
             query?: never;
@@ -35517,6 +35537,31 @@ export interface components {
             code: string;
             title: string;
         };
+        WorkMessageTask: {
+            /** Format: uuid */
+            message_uuid: string;
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+        };
+        EnvelopeWorkMessageTasks: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkMessageTask"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkTaskSource: {
+            /** @enum {string} */
+            kind: "channel" | "chat";
+            /** Format: uuid */
+            thread_uuid: string;
+            /** Format: uuid */
+            message_uuid: string;
+            title: string;
+        };
         WorkTask: {
             /** Format: uuid */
             uuid: string;
@@ -35576,6 +35621,8 @@ export interface components {
             blocked_by: components["schemas"]["WorkTaskLink"][];
             /** @description Tasks that wait for this one. */
             blocks: components["schemas"]["WorkTaskLink"][];
+            /** @description The chat message the task was opened from, for who reads that conversation (TMS-43). */
+            source?: components["schemas"]["WorkTaskSource"];
         };
         WorkTaskDispatch: {
             department: components["schemas"]["WorkDepartmentRef"];
@@ -35614,6 +35661,11 @@ export interface components {
             type: "blocks" | "blocked_by";
         };
         WorkTaskCreate: {
+            /**
+             * Format: uuid
+             * @description Chat message the task is opened from (TMS-43). The caller must read it.
+             */
+            source_message_uuid?: string;
             title: string;
             /** @description Markdown. */
             description?: string;
@@ -43534,6 +43586,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkTaskRefs"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    listWorkMessageTasks: {
+        parameters: {
+            query: {
+                /** @description 1-50 message uuids, separated by commas. */
+                messages: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMessageTasks"];
                 };
             };
             400: components["responses"]["BadRequest"];

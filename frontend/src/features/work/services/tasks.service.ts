@@ -14,6 +14,7 @@ import type {
   WorkTaskInput,
   WorkTaskPage,
   WorkTaskPatch,
+  WorkMessageTask,
   WorkTaskRef,
   WorkTaskView,
   WorkTaskViewCreate,
@@ -108,6 +109,19 @@ export const tasksService = {
     const data = await unwrap<{ items: WorkTaskRef[] }>(
       await apiClient.GET("/v1/work/task-refs", {
         params: { header: header(slug), query: { codes: codes.join() } },
+      }),
+      silent,
+    );
+    return data.items;
+  },
+
+  messageTasks: async (slug: string, messages: string[]) => {
+    const data = await unwrap<{ items: WorkMessageTask[] }>(
+      await apiClient.GET("/v1/work/message-tasks", {
+        params: {
+          header: header(slug),
+          query: { messages: messages.join() },
+        },
       }),
       silent,
     );

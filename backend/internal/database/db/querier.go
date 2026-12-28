@@ -1537,10 +1537,14 @@ type Querier interface {
 	// because at - NULL is NULL.
 	GetWorkRetentionPolicy(ctx context.Context, organizationID int64) (WorkRetentionPolicy, error)
 	GetWorkRole(ctx context.Context, arg GetWorkRoleParams) (WorkRole, error)
+	// The chat message a task was opened from (TMS-43). Every query is scoped by
+	// organization_id; who may read the thread is decided by the caller.
+	GetWorkSourceMessage(ctx context.Context, arg GetWorkSourceMessageParams) (GetWorkSourceMessageRow, error)
 	GetWorkSprint(ctx context.Context, arg GetWorkSprintParams) (WorkSprint, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
 	// Where a change of a task shows (TMS-17). Deleted tasks are included.
 	GetWorkTaskLive(ctx context.Context, arg GetWorkTaskLiveParams) (GetWorkTaskLiveRow, error)
+	GetWorkTaskSource(ctx context.Context, arg GetWorkTaskSourceParams) (GetWorkTaskSourceRow, error)
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
@@ -1715,6 +1719,7 @@ type Querier interface {
 	InsertWorkChannelForDepartment(ctx context.Context, arg InsertWorkChannelForDepartmentParams) (WorkChannel, error)
 	InsertWorkChannelForProject(ctx context.Context, arg InsertWorkChannelForProjectParams) (WorkChannel, error)
 	InsertWorkChannelForTeam(ctx context.Context, arg InsertWorkChannelForTeamParams) (WorkChannel, error)
+	InsertWorkTaskSource(ctx context.Context, arg InsertWorkTaskSourceParams) error
 	IntegrationActionByKey(ctx context.Context, arg IntegrationActionByKeyParams) (IntegrationActionByKeyRow, error)
 	IntegrationActions(ctx context.Context, organizationID int64) ([]IntegrationActionsRow, error)
 	// CF-197: connected system ("Sistemini bağla").
@@ -2295,6 +2300,7 @@ type Querier interface {
 	// keys and numbers are the halves of the codes, pair by pair (TMS-36). The
 	// caller checks who may see the tasks.
 	ListWorkTasksByCode(ctx context.Context, arg ListWorkTasksByCodeParams) ([]ListWorkTasksByCodeRow, error)
+	ListWorkTasksByMessages(ctx context.Context, arg ListWorkTasksByMessagesParams) ([]ListWorkTasksByMessagesRow, error)
 	// Entries of one task, newest first; with id only that entry.
 	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
 	LockAgentPresence(ctx context.Context, arg LockAgentPresenceParams) (AgentPresence, error)

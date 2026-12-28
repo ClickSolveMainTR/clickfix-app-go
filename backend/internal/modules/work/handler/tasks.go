@@ -87,6 +87,17 @@ func (h *Tasks) ListRefs(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
 }
 
+// ListMessageTasks serves GET /v1/work/message-tasks (TMS-43).
+func (h *Tasks) ListMessageTasks(w http.ResponseWriter, r *http.Request) {
+	org, user := caller(r)
+	items, err := h.svc.MessageTasks(r.Context(), org, user, apiquery.SplitCSV(r.URL.Query().Get("messages")))
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
+}
+
 // Create serves POST /v1/work/projects/{uuid}/tasks.
 func (h *Tasks) Create(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathUUID(w, r, "uuid")
