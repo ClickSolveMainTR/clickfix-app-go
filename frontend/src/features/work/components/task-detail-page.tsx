@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { TaskSummary } from "@/features/work/components/ai-summary";
 import { TaskActivity } from "@/features/work/components/task-activity";
 import { TaskAttachmentsCard } from "@/features/work/components/task-attachments-card";
 import { TaskComments } from "@/features/work/components/task-comments";
@@ -89,7 +90,13 @@ function TaskBody({ task }: { task: WorkTaskDetail }) {
               <TaskTimePanel task={task.uuid} />
             </EntitySectionCard>
           )}
-          <EntitySectionCard title={t("work.tasks.stream_title")}>
+          <EntitySectionCard
+            title={t("work.tasks.stream_title")}
+            contentClassName="space-y-4"
+          >
+            {task.via_dispatch ? null : (
+              <TaskSummary task={task.uuid} project={task.project.uuid} />
+            )}
             <Tabs defaultValue="comments" className="space-y-4">
               <TabsList>
                 <TabsTrigger value="comments">

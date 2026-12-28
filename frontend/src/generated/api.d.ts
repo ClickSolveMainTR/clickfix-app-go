@@ -1482,6 +1482,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/tasks/{uuid}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize a task
+         * @description AI reads the title, the description and the latest 100 comments. For whoever sees the task. Names of the authors are not sent. Nothing is saved. Without a text no AI is called and `reason` is `no_text`. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes).
+         */
+        post: operations["summarizeWorkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize a request
+         * @description AI reads the subject and the latest 40 messages, never internal notes. For whoever sees the project and the conversation. Needs `tenant.work.access` and `tenant.conversations.read`. Names of the authors are not sent. Nothing is saved. Without a text no AI is called and `reason` is `no_text`. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes). `WORK_AI_CUSTOMER_DATA_DISABLED` until the organization allows text of customers.
+         */
+        post: operations["summarizeWorkRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize the thread of a channel message
+         * @description AI reads the message and its latest 100 replies. For whoever reads the channel. In the channel of a project the AI setting of the project counts, elsewhere that of the organization. Names of the authors are not sent. Nothing is saved. Without a text no AI is called and `reason` is `no_text`. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes).
+         */
+        post: operations["summarizeWorkChannelThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/portal/{organization}/projects": {
         parameters: {
             query?: never;
@@ -2884,6 +2944,67 @@ export interface paths {
          * @description Personal views by their owner, shared ones with `can_edit_settings`. `filters` replaces all of them.
          */
         patch: operations["updateWorkTaskView"];
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the git repositories of a project
+         * @description TMS-54. Needs `can_edit_settings` on the project.
+         */
+        get: operations["listWorkGitRepositories"];
+        put?: never;
+        /**
+         * Link a GitHub repository to a project
+         * @description The answer carries the webhook secret, shown only here. In the repository add a webhook to `/api/v1/webhooks/work/git/{uuid of the link}` with content type `application/json` and that secret. `503 WORK_GIT_UNAVAILABLE` without an encryption key.
+         */
+        post: operations["linkWorkGitRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/repositories/{repoUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink a repository */
+        delete: operations["unlinkWorkGitRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/work/git/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a GitHub repository webhook
+         * @description No session: the body must be signed with the secret of the link (`X-Hub-Signature-256`). An unknown link and a wrong or missing signature answer `401` alike.
+         */
+        post: operations["receiveWorkGitWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/work/task-refs": {
@@ -35947,6 +36068,58 @@ export interface components {
             message_uuid: string;
             title: string;
         };
+        WorkGitRepository: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            provider: "github";
+            /** @description owner/name. */
+            repository: string;
+            /**
+             * Format: date-time
+             * @description Last delivery with a valid signature.
+             */
+            last_delivery_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkLinkedGitRepository: components["schemas"]["WorkGitRepository"] & {
+            webhook_secret: string;
+        };
+        WorkGitRepositoryInput: {
+            /** @description owner/name or the address of the repository. */
+            repository: string;
+        };
+        EnvelopeWorkGitRepositoryList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkGitRepository"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkLinkedGitRepository: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkLinkedGitRepository"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkGitDeleted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                deleted: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkGitAccepted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                accepted: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkTask: {
             /** Format: uuid */
             uuid: string;
@@ -36493,6 +36666,32 @@ export interface components {
             uuid: string;
             name: string;
             color: string;
+        };
+        WorkSummaryInput: {
+            /**
+             * @description Language of the summary.
+             * @enum {string}
+             */
+            locale: "tr" | "en";
+        };
+        WorkSummary: {
+            /** @description Plain text; empty when `reason` is set. */
+            summary: string;
+            /** @description What is still to be done or was promised. */
+            open_items: string[];
+            /** @description Some of the text was left out, for its length or because it looks like an attack on the AI. */
+            partial: boolean;
+            /**
+             * @description Why there is no summary.
+             * @enum {string|null}
+             */
+            reason: "no_text" | null;
+        };
+        EnvelopeWorkSummary: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSummary"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         WorkRequestSuggestion: {
             /** @description Null when none fits or the request has it already. */
@@ -41593,6 +41792,173 @@ export interface operations {
             };
         };
     };
+    summarizeWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSummaryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    summarizeWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSummaryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    summarizeWorkChannelThread: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSummaryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listWorkPortalProjects: {
         parameters: {
             query?: never;
@@ -44956,6 +45322,141 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkGitRepositories: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitRepositoryList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkGitRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkGitRepositoryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkLinkedGitRepository"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkGitRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                repoUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    receiveWorkGitWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Hub-Signature-256": string;
+                "X-GitHub-Event": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkTaskRefs: {

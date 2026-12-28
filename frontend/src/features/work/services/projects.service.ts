@@ -1,5 +1,7 @@
 import type {
   ListWorkProjectsParams,
+  WorkGitRepository,
+  WorkLinkedGitRepository,
   WorkProjectDetail,
   WorkProjectEnvironment,
   WorkProjectEnvironmentInput,
@@ -124,6 +126,33 @@ export const projectsService = {
     const result = await apiClient.DELETE(
       "/v1/work/projects/{uuid}/members/{userUuid}",
       { params: { header: header(slug), path: { uuid, userUuid } } },
+    );
+    return unwrap(result);
+  },
+
+  repositories: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ items: WorkGitRepository[] }>(
+      await apiClient.GET("/v1/work/projects/{uuid}/repositories", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    );
+    return data.items;
+  },
+
+  linkRepository: async (slug: string, uuid: string, repository: string) =>
+    unwrap<WorkLinkedGitRepository>(
+      await apiClient.POST("/v1/work/projects/{uuid}/repositories", {
+        params: { header: header(slug), path: { uuid } },
+        body: { repository },
+      }),
+      { silent: true },
+    ),
+
+  unlinkRepository: async (slug: string, uuid: string, repoUuid: string) => {
+    const result = await apiClient.DELETE(
+      "/v1/work/projects/{uuid}/repositories/{repoUuid}",
+      { params: { header: header(slug), path: { uuid, repoUuid } } },
     );
     return unwrap(result);
   },

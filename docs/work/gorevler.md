@@ -180,6 +180,10 @@ Görev yazan işlem önce `LockWorkConfigShared`, sonra proje kilidini alır. Li
 - Ayar açılmadan önce kapanmış görevler düzenlenebilir.
 - Proje ayarı `PATCH /v1/work/projects/{uuid}` içindeki `estimation_measure` alanıdır ve `can_manage` ister. Departman varsayılanı `GET`, `PUT /v1/work/departments/{uuid}/estimation` uçlarındadır. Yazmak için departmanda `can_manage` veya `tenant.work.admin` gerekir.
 
+## Özet (TMS-73)
+
+Görev detayındaki "Özetle" butonu başlığı, açıklamayı ve yorumları AI ile özetler. Kurallar ve uç: [ai.md](ai.md#özet-tms-73).
+
 ## Tahmin önerisi (TMS-75)
 
 Kod: `usecase/estimate_suggestion.go`; ekran: görev oluşturma penceresi (`estimate-suggestion.tsx`).

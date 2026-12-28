@@ -849,6 +849,8 @@ func mapDBError(err error) error {
 			return model.ErrKeyTaken
 		case "uq_work_project_environments_name":
 			return model.ErrEnvironmentTaken
+		case "uq_work_git_repositories_project":
+			return model.ErrGitRepositoryTaken
 		}
 	}
 	return err

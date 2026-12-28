@@ -310,6 +310,8 @@
   "actions.work.projects.environment_created": "Project environment added",
   "actions.work.projects.environment_updated": "Project environment updated",
   "actions.work.projects.environment_deleted": "Project environment deleted",
+  "actions.work.projects.repository_linked": "Repository linked to the project",
+  "actions.work.projects.repository_unlinked": "Repository unlinked from the project",
   "actions.work.projects.task_view_created": "Shared task view added",
   "actions.work.projects.task_view_updated": "Shared task view changed",
   "actions.work.projects.task_view_deleted": "Shared task view deleted",

@@ -9,6 +9,8 @@ export type WorkProjectMember = Schemas["WorkProjectMember"];
 export type WorkProjectMemberPage = Schemas["WorkProjectMemberPage"];
 export type WorkTemporaryAccess = Schemas["WorkTemporaryAccess"];
 export type WorkProjectRole = WorkProjectMember["role"];
+export type WorkGitRepository = Schemas["WorkGitRepository"];
+export type WorkLinkedGitRepository = Schemas["WorkLinkedGitRepository"];
 export type WorkProjectEnvironment = Schemas["WorkProjectEnvironment"];
 export type WorkProjectEnvironmentInput =
   Schemas["WorkProjectEnvironmentInput"];
@@ -153,6 +155,11 @@ export type WorkEstimateInput = components["schemas"]["WorkEstimateInput"];
 export type WorkEstimateSuggestion =
   components["schemas"]["WorkEstimateSuggestion"];
 export type WorkAIAvailability = components["schemas"]["WorkAIAvailability"];
+export type WorkAISettings = components["schemas"]["WorkAISettings"];
+
+/** AI summaries (TMS-73). */
+export type WorkSummary = components["schemas"]["WorkSummary"];
+export type WorkSummaryInput = components["schemas"]["WorkSummaryInput"];
 
 /** Time tracking (TMS-31). */
 export type WorkTimeEntry = components["schemas"]["WorkTimeEntry"];

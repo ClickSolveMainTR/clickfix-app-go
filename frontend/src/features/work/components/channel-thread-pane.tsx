@@ -26,6 +26,7 @@ import {
   RepliesPanel,
   RepliesToggle,
 } from "@/features/team-chat";
+import { ThreadSummary } from "@/features/work/components/ai-summary";
 import {
   CreateTaskButton,
   TaskFromMessageDialog,
@@ -458,6 +459,9 @@ export function ChannelThreadPane({
                           )
                         }
                       />
+                      {openThread === m.uuid && m.reply_count ? (
+                        <ThreadSummary channel={channel} message={m.uuid} />
+                      ) : null}
                       {openThread === m.uuid ? (
                         <ChannelReplies
                           uuid={channel.uuid}

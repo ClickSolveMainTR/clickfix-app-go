@@ -19,6 +19,7 @@ import {
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
+import { RequestSummary } from "@/features/work/components/ai-summary";
 import { RequestSuggestion } from "@/features/work/components/request-suggestion";
 import { ItemChip } from "@/features/work/components/task-parts";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
@@ -255,6 +256,7 @@ export function ConversationProjectPanel({
               category={request.category}
             />
           ) : null}
+          <RequestSummary conversation={uuid} project={project.uuid} />
         </div>
       ) : (
         <>

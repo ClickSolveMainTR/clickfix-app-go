@@ -1,6 +1,6 @@
 # Notlar ve wiki (TMS-38)
 
-Kişisel notlar ile departman ve proje wikileri aynı sayfadır; farkları kimin gördüğüdür. Go: `usecase/pages.go`, `handler/pages.go`; ekran: `features/work/components/wiki-space.tsx`. Tablolar: `work_pages`, `work_page_versions`, `work_page_drafts` (migration 000294). Müşteriye açık makaleler buraya değil Bilgi bankasına yazılır.
+Kişisel notlar ile departman ve proje wikileri aynı sayfadır; farkları kimin gördüğüdür. Go: `usecase/pages.go`, `handler/pages.go`; ekran: `features/work/components/wiki-space.tsx`. Tablolar: `work_pages`, `work_page_versions`, `work_page_drafts` (migration 000295). Müşteriye açık makaleler buraya değil Bilgi bankasına yazılır.
 
 ## Kim görür, kim yazar
 

@@ -428,6 +428,15 @@ export function isForbiddenProxyPath(
   return !opts.nativeClient && path === "auth/desktop/exchange";
 }
 
+const WEBHOOK_HEADERS = [
+  "x-hub-signature-256",
+  "x-hub-signature",
+  "x-github-event",
+  "linear-signature",
+  "sentry-hook-signature",
+  "sentry-hook-resource",
+];
+
 /** Edge geo headers forwarded for the QR sign-in approval screen. */
 const QR_GEO_HEADERS = ["cf-ipcountry", "cf-ipcity", "cf-region"] as const;
 
@@ -509,6 +518,14 @@ export async function proxyToUpstream(
   const requestId = request.headers.get("x-request-id");
   if (requestId && REQUEST_ID.test(requestId))
     headers.set("X-Request-ID", requestId);
+  // Webhooks have no session: the API checks the signature the sender put in
+  // these headers, so they must reach it.
+  if (pathSegments[0] === "webhooks") {
+    for (const name of WEBHOOK_HEADERS) {
+      const value = request.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+  }
   if (isQRSessionCreatePath(path, request.method)) {
     // The phone shows which browser / where the sign-in request comes from.
     const userAgent = request.headers.get("user-agent");

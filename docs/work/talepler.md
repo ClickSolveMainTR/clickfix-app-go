@@ -51,6 +51,10 @@ Kod: `usecase/request_suggestion.go`; ekran: gelen kutusunda konuşmanın proje 
 | --- | --- |
 | `POST /v1/work/requests/{uuid}/label-suggestion` | Talebi değiştirebilen (`PATCH` ile aynı izinler) |
 
+## Özet (TMS-73)
+
+Gelen kutusunda konuşmanın proje bölümündeki "Özetle" butonu müşteriyle yazışmayı AI ile özetler. `customer_data` kapalıyken görünmez. Kurallar ve uç: [ai.md](ai.md#özet-tms-73).
+
 ## Müşteri portalı
 
 Uçlar `/v1/work/portal/{organizasyon}/` altındadır ve yalnız okur: `projects`, `projects/{uuid}/requests`, `requests/{uuid}`, `requests/{uuid}/messages`. Yazmak ve talep açmak TMS-47'dedir.
