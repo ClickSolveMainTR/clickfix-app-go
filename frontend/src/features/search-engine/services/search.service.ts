@@ -1,3 +1,4 @@
+import type { operations } from "@/generated/api";
 import { apiClient, unwrap } from "@/lib/api";
 import { platformRequest } from "@/lib/api/platform-request";
 
@@ -14,6 +15,10 @@ type SearchSpecsResponse = {
 type SearchHitsResponse = {
   items: SearchHit[];
 };
+
+type TenantSearchSpec = NonNullable<
+  operations["getTenantSearch"]["parameters"]["query"]["spec"]
+>;
 
 export async function fetchSearchSpecs(): Promise<SearchSpecsResponse> {
   // Silent: organization staff have no platform role and get 403 here on
@@ -36,9 +41,9 @@ export async function fetchSearchHits(
 }
 
 /**
- * Organization search (CF-45): conversations, messages and notes, contacts,
- * companies of `org` only. The API filters by organization and by the
- * member's tenant permissions.
+ * Organization search (CF-45, TMS-77): conversations, messages and notes,
+ * contacts, companies and work management records of `org` only. The API
+ * filters by organization, the member's permissions and what they may see.
  */
 export async function fetchTenantSearchSpecs(
   org: string,
@@ -55,7 +60,8 @@ export async function fetchTenantSearchHits(
   org: string,
   q: string,
   spec?: string,
-  limit = 20,
+  // Room for a few hits of every kind: the API interleaves them.
+  limit = 40,
 ): Promise<SearchHit[]> {
   const data = await unwrap<SearchHitsResponse>(
     await apiClient.GET("/v1/tenant/search", {
@@ -64,12 +70,7 @@ export async function fetchTenantSearchHits(
         query: {
           q,
           limit,
-          ...(spec
-            ? {
-                spec: spec as
-                  "conversations" | "messages" | "contacts" | "companies",
-              }
-            : {}),
+          ...(spec ? { spec: spec as TenantSearchSpec } : {}),
         },
       },
     }),

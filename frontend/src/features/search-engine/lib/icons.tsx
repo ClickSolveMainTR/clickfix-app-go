@@ -1,9 +1,11 @@
 import {
   Activity,
   Bell,
+  BookOpen,
   Building2,
   Contact,
   Download,
+  FolderKanban,
   Inbox,
   MessageSquareText,
   StickyNote,
@@ -13,6 +15,7 @@ import {
   ScrollText,
   Settings2,
   Shield,
+  SquareCheck,
   Upload,
   Users,
   type LucideIcon,
@@ -44,6 +47,16 @@ const ICONS: Record<string, LucideIcon> = {
   messages: MessageSquareText,
   contacts: Contact,
   companies: Building2,
+  // Work management records (TMS-77).
+  folder: FolderKanban,
+  check: SquareCheck,
+  book: BookOpen,
+  work_projects: FolderKanban,
+  work_tasks: SquareCheck,
+  work_requests: Inbox,
+  work_pages: BookOpen,
+  work_notes: StickyNote,
+  work_messages: MessageSquareText,
 };
 
 export function resolveSearchIcon(name?: string): LucideIcon {

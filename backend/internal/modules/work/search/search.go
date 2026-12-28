@@ -1,6 +1,7 @@
-// Package search keeps projects and tasks in the search index (TMS-76). Every
-// document carries the visibility labels of its project (authz.ObjectLabels);
-// Filter turns the labels of a person into the filter of their query.
+// Package search keeps the records of work management in the search index
+// (TMS-76, TMS-77): projects, tasks, requests, wiki pages, notes and channel
+// messages. Every document carries labels that name who may see it; the filter
+// of a query is made of the labels of the person (usecase.SearchAccess).
 package search
 
 import (
@@ -23,12 +24,25 @@ import (
 const (
 	SpecProjects = "work_projects"
 	SpecTasks    = "work_tasks"
+	SpecRequests = "work_requests"
+	SpecPages    = "work_pages"
+	SpecNotes    = "work_notes"
+	SpecMessages = "work_messages"
 )
+
+// Specs are the indexes of work management.
+func Specs() []string {
+	return []string{SpecProjects, SpecTasks, SpecRequests, SpecPages, SpecNotes, SpecMessages}
+}
 
 // Queries is what the index reads. *db.Queries satisfies it.
 type Queries interface {
 	SearchWorkProjectDocs(ctx context.Context, arg db.SearchWorkProjectDocsParams) ([]db.SearchWorkProjectDocsRow, error)
 	SearchWorkTaskDocs(ctx context.Context, arg db.SearchWorkTaskDocsParams) ([]db.SearchWorkTaskDocsRow, error)
+	SearchWorkRequestDocs(ctx context.Context, arg db.SearchWorkRequestDocsParams) ([]db.SearchWorkRequestDocsRow, error)
+	SearchWorkPageDocs(ctx context.Context, arg db.SearchWorkPageDocsParams) ([]db.SearchWorkPageDocsRow, error)
+	SearchWorkMessageDocs(ctx context.Context, arg db.SearchWorkMessageDocsParams) ([]db.SearchWorkMessageDocsRow, error)
+	ListWorkPageBranch(ctx context.Context, arg db.ListWorkPageBranchParams) ([]uuid.UUID, error)
 }
 
 // Labels answers who may see a project. *authz.Service satisfies it.
@@ -56,41 +70,40 @@ func (x *Index) Enabled() bool { return x != nil && x.Indexer.Enabled() }
 func (x *Index) Adapters() []searchengine.Adapter {
 	return []searchengine.Adapter{
 		adapter{spec(searchengine.Spec{ID: SpecProjects, LabelKey: "search.specs_work_projects", Icon: "folder"}), x.projects},
-		adapter{spec(searchengine.Spec{ID: SpecTasks, LabelKey: "search.specs_work_tasks", Icon: "check"}), func(ctx context.Context, p page) ([]searchengine.Document, int64, error) {
-			return x.tasks(ctx, p, pgtype.UUID{})
-		}},
+		adapter{spec(searchengine.Spec{ID: SpecTasks, LabelKey: "search.specs_work_tasks", Icon: "check"}), x.tasks},
+		adapter{spec(searchengine.Spec{ID: SpecRequests, LabelKey: "search.specs_work_requests", Icon: "inbox"}), x.requests},
+		adapter{spec(searchengine.Spec{ID: SpecPages, LabelKey: "search.specs_work_pages", Icon: "book"}), x.wikiPages},
+		adapter{spec(searchengine.Spec{ID: SpecNotes, LabelKey: "search.specs_work_notes", Icon: "note"}), x.notes},
+		// The title of a message is its channel: searching it would list every
+		// message of the channel.
+		adapter{spec(searchengine.Spec{ID: SpecMessages, LabelKey: "search.specs_work_messages", Icon: "message", Searchable: []string{"body"}}), x.messages},
 	}
 }
 
-// Filter is the mandatory filter of a person's query on these indexes. The
-// index may be behind: check the hits with ListObjects before showing them.
-func (x *Index) Filter(ctx context.Context, orgID, userID int64) (string, error) {
-	labels, err := x.labels.SubjectLabels(ctx, orgID, authz.User(userID))
-	if err != nil {
-		return "", err
-	}
-	return searchengine.LabelFilter(orgID, labels), nil
-}
-
-// spec fills in what the two indexes share.
+// spec fills in what the indexes share.
 func spec(s searchengine.Spec) searchengine.Spec {
 	s.Permission = rbac.PermTenantWorkAccess
-	s.Searchable = []string{"title", "keywords", "subtitle", "body"}
+	if s.Searchable == nil {
+		s.Searchable = []string{"title", "keywords", "subtitle", "body"}
+	}
 	s.Tenant, s.Labeled = true, true
 	return s
 }
 
-// page is a part of a table in id order, or the one record with the id.
+// page is a part of a table in id order, or the records named by id, uuids or
+// project.
 type page struct {
-	after int64
-	limit int
-	id    pgtype.UUID
+	after   int64
+	limit   int
+	id      pgtype.UUID
+	uuids   []uuid.UUID // wiki pages and notes
+	project pgtype.UUID // tasks, requests and wiki pages of one project
 }
 
 // projects returns a page of documents and the id of its last row.
 func (x *Index) projects(ctx context.Context, p page) ([]searchengine.Document, int64, error) {
 	rows, err := x.q.SearchWorkProjectDocs(ctx, db.SearchWorkProjectDocsParams{
-		MaxContent: searchadapters.MaxIndexedContent, AfterID: p.after, Uuid: p.id, RowLimit: safeconv.ToInt32(p.limit),
+		MaxContent: searchadapters.MaxIndexedContent, AfterID: p.after, Uuid: p.id, RowLimit: rowLimit(p),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -109,10 +122,10 @@ func (x *Index) projects(ctx context.Context, p page) ([]searchengine.Document, 
 	return docs, last, nil
 }
 
-// tasks is projects for tasks, all of them or those of one project.
-func (x *Index) tasks(ctx context.Context, p page, project pgtype.UUID) ([]searchengine.Document, int64, error) {
+// tasks is projects for tasks.
+func (x *Index) tasks(ctx context.Context, p page) ([]searchengine.Document, int64, error) {
 	rows, err := x.q.SearchWorkTaskDocs(ctx, db.SearchWorkTaskDocsParams{
-		MaxContent: searchadapters.MaxIndexedContent, AfterID: p.after, Uuid: p.id, ProjectUuid: project, RowLimit: safeconv.ToInt32(p.limit),
+		MaxContent: searchadapters.MaxIndexedContent, AfterID: p.after, Uuid: p.id, ProjectUuid: p.project, RowLimit: rowLimit(p),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -136,7 +149,7 @@ func (x *Index) tasks(ctx context.Context, p page, project pgtype.UUID) ([]searc
 	return docs, last, nil
 }
 
-// adapter serves one of the two tables to the search engine.
+// adapter serves one kind of record to the search engine.
 type adapter struct {
 	spec  searchengine.Spec
 	fetch func(ctx context.Context, p page) ([]searchengine.Document, int64, error)
@@ -188,6 +201,8 @@ func (a adapter) Document(ctx context.Context, id string) (searchengine.Document
 	return docs[0], nil
 }
 
-func one(id uuid.UUID) page { return page{limit: 1, id: key(id)} }
+func one(id uuid.UUID) page { return page{limit: 1, id: key(id), uuids: []uuid.UUID{id}} }
 
 func key(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
+func rowLimit(p page) int32 { return safeconv.ToInt32(p.limit) }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -12,6 +13,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/audit"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
 	"github.com/google/uuid"
@@ -33,6 +35,37 @@ const (
 // by who edits there by a role, and read by who sees the department by a role.
 type Pages struct {
 	projects *Projects
+	index    NoteIndex
+}
+
+// NoteIndex writes one record into the search index again. *searchengine.Indexer
+// satisfies it.
+type NoteIndex interface {
+	EnqueueUpsert(ctx context.Context, spec, id string)
+}
+
+// WithNoteIndex keeps personal notes in the search index (TMS-77). Notes leave
+// no event, so this is the only thing that tells the index.
+func (s *Pages) WithNoteIndex(index NoteIndex) *Pages {
+	s.index = index
+	return s
+}
+
+// indexNote writes a note and everything below it again: they go to the trash
+// and come back together. Like the other indexes of the platform it fails soft;
+// the hits are checked before they are shown.
+func (s *Pages) indexNote(ctx context.Context, org int64, sp pageSpace, id uuid.UUID) {
+	if s.index == nil || !sp.owner.Valid {
+		return
+	}
+	ids, err := s.q().ListWorkPageBranch(ctx, db.ListWorkPageBranchParams{OrganizationID: org, Uuid: id})
+	if err != nil {
+		slog.WarnContext(ctx, "work_note_index_failed", "page", id, "error", err)
+		return
+	}
+	for _, note := range ids {
+		s.index.EnqueueUpsert(ctx, worksearch.SpecNotes, note.String())
+	}
 }
 
 // NewPages builds the use case.
@@ -408,6 +441,7 @@ func (s *Pages) Create(ctx context.Context, org, user int64, in model.PageInput)
 	if err != nil {
 		return model.Page{}, err
 	}
+	s.indexNote(ctx, org, sp, created.Uuid)
 	return s.Get(ctx, org, user, created.Uuid)
 }
 
@@ -489,6 +523,7 @@ func (s *Pages) Update(ctx context.Context, org, user int64, id uuid.UUID, in mo
 	if err != nil {
 		return model.Page{}, err
 	}
+	s.indexNote(ctx, org, sp, id)
 	return s.Get(ctx, org, user, id)
 }
 
@@ -525,6 +560,9 @@ func (s *Pages) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 		}
 		return recordPage(ctx, q, events.WorkPageDeleted, "deleted", org, user, p, sp, nil, map[string]any{"pages": n})
 	})
+	if err == nil {
+		s.indexNote(ctx, org, sp, id)
+	}
 	return n, err
 }
 
@@ -570,6 +608,7 @@ func (s *Pages) Restore(ctx context.Context, org, user int64, id uuid.UUID) (mod
 	if err != nil {
 		return model.Page{}, err
 	}
+	s.indexNote(ctx, org, sp, id)
 	return s.Get(ctx, org, user, id)
 }
 
@@ -653,6 +692,7 @@ func (s *Pages) RestoreVersion(ctx context.Context, org, user int64, id uuid.UUI
 	if err != nil {
 		return model.Page{}, err
 	}
+	s.indexNote(ctx, org, sp, id)
 	return s.Get(ctx, org, user, id)
 }
 

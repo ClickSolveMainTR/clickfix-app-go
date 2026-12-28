@@ -29,6 +29,9 @@ type Query struct {
 	// Filter is a Meilisearch filter expression applied to every index
 	// (OrgFilter for tenant specs).
 	Filter string
+	// Filters replaces Filter for the specs it names (LabelFilter on Labeled
+	// specs, searched together with specs that only need OrgFilter).
+	Filters map[string]string
 	// Snippet crops Body around the match into Hit.Snippet.
 	Snippet bool
 }
@@ -106,7 +109,9 @@ func (c *Client) request(spec string, q Query) *meilisearch.SearchRequest {
 		Query:    q.Q,
 		Limit:    int64(q.Limit),
 	}
-	if q.Filter != "" {
+	if f, ok := q.Filters[spec]; ok {
+		req.Filter = f
+	} else if q.Filter != "" {
 		req.Filter = q.Filter
 	}
 	if q.Snippet {

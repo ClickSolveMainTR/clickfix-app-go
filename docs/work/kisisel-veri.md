@@ -34,7 +34,7 @@ Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır.
 
 **Yeni bir `work_` tablosu eklerken** onu bu dosyaya yazın: kişisel veri varsa `privacyInventory`'ye, yoksa `withoutPersonalData`'ya. `TestPrivacyInventoryIsComplete` yazılmamış tabloyu ve kişiye bağlı olup listelenmemiş kolonu yakalar. Serbest metin kolonlarını test göremez; onları siz ekleyin.
 
-Görev ve proje başlığı ile açıklamasının bir kopyası arama indeksindedir ([yetki.md](yetki.md#arama-indeksi)). Kişi adı ayrı alan olarak yazılmaz ama metnin içinde geçebilir. Silinen görevin belgesi olayla birlikte indeksten kalkar.
+Görev, proje, wiki sayfası, **kişisel not** ve iş kanalı mesajı metinlerinin (ilk 4000 karakter) ve taleplerin konu ile müşteri adının bir kopyası arama indeksindedir ([yetki.md](yetki.md#arama)). Silinen veya imha edilen kaydın belgesi olayla birlikte, olay yazmayan silmelerde her gece çalışan temizlikle indeksten kalkar.
 
 ## Çalışan başvuruları (TMS-84)
 

@@ -135,9 +135,9 @@ func indexScenario(t *testing.T, cfg config.SearchConfig) {
 	}
 	find := func(org int64, name, spec, text string) []searchengine.Hit {
 		t.Helper()
-		filter, err := index.Filter(ctx, org, users[name].ID)
+		labels, err := az.SubjectLabels(ctx, org, authz.User(users[name].ID))
 		must(err)
-		hits, err := client.Query(ctx, searchengine.Query{Specs: []string{spec}, Q: text, Filter: filter})
+		hits, err := client.Query(ctx, searchengine.Query{Specs: []string{spec}, Q: text, Filter: searchengine.LabelFilter(org, labels)})
 		must(err)
 		return hits
 	}

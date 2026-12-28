@@ -138,6 +138,26 @@ func (c *Client) DeleteDocuments(ctx context.Context, spec string, ids []string)
 	return nil
 }
 
+// IDs returns a page of the document ids of a spec index.
+func (c *Client) IDs(ctx context.Context, spec string, offset, limit int) ([]string, error) {
+	if !c.Enabled() {
+		return nil, nil
+	}
+	uid := c.indexUID(spec)
+	var res meilisearch.DocumentsResult
+	err := c.client.Index(uid).GetDocumentsWithContext(ctx, &meilisearch.DocumentsQuery{
+		Offset: int64(offset), Limit: int64(limit), Fields: []string{"id"},
+	}, &res)
+	if err != nil {
+		return nil, fmt.Errorf("searchengine: list %q: %w", uid, err)
+	}
+	ids := make([]string, 0, len(res.Results))
+	for _, row := range res.Results {
+		ids = append(ids, str(row, "id"))
+	}
+	return ids, nil
+}
+
 // Stats returns document count for a spec index (0 when missing).
 func (c *Client) Stats(ctx context.Context, spec string) (int64, error) {
 	if !c.Enabled() {

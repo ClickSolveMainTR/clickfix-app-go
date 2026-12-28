@@ -47,7 +47,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 // TenantSpecs lists the organization search specs of the caller (CF-45).
 func (h *Handler) TenantSpecs(w http.ResponseWriter, r *http.Request) {
 	scope := orgctx.Must(r.Context())
-	specs := h.svc.TenantSpecs(scope)
+	specs := h.svc.TenantSpecs(r.Context(), scope)
 	if specs == nil {
 		specs = []searchengine.Spec{}
 	}

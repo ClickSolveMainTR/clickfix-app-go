@@ -4489,10 +4489,10 @@ export interface paths {
         };
         /**
          * Organization search specs
-         * @description Organization specs (conversations, messages, contacts, companies) the
-         *     caller's tenant permissions allow: `tenant.conversations.read` for
-         *     conversations and messages, `tenant.contacts.read` for contacts and
-         *     companies. `enabled` is false when search is off.
+         * @description Organization specs the caller may search: `tenant.conversations.read`
+         *     for conversations and messages, `tenant.contacts.read` for contacts and
+         *     companies, `tenant.work.access` with the work module on for the
+         *     `work_*` specs. `enabled` is false when search is off.
          */
         get: operations["getTenantSearchSpecs"];
         put?: never;
@@ -4514,9 +4514,14 @@ export interface paths {
          * Search the organization's records
          * @description Typo-tolerant search over the organization's conversations, messages
          *     (internal notes included; every agent of the organization reads them),
-         *     contacts and companies. Every query is filtered by the organization of
-         *     `X-Organization`; hits never cross organizations. Message hits link to
-         *     their conversation and carry a `snippet`. Empty list when search is off.
+         *     contacts, companies and the records of work management: projects, tasks,
+         *     requests, wiki pages, personal notes and channel messages. Every query
+         *     is filtered by the organization of `X-Organization`; hits never cross
+         *     organizations. Work management hits are filtered by what the caller may
+         *     see and checked again against the database: a note is found by its owner
+         *     alone, and a request also needs the inbox visibility of its
+         *     conversation. Message hits link to their conversation or channel and
+         *     carry a `snippet`. Empty list when search is off.
          */
         get: operations["getTenantSearch"];
         put?: never;
@@ -49460,7 +49465,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
-                spec?: "conversations" | "messages" | "contacts" | "companies";
+                spec?: "conversations" | "messages" | "contacts" | "companies" | "work_projects" | "work_tasks" | "work_requests" | "work_pages" | "work_notes" | "work_messages";
                 limit?: number;
             };
             header: {

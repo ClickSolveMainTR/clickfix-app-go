@@ -5,6 +5,7 @@ package meilitest
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -62,11 +63,26 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := strings.Join(path[min(2, len(path)):], "/")
-	if action == "documents" && s.OnUpsert != nil {
+	if action == "documents" && r.Method != http.MethodGet && s.OnUpsert != nil {
 		s.OnUpsert()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if path[0] == "multi-search" {
+		var body struct {
+			Queries []struct {
+				IndexUID string `json:"indexUid"`
+				Filter   string `json:"filter"`
+			} `json:"queries"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		results := []map[string]any{}
+		for _, q := range body.Queries {
+			results = append(results, map[string]any{"indexUid": q.IndexUID, "hits": s.search(q.IndexUID, q.Filter)})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": results})
+		return
+	}
 	index := map[string]map[string]any{}
 	if len(path) > 1 {
 		if s.indexes[path[1]] == nil {
@@ -74,8 +90,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		index = s.indexes[path[1]]
 	}
+	if id, ok := strings.CutPrefix(action, "documents/"); ok && r.Method == http.MethodDelete {
+		delete(index, id)
+	}
 	switch action {
 	case "documents":
+		if r.Method == http.MethodGet {
+			offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+			ids := slices.Sorted(maps.Keys(index))
+			results := []map[string]any{}
+			for _, id := range ids[min(offset, len(ids)):min(offset+limit, len(ids))] {
+				results = append(results, map[string]any{"id": id})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": results, "offset": offset, "limit": limit, "total": len(ids)})
+			return
+		}
 		var docs []map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&docs)
 		for _, d := range docs {
@@ -93,17 +123,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			Filter string `json:"filter"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&q)
-		hits := []map[string]any{}
-		for _, d := range index {
-			if passes(q.Filter, d) {
-				hits = append(hits, d)
-			}
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"hits": hits})
+		_ = json.NewEncoder(w).Encode(map[string]any{"hits": s.search(path[1], q.Filter)})
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{"taskUid": 1, "status": "enqueued"})
+}
+
+// search returns the documents of an index that pass the filter, in id order.
+func (s *Server) search(uid, expr string) []map[string]any {
+	hits := []map[string]any{}
+	for _, id := range slices.Sorted(maps.Keys(s.indexes[uid])) {
+		if d := s.indexes[uid][id]; passes(expr, d) {
+			hits = append(hits, d)
+		}
+	}
+	return hits
 }
 
 var filter = regexp.MustCompile(`^organization_id = (\d+)(?: AND labels IN \[(.*)\])?$`)

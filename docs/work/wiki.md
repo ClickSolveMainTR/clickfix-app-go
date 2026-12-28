@@ -40,4 +40,4 @@ Departman ve proje wikisi, görev açıklamasındaki ortak taslağı kullanır (
 
 - Ağaç ve okunan sayfa kendiliğinden yenilenmez; sayfaya dönünce yenilenir.
 - Kalıcı silme ve çöp kutusunu kendiliğinden boşaltma yoktur ([saklama-imha.md](saklama-imha.md#bilinen-sınırlar)).
-- Wiki aramada (TMS-77) ve MCP'de (TMS-68) henüz yoktur.
+- Wiki ve notlar Cmd+K aramasındadır ([yetki.md](yetki.md#arama)); MCP'de (TMS-68) henüz yoktur.
