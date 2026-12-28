@@ -8,6 +8,7 @@
 - **Yayınlanan sürüm değişmez.** Düzeltme yeni sürümdür ve herkes yeniden okur.
 - **Okumak rıza değildir.** Düğme "Okudum"dur; açık rızalar `contact_consents`'tedir.
 - Yalnız ilk okuma kaydedilir (`work_privacy_reads`). Kayıt, üyelik veya portal hesabı bitince de kalır. Kişi silinince (KVKK) kimliği gider, okundu kaydı anonim kişide kalır.
+- Çalışan metni, İş Yönetimi kanallarının bir soruşturmada iki yetkilinin kararıyla okunabileceğini (TMS-64, [yetki.md](yetki.md#sohbet-incelemesi)) söylemelidir. İfadeyi organizasyonun hukuk danışmanı onaylar; ClickFix metni kendisi değiştirmez.
 - Destek erişimi ve başkası adına açılan oturum okundu yazamaz (`403 PRIVACY_NOTICE_ON_BEHALF`) ve metni okumaya zorlanmaz.
 - Kişiler birleşince kayıtlar kalan kişiye geçer; ikisi de okuduysa eski tarih kalır. Müşterinin veri dışa aktarımında `privacy_reads.json` olur.
 
@@ -45,7 +46,7 @@ Görev ve proje başlığı ile açıklamasının bir kopyası arama indeksinded
 | `GET`, `POST /v1/work/privacy/requests` | Başvuru kaydı; son tarih başvurudan 30 gün sonradır |
 | `GET /v1/work/privacy/requests/{uuid}/download` | ZIP dosyası; 7 gün açıktır, her indirme denetlenir |
 
-**Dışa aktarma** hesap, üyelik, ekip ve rolleri; görev, sprint, milestone, otomasyon kuralı, yorum, bahsetme, zaman kaydı ve görünümleri; kişinin yazdığı sohbet ve müşteri mesajlarını; erişim taleplerini, yetki gözden geçirmelerini, acil durum gerekçelerini, okuduğu aydınlatma metinlerini, işlem kayıtlarını ve yüklediği temiz dosyaları içerir. Müşterinin adı ve adresi eklenmez, ama kişinin yazdığı metnin içinde geçebilir. Teslimden önce dosyayı gözden geçirin.
+**Dışa aktarma** hesap, üyelik, ekip ve rolleri; görev, sprint, milestone, otomasyon kuralı, yorum, bahsetme, zaman kaydı ve görünümleri; kişinin yazdığı sohbet ve müşteri mesajlarını; erişim taleplerini, yetki gözden geçirmelerini, istediği veya karar verdiği sohbet incelemelerini (hangi kanal olduğu ve karşı tarafın gerekçesi yazılmaz), acil durum gerekçelerini, okuduğu aydınlatma metinlerini, işlem kayıtlarını ve yüklediği temiz dosyaları içerir. Müşterinin adı ve adresi eklenmez, ama kişinin yazdığı metnin içinde geçebilir. Teslimden önce dosyayı gözden geçirin.
 
 **Silme** yalnız organizasyondan ayrılmış kişiye yapılır (`409 SUBJECT_IS_MEMBER`). Başvurudan sonra yeniden üye olan kişinin başvurusu `cancelled` olur.
 

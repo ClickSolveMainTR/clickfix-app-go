@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { rangeProblem } from "@/features/work/lib/chat-review";
 import type { WorkRolePermission } from "@/features/work/types";
 
 type Translate = (key: string) => string;
@@ -41,6 +42,35 @@ export function createBreakGlassSchema(t: Translate) {
 
 export type BreakGlassFormValues = z.infer<
   ReturnType<typeof createBreakGlassSchema>
+>;
+
+/** Hours offered for a chat review; the API takes 1 to 72. */
+export const CHAT_REVIEW_HOURS = ["4", "24", "72"] as const;
+
+/** Client checks mirror `POST /v1/work/chat-reviews` (TMS-64). */
+export function createChatReviewSchema(t: Translate) {
+  return z
+    .object({
+      channel_uuid: z.string().min(1, t("work.chat_reviews.channel_required")),
+      from: z.string(),
+      to: z.string(),
+      duration_hours: z.enum(CHAT_REVIEW_HOURS),
+      reason: accessReason(t, 10, "work.approvals.reason_too_short"),
+    })
+    .superRefine((values, ctx) => {
+      const problem = rangeProblem(values);
+      if (problem) {
+        ctx.addIssue({
+          code: "custom",
+          path: [problem === "future" ? "to" : "from"],
+          message: t(`work.chat_reviews.range.${problem}`),
+        });
+      }
+    });
+}
+
+export type ChatReviewFormValues = z.infer<
+  ReturnType<typeof createChatReviewSchema>
 >;
 
 const roleAndDays = (t: Translate) => ({

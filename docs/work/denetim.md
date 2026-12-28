@@ -19,6 +19,10 @@ Görev kapanınca veya silinince biten sevk (TMS-61) ayrı kayıt yazmaz; görev
 
 Kişinin acil durum erişimi (TMS-13) açıkken yaptığı her değişikliğin payload'ında `break_glass_uuid` bulunur. Bunu `audit.Append` ekler; yeni işlemlerin ayrıca bir şey yapması gerekmez. Yalnız bu defterde vardır, `activity_events`'te yoktur. Erişimin gerekçesi deftere yazılmaz, çünkü serbest metindir.
 
+## Sohbet incelemesi
+
+Kanal incelemesinde (TMS-64) okumak da kaydedilir. `work.chat_reviews.read` her sayfa için kanalı, `limit`, `offset`, mesaj sayısı ile ilk ve son mesajın uuid'sini; `work.chat_reviews.file_opened` açılan dosyayı yazar. Mesaj metni ve gerekçe yazılmaz. Kayıt okumayla aynı transaction'dadır: yazılamazsa mesaj dönmez. İzin veya süre nedeniyle reddedilen istek kaydedilmez, çünkü bir şey okunmamıştır.
+
 ## Otomasyon
 
 Otomasyon kuralının (TMS-28) yaptığı değişiklikte aktör kuralın sahibidir; payload'daki `automation_uuid` hangi kuralın yaptığını gösterir. Bunu da `audit.Append` ekler.

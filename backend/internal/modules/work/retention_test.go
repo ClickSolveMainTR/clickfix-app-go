@@ -109,6 +109,11 @@ func newRetention(t *testing.T) *retention {
 	f.must(pool.QueryRow(ctx, "INSERT INTO internal_threads (organization_id, kind, title, created_by) VALUES ($1, 'channel', 'Kanal', $2) RETURNING id", org, gone).Scan(&thread))
 	f.must(pool.QueryRow(ctx, "INSERT INTO internal_threads (organization_id, kind, title, created_by) VALUES ($1, 'group', 'Grup', $2) RETURNING id", org, gone).Scan(&direct))
 	f.exec("INSERT INTO work_channels (organization_id, thread_id, project_id) VALUES ($1, $2, $3)", org, thread, p.ID)
+	for _, by := range []int64{gone, boss} {
+		f.exec(`INSERT INTO work_chat_reviews (organization_id, thread_id, requested_by, reason, range_from, range_to, duration_hours, status, decided_at, decided_by, expires_at, revoked_at, revoked_by, created_at)
+			VALUES ($1, $2, $3, 'Uzun bir gerekçe', now() - interval '3 days', now() - interval '2 days', 1, 'approved', now() - interval '2 hours', $4, now() - interval '1 hour', now() - interval '1 hour', $4, now() - interval '1 day')`,
+			org, thread, by, boss+gone-by)
+	}
 	f.exec("INSERT INTO work_channel_reads (organization_id, thread_id, user_id) VALUES ($1, $2, $3)", org, thread, gone)
 	for _, id := range []int64{thread, direct} {
 		f.exec("INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id) VALUES ($1, $2, $3, 'Merhaba', gen_random_uuid())", org, id, gone)
@@ -249,6 +254,7 @@ func TestRetentionRun(t *testing.T) {
 		f.exec("UPDATE work_break_glass SET starts_at = starts_at - interval '31 days', expires_at = expires_at - interval '31 days' WHERE organization_id = $1", f.org.ID)
 		f.exec("UPDATE work_access_requests SET decided_at = now() - interval '31 days' WHERE organization_id = $1 AND status <> 'pending'", f.org.ID)
 		f.exec("UPDATE internal_messages SET created_at = now() - interval '31 days' WHERE organization_id = $1", f.org.ID)
+		f.exec("UPDATE work_chat_reviews SET decided_at = now() - interval '32 days', expires_at = now() - interval '31 days' WHERE organization_id = $1 AND requested_by = $2", f.org.ID, f.gone.ID)
 	}
 	old(f)
 	old(other)
@@ -266,7 +272,7 @@ func TestRetentionRun(t *testing.T) {
 	all := model.RetentionPeriods{DeletedTaskDays: dayCount(30), TimeEntryDays: dayCount(30), AccessRecordDays: dayCount(30), ChannelMessageDays: dayCount(30)}
 	p := f.save(all)
 	// Counted for the day of the run: by then the task of 29 days is due too.
-	want := model.RetentionCounts{DeletedTasks: 2, TaskFiles: 3, TimeEntries: 1, AccessRecords: 2, ChannelMessages: 1}
+	want := model.RetentionCounts{DeletedTasks: 2, TaskFiles: 3, TimeEntries: 1, AccessRecords: 3, ChannelMessages: 1}
 	if p.Due != want {
 		t.Errorf("due = %+v, want %+v", p.Due, want)
 	}
@@ -304,7 +310,7 @@ func TestRetentionRun(t *testing.T) {
 	paused.ChannelMessageDays = nil
 	f.save(paused)
 	r := f.destroy()
-	want = model.RetentionCounts{DeletedTasks: 1, TaskFiles: 2, TimeEntries: 1, AccessRecords: 2}
+	want = model.RetentionCounts{DeletedTasks: 1, TaskFiles: 2, TimeEntries: 1, AccessRecords: 3}
 	if r.Destroyed != want || r.FinishedAt == nil || r.Periods.ChannelMessageDays == nil {
 		t.Errorf("report = %+v, want %+v", r, want)
 	}
@@ -323,6 +329,7 @@ func TestRetentionRun(t *testing.T) {
 		"files":              {2, "SELECT count(*) FROM attachments WHERE organization_id = $1 AND object_key <> '' AND filename = 'kimlik.txt'"},
 		"pending requests":   {1, "SELECT count(*) FROM work_access_requests WHERE organization_id = $1 AND status = 'pending'"},
 		"access records":     {1, "SELECT (SELECT count(*) FROM work_access_requests WHERE organization_id = $1) + (SELECT count(*) FROM work_break_glass WHERE organization_id = $1)"},
+		"chat reviews":       {1, "SELECT count(*) FROM work_chat_reviews WHERE organization_id = $1"},
 		"messages":           {3, "SELECT count(*) FROM internal_messages WHERE organization_id = $1"},
 		"next run":           {1, "SELECT count(*) FROM work_retention_policies WHERE organization_id = $1 AND notified_at IS NULL AND next_run_at BETWEEN now() + interval '179 days' AND now() + interval '185 days'"},
 		"completed events":   {1, "SELECT count(*) FROM outbox_events WHERE organization_id = $1 AND event_name = 'work.retention.completed'"},

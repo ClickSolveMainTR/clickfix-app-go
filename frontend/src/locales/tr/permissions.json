@@ -207,5 +207,6 @@
   "labels.tenant.work.access": "İş yönetimine eriş",
   "labels.tenant.work.admin": "İş yönetimi ayarlarını yönet",
   "labels.tenant.work.break_glass": "İş yönetiminde acil durum erişimi aç",
+  "labels.tenant.work.chat_review": "İş yönetiminde sohbet incelemesi iste ve onayla",
   "groups.tenant_work": "İş yönetimi"
 }

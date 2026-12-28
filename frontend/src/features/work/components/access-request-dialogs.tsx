@@ -36,7 +36,8 @@ import type { WorkAccessRequest } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 
-function FormDialog({
+/** A form in a dialog; also used for chat reviews (TMS-64). */
+export function FormDialog({
   title,
   description,
   submitLabel,

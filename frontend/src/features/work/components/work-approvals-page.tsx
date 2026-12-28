@@ -9,6 +9,7 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { AccessRequestsCard } from "@/features/work/components/access-requests-card";
 import { AccessReviewsCard } from "@/features/work/components/access-reviews-card";
+import { ChatReviewsCard } from "@/features/work/components/chat-reviews-card";
 import { useLocale } from "@/providers/locale-provider";
 
 const TABS = ["to_decide", "mine"] as const;
@@ -63,6 +64,7 @@ export function WorkApprovalsPage() {
           <TabsContent key={value} value={value} className="space-y-4">
             <AccessRequestsCard box={value} />
             {value === "to_decide" ? <AccessReviewsCard /> : null}
+            <ChatReviewsCard box={value} />
           </TabsContent>
         ))}
       </Tabs>

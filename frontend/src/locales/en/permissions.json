@@ -207,5 +207,6 @@
   "labels.tenant.work.access": "Access work management",
   "labels.tenant.work.admin": "Manage work management settings",
   "labels.tenant.work.break_glass": "Open break-glass access in work management",
+  "labels.tenant.work.chat_review": "Ask for and approve chat reviews in work management",
   "groups.tenant_work": "Work management"
 }

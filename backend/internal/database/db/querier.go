@@ -858,6 +858,9 @@ type Querier interface {
 	CountWorkChannelMessages(ctx context.Context, arg CountWorkChannelMessagesParams) (int64, error)
 	CountWorkChannelReplies(ctx context.Context, arg CountWorkChannelRepliesParams) (int64, error)
 	CountWorkChannels(ctx context.Context, arg CountWorkChannelsParams) (int64, error)
+	CountWorkChatReviewChannels(ctx context.Context, arg CountWorkChatReviewChannelsParams) (int64, error)
+	CountWorkChatReviewMessages(ctx context.Context, arg CountWorkChatReviewMessagesParams) (int64, error)
+	CountWorkChatReviews(ctx context.Context, arg CountWorkChatReviewsParams) (int64, error)
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkDestructionReports(ctx context.Context, organizationID int64) (int64, error)
 	CountWorkGoals(ctx context.Context, organizationID int64) (int64, error)
@@ -949,6 +952,8 @@ type Querier interface {
 	CreateWorkAutomation(ctx context.Context, arg CreateWorkAutomationParams) (AutomationRule, error)
 	// Work management chat channels (TMS-39). Every query is scoped by organization_id.
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
+	// No row: no such channel, or one of a private project.
+	CreateWorkChatReview(ctx context.Context, arg CreateWorkChatReviewParams) (WorkChatReview, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
 	CreateWorkGoal(ctx context.Context, arg CreateWorkGoalParams) (WorkGoal, error)
 	// Milestones of work management (TMS-33).
@@ -982,6 +987,8 @@ type Querier interface {
 	DeactivateUser(ctx context.Context, arg DeactivateUserParams) (User, error)
 	// No row: somebody else decided first.
 	DecideWorkAccessRequest(ctx context.Context, arg DecideWorkAccessRequestParams) (WorkAccessRequest, error)
+	// The access starts now. No row: somebody else decided first.
+	DecideWorkChatReview(ctx context.Context, arg DecideWorkChatReviewParams) (WorkChatReview, error)
 	// The brand default wins over the organization default.
 	DefaultClosingText(ctx context.Context, arg DefaultClosingTextParams) (ClosingText, error)
 	DeleteAppLogByUUID(ctx context.Context, argUuid uuid.UUID) (int64, error)
@@ -1185,6 +1192,9 @@ type Querier interface {
 	ExportEmployeeBreakGlass(ctx context.Context, arg ExportEmployeeBreakGlassParams) ([]ExportEmployeeBreakGlassRow, error)
 	// Only what the person wrote.
 	ExportEmployeeChat(ctx context.Context, arg ExportEmployeeChatParams) ([]ExportEmployeeChatRow, error)
+	// Reviews of a channel the person asked for or decided on. The reason of a
+	// request is only in it when it is theirs.
+	ExportEmployeeChatReviews(ctx context.Context, arg ExportEmployeeChatReviewsParams) ([]ExportEmployeeChatReviewsRow, error)
 	ExportEmployeeComments(ctx context.Context, arg ExportEmployeeCommentsParams) ([]ExportEmployeeCommentsRow, error)
 	// Only what the person wrote, without the customer or the addresses.
 	ExportEmployeeCustomerMessages(ctx context.Context, arg ExportEmployeeCustomerMessagesParams) ([]ExportEmployeeCustomerMessagesRow, error)
@@ -2213,6 +2223,16 @@ type Querier interface {
 	ListWorkChannelReplies(ctx context.Context, arg ListWorkChannelRepliesParams) ([]ListWorkChannelRepliesRow, error)
 	// department_ids, team_ids and project_ids are the scopes the caller is a member of / can view.
 	ListWorkChannels(ctx context.Context, arg ListWorkChannelsParams) ([]ListWorkChannelsRow, error)
+	// Reviews of work channels with two pairs of eyes (TMS-64). Open means
+	// approved, not revoked and not expired, on the database clock. Channels of
+	// private projects are never open to a review.
+	ListWorkChatReviewChannels(ctx context.Context, arg ListWorkChatReviewChannelsParams) ([]ListWorkChatReviewChannelsRow, error)
+	// Oldest first, replies among the rest: the message they answer may be outside
+	// the range. A deleted message has no text any more.
+	ListWorkChatReviewMessages(ctx context.Context, arg ListWorkChatReviewMessagesParams) ([]ListWorkChatReviewMessagesRow, error)
+	// Newest first: the user's own, with others those of everybody else, with uuid
+	// that one.
+	ListWorkChatReviews(ctx context.Context, arg ListWorkChatReviewsParams) ([]ListWorkChatReviewsRow, error)
 	// Oldest first: previous_body of the first row is the original text.
 	ListWorkCommentEdits(ctx context.Context, arg ListWorkCommentEditsParams) ([]ListWorkCommentEditsRow, error)
 	ListWorkCommentMentions(ctx context.Context, arg ListWorkCommentMentionsParams) ([]ListWorkCommentMentionsRow, error)
@@ -2318,6 +2338,9 @@ type Querier interface {
 	LockWorkAccessReview(ctx context.Context, arg LockWorkAccessReviewParams) error
 	// One worker at a time reads the log of an organization. No row: it was deleted.
 	LockWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error)
+	// Whoever asked, and nobody else. A revocation waits until the read is
+	// recorded, and a read after it finds the review closed.
+	LockWorkChatReviewForReading(ctx context.Context, arg LockWorkChatReviewForReadingParams) (LockWorkChatReviewForReadingRow, error)
 	// Tasks of the work management module (TMS-22).
 	// Held by a change of any set and by a project that changes its department:
 	// no task is written meanwhile. Take it before the lock of a project.
@@ -2625,6 +2648,8 @@ type Querier interface {
 	PurgeWorkBreakGlass(ctx context.Context, arg PurgeWorkBreakGlassParams) (int64, error)
 	// Direct and group chats are not part of work management.
 	PurgeWorkChannelMessages(ctx context.Context, arg PurgeWorkChannelMessagesParams) (int64, error)
+	// Decided ones once their access has ended, and requests nobody decided on.
+	PurgeWorkChatReviews(ctx context.Context, arg PurgeWorkChatReviewsParams) (int64, error)
 	// Empties deleted tasks. Their rows keep the number.
 	PurgeWorkTasks(ctx context.Context, arg PurgeWorkTasksParams) (int64, error)
 	PurgeWorkTimeEntries(ctx context.Context, arg PurgeWorkTimeEntriesParams) (int64, error)
@@ -2779,6 +2804,8 @@ type Querier interface {
 	RevokeWidgetTokensForDevice(ctx context.Context, arg RevokeWidgetTokensForDeviceParams) (int64, error)
 	// user_id limits it to the person's own access. No row: unknown, or ended.
 	RevokeWorkBreakGlass(ctx context.Context, arg RevokeWorkBreakGlassParams) (WorkBreakGlass, error)
+	// No row: unknown, or not open.
+	RevokeWorkChatReview(ctx context.Context, arg RevokeWorkChatReviewParams) (WorkChatReview, error)
 	// Back to the end of a log that became shorter, so what is written from now on
 	// is read. No row: it did not.
 	RewindWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error)
@@ -3329,6 +3356,11 @@ type Querier interface {
 	// What the notification about it says.
 	WorkBreakGlassNotice(ctx context.Context, arg WorkBreakGlassNoticeParams) (WorkBreakGlassNoticeRow, error)
 	WorkBreakGlassOpen(ctx context.Context, arg WorkBreakGlassOpenParams) (bool, error)
+	WorkChatReviewHasMessage(ctx context.Context, arg WorkChatReviewHasMessageParams) (bool, error)
+	// What the notifications about it say.
+	WorkChatReviewNotice(ctx context.Context, arg WorkChatReviewNoticeParams) (WorkChatReviewNoticeRow, error)
+	// The active members who may ask for reviews and decide on them.
+	WorkChatReviewerIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	WorkConfigItems(ctx context.Context, arg WorkConfigItemsParams) ([]WorkConfigItem, error)
 	// Status, label and priority sets of the work management module (TMS-21).
 	// The set of each kind that counts for a project (with its owner department),

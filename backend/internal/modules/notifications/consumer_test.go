@@ -588,6 +588,68 @@ func (fakeLookup) AccessReview(context.Context, int64, uuid.UUID) (AccessReviewI
 	return AccessReviewInfo{Period: "2027-01-01", DueAt: time.Date(2027, 1, 15, 4, 0, 0, 0, time.UTC), Timezone: "Europe/Istanbul", ReviewerIDs: []int64{3, 4}}, nil
 }
 
+func (fakeLookup) ChatReview(_ context.Context, _ int64, id uuid.UUID) (ChatReviewInfo, error) {
+	info := ChatReviewInfo{
+		Status: "pending", UserID: 3, UserName: "Mert Demir", ChannelName: "Destek", Timezone: "Europe/Istanbul",
+		ExpiresAt: time.Date(2027, 1, 15, 4, 0, 0, 0, time.UTC), ReviewerIDs: []int64{3, 4, 5},
+	}
+	switch id {
+	case uuid.Max:
+		info.Status = "cancelled"
+	case uuid.Nil:
+		info = ChatReviewInfo{} // the project is private now
+	}
+	return info, nil
+}
+
+// The others with the permission hear of a request, whoever asked hears of the
+// decision (TMS-64).
+func TestChatReviewNotice(t *testing.T) {
+	notice := func(event string, id uuid.UUID) *notifusecase.NotifyInput {
+		t.Helper()
+		ev, err := events.NewDomain(event, 1, events.WorkPayload{EntityUUID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return in
+	}
+	for event, want := range map[string]struct {
+		people []int64
+		url    string
+	}{
+		events.WorkChatReviewCreated:  {[]int64{4, 5}, workApprovalsURL},
+		events.WorkChatReviewApproved: {[]int64{3}, workRequestsURL},
+		events.WorkChatReviewRejected: {[]int64{3}, workRequestsURL},
+	} {
+		in := notice(event, uuid.New())
+		if in == nil || !slices.Equal(in.UserIDs, want.people) || in.ActionURL != want.url {
+			t.Fatalf("%s = %+v", event, in)
+		}
+		for _, lang := range []string{"tr", "en"} {
+			m, ok := content.Build(event, lang, in.Vars, time.Now())
+			if !ok || !strings.Contains(m.Title, "Destek") || len(m.Actions) != 1 || m.Push.Body == "" || strings.Contains(m.Push.Title+m.Push.Body, "Destek") {
+				t.Errorf("%s %s: message = %+v", event, lang, m)
+			}
+			if (event == events.WorkChatReviewApproved) != (len(m.Details) == 1) {
+				t.Errorf("%s %s: details = %+v", event, lang, m.Details)
+			}
+		}
+		if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, event) {
+			t.Errorf("the consumer does not listen to %s", event)
+		}
+	}
+	if in := notice(events.WorkChatReviewCreated, uuid.Max); in != nil {
+		t.Errorf("taken back: %+v", in)
+	}
+	if in := notice(events.WorkChatReviewApproved, uuid.Nil); in != nil {
+		t.Errorf("private project: %+v", in)
+	}
+}
+
 // Two reviews of one quarter share the dedupe key, so a person who does both
 // hears of it once (TMS-88).
 func TestAccessReviewNotice(t *testing.T) {

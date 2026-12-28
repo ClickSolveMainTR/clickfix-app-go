@@ -159,6 +159,11 @@ review, never the people in it. `settings_updated` names the organization. Acces
 that is taken away during a review writes `work.role.revoked` or
 `work.project.member_removed`.
 
+`work.chat_review.*` (`created`, `approved`, `rejected`, `cancelled`, `revoked`)
+names a review of a work channel (TMS-64), never the channel, the people or the
+reasons. The end of the access is no event: it ends by the database clock.
+Reading is no event either; every read is in the audit log.
+
 `work.portal_account.*` (`created`, `updated`, `deleted`) covers the portal
 accounts of customers. An account that goes with its deleted, merged or erased
 contact gets no event of its own.

@@ -88,6 +88,12 @@ WITH projects AS (
         user_id = CASE WHEN x.user_id = $3::bigint THEN $1::bigint ELSE x.user_id END,
         revoked_by = CASE WHEN x.revoked_by = $3::bigint THEN $1::bigint ELSE x.revoked_by END
     WHERE x.organization_id = $2 AND $3::bigint IN (x.user_id, x.revoked_by) RETURNING 1
+), chats AS (
+    UPDATE work_chat_reviews x SET
+        requested_by = CASE WHEN x.requested_by = $3::bigint THEN $1::bigint ELSE x.requested_by END,
+        decided_by = CASE WHEN x.decided_by = $3::bigint THEN $1::bigint ELSE x.decided_by END,
+        revoked_by = CASE WHEN x.revoked_by = $3::bigint THEN $1::bigint ELSE x.revoked_by END
+    WHERE x.organization_id = $2 AND $3::bigint IN (x.requested_by, x.decided_by, x.revoked_by) RETURNING 1
 ), notices AS (
     UPDATE work_privacy_notices x SET published_by = $1::bigint WHERE x.organization_id = $2 AND x.published_by = $3::bigint RETURNING 1
 ), reads AS (
@@ -108,7 +114,7 @@ WITH projects AS (
 )
 SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELECT count(*) FROM accounts) + (SELECT count(*) FROM customers)
       + (SELECT count(*) FROM roles) + (SELECT count(*) FROM tasks) + (SELECT count(*) FROM dispatches) + (SELECT count(*) FROM comments)
-      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM glass)
+      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM glass) + (SELECT count(*) FROM chats)
       + (SELECT count(*) FROM notices) + (SELECT count(*) FROM reads) + (SELECT count(*) FROM files) + (SELECT count(*) FROM threads)
       + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM milestones) + (SELECT count(*) FROM goals) + (SELECT count(*) FROM alerts)
       + (SELECT count(*) FROM linked) + (SELECT count(*) FROM automations) + (SELECT count(*) FROM task_mentions))::bigint AS moved
@@ -160,7 +166,9 @@ SELECT
      + (SELECT count(*) FROM work_access_reviews v WHERE v.organization_id = $1
         AND v.due_at < $2::timestamptz - make_interval(days => $5::int)
         AND (EXISTS (SELECT 1 FROM work_access_reviews n WHERE n.organization_id = v.organization_id AND n.period > v.period)
-            OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))))::bigint AS access_records,
+            OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL)))
+     + (SELECT count(*) FROM work_chat_reviews k WHERE k.organization_id = $1
+        AND COALESCE(GREATEST(k.decided_at, k.expires_at), k.created_at) < $2::timestamptz - make_interval(days => $5::int)))::bigint AS access_records,
     (SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
         WHERE m.organization_id = $1
         AND m.created_at < $2::timestamptz - make_interval(days => $6::int)
@@ -575,6 +583,29 @@ type PurgeWorkChannelMessagesParams struct {
 // Direct and group chats are not part of work management.
 func (q *Queries) PurgeWorkChannelMessages(ctx context.Context, arg PurgeWorkChannelMessagesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeWorkChannelMessages, arg.OrganizationID, arg.Before, arg.LimitCount)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeWorkChatReviews = `-- name: PurgeWorkChatReviews :execrows
+DELETE FROM work_chat_reviews x
+WHERE x.organization_id = $1 AND x.id IN (
+    SELECT k.id FROM work_chat_reviews k
+    WHERE k.organization_id = $1 AND COALESCE(GREATEST(k.decided_at, k.expires_at), k.created_at) < $2::timestamptz
+    ORDER BY k.id LIMIT $3)
+`
+
+type PurgeWorkChatReviewsParams struct {
+	OrganizationID int64              `json:"organization_id"`
+	Before         pgtype.Timestamptz `json:"before"`
+	LimitCount     int32              `json:"limit_count"`
+}
+
+// Decided ones once their access has ended, and requests nobody decided on.
+func (q *Queries) PurgeWorkChatReviews(ctx context.Context, arg PurgeWorkChatReviewsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeWorkChatReviews, arg.OrganizationID, arg.Before, arg.LimitCount)
 	if err != nil {
 		return 0, err
 	}

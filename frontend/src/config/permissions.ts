@@ -168,6 +168,7 @@ export const Permission = {
   TenantWorkAccess: "tenant.work.access",
   TenantWorkAdmin: "tenant.work.admin",
   TenantWorkBreakGlass: "tenant.work.break_glass",
+  TenantWorkChatReview: "tenant.work.chat_review",
 } as const;
 
 export type PermissionSlug = (typeof Permission)[keyof typeof Permission];
@@ -450,6 +451,7 @@ export const permissions = {
       access: Permission.TenantWorkAccess,
       admin: Permission.TenantWorkAdmin,
       breakGlass: Permission.TenantWorkBreakGlass,
+      chatReview: Permission.TenantWorkChatReview,
     },
   },
 } as const;

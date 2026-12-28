@@ -439,3 +439,6 @@ work_goal_milestones
 work_access_review_settings
 work_access_reviews
 work_access_review_people
+
+# TMS-64 reviews of work channels
+work_chat_reviews
