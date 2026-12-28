@@ -612,6 +612,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterChatReviewRoutes(mux, workSvc, workhandler.NewChatReviews(workusecase.NewChatReviews(deps.DB, deps.Queries, attachmentsSvc), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects).WithFiles(attachmentsSvc), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterDraftRoutes(mux, workSvc, workhandler.NewDrafts(workusecase.NewDrafts(workusecase.NewTasks(workProjects), workSvc, tenantResolver, cfg.Collab), cfg.Collab.Secret), tokens, loader, tenantResolver)
 	workAutomations := workusecase.NewAutomations(workusecase.NewTasks(workProjects))
 	workmodule.RegisterAutomationRoutes(mux, workSvc, workhandler.NewAutomations(workAutomations, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTimeRoutes(mux, workSvc, workhandler.NewTime(workusecase.NewTime(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)

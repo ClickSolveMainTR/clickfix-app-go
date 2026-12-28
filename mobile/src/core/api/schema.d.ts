@@ -2836,6 +2836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/tasks/{uuid}/draft-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the live draft of a description
+         * @description For whoever may edit the task (TMS-37); `403` for who only sees it, `404` for others, `409` in an archived project. The token lives for a minute and is for connecting to `url` (Hocuspocus, a Yjs document named `document`); ask for a new one each time. With `enabled` false live editing is not set up and the description is edited alone. Saving is the ordinary `PATCH` of the task.
+         */
+        post: operations["openWorkTaskDraftSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/tasks/{uuid}/activity": {
         parameters: {
             query?: never;
@@ -28023,6 +28043,21 @@ export interface components {
             data: components["schemas"]["AttachmentUsage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkTaskDraftSession: {
+            enabled: boolean;
+            /** @description WebSocket address; empty when not enabled */
+            url: string;
+            document: string;
+            token: string;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        EnvelopeWorkTaskDraftSession: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskDraftSession"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeAttachmentSignedUrl: {
             /** @enum {boolean} */
             success: true;
@@ -44486,6 +44521,39 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
+        };
+    };
+    openWorkTaskDraftSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDraftSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listWorkTaskActivity: {

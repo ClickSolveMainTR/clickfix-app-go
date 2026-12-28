@@ -169,6 +169,21 @@ func (q *Queries) CreateWorkTask(ctx context.Context, arg CreateWorkTaskParams) 
 	return i, err
 }
 
+const deleteWorkTaskDrafts = `-- name: DeleteWorkTaskDrafts :exec
+DELETE FROM work_task_drafts d
+WHERE d.organization_id = $1 AND d.task_id = ANY($2::bigint[])
+`
+
+type DeleteWorkTaskDraftsParams struct {
+	OrganizationID int64   `json:"organization_id"`
+	TaskIds        []int64 `json:"task_ids"`
+}
+
+func (q *Queries) DeleteWorkTaskDrafts(ctx context.Context, arg DeleteWorkTaskDraftsParams) error {
+	_, err := q.db.Exec(ctx, deleteWorkTaskDrafts, arg.OrganizationID, arg.TaskIds)
+	return err
+}
+
 const deleteWorkTaskTree = `-- name: DeleteWorkTaskTree :many
 WITH RECURSIVE down AS (
     SELECT t.id FROM work_tasks t
@@ -288,6 +303,24 @@ func (q *Queries) GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDPa
 		&i.MilestoneID,
 	)
 	return i, err
+}
+
+const getWorkTaskDraft = `-- name: GetWorkTaskDraft :one
+SELECT d.state FROM work_task_drafts d
+WHERE d.organization_id = $1 AND d.task_id = $2
+`
+
+type GetWorkTaskDraftParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	TaskID         int64 `json:"task_id"`
+}
+
+// TMS-37.
+func (q *Queries) GetWorkTaskDraft(ctx context.Context, arg GetWorkTaskDraftParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getWorkTaskDraft, arg.OrganizationID, arg.TaskID)
+	var state []byte
+	err := row.Scan(&state)
+	return state, err
 }
 
 const getWorkTaskLive = `-- name: GetWorkTaskLive :one
@@ -710,6 +743,29 @@ type RemoveWorkTaskLabelParams struct {
 func (q *Queries) RemoveWorkTaskLabel(ctx context.Context, arg RemoveWorkTaskLabelParams) error {
 	_, err := q.db.Exec(ctx, removeWorkTaskLabel, arg.OrganizationID, arg.FromID, arg.ProjectIds)
 	return err
+}
+
+const saveWorkTaskDraft = `-- name: SaveWorkTaskDraft :execrows
+INSERT INTO work_task_drafts (organization_id, task_id, state)
+SELECT t.organization_id, t.id, $1::bytea FROM work_tasks t
+WHERE t.organization_id = $2 AND t.id = $3 AND t.deleted_at IS NULL
+FOR SHARE
+ON CONFLICT (organization_id, task_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()
+`
+
+type SaveWorkTaskDraftParams struct {
+	State          []byte `json:"state"`
+	OrganizationID int64  `json:"organization_id"`
+	TaskID         int64  `json:"task_id"`
+}
+
+// No row when the task was deleted meanwhile.
+func (q *Queries) SaveWorkTaskDraft(ctx context.Context, arg SaveWorkTaskDraftParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveWorkTaskDraft, arg.State, arg.OrganizationID, arg.TaskID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setWorkTaskLabels = `-- name: SetWorkTaskLabels :exec

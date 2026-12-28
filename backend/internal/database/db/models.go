@@ -5407,6 +5407,13 @@ type WorkTaskDispatch struct {
 	EndedBy        pgtype.Int8        `json:"ended_by"`
 }
 
+type WorkTaskDraft struct {
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	State          []byte             `json:"state"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkTaskLabel struct {
 	OrganizationID int64  `json:"organization_id"`
 	TaskID         int64  `json:"task_id"`
