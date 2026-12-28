@@ -35,6 +35,7 @@ volume ve ağ adları `NAME_PREFIX=clickfix` ile başlar. Özel ağ adı `clickf
 | `worker-sync` | aynı backend imajı ve worker binary; yalnız `sync` kuyruğu | app | hayır |
 | `ai-reply` | aynı backend imajı ve worker binary; yalnız `ai` kuyruğu (müşteriye AI cevabı, CF-251). `QUEUE_AI_REPLICAS` ile ölçeklenir | app | hayır |
 | `frontend` | frontend imajı (Next.js BFF) | app + dokploy-network | `getclickfix.com`, `www`, `widget` → `:3000` |
+| `collab` | aynı frontend imajı, `node collab.mjs`; metinleri birlikte düzenleme (TMS-37). Tek kopya çalışır; `COLLAB_SECRET` boşsa boşta bekler | app + dokploy-network | `collab.getclickfix.com` → `:1234` (wss), açılacaksa |
 | `livekit` | `livekit/livekit-server:v1.13.11` + `deploy/livekit/` yapılandırması (CF-139) | app + dokploy-network | `video.getclickfix.com` → `:7880` (wss). Medya portları host'ta yayınlanır, aşağıda |
 | `livekit-egress` | `livekit/egress:v1.15.0` (kayıtlar) | app | hayır |
 
@@ -52,6 +53,7 @@ Hepsi Dokploy'da compose domain'i olarak tanımlı. HTTPS açık, sertifika Let'
 | `api.getclickfix.com` | backend | 8080 |
 | `rt.getclickfix.com` | centrifugo | 8000 |
 | `video.getclickfix.com` | livekit | 7880 |
+| `collab.getclickfix.com` | collab | 1234 (isteğe bağlı, ortak düzenleme) |
 
 `api.getclickfix.com` Meta, Slack ve Teams webhook'ları ile `PUBLIC_API_URL` için gerekli
 (`docs/meta-kurulum.md`, `docs/slack-teams-kurulum.md`). Panel ise `/api` üzerinden aynı origin'den gider.
@@ -69,6 +71,7 @@ Alan adı DigitalOcean DNS'te (`ns1-3.digitalocean.com`). Tüm uygulama kayıtla
 | A | `widget` | `134.199.188.121` |
 | A | `rt` | `134.199.188.121` |
 | A | `video` | `134.199.188.121` (LiveKit sinyal, wss) |
+| A | `collab` | `134.199.188.121` (ortak düzenleme, wss; açılacaksa) |
 | A | `turn` | `134.199.188.121` (LiveKit TURN; `LIVEKIT_TURN_DOMAIN` doluysa) |
 | MX | `in` | Resend'in verdiği inbound MX (`EMAIL_INBOUND_DOMAIN=in.getclickfix.com`) |
 | TXT / MX | `resend._domainkey`, `send` | Resend'in verdiği DKIM / SPF / bounce kayıtları |

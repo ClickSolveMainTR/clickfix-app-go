@@ -35,6 +35,8 @@ func TestValidateRejectsDefaultSecretsInProduction(t *testing.T) {
 		"negative database connections": func(c *Config) { c.DB.MaxConns = -1 },
 		"default encryption key":        func(c *Config) { c.Encryption.Key = defaultEncryptionKey },
 		"empty encryption key":          func(c *Config) { c.Encryption.Key = "" },
+		"default collab secret":         func(c *Config) { c.Collab = CollabConfig{Secret: defaultCollabSecret, WSURL: "wss://x"} },
+		"short collab secret":           func(c *Config) { c.Collab = CollabConfig{Secret: "short", WSURL: "wss://x"} },
 		"default adapter secret":        func(c *Config) { c.Auth.AdapterSecret = defaultAdapterSecret },
 		"default centrifugo":            func(c *Config) { c.Centrifugo.TokenHMAC = defaultCentrifugoTokenHMAC },
 		"short jwt secret":              func(c *Config) { c.JWT.AccessSecret = "short" },

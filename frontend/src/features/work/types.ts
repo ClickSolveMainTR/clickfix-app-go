@@ -61,6 +61,7 @@ export type WorkComment = Schemas["WorkComment"];
 export type WorkCommentInput = Schemas["WorkCommentCreate"];
 export type WorkCommentPage = Schemas["EnvelopeWorkCommentPage"]["data"];
 export type WorkCommentEdit = Schemas["WorkCommentEdit"];
+export type WorkTaskDraftSession = Schemas["WorkTaskDraftSession"];
 export type WorkTaskAttachment = Schemas["WorkTaskAttachment"];
 export type WorkTaskAttachmentPage =
   Schemas["EnvelopeWorkTaskAttachmentPage"]["data"];
