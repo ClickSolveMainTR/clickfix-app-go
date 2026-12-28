@@ -2287,6 +2287,8 @@ type Querier interface {
 	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
+	// The page and everything below it, the trash included (TMS-77).
+	ListWorkPageBranch(ctx context.Context, arg ListWorkPageBranchParams) ([]uuid.UUID, error)
 	// Notes and wiki pages of work management (TMS-38). The three ids of a space
 	// are compared as a whole: exactly one of them is set.
 	// Departments whose wiki the person reads: those they belong to, directly or
@@ -2327,6 +2329,9 @@ type Querier interface {
 	// visibility rule of queries/conversations.sql. With conversation_id only that one.
 	ListWorkRequests(ctx context.Context, arg ListWorkRequestsParams) ([]ListWorkRequestsRow, error)
 	ListWorkRoles(ctx context.Context, arg ListWorkRolesParams) ([]ListWorkRolesRow, error)
+	// Where the records of the hits stand now (TMS-77), for the last check before
+	// they are shown. A record that is gone has no row.
+	ListWorkSearchHits(ctx context.Context, arg ListWorkSearchHitsParams) ([]ListWorkSearchHitsRow, error)
 	ListWorkSprintLog(ctx context.Context, arg ListWorkSprintLogParams) ([]ListWorkSprintLogRow, error)
 	ListWorkSprintTasks(ctx context.Context, arg ListWorkSprintTasksParams) ([]ListWorkSprintTasksRow, error)
 	// The sprints of a project with what is in them now; with id only that one.
@@ -2960,8 +2965,16 @@ type Querier interface {
 	// max_content characters: hits link to the conversation, the snippet only
 	// needs the start of a long message.
 	SearchMessageDocs(ctx context.Context, arg SearchMessageDocsParams) ([]SearchMessageDocsRow, error)
+	// Messages of work management channels (TMS-77); direct and group chats are
+	// not part of it.
+	SearchWorkMessageDocs(ctx context.Context, arg SearchWorkMessageDocsParams) ([]SearchWorkMessageDocsRow, error)
+	// Personal notes (personal) or wiki pages (TMS-77). The trash is left out.
+	// With uuids only those pages, with project_uuid only the wiki of that project.
+	SearchWorkPageDocs(ctx context.Context, arg SearchWorkPageDocsParams) ([]SearchWorkPageDocsRow, error)
 	// Archived projects can still be read, so they are indexed (TMS-76).
 	SearchWorkProjectDocs(ctx context.Context, arg SearchWorkProjectDocsParams) ([]SearchWorkProjectDocsRow, error)
+	// Requests of projects (TMS-77). With project_uuid only those of that project.
+	SearchWorkRequestDocs(ctx context.Context, arg SearchWorkRequestDocsParams) ([]SearchWorkRequestDocsRow, error)
 	// With project_uuid only the tasks of that project (TMS-76). People, statuses
 	// and labels are left out: the index would have to follow their every change.
 	SearchWorkTaskDocs(ctx context.Context, arg SearchWorkTaskDocsParams) ([]SearchWorkTaskDocsRow, error)

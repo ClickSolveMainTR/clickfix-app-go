@@ -429,6 +429,7 @@ func main() {
 		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
 		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
+		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
 			if n, err := presenceSvc.SweepIdle(ctx); err != nil {

@@ -120,10 +120,12 @@ Sprints write `work.sprint.*` (`created`, `updated`, `deleted`, `started`,
 `closed`) with the entity `work_sprint` (TMS-32). A task that changes sprints
 also writes `work.task.updated` with `sprint`.
 
-The `work.search_index` consumer keeps the search index of projects and tasks in
-step (TMS-76). It follows `work.task.*` and the project events that change a
-project or who may see it, and reads the current record instead of trusting the
-payload.
+The `work.search_index` consumer keeps the search indexes of work management in
+step (TMS-76, TMS-77). It follows `work.task.*`, `work.request.*`,
+`work.page.*`, `work.channel.message_*`, the project events that change a project
+or who may see it, and `conversations.updated` when a subject changes. It reads
+the current record instead of trusting the payload. Personal notes write no
+event and are indexed by their use case.
 
 Time tracking writes `work.time_entry.*` (`created`, `updated`, `deleted`) with
 the entity `work_time_entry`. Deleting a task stops its running timers and

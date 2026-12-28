@@ -28,7 +28,9 @@ export function useGlobalSearch(q: string, spec: SearchSpec | null) {
     queryFn: () =>
       unwrap(
         api.GET('/v1/tenant/search', {
-          params: { header: orgHeader(), query: { q: query, limit: spec ? 30 : 20, ...(spec ? { spec } : {}) } },
+          params: { header: orgHeader(), // The limit is shared with the kinds this screen does not show (work
+          // management, TMS-77).
+          query: { q: query, limit: spec ? 30 : 50, ...(spec ? { spec } : {}) } },
         }),
       ),
   });

@@ -277,21 +277,33 @@ mine, err := access.SubjectLabels(ctx, orgID, authz.User(userID))    // sorgunun
 
 - Belge; projenin rolleri, sahip departmanı veya gizliliği değişince yeniden indekslenir. Ekip ve departman üyeliği değişince gerekmez.
 - Başlamamış süreli rol de etiketlere girer, çünkü başlangıç anında olay yazılmaz.
-- İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden `ListObjects` ile de süzülür.
+- İndeks geriden gelebilir. Proje gizli yapıldığı anda eski etiketler hâlâ indekstedir; bu yüzden dönen sonuçlar gösterilmeden veritabanından da kontrol edilir.
 - Etiketler iç id taşır, tarayıcıya gönderilmez.
 - Sevk edilen görev, projeyi göremeyen departmanın aramasında çıkmaz; "Sevk edilenler" listesinden açılır.
 
-### Arama indeksi
+### Arama
 
-Projeler ve görevler Meilisearch'te `work_projects` ve `work_tasks` indekslerindedir (TMS-76, `modules/work/search`). `work.search_index` tüketicisi görev ve proje olaylarında belgeyi veritabanından yeniden yazar; projenin üyeleri, gizliliği, sahip departmanı, adı veya anahtarı değişince bütün görevlerini de. Hata olursa olay yeniden denenir.
+`/v1/tenant/search` ve Cmd+K iş kayıtlarını da bulur (TMS-76, TMS-77). İndeksler `modules/work/search`, kimin neyi bulduğu `usecase/search.go` (`SearchAccess`) içindedir.
 
-```go
-filter, err := index.Filter(ctx, orgID, userID) // organizasyon ve kişinin etiketleri
-```
+| İndeks | İçerik | Kim bulur | Güncelleyen |
+| --- | --- | --- | --- |
+| `work_projects`, `work_tasks` | Kod, başlık, açıklama | Projede `can_view` olanlar | Görev ve proje olayları |
+| `work_requests` | Konuşma numarası ve konusu, müşteri adı | Projeyi **ve** konuşmayı gelen kutusunda görenler | `work.request.*`, proje olayları, `conversations.updated` (konu) |
+| `work_pages` | Wiki sayfası başlığı ve metni | [wiki.md](wiki.md#kim-görür-kim-yazar) tablosundaki okurlar | `work.page.*`, proje olayları |
+| `work_notes` | Kişisel not | Yalnız sahibi | Not kaydedilince doğrudan (notlar olay bırakmaz) |
+| `work_messages` | İş kanalı mesajı (DM ve grup sohbeti değil) | Kanalı okuyanlar | `work.channel.message_*` |
 
-- Bu indekslere `Filter` olmadan sorgu atılmaz. `/v1/tenant/search` henüz etiketle süzmediği için bu indeksleri göstermez; TMS-77 filtreyi ve dönen sonuçlarda `ListObjects` kontrolünü ekleyince açar.
-- Belgede kod, başlık, açıklama (ilk 4000 karakter) ve proje adı vardır. Atanan, statü, öncelik ve etiket adı yoktur; eklenirse onların değişikliği de izlenmelidir.
-- Yeni kayıt türü (yorum, sohbet, doküman) aynı pakete kendi adaptörü ve olaylarıyla eklenir.
+Her sorgu iki aşamalıdır:
+
+1. **Etiket süzgeci.** `SearchAccess.Labels` kişinin `SubjectLabels` etiketlerine okuduğu departman wikilerini (`wiki:department:N`) ve kanalları (`channel:<uuid>`) ekler; sorgu `searchengine.LabelFilter` ile atılır. Kanal ve departman wikisi üyeliği sorgu anında okunduğu için üyelik değişince yeniden indeksleme gerekmez.
+2. **Son kontrol.** `SearchAccess.Visible` dönen her kaydı veritabanından ve ekranların kullandığı kurallarla yeniden sorar. Silinen, çöpe atılan veya yetkisi alınan kayıt, indeks geriden gelse de dönmez. Kontrol okunamazsa iş sonuçları hiç gösterilmez.
+
+- `tenant.work.access` yoksa veya modül kapalıysa iş indeksleri sorgulanmaz. Talep için ayrıca gelen kutusu okuma izni gerekir.
+- Metnin ilk 4000 karakteri aranır. Görev yorumları ve dosya ekleri indekslenmez. Atanan, statü, öncelik ve etiket adı yoktur; eklenirse onların değişikliği de izlenmelidir.
+- Kanal sonucu kanalı açar, mesaja kaydırmaz.
+- Kanal adı, departman adı veya müşteri adı değişince eski belgeler yeniden yazılmaz; `search-reindex` yeniler.
+- Saklama ve imha, üyelikten ayrılma ve cascade silmeler olay yazmaz. `app:work:search-prune` her gece kaydı kalmayan belgeleri siler (`Indexer.Prune`); o zamana kadar son kontrol bunları gizler.
+- Yeni indeksler boşsa uygulama açılışta doldurur.
 
 ## Yazmak
 

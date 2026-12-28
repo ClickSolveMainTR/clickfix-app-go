@@ -619,7 +619,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterTimeRoutes(mux, workSvc, workhandler.NewTime(workusecase.NewTime(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterCalendarRoutes(mux, workSvc, workhandler.NewCalendar(workusecase.NewCalendar(workProjects)), tokens, loader, tenantResolver)
 	workmodule.RegisterGoalRoutes(mux, workSvc, workhandler.NewGoals(workusecase.NewGoals(workusecase.NewTasks(workProjects))), tokens, loader, tenantResolver)
-	workmodule.RegisterPageRoutes(mux, workSvc, workhandler.NewPages(workusecase.NewPages(workProjects)), tokens, loader, tenantResolver)
+	workmodule.RegisterPageRoutes(mux, workSvc, workhandler.NewPages(workusecase.NewPages(workProjects).WithNoteIndex(searchIndexer)), tokens, loader, tenantResolver)
 	workmodule.RegisterMilestoneRoutes(mux, workSvc, workhandler.NewMilestones(workusecase.NewMilestones(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
@@ -628,6 +628,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		s.worker.Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log))
 		s.worker.Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log))
 		s.worker.Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workusecase.NewAccessReviewRun(deps.DB, deps.Queries, workSvc, activityRec).Run, log))
+		s.worker.Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log))
 		s.worker.Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workusecase.NewRetentionRun(deps.DB, deps.Queries, deps.Storage, activityRec).Run, log))
 	}
 	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
@@ -1056,7 +1057,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	oauthprovidermodule.RegisterRoutes(mux, oauthproviderhandler.New(oauthProvSvc, activityRec), tokens, loader)
 	activitymodule.RegisterRoutes(mux, activityhandler.New(activityusecase.New(deps.Queries)), tokens, loader)
 	logsmodule.RegisterRoutes(mux, logshandler.New(logsSvc), tokens, loader)
-	searchSvc := searchusecase.New(searchClient, searchReg, log).WithConversationAccess(deps.Queries)
+	searchSvc := searchusecase.New(searchClient, searchReg, log).WithConversationAccess(deps.Queries).
+		WithWorkAccess(workusecase.NewSearchAccess(workSvc, workProjects, workChannels, workAccess))
 	searchmodule.RegisterRoutes(mux, searchhandler.New(searchSvc), tokens, loader, tenantResolver)
 	storagemodule.RegisterRoutes(
 		mux,

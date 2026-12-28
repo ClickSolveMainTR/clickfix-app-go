@@ -227,6 +227,58 @@ func (i *Indexer) Sync(ctx context.Context, spec string, fetch func(context.Cont
 	return fmt.Errorf("searchengine: %q keeps changing", spec)
 }
 
+// Prune removes the documents whose record is gone. Retention and cascading
+// deletes write no event, so their text would stay in the index.
+//
+// The ids of the index are read before the records: a document that is added
+// meanwhile is not among them and cannot be taken for a deleted one.
+func (i *Indexer) Prune(ctx context.Context, spec string) (int, error) {
+	if !i.Enabled() || i.reg == nil {
+		return 0, nil
+	}
+	adapter, err := i.reg.Get(spec)
+	if err != nil {
+		return 0, err
+	}
+	if err := i.ensure(ctx, adapter.Spec()); err != nil {
+		return 0, err
+	}
+	gone := map[string]bool{}
+	for offset := 0; ; offset += reindexBatch {
+		ids, err := i.client.IDs(ctx, spec, offset, reindexBatch)
+		if err != nil {
+			return 0, err
+		}
+		for _, id := range ids {
+			gone[id] = true
+		}
+		if len(ids) < reindexBatch {
+			break
+		}
+	}
+	if len(gone) == 0 {
+		return 0, nil
+	}
+	drop := func(docs []Document) error {
+		for _, d := range docs {
+			delete(gone, d.ID)
+		}
+		return nil
+	}
+	if bl, ok := adapter.(BatchLister); ok {
+		err = bl.ListBatches(ctx, reindexBatch, drop)
+	} else {
+		var docs []Document
+		if docs, err = adapter.ListAll(ctx); err == nil {
+			err = drop(docs)
+		}
+	}
+	if err != nil {
+		return 0, err
+	}
+	return len(gone), i.client.DeleteDocuments(ctx, spec, slices.Sorted(maps.Keys(gone)))
+}
+
 func (i *Indexer) processDelete(ctx context.Context, spec, id string) {
 	if err := i.client.DeleteDocument(ctx, spec, id); err != nil {
 		i.log.Warn("search_delete_failed", "spec", spec, "id", id, "error", err)

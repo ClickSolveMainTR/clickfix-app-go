@@ -1,6 +1,6 @@
 // Command search-reindex rebuilds the Meilisearch indexes from Postgres.
 //
-//	search-reindex                    # every spec (users, roles, conversations, messages, contacts, companies, work_projects, work_tasks)
+//	search-reindex                    # every spec (users, roles, conversations, messages, contacts, companies and the work_* indexes)
 //	search-reindex -spec messages     # one spec
 //	search-reindex -fresh             # empty each index first (drops documents of deleted records)
 package main
