@@ -24,6 +24,7 @@ import {
   AUTOMATION_FIELDS,
   AUTOMATION_LIMITS,
   AUTOMATION_TRIGGERS,
+  EXTERNAL_EVENTS,
   actionNeeds,
   automationErrorKey,
   draftProblem,
@@ -372,14 +373,19 @@ function ConditionFields({
           value,
           label: t(`work.config.categories.${value}`),
         }))
-      : kind === "boolean"
-        ? [
-            { value: "true", label: t("workflows.condition.yes") },
-            { value: "false", label: t("workflows.condition.no") },
-          ]
-        : kind === "label" || kind === "status" || kind === "priority"
-          ? lists.names(kind, row.value)
-          : null;
+      : kind === "event"
+        ? EXTERNAL_EVENTS.map((value) => ({
+            value,
+            label: t(`work.automations.events.${value.replace(".", "_")}`),
+          }))
+        : kind === "boolean"
+          ? [
+              { value: "true", label: t("workflows.condition.yes") },
+              { value: "false", label: t("workflows.condition.no") },
+            ]
+          : kind === "label" || kind === "status" || kind === "priority"
+            ? lists.names(kind, row.value)
+            : null;
   return (
     <div className="flex items-start gap-2 rounded-md border p-2">
       <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">

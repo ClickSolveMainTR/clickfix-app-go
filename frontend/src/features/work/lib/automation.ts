@@ -6,10 +6,7 @@ import type {
   WorkAutomationTrigger,
 } from "@/features/work/types";
 
-/**
- * Triggers a person can choose. `work.task.external` is left out until an
- * integration sends it.
- */
+/** Triggers a person can choose. */
 export const AUTOMATION_TRIGGERS: WorkAutomationTrigger[] = [
   "work.task.label_added",
   "work.task.created",
@@ -18,6 +15,14 @@ export const AUTOMATION_TRIGGERS: WorkAutomationTrigger[] = [
   "work.task.priority_changed",
   "work.task.dates_changed",
   "work.task.updated",
+  "work.task.external",
+];
+
+/** What a linked git repository reports (TMS-56). */
+export const EXTERNAL_EVENTS = [
+  "branch.created",
+  "pull_request.opened",
+  "pull_request.merged",
 ];
 
 type Operator = NonNullable<WorkAutomationCondition["operator"]>;
@@ -29,7 +34,8 @@ type FieldKind =
   | "person"
   | "number"
   | "text"
-  | "boolean";
+  | "boolean"
+  | "event";
 
 const NUMBER: Operator[] = [
   "lte",
@@ -59,6 +65,7 @@ export const AUTOMATION_FIELDS: Record<
   story_points: { kind: "number", operators: NUMBER },
   title: { kind: "text", operators: ["contains", "not_contains", "eq"] },
   is_subtask: { kind: "boolean", operators: ["eq"] },
+  "external.name": { kind: "event", operators: ["eq", "neq"] },
 };
 
 export const AUTOMATION_ACTIONS: WorkAutomationAction["type"][] = [

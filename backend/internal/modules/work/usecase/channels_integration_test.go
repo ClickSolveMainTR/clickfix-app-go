@@ -11,6 +11,8 @@ import (
 	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/gitdriver"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/crypto"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/storage"
 	"net/http"
 	"os"
@@ -483,6 +485,12 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	if err != nil || len(repos) != 1 || repos[0].LastDeliveryAt == nil {
 		t.Fatalf("repositories = (%+v, %v)", repos, err)
 	}
+	// TMS-56: linking the first repository adds three editable rules.
+	rules, err := usecase.NewAutomations(usecase.NewTasks(projUC)).List(adminCtx, org.ID, users["admin"].ID, "project", proj.UUID)
+	if err != nil || len(rules) != 3 || rules[0].Trigger != model.TriggerExternal {
+		t.Fatalf("git rules = (%+v, %v), want three", rules, err)
+	}
+
 	// TMS-55: codes of the project link branch, commit and pull request.
 	taskTitle := "Git işi"
 	gitTask, err := usecase.NewTasks(projUC).Create(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.TaskInput{Title: &taskTitle})
@@ -529,6 +537,30 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	deliver("pull_request", pull("no code", "2026-12-28T11:00:00Z"))
 	if got := links(); len(got) != 2 {
 		t.Fatalf("after the code left the pull request = %+v", got)
+	}
+	// TMS-56: a merged pull request moves the task to done through the rules.
+	runner := usecase.NewAutomationRunner(usecase.NewAutomations(usecase.NewTasks(projUC)), usecase.New(stubEntitlements{enabled: map[int64]bool{org.ID: true}}), nil)
+	var last int64
+	if err := pool.QueryRow(ctx, "SELECT COALESCE(max(id), 0) FROM outbox_events").Scan(&last); err != nil {
+		t.Fatal(err)
+	}
+	deliver("pull_request", `{"repository":{"full_name":"acme/app"},"pull_request":{"number":8,"title":"`+gitTask.Code+`","state":"closed","merged":true,"updated_at":"2026-12-28T12:00:00Z","head":{"ref":"x"}}}`)
+	var eventName string
+	var raw []byte
+	if err := pool.QueryRow(ctx, `SELECT event_name, payload FROM outbox_events WHERE id > $1 AND organization_id = $2 AND event_name = $3`,
+		last, org.ID, events.WorkTaskExternal).Scan(&eventName, &raw); err != nil {
+		t.Fatalf("external event: %v", err)
+	}
+	ev, err := outbox.UnmarshalEnvelope(eventName, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.Handle(ctx, ev); err != nil {
+		t.Fatalf("run rules: %v", err)
+	}
+	var category string
+	if err := pool.QueryRow(ctx, `SELECT i.category FROM work_tasks t JOIN work_config_items i ON i.id = t.status_id WHERE t.uuid = $1`, gitTask.UUID).Scan(&category); err != nil || category != model.CategoryDone {
+		t.Fatalf("status after merge = (%q, %v), want done", category, err)
 	}
 	if err := gitUC.Unlink(adminCtx, org.ID, users["admin"].ID, proj.UUID, linked54.UUID); err != nil {
 		t.Fatalf("unlink: %v", err)
