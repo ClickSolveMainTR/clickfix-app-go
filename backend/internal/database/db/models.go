@@ -5427,6 +5427,12 @@ type WorkTaskMention struct {
 	UserID         int64 `json:"user_id"`
 }
 
+type WorkTaskSource struct {
+	OrganizationID int64 `json:"organization_id"`
+	TaskID         int64 `json:"task_id"`
+	MessageID      int64 `json:"message_id"`
+}
+
 type WorkTaskView struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

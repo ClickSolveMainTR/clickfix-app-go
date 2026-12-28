@@ -27,6 +27,12 @@ import {
   RepliesToggle,
 } from "@/features/team-chat";
 import {
+  CreateTaskButton,
+  TaskFromMessageDialog,
+  TaskPreviews,
+  useChatTasks,
+} from "@/features/work/components/chat-tasks";
+import {
   channelsKeys,
   useDeleteWorkChannelMessage,
   useEditWorkChannelMessage,
@@ -136,6 +142,8 @@ export function ChannelThreadPane({
   const replyCount = items.reduce((n, m) => n + (m.reply_count ?? 0), 0);
   useMarkWorkChannelRead(channel.uuid, newest && `${newest}:${replyCount}`);
   const [openThread, setOpenThread] = useState<string | null>(null);
+  const tasks = useChatTasks(items);
+  const [taskFrom, setTaskFrom] = useState<WorkChannelMessage | null>(null);
 
   useWorkLive(
     active?.uuid
@@ -426,6 +434,10 @@ export function ChannelThreadPane({
                           />
                         ) : null}
                       </div>
+                      {m.deleted ? null : <TaskPreviews tasks={tasks.of(m)} />}
+                      {tasks.enabled && !m.deleted ? (
+                        <CreateTaskButton onClick={() => setTaskFrom(m)} />
+                      ) : null}
                       <MessageFiles
                         files={m.files}
                         onOpen={(file) =>
@@ -471,6 +483,13 @@ export function ChannelThreadPane({
           {t("work.channels.read_only")}
         </p>
       )}
+
+      {taskFrom ? (
+        <TaskFromMessageDialog
+          message={taskFrom}
+          onClose={() => setTaskFrom(null)}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(deletingUuid)}
