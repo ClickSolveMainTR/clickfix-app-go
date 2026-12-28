@@ -376,6 +376,9 @@ func (s *Service) exportEmployee(ctx context.Context, q *db.Queries, r db.DataSu
 		{"comments", pages(func(after int64) ([]db.ExportEmployeeCommentsRow, error) {
 			return q.ExportEmployeeComments(ctx, db.ExportEmployeeCommentsParams{OrganizationID: org, UserID: user, AfterID: after, LimitCount: exportPage})
 		}, func(v db.ExportEmployeeCommentsRow) int64 { return v.ID })},
+		{"wiki_pages", pages(func(after int64) ([]db.ExportEmployeePagesRow, error) {
+			return q.ExportEmployeePages(ctx, db.ExportEmployeePagesParams{OrganizationID: org, UserID: user, AfterID: after, LimitCount: exportPage})
+		}, func(v db.ExportEmployeePagesRow) int64 { return v.ID })},
 		{"mentions", pages(func(after int64) ([]db.ExportEmployeeMentionsRow, error) {
 			return q.ExportEmployeeMentions(ctx, db.ExportEmployeeMentionsParams{OrganizationID: org, UserID: user, AfterID: after, LimitCount: exportPage})
 		}, func(v db.ExportEmployeeMentionsRow) int64 { return v.ID })},

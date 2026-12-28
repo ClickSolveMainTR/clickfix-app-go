@@ -104,6 +104,10 @@ Milestones write `work.milestone.*` (`created`, `updated`, `deleted`) with the
 entity `work_milestone` (TMS-33). A task that changes milestones also writes
 `work.task.updated` with `milestone`.
 
+Wiki pages of departments and projects write `work.page.*` (`created`,
+`updated`, `deleted`, `restored`) with the entity `work_page` (TMS-38). Deleting
+and restoring cover the pages below. Personal notes write nothing.
+
 Automation rules write `work.automation.*` (`created`, `updated`, `deleted`)
 with the entity `work_automation` (TMS-28). `work.task.created` and
 `work.task.updated` carry the uuids of the labels that were added in

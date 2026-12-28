@@ -171,7 +171,7 @@ Bilinen sınırlar:
 | Ekibi taşıma (ekip veya departman formundan) | ekip ve alt ekipleri; hedef üst ekip zinciri ve departman | taşınan ekip; hedef ve hedefteki rollerin nesneleri |
 | Ekip oluşturma | hedef üst ekip zinciri ve departman | hedef ve rollerin nesneleri |
 
-Üye çıkarma ve SCIM bu kurala tabi değildir. Yalnız yöneticisi olan veya proje sahibi olan departman kurala girmez, çünkü üyeleri bundan yetki almaz. Kural geriye dönük değildir: rol verildiğinde ekipte olan herkes rolü alır; rol listesindeki `member_count` bunu gösterir.
+Üye çıkarma ve SCIM bu kurala tabi değildir. Yalnız yöneticisi olan veya proje sahibi olan departman kurala girmez, çünkü üyeleri bundan yetki almaz. Üyelik yine de departman wikisini açar ([wiki.md](wiki.md)). Kural geriye dönük değildir: rol verildiğinde ekipte olan herkes rolü alır; rol listesindeki `member_count` bunu gösterir.
 
 Üyelik yazan yeni kod `authz.MayAddMembers` ve `authz.MayMoveTeam`'i aynı transaction'da çağırır.
 

@@ -62,6 +62,8 @@ func employeeSetup(t *testing.T) employee {
 		f.exec(t, "INSERT INTO work_task_mentions (organization_id, task_id, user_id) VALUES ($1, $2, $3)", f.org, task, u.ID)
 		f.exec(t, "INSERT INTO work_time_entries (organization_id, project_id, task_id, user_id, started_at, ended_at, note, manual) VALUES ($1, $2, $3, $4, now() - interval '2 hours', now(), $5, true)", f.org, project, task, u.ID, "zaman "+text)
 		f.exec(t, "INSERT INTO work_task_views (organization_id, project_id, owner_user_id, name, filters) VALUES ($1, $2, $3, $4, '{}')", f.org, project, u.ID, "görünüm "+text)
+		page := f.id(t, "INSERT INTO work_pages (organization_id, project_id, title, created_by) VALUES ($1, $2, 'Sayfa', $3) RETURNING id", f.org, project, u.ID)
+		f.exec(t, "INSERT INTO work_page_versions (organization_id, page_id, version, title, body, saved_by) VALUES ($1, $2, 1, 'Sayfa', $3, $4)", f.org, page, "sayfa "+text, u.ID)
 		f.exec(t, "INSERT INTO work_break_glass (organization_id, user_id, reason, starts_at, expires_at) VALUES ($1, $2, $3, now() - interval '3 hours', now() - interval '1 hour')", f.org, u.ID, "gerekçe "+text)
 		thread := f.id(t, "INSERT INTO internal_threads (organization_id, kind, title, created_by) VALUES ($1, 'group', $2, $3) RETURNING id", f.org, "başlık GİZLİ", u.ID)
 		f.exec(t, "INSERT INTO internal_messages (organization_id, thread_id, sender_id, body, client_id) VALUES ($1, $2, $3, $4, gen_random_uuid())", f.org, thread, u.ID, "sohbet "+text)
@@ -177,7 +179,7 @@ func TestEmployeeExport(t *testing.T) {
 		all += string(b)
 	}
 	for name, want := range map[string]string{
-		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[", "goals.json": "[", "automations.json": "[",
+		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[", "goals.json": "[", "wiki_pages.json": "sayfa ALININ", "automations.json": "[",
 		"tasks.json": "görev ALININ", "comments.json": "eski yorum ALININ", "mentions.json": "comment_uuid", "task_mentions.json": "task_uuid", "time_entries.json": "zaman ALININ",
 		"task_views.json": "görünüm ALININ", "chat_messages.json": "sohbet ALININ", "customer_messages.json": "müşteri mesajı ALININ",
 		"access_requests.json": "[", "access_reviews.json": "[", "break_glass.json": "gerekçe ALININ", "chat_reviews.json": "karar ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",

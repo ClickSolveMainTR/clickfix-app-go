@@ -22,3 +22,4 @@ export type {
 } from "./types";
 export { WorkCalendarPage } from "./components/work-calendar-page";
 export { GoalsPage } from "./components/goals-page";
+export { WorkPagesPage } from "./components/work-pages-page";

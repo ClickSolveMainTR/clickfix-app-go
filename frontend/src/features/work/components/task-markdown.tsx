@@ -17,26 +17,29 @@ import {
 import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkTaskPerson } from "@/features/work/types";
 
+const NOBODY: WorkTaskPerson[] = [];
+
 export const TASK_LINK =
   "text-signal-text font-medium underline underline-offset-4 hover:no-underline";
 
 /**
- * A description or a comment (TMS-36): codes of tasks the reader sees are
+ * A description, a comment (TMS-36) or a wiki page (TMS-38): codes of tasks the reader sees are
  * links, mentions stand out and files of the task open.
  */
 export function TaskMarkdown({
   task,
   markdown,
-  mentions,
+  mentions = NOBODY,
 }: {
-  task: string;
+  /** Whose files the text links to. */
+  task?: string;
   markdown: string;
-  mentions: WorkTaskPerson[];
+  mentions?: WorkTaskPerson[];
 }) {
   const codes = useMemo(() => taskCodes(markdown), [markdown]);
   const refs = useTaskRefs(codes);
   const { mutate: openFile } = useTaskMutation((slug, uuid: string) =>
-    tasksService.openAttachment(slug, task, uuid),
+    tasksService.openAttachment(slug, task ?? "", uuid),
   );
   const plugins = useMemo(
     () => [
@@ -55,7 +58,7 @@ export function TaskMarkdown({
       componentsOverride={{
         a: ({ node: _node, href, title, children }) => {
           const file = fileOfHref(href);
-          if (file) {
+          if (file && task) {
             return (
               <button
                 type="button"

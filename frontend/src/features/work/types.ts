@@ -66,6 +66,15 @@ export type WorkCommentInput = Schemas["WorkCommentCreate"];
 export type WorkCommentPage = Schemas["EnvelopeWorkCommentPage"]["data"];
 export type WorkCommentEdit = Schemas["WorkCommentEdit"];
 export type WorkTaskDraftSession = Schemas["WorkTaskDraftSession"];
+/** Notes and wiki pages (TMS-38). */
+export type WorkPage = Schemas["WorkPage"];
+export type WorkPageScope = WorkPage["scope"];
+export type WorkPageNode = Schemas["WorkPageNode"];
+export type WorkPageList = Schemas["WorkPageList"];
+export type WorkPageInput = Schemas["WorkPageInput"];
+export type WorkPagePatch = Schemas["WorkPagePatch"];
+export type WorkPageVersionPage = Schemas["WorkPageVersionPage"];
+export type WorkPageVersionDetail = Schemas["WorkPageVersionDetail"];
 export type WorkTaskAttachment = Schemas["WorkTaskAttachment"];
 export type WorkTaskAttachmentPage =
   Schemas["EnvelopeWorkTaskAttachmentPage"]["data"];

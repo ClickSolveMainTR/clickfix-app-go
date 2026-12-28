@@ -942,6 +942,69 @@ func (q *Queries) ExportEmployeeMilestones(ctx context.Context, arg ExportEmploy
 	return items, nil
 }
 
+const exportEmployeePages = `-- name: ExportEmployeePages :many
+SELECT v.id, p.uuid, (CASE WHEN p.owner_user_id IS NOT NULL THEN 'personal' WHEN p.project_id IS NOT NULL THEN 'project' ELSE 'department' END)::text AS scope,
+       v.version, v.title, v.body, v.created_at, p.deleted_at
+FROM work_page_versions v JOIN work_pages p ON p.organization_id = v.organization_id AND p.id = v.page_id
+WHERE v.organization_id = $1 AND v.saved_by = $2::bigint
+  AND v.id > $3
+ORDER BY v.id LIMIT $4
+`
+
+type ExportEmployeePagesParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+	AfterID        int64 `json:"after_id"`
+	LimitCount     int32 `json:"limit_count"`
+}
+
+type ExportEmployeePagesRow struct {
+	ID        int64              `json:"id"`
+	Uuid      uuid.UUID          `json:"uuid"`
+	Scope     string             `json:"scope"`
+	Version   int64              `json:"version"`
+	Title     string             `json:"title"`
+	Body      string             `json:"body"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+// What the person wrote in notes and wikis: every version they saved. Own notes
+// end with the membership.
+func (q *Queries) ExportEmployeePages(ctx context.Context, arg ExportEmployeePagesParams) ([]ExportEmployeePagesRow, error) {
+	rows, err := q.db.Query(ctx, exportEmployeePages,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.AfterID,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportEmployeePagesRow{}
+	for rows.Next() {
+		var i ExportEmployeePagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.Scope,
+			&i.Version,
+			&i.Title,
+			&i.Body,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportEmployeePrivacyReads = `-- name: ExportEmployeePrivacyReads :many
 SELECT n.uuid AS notice_uuid, n.version, n.title, r.read_at
 FROM work_privacy_reads r JOIN work_privacy_notices n ON n.organization_id = r.organization_id AND n.id = r.notice_id
