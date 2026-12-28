@@ -5139,6 +5139,15 @@ type WorkGoalTask struct {
 	TaskID         int64 `json:"task_id"`
 }
 
+type WorkMailbox struct {
+	ChannelInstanceID int64              `json:"channel_instance_id"`
+	OrganizationID    int64              `json:"organization_id"`
+	ProjectID         pgtype.Int8        `json:"project_id"`
+	DepartmentID      pgtype.Int8        `json:"department_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkMilestone struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

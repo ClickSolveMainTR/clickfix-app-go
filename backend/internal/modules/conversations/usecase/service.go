@@ -114,9 +114,21 @@ type Service struct {
 	settings     Settings
 	// hours is the organization's working-hours source (CF-198).
 	hours businesshours.Source
-	log   *slog.Logger
-	now   func() time.Time
+	// opened hears of conversations that a message from outside opens (TMS-48).
+	opened OpenedHook
+	log    *slog.Logger
+	now    func() time.Time
 }
+
+// OpenedHook runs in the transaction that stores the first message of a
+// conversation opened by a channel delivery. An error refuses the delivery,
+// which the provider then repeats.
+type OpenedHook interface {
+	ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation) error
+}
+
+// WithOpenedHook sets the hook.
+func (s *Service) WithOpenedHook(h OpenedHook) *Service { s.opened = h; return s }
 
 // WithHours sets the working-hours source (the SLA schedule, CF-198).
 func (s *Service) WithHours(h businesshours.Source) *Service { s.hours = h; return s }

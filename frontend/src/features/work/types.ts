@@ -222,6 +222,10 @@ export type WorkRequestLink = Schemas["WorkRequestLink"];
 export type WorkRequestInput = Schemas["WorkRequestInput"];
 export type WorkRequestPatch = Schemas["WorkRequestPatch"];
 export type WorkRequestSuggestion = Schemas["WorkRequestSuggestion"];
+/** Where the new conversations of an e-mail inbox go (TMS-48). */
+export type WorkMailbox = Schemas["WorkMailbox"];
+export type WorkMailboxInput = Schemas["WorkMailboxInput"];
+export type WorkProjectMailbox = Schemas["WorkProjectMailbox"];
 
 /** List query of `GET /v1/work/projects/{uuid}/requests`. */
 export type ListWorkRequestsParams = {

@@ -1430,6 +1430,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the e-mail inboxes of a project
+         * @description Mail to these addresses opens requests of the project (TMS-48). For everybody who sees the project. Needs `tenant.work.access`.
+         */
+        get: operations["listWorkProjectMailboxes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/mailboxes/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get where the mail of an inbox goes
+         * @description `project` and `department` are null when new conversations are just in the inbox. `hidden` tells that they go to a project the caller may not see, which is not named. `404` when the channel is not an e-mail inbox. Needs `tenant.work.access` and `tenant.channels.read`.
+         */
+        get: operations["getWorkMailbox"];
+        /**
+         * Give an inbox to a project or a department
+         * @description From now on a mail that opens a conversation in this inbox opens a request of the project, or goes to the department. With neither it is just in the inbox. Existing conversations stay where they are. A project needs `can_edit_settings`, and so does the one the inbox leaves. `409`: `WORK_MAILBOX_LINKED` when it belongs to a project the caller may not see, `WORK_MAILBOX_CHANGED` when somebody was faster, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.channels.manage`.
+         */
+        put: operations["setWorkMailbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/requests/{uuid}": {
         parameters: {
             query?: never;
@@ -37872,6 +37916,45 @@ export interface components {
             /** Format: uuid */
             category_uuid?: string;
         };
+        WorkMailbox: {
+            project: components["schemas"]["WorkProjectRef"] | null;
+            department: components["schemas"]["WorkDepartmentRef"] | null;
+            /** @description It goes to a project the caller may not see. */
+            hidden: boolean;
+        };
+        /** @description At most one of the two; none is just the inbox. */
+        WorkMailboxInput: {
+            /** Format: uuid */
+            project_uuid?: string | null;
+            /** Format: uuid */
+            department_uuid?: string | null;
+        };
+        WorkProjectMailbox: {
+            /**
+             * Format: uuid
+             * @description Of the channel.
+             */
+            uuid: string;
+            name: string;
+            /** @description The address customers write to. */
+            address: string;
+            /** @enum {string} */
+            status: "active" | "paused" | "error" | "disconnected";
+        };
+        EnvelopeWorkMailbox: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMailbox"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectMailboxList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkProjectMailbox"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkRequestLinkInput: {
             /** Format: uuid */
             project_uuid: string;
@@ -41709,6 +41792,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkProjectMailboxes: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectMailboxList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the channel. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMailbox"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the channel. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMailboxInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMailbox"];
                 };
             };
             400: components["responses"]["BadRequest"];
