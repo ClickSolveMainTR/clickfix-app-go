@@ -148,6 +148,7 @@ export const routes = {
     workChannels: "/work/channels",
     workCalendar: "/work/calendar",
     workGoals: "/work/goals",
+    workPages: "/work/pages",
     workProjectCreate: "/work/projects/create",
     workSettings: "/work/settings",
     /** Who can see what and why, roles, break-glass access (TMS-14); tabs in `?tab=`. */

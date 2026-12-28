@@ -56,12 +56,13 @@ export function mentionedIn(text: string, people: Mention[]): string[] {
 }
 
 /** Where the editor marks a mention or a task of the project, first one only. */
-export function markedAt(names: string[], projectKey: string) {
-  const code = `(?<![\\p{L}\\p{N}_/-])${escape(projectKey)}-[1-9]\\d{0,8}(?![\\p{L}\\p{N}_-])`;
-  const pattern = new RegExp(
-    [mentionPattern(names), code].filter(Boolean).join("|"),
-    "u",
-  );
+export function markedAt(names: string[], projectKey?: string) {
+  const code =
+    projectKey &&
+    `(?<![\\p{L}\\p{N}_/-])${escape(projectKey)}-[1-9]\\d{0,8}(?![\\p{L}\\p{N}_-])`;
+  const source = [mentionPattern(names), code].filter(Boolean).join("|");
+  if (!source) return () => null;
+  const pattern = new RegExp(source, "u");
   return (text: string) => {
     const match = pattern.exec(text);
     return match

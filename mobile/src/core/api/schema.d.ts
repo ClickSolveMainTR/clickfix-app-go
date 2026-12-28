@@ -2234,6 +2234,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/page-departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments whose wiki the caller reads
+         * @description Those the caller belongs to, directly or by a team, and those a role shows them (TMS-38).
+         */
+        get: operations["listWorkPageDepartments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List notes or the pages of a wiki
+         * @description The pages of one space without their text, by title, as a flat tree (`parent_uuid`). `personal` is the caller's own notes, which nobody else sees; a project wiki is seen by who sees the project, a department wiki by the people of the department and by who has a role there. `404` for a space the caller does not see.
+         */
+        get: operations["listWorkPages"];
+        put?: never;
+        /**
+         * Create a note or a wiki page
+         * @description At most 8 levels and 1000 pages in one space. `403` for who only reads the wiki, `409` in an archived project.
+         */
+        post: operations["createWorkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a page */
+        get: operations["getWorkPage"];
+        put?: never;
+        post?: never;
+        /**
+         * Move a page to the trash
+         * @description With every page below it.
+         */
+        delete: operations["deleteWorkPage"];
+        options?: never;
+        head?: never;
+        /**
+         * Change or move a page
+         * @description A new `title` or `body` needs `version`, the version the caller has seen, and makes a new one; `409 WORK_PAGE_CHANGED` when somebody was faster. `parent_uuid` moves the page with everything below it inside its space (`null`: to the top) and makes no version.
+         */
+        patch: operations["updateWorkPage"];
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a page from the trash
+         * @description With the pages that were deleted with it. It comes back at the top when the page above it is gone.
+         */
+        post: operations["restoreWorkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of a page
+         * @description Every saved text, newest first; the first is the current one.
+         */
+        get: operations["listWorkPageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an old version */
+        get: operations["getWorkPageVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to an old version
+         * @description Saves the old title and text as a new version, so the current one stays in the history. `version` in the body is the version the caller has seen; `409 WORK_PAGE_CHANGED` when it is not the current one.
+         */
+        post: operations["restoreWorkPageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/draft-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the live draft of a page
+         * @description As for the description of a task (TMS-37), for whoever may change the wiki. `enabled` is false for personal notes and where live editing is not set up. Saving is the ordinary `PATCH` of the page.
+         */
+        post: operations["openWorkPageDraftSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/goals": {
         parameters: {
             query?: never;
@@ -36861,6 +37027,149 @@ export interface components {
             part_count: number;
             can_manage: boolean;
         };
+        WorkPageDepartmentList: {
+            items: components["schemas"]["WorkNamedRef"][];
+        };
+        WorkPageNode: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            parent_uuid: string | null;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            deleted_at: string | null;
+            /** @description In the trash: how many pages come back with it. Otherwise 1. */
+            page_count: number;
+        };
+        WorkPageList: {
+            items: components["schemas"]["WorkPageNode"][];
+            can_edit: boolean;
+        };
+        WorkPage: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            parent_uuid: string | null;
+            /** @enum {string} */
+            scope: "personal" | "department" | "project";
+            department: components["schemas"]["WorkNamedRef"] | null;
+            project: components["schemas"]["WorkProjectRef"] | null;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            /** Format: int64 */
+            version: number;
+            updated_by: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            created_at: string;
+            can_edit: boolean;
+        };
+        WorkPageInput: {
+            /** @enum {string} */
+            scope: "personal" | "department" | "project";
+            /** Format: uuid */
+            department_uuid?: string;
+            /** Format: uuid */
+            project_uuid?: string;
+            /** Format: uuid */
+            parent_uuid?: string;
+            title: string;
+            /** @description Markdown. */
+            body?: string;
+        };
+        WorkPagePatch: {
+            /**
+             * Format: int64
+             * @description Required with `title` and `body`.
+             */
+            version?: number;
+            title?: string;
+            /** @description Markdown. */
+            body?: string;
+            /** Format: uuid */
+            parent_uuid?: string | null;
+        };
+        WorkPageDeleted: {
+            deleted: number;
+        };
+        WorkPageVersion: {
+            /** Format: int64 */
+            version: number;
+            title: string;
+            /**
+             * Format: int64
+             * @description The version this one brought back.
+             */
+            restored_from: number | null;
+            saved_by: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkPageVersionPage: {
+            items: components["schemas"]["WorkPageVersion"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPageVersionDetail: {
+            /** Format: int64 */
+            version: number;
+            title: string;
+            /**
+             * Format: int64
+             * @description The version this one brought back.
+             */
+            restored_from: number | null;
+            saved_by: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Markdown. */
+            body: string;
+        };
+        WorkPageVersionRestoreInput: {
+            /** Format: int64 */
+            version: number;
+        };
+        EnvelopeWorkPageDepartmentList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageDepartmentList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageDeleted: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageDeleted"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageVersionPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageVersionPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageVersionDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageVersionDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkGoalList: {
             items: components["schemas"]["WorkGoal"][];
             can_create_organization: boolean;
@@ -43260,6 +43569,388 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPageDepartments: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageDepartmentList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPages: {
+        parameters: {
+            query: {
+                scope: "personal" | "department" | "project";
+                /** @description With `scope=department`. */
+                department_uuid?: string;
+                /** @description With `scope=project`. */
+                project_uuid?: string;
+                /** @description The trash instead, for who may change the wiki: one item for each deletion, with `page_count` pages. */
+                deleted?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPageInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPagePatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPageVersions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPageVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageVersionDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreWorkPageVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPageVersionRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    openWorkPageDraftSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDraftSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listWorkGoals: {

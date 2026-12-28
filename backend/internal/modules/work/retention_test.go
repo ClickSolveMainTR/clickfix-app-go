@@ -98,6 +98,8 @@ func newRetention(t *testing.T) *retention {
 	f.exec("INSERT INTO work_sprints (organization_id, project_id, name, start_date, end_date, created_by) VALUES ($1, $2, 'S', '2026-01-01', '2026-01-14', $3)", org, p.ID, gone)
 	f.exec("INSERT INTO work_milestones (organization_id, project_id, name, created_by) VALUES ($1, $2, 'M', $3)", org, p.ID, gone)
 	f.exec("INSERT INTO work_goals (organization_id, name, created_by) VALUES ($1, 'G', $2)", org, gone)
+	f.exec(`WITH p AS (INSERT INTO work_pages (organization_id, project_id, title, created_by) VALUES ($1, $2, 'W', $3) RETURNING organization_id, id)
+		INSERT INTO work_page_versions (organization_id, page_id, version, title, body, saved_by) SELECT organization_id, id, 1, 'W', '', $3 FROM p`, org, p.ID, gone)
 	f.exec("INSERT INTO automation_rules (organization_id, work_project_id, name, trigger_event, conditions, actions, created_by) VALUES ($1, $2, 'A', 'work.task.created', '{\"all\":[]}', '[]', $3)", org, p.ID, gone)
 	f.task = f.addTask()
 	f.exec("INSERT INTO work_task_dispatches (organization_id, task_id, department_id, dispatched_by, ended_by, ended_at, end_reason) SELECT $1, id, $2, $3, $3, now(), 'withdrawn' FROM work_tasks WHERE organization_id = $1", org, d.ID, gone)
@@ -414,7 +416,7 @@ func TestRetentionAnonymizes(t *testing.T) {
 	}
 	for name, ok := range filled {
 		// These go with the membership.
-		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id"}, name) {
+		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id", "work_pages.owner_user_id"}, name) {
 			t.Errorf("%s is new: add it to AnonymizeWorkRecords and to newRetention", name)
 		}
 	}

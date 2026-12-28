@@ -50,5 +50,6 @@ Tutanakta (`work_destruction_reports`) yalnız tarihler, uygulanan süreler ve s
 
 - Serbest metinde geçen adlar (görev açıklaması, yorum, süre notu) bulunamaz; anonimleştirmeden sonra da kalır.
 - Yalnız İş Yönetimi kapsanır. Destek konuşmaları Ayarlar > Gizlilik'teki sürelere bağlıdır. Oradaki ek dosya süresi görev dosyalarını da siler.
+- Wiki sayfaları, eski sürümleri ve çöp kutusundakiler hiçbir süreye bağlı değildir. Kişisel notlar üyelik bitince hemen silinir ([wiki.md](wiki.md)).
 - Süre kayıtları silinince eski toplamlar ve tahmin önerisinin (TMS-75) geçmişi azalır.
 - Yedeklerdeki veri yedeğin kendi süresi dolunca gider.

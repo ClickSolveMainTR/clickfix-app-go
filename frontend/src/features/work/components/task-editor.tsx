@@ -231,7 +231,13 @@ function AttachPlugin({ onAttach }: { onAttach: Attach }) {
  * time: registering again for a new name would mark the whole text at once,
  * and in a live draft each open page would add a mark of its own.
  */
-function MarksPlugin({ people, project }: { people: People; project: string }) {
+function MarksPlugin({
+  people,
+  project,
+}: {
+  people: People;
+  project?: string;
+}) {
   const match = useCallback(
     (text: string) =>
       markedAt(
@@ -311,7 +317,7 @@ function ChangePlugin({
 }
 
 /**
- * Editor of descriptions and comments (TMS-36). Reads and gives Markdown;
+ * Editor of descriptions, comments (TMS-36) and wiki pages (TMS-38). Reads and gives Markdown;
  * `initial` and `mentions` count when it opens, so a new `key` empties it.
  * With `live` the text is a draft several people write together (TMS-37).
  */
@@ -331,9 +337,10 @@ export function TaskEditor({
   onAttach,
   onSubmit,
 }: {
-  /** Uuid of the task or project the text is about. */
+  /** Uuid of the task, page or project the text is about. */
   scope: string;
-  projectKey: string;
+  /** Codes of its tasks are marked. */
+  projectKey?: string;
   initial?: string;
   mentions?: Mention[];
   label: string;
@@ -342,7 +349,8 @@ export function TaskEditor({
   /** Of the text area. */
   className?: string;
   live?: { draft: LiveDraft; saved: SavedText; discards: number };
-  searchPeople: (query: string) => Promise<ReferenceItem[]>;
+  /** Without it nobody can be mentioned. */
+  searchPeople?: (query: string) => Promise<ReferenceItem[]>;
   /** Labels start with the code. */
   searchTasks?: (query: string) => Promise<ReferenceItem[]>;
   onChange: (text: TaskText) => void;
@@ -357,14 +365,15 @@ export function TaskEditor({
     () => new Map(mentions.map((person) => [person.uuid, person.name])),
   );
   const people: People = live?.draft.people ?? own;
-  const sources: ReferenceSource[] = [
-    {
+  const sources: ReferenceSource[] = [];
+  if (searchPeople) {
+    sources.push({
       trigger: "@",
       search: searchPeople,
       text: (person) => `@${person.label}`,
       onPick: (person) => people.set(person.value, person.label),
-    },
-  ];
+    });
+  }
   if (searchTasks) {
     sources.push({
       trigger: "#",

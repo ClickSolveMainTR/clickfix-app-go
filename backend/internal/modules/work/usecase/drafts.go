@@ -24,13 +24,16 @@ const (
 	draftTokenTTL = time.Minute
 	draftAudience = "collab"
 	draftTask     = "task"
+	draftPage     = "page"
 )
 
-// Drafts is the use case of texts several people write together (TMS-37). The
+// Drafts is the use case of texts several people write together: descriptions
+// of tasks (TMS-37) and wiki pages (TMS-38). The
 // collab service carries the text between them and asks here who may take part.
-// Saving to the task is the ordinary update of the task.
+// Saving is the ordinary update of the task or page.
 type Drafts struct {
 	tasks    *Tasks
+	pages    *Pages
 	work     *Service
 	resolver orgctx.Resolver
 	cfg      config.CollabConfig
@@ -38,7 +41,7 @@ type Drafts struct {
 
 // NewDrafts builds the use case.
 func NewDrafts(tasks *Tasks, work *Service, resolver orgctx.Resolver, cfg config.CollabConfig) *Drafts {
-	return &Drafts{tasks: tasks, work: work, resolver: resolver, cfg: cfg}
+	return &Drafts{tasks: tasks, pages: NewPages(tasks.projects), work: work, resolver: resolver, cfg: cfg}
 }
 
 // Open starts a session for somebody who may edit the description.
@@ -46,11 +49,24 @@ func (s *Drafts) Open(ctx context.Context, org orgctx.Scope, user int64, person,
 	if _, err := s.editable(ctx, org.ID, user, task); err != nil {
 		return model.DraftSession{}, err
 	}
+	return s.session(org, person, draftTask, task)
+}
+
+// OpenPage is Open for the text of a page. A personal note is written alone.
+func (s *Drafts) OpenPage(ctx context.Context, org orgctx.Scope, user int64, person, page uuid.UUID) (model.DraftSession, error) {
+	p, _, err := s.pages.editable(ctx, org.ID, user, page)
+	if err != nil || p.OwnerUserID.Valid {
+		return model.DraftSession{}, err
+	}
+	return s.session(org, person, draftPage, page)
+}
+
+func (s *Drafts) session(org orgctx.Scope, person uuid.UUID, kind string, id uuid.UUID) (model.DraftSession, error) {
 	if !s.cfg.Enabled() {
 		return model.DraftSession{}, nil
 	}
 	exp := time.Now().UTC().Add(draftTokenTTL)
-	document := strings.Join([]string{draftTask, org.UUID.String(), task.String()}, ":")
+	document := strings.Join([]string{kind, org.UUID.String(), id.String()}, ":")
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"aud": draftAudience, "sub": person.String(), "document": document, "exp": exp.Unix(),
 	}).SignedString([]byte(s.cfg.Secret))
@@ -103,14 +119,20 @@ func (s *Drafts) Load(ctx context.Context, document string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	state, err := s.tasks.projects.q.GetWorkTaskDraft(ctx, db.GetWorkTaskDraftParams{OrganizationID: t.OrganizationID, TaskID: t.ID})
+	q := s.tasks.projects.q
+	var state []byte
+	if t.kind == draftPage {
+		state, err = q.GetWorkPageDraft(ctx, db.GetWorkPageDraftParams{OrganizationID: t.org, PageID: t.id})
+	} else {
+		state, err = q.GetWorkTaskDraft(ctx, db.GetWorkTaskDraftParams{OrganizationID: t.org, TaskID: t.id})
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	return state, err
 }
 
-// Store keeps the draft. It is not a change of the task: no event, no audit.
+// Store keeps the draft. It is not a change of the task or page: no event, no audit.
 func (s *Drafts) Store(ctx context.Context, document string, state []byte) error {
 	if len(state) > model.MaxDraftBytes {
 		return model.ErrDraftTooLarge
@@ -119,7 +141,13 @@ func (s *Drafts) Store(ctx context.Context, document string, state []byte) error
 	if err != nil {
 		return err
 	}
-	n, err := s.tasks.projects.q.SaveWorkTaskDraft(ctx, db.SaveWorkTaskDraftParams{OrganizationID: t.OrganizationID, TaskID: t.ID, State: state})
+	q := s.tasks.projects.q
+	var n int64
+	if t.kind == draftPage {
+		n, err = q.SaveWorkPageDraft(ctx, db.SaveWorkPageDraftParams{OrganizationID: t.org, PageID: t.id, State: state})
+	} else {
+		n, err = q.SaveWorkTaskDraft(ctx, db.SaveWorkTaskDraftParams{OrganizationID: t.org, TaskID: t.id, State: state})
+	}
 	if err == nil && n == 0 {
 		err = model.ErrTaskNotFound
 	}
@@ -146,7 +174,7 @@ func (s *Drafts) editable(ctx context.Context, org, user int64, task uuid.UUID) 
 // allowed is what the routes of the module check, for a person without a
 // request of their own: member, permission, module and the right to edit.
 func (s *Drafts) allowed(ctx context.Context, document string, person uuid.UUID) (db.User, error) {
-	org, task, ok := parseDraft(document)
+	kind, org, id, ok := parseDraft(document)
 	if !ok {
 		return db.User{}, model.ErrDraftDenied
 	}
@@ -167,40 +195,61 @@ func (s *Drafts) allowed(ctx context.Context, document string, person uuid.UUID)
 		return u, model.ErrDraftDenied
 	}
 	err = s.work.Gate(ctx, scope.ID)
-	if err == nil {
-		_, err = s.editable(ctx, scope.ID, u.ID, task)
+	switch {
+	case err != nil:
+	case kind == draftPage:
+		var p db.WorkPage
+		if p, _, err = s.pages.editable(ctx, scope.ID, u.ID, id); err == nil && p.OwnerUserID.Valid {
+			err = model.ErrDraftDenied
+		}
+	default:
+		_, err = s.editable(ctx, scope.ID, u.ID, id)
 	}
-	if errors.Is(err, entitlement.ErrDenied) || errors.Is(err, model.ErrTaskNotFound) || errors.Is(err, model.ErrTaskForbidden) || errors.Is(err, model.ErrArchived) {
+	if errors.Is(err, entitlement.ErrDenied) || errors.Is(err, model.ErrTaskNotFound) || errors.Is(err, model.ErrTaskForbidden) ||
+		errors.Is(err, model.ErrPageNotFound) || errors.Is(err, model.ErrPageForbidden) || errors.Is(err, model.ErrArchived) {
 		err = model.ErrDraftDenied
 	}
 	return u, err
 }
 
-// find returns the task of a document.
-func (s *Drafts) find(ctx context.Context, document string) (db.WorkTask, error) {
-	org, task, ok := parseDraft(document)
-	if !ok {
-		return db.WorkTask{}, model.ErrTaskNotFound
-	}
-	o, err := s.tasks.projects.q.GetOrganizationByUUID(ctx, org)
-	if err == nil {
-		var t db.WorkTask
-		if t, err = s.tasks.projects.q.GetWorkTaskByUUID(ctx, db.GetWorkTaskByUUIDParams{OrganizationID: o.ID, Uuid: task}); err == nil {
-			return t, nil
-		}
-	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = model.ErrTaskNotFound
-	}
-	return db.WorkTask{}, err
+// draftTarget is the task or page of a document.
+type draftTarget struct {
+	kind    string
+	org, id int64
 }
 
-func parseDraft(document string) (org, task uuid.UUID, ok bool) {
+// find returns what a document is the text of.
+func (s *Drafts) find(ctx context.Context, document string) (draftTarget, error) {
+	kind, org, id, ok := parseDraft(document)
+	if !ok {
+		return draftTarget{}, model.ErrTaskNotFound
+	}
+	q := s.tasks.projects.q
+	o, err := q.GetOrganizationByUUID(ctx, org)
+	out := draftTarget{kind: kind, org: o.ID}
+	switch {
+	case err != nil:
+	case kind == draftPage:
+		var p db.WorkPage
+		p, err = currentPage(ctx, q, o.ID, id)
+		out.id = p.ID
+	default:
+		var t db.WorkTask
+		t, err = q.GetWorkTaskByUUID(ctx, db.GetWorkTaskByUUIDParams{OrganizationID: o.ID, Uuid: id})
+		out.id = t.ID
+	}
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, model.ErrPageNotFound) {
+		err = model.ErrTaskNotFound
+	}
+	return out, err
+}
+
+func parseDraft(document string) (kind string, org, id uuid.UUID, ok bool) {
 	parts := strings.Split(document, ":")
-	if len(parts) != 3 || parts[0] != draftTask {
-		return org, task, false
+	if len(parts) != 3 || parts[0] != draftTask && parts[0] != draftPage {
+		return "", org, id, false
 	}
 	org, orgErr := uuid.Parse(parts[1])
-	task, taskErr := uuid.Parse(parts[2])
-	return org, task, orgErr == nil && taskErr == nil
+	id, idErr := uuid.Parse(parts[2])
+	return parts[0], org, id, orgErr == nil && idErr == nil
 }

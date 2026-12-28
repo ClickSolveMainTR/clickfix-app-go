@@ -65,6 +65,15 @@ const (
 	WorkMilestoneDeleted = "work.milestone.deleted"
 )
 
+// Page events (TMS-38): the entity is a page of a department or project wiki.
+// Personal notes have none. Deleting and restoring cover the pages below.
+const (
+	WorkPageCreated  = "work.page.created"
+	WorkPageUpdated  = "work.page.updated"
+	WorkPageDeleted  = "work.page.deleted"
+	WorkPageRestored = "work.page.restored"
+)
+
 // Sprint events (TMS-32): the entity is the sprint. Tasks that change sprints
 // also write work.task.updated with "sprint".
 const (

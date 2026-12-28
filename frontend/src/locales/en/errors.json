@@ -70,6 +70,7 @@
   "codes.WORK_SPRINT_ACTIVE": "This project already has an active sprint.",
   "codes.WORK_SPRINT_STATE": "The sprint is not in a state that allows this.",
   "codes.WORK_SPRINT_NO_NEXT": "There is no planned sprint for the unfinished tasks.",
+  "codes.WORK_PAGE_CHANGED": "The page was changed meanwhile. Open it again and retry.",
   "codes.WORK_ACCESS_REQUEST_PENDING": "You already have a pending request for this project.",
   "codes.WORK_ACCESS_REQUEST_DECIDED": "This request is not pending any more. Refresh the list.",
   "codes.WORK_CHAT_REVIEW_FORBIDDEN": "The person who asks and the one who decides must be different, each in their own session.",
