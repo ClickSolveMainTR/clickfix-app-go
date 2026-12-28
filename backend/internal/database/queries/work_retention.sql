@@ -40,7 +40,9 @@ SELECT
      + (SELECT count(*) FROM work_access_reviews v WHERE v.organization_id = sqlc.arg(organization_id)
         AND v.due_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(access_record_days)::int)
         AND (EXISTS (SELECT 1 FROM work_access_reviews n WHERE n.organization_id = v.organization_id AND n.period > v.period)
-            OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))))::bigint AS access_records,
+            OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL)))
+     + (SELECT count(*) FROM work_chat_reviews k WHERE k.organization_id = sqlc.arg(organization_id)
+        AND COALESCE(GREATEST(k.decided_at, k.expires_at), k.created_at) < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(access_record_days)::int)))::bigint AS access_records,
     (SELECT count(*) FROM internal_messages m JOIN internal_threads h ON h.organization_id = m.organization_id AND h.id = m.thread_id AND h.kind = 'channel'
         WHERE m.organization_id = sqlc.arg(organization_id)
         AND m.created_at < sqlc.arg(at)::timestamptz - make_interval(days => sqlc.narg(channel_message_days)::int)
@@ -185,6 +187,14 @@ WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
         OR NOT EXISTS (SELECT 1 FROM work_access_review_people p WHERE p.organization_id = v.organization_id AND p.review_id = v.id AND p.reviewed_at IS NULL))
     ORDER BY v.id LIMIT sqlc.arg(limit_count));
 
+-- name: PurgeWorkChatReviews :execrows
+-- Decided ones once their access has ended, and requests nobody decided on.
+DELETE FROM work_chat_reviews x
+WHERE x.organization_id = sqlc.arg(organization_id) AND x.id IN (
+    SELECT k.id FROM work_chat_reviews k
+    WHERE k.organization_id = sqlc.arg(organization_id) AND COALESCE(GREATEST(k.decided_at, k.expires_at), k.created_at) < sqlc.arg(before)::timestamptz
+    ORDER BY k.id LIMIT sqlc.arg(limit_count));
+
 -- name: PurgeWorkChannelMessages :execrows
 -- Direct and group chats are not part of work management.
 DELETE FROM internal_messages x
@@ -261,6 +271,12 @@ WITH projects AS (
         user_id = CASE WHEN x.user_id = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.user_id END,
         revoked_by = CASE WHEN x.revoked_by = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.revoked_by END
     WHERE x.organization_id = sqlc.arg(organization_id) AND sqlc.arg(user_id)::bigint IN (x.user_id, x.revoked_by) RETURNING 1
+), chats AS (
+    UPDATE work_chat_reviews x SET
+        requested_by = CASE WHEN x.requested_by = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.requested_by END,
+        decided_by = CASE WHEN x.decided_by = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.decided_by END,
+        revoked_by = CASE WHEN x.revoked_by = sqlc.arg(user_id)::bigint THEN sqlc.arg(anonymous_id)::bigint ELSE x.revoked_by END
+    WHERE x.organization_id = sqlc.arg(organization_id) AND sqlc.arg(user_id)::bigint IN (x.requested_by, x.decided_by, x.revoked_by) RETURNING 1
 ), notices AS (
     UPDATE work_privacy_notices x SET published_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.published_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), reads AS (
@@ -281,7 +297,7 @@ WITH projects AS (
 )
 SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELECT count(*) FROM accounts) + (SELECT count(*) FROM customers)
       + (SELECT count(*) FROM roles) + (SELECT count(*) FROM tasks) + (SELECT count(*) FROM dispatches) + (SELECT count(*) FROM comments)
-      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM glass)
+      + (SELECT count(*) FROM mentions) + (SELECT count(*) FROM entries) + (SELECT count(*) FROM requests) + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM glass) + (SELECT count(*) FROM chats)
       + (SELECT count(*) FROM notices) + (SELECT count(*) FROM reads) + (SELECT count(*) FROM files) + (SELECT count(*) FROM threads)
       + (SELECT count(*) FROM messages) + (SELECT count(*) FROM sprints) + (SELECT count(*) FROM milestones) + (SELECT count(*) FROM goals) + (SELECT count(*) FROM alerts)
       + (SELECT count(*) FROM linked) + (SELECT count(*) FROM automations) + (SELECT count(*) FROM task_mentions))::bigint AS moved;

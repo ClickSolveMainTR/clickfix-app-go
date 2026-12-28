@@ -72,6 +72,15 @@ func employeeSetup(t *testing.T) employee {
 	}
 	f.task = add(f.ali, "ALININ")
 	add(f.veli, "GİZLİ")
+	channel := f.id(t, "INSERT INTO internal_threads (organization_id, kind, title, created_by) VALUES ($1, 'channel', 'Kanal', $2) RETURNING id", f.org, f.veli.ID)
+	f.exec(t, "INSERT INTO work_channels (organization_id, thread_id, department_id) SELECT $1, $2, min(id) FROM departments WHERE organization_id = $1", f.org, channel)
+	for _, r := range []struct {
+		by, decider  int64
+		reason, says string
+	}{{f.ali.ID, f.veli.ID, "gerekçe ALININ", "karar GİZLİ"}, {f.veli.ID, f.ali.ID, "gerekçe GİZLİ", "karar ALININ"}} {
+		f.exec(t, `INSERT INTO work_chat_reviews (organization_id, thread_id, requested_by, reason, range_from, range_to, duration_hours, status, decided_at, decided_by, decision_reason)
+			VALUES ($1, $2, $3, $4, now() - interval '2 days', now() - interval '1 day', 1, 'rejected', now(), $5, $6)`, f.org, channel, r.by, r.reason, r.decider, r.says)
+	}
 	f.exec(t, `WITH n AS (INSERT INTO work_privacy_notices (organization_id, audience, version, title, body) VALUES ($1, 'employee', 1, 'Aydınlatma', 'Metin') RETURNING id)
 		INSERT INTO work_privacy_reads (organization_id, notice_id, user_id) SELECT $1, id, $2 FROM n`, f.org, f.ali.ID)
 	f.key = "orgs/test/" + uuid.NewString()
@@ -171,7 +180,7 @@ func TestEmployeeExport(t *testing.T) {
 		"account.json": f.ali.Email, "membership.json": "member_since", "teams.json": "[", "work_roles.json": "[", "projects.json": "EMP", "sprints.json": "[", "milestones.json": "[", "goals.json": "[", "automations.json": "[",
 		"tasks.json": "görev ALININ", "comments.json": "eski yorum ALININ", "mentions.json": "comment_uuid", "task_mentions.json": "task_uuid", "time_entries.json": "zaman ALININ",
 		"task_views.json": "görünüm ALININ", "chat_messages.json": "sohbet ALININ", "customer_messages.json": "müşteri mesajı ALININ",
-		"access_requests.json": "[", "access_reviews.json": "[", "break_glass.json": "gerekçe ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",
+		"access_requests.json": "[", "access_reviews.json": "[", "break_glass.json": "gerekçe ALININ", "chat_reviews.json": "karar ALININ", "privacy_reads.json": "Aydınlatma", "work_audit.json": "[",
 		"activity.json": "10.0.0.7", "attachments.json": "clean.txt",
 	} {
 		if !strings.Contains(files[name], want) {
@@ -319,6 +328,11 @@ func TestEmployeeErasure(t *testing.T) {
 	}
 	if got := left(f.veli); !slices.Equal(got, []int{1, 1, 1, 1, 1, 1, 1}) {
 		t.Errorf("left of veli: %v", got)
+	}
+	// Each reason goes with the person who wrote it.
+	if n := f.count(t, `SELECT count(*) FROM work_chat_reviews WHERE organization_id = $1 AND
+		((requested_by = $2 AND reason = 'Silindi (KVKK)' AND decision_reason = 'karar GİZLİ') OR (decided_by = $2 AND reason = 'gerekçe GİZLİ' AND decision_reason = 'Silindi (KVKK)'))`, f.org, f.ali.ID); n != 2 {
+		t.Errorf("%d chat reviews as expected, want 2", n)
 	}
 	// The work stays, and so do the hours, the record of reading and the other organization.
 	for what, sql := range map[string]string{

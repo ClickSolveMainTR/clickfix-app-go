@@ -57,6 +57,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_portal_sessions", Columns: []string{"account_id", "token_hash"}, Subjects: customers, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_project_customers", Columns: []string{"email", "account_id", "accepted_at", "invited_by"}, Subjects: everybody, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_break_glass", Columns: []string{"user_id", "reason", "revoked_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_chat_reviews", Columns: []string{"requested_by", "reason", "decided_by", "decision_reason", "revoked_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_departures", Columns: []string{"user_id", "left_at", "anonymized_at"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisObligation},
 	{Table: "work_alerts", Columns: []string{"actor_id", "acknowledged_by"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_audit_events", Columns: []string{"actor_id", "impersonator_user_uuid", "payload"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},

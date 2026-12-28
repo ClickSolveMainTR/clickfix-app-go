@@ -633,6 +633,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/chat-reviews/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channels that can be reviewed
+         * @description `tenant.work.access` and `tenant.work.chat_review`, like every route of chat reviews (TMS-64); closed to support access and to somebody signed in as another person (`403 WORK_CHAT_REVIEW_FORBIDDEN`). Department, team and project channels by title, whether the caller is in them or not. Channels of private projects are left out; direct and group chats can never be reviewed.
+         */
+        get: operations["getWorkChatReviewChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat reviews
+         * @description Newest first (TMS-64). `box=mine` (default) lists the caller's own, `box=to_decide` those of everybody else. `channel` is null once its project is private.
+         */
+        get: operations["getWorkChatReviews"];
+        put?: never;
+        /**
+         * Ask to read a channel
+         * @description A different person with the permission has to approve (TMS-64). The range is at most 90 days; a `to` in the future means now. Everybody else with the permission is notified, the members of the channel are not. `404` for an unknown channel and one of a private project. `409`: `WORK_CHAT_REVIEW_PENDING` when the caller already waits for a decision on the channel, `WORK_CHAT_REVIEW_NO_APPROVER` when nobody else could approve.
+         */
+        post: operations["createWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One chat review
+         * @description Without the messages (TMS-64).
+         */
+        get: operations["getWorkChatReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a chat review
+         * @description Not by the person who asked (`403 WORK_CHAT_REVIEW_FORBIDDEN`), and only after a recent step-up (`403 STEP_UP_REQUIRED`). They can read from now on for `duration_hours`; the one who approves cannot (TMS-64). `409`: `WORK_CHAT_REVIEW_DECIDED` when it is not pending any more, `WORK_CHAT_REVIEW_CLOSED` when the project is private now or the person who asked lost the permission.
+         */
+        post: operations["approveWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a chat review
+         * @description Not by the person who asked, who reads the reason (TMS-64). `409 WORK_CHAT_REVIEW_DECIDED` when it is not pending any more.
+         */
+        post: operations["rejectWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a chat review request back
+         * @description Only the person who asked (TMS-64). `409 WORK_CHAT_REVIEW_DECIDED` when it is not pending any more.
+         */
+        post: operations["cancelWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an open chat review early
+         * @description Anybody with the permission (TMS-64). `409 WORK_CHAT_REVIEW_CLOSED` when it is not open.
+         */
+        post: operations["revokeWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the messages of a chat review
+         * @description Only the person who asked, while the review is open (`409 WORK_CHAT_REVIEW_CLOSED`); `404` for everybody else (TMS-64). **Every call is written to the audit log** with the messages it returned; when that fails nothing is returned. Oldest first, replies among the rest. The text of a deleted message no longer exists.
+         */
+        get: operations["getWorkChatReviewMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a reviewed message
+         * @description Like reading the messages, and also written to the audit log (TMS-64). `404` for a file in quarantine or of a message outside the range.
+         */
+        post: operations["createWorkChatReviewFileUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/access-reviews/settings": {
         parameters: {
             query?: never;
@@ -37496,6 +37680,150 @@ export interface components {
             data: components["schemas"]["WorkAccessRequestPage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkChatReviewInput: {
+            /** Format: uuid */
+            channel_uuid: string;
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Messages before this moment; in the future it means now
+             */
+            to: string;
+            reason: string;
+            /**
+             * @description How long the access lasts from the approval
+             * @default 24
+             */
+            duration_hours: number;
+        };
+        WorkChatReviewRejection: {
+            reason: string;
+        };
+        WorkChatReviewChannel: {
+            /** Format: uuid */
+            uuid: string;
+            title: string;
+            /** @enum {string} */
+            scope: "department" | "team" | "project";
+        };
+        WorkChatReview: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            channel_uuid: string;
+            /** @description Null once its project is private */
+            channel: components["schemas"]["WorkChatReviewChannel"] | null;
+            user: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            };
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            duration_hours: number;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "cancelled";
+            /** @description Whether the person who asked can read the channel now */
+            open: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description Null while pending, and after that account was deleted */
+            decided_by: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            } | null;
+            /** @description Why it was rejected */
+            decision_reason: string | null;
+            /**
+             * Format: date-time
+             * @description End of the access
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was ended early
+             */
+            revoked_at: string | null;
+        };
+        WorkChatReviewMessage: {
+            /** Format: uuid */
+            uuid: string;
+            /**
+             * Format: uuid
+             * @description The message this one answers; it may be outside the range
+             */
+            parent_uuid: string | null;
+            sender: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            };
+            /** @description Empty for a deleted message */
+            body: string;
+            is_ai: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            /** Format: date-time */
+            deleted_at: string | null;
+            files: components["schemas"]["ChatFile"][];
+        };
+        WorkChatReviewChannelPage: {
+            items: components["schemas"]["WorkChatReviewChannel"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkChatReviewPage: {
+            items: components["schemas"]["WorkChatReview"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkChatReviewMessagePage: {
+            items: components["schemas"]["WorkChatReviewMessage"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkChatReview: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReview"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChatReviewPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReviewPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChatReviewChannelPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReviewChannelPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChatReviewMessagePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReviewMessagePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkAlertPerson: {
             /** Format: uuid */
             uuid: string;
@@ -39194,6 +39522,349 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWorkChatReviewChannels: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                q?: components["parameters"]["Q"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReviewChannelPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkChatReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                box?: "mine" | "to_decide";
+                status?: "pending" | "approved" | "rejected" | "cancelled";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReviewPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChatReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChatReviewRejection"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkChatReviewMessages: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReviewMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkChatReviewFileUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+                attachmentUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWorkAccessReviewSettings: {

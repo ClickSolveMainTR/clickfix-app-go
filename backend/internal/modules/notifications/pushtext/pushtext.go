@@ -187,6 +187,18 @@ var catalog = map[string]pair{
 		tr: Text{"Erişim talebiniz reddedildi", "Bir projeye erişim talebiniz reddedildi."},
 		en: Text{"Your access request was rejected", "Your request for access to a project was rejected."},
 	},
+	"work.chat_review.created": {
+		tr: Text{"Sohbet incelemesi talebi", "Bir sohbet incelemesi talebi kararınızı bekliyor."},
+		en: Text{"Chat review request", "A chat review request waits for your decision."},
+	},
+	"work.chat_review.approved": {
+		tr: Text{"Sohbet incelemeniz onaylandı", "Kanalı süreli olarak okuyabilirsiniz."},
+		en: Text{"Your chat review was approved", "You can read the channel for a limited time."},
+	},
+	"work.chat_review.rejected": {
+		tr: Text{"Sohbet incelemeniz reddedildi", "Bir sohbet incelemesi talebiniz reddedildi."},
+		en: Text{"Your chat review was rejected", "Your request for a chat review was rejected."},
+	},
 	"work.alert.raised": {
 		tr: Text{"Şüpheli erişim alarmı", "İş Yönetimi'nde incelenmesi gereken bir alarm var."},
 		en: Text{"Suspicious access alarm", "There is an alarm to review in work management."},

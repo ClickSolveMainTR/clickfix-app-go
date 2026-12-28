@@ -874,6 +874,252 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /v1/work/chat-reviews/channels:
+    get:
+      tags: [Work]
+      operationId: getWorkChatReviewChannels
+      summary: Channels that can be reviewed
+      description: "`tenant.work.access` and `tenant.work.chat_review`, like every route of chat reviews (TMS-64); closed to support access and to somebody signed in as another person (`403 WORK_CHAT_REVIEW_FORBIDDEN`). Department, team and project channels by title, whether the caller is in them or not. Channels of private projects are left out; direct and group chats can never be reviewed."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Q"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReviewChannelPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/chat-reviews:
+    get:
+      tags: [Work]
+      operationId: getWorkChatReviews
+      summary: Chat reviews
+      description: "Newest first (TMS-64). `box=mine` (default) lists the caller's own, `box=to_decide` those of everybody else. `channel` is null once its project is private."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: box, in: query, schema: { type: string, enum: [mine, to_decide], default: mine } }
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, cancelled] } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReviewPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Work]
+      operationId: createWorkChatReview
+      summary: Ask to read a channel
+      description: "A different person with the permission has to approve (TMS-64). The range is at most 90 days; a `to` in the future means now. Everybody else with the permission is notified, the members of the channel are not. `404` for an unknown channel and one of a private project. `409`: `WORK_CHAT_REVIEW_PENDING` when the caller already waits for a decision on the channel, `WORK_CHAT_REVIEW_NO_APPROVER` when nobody else could approve."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkChatReviewInput"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/chat-reviews/{uuid}:
+    get:
+      tags: [Work]
+      operationId: getWorkChatReview
+      summary: One chat review
+      description: "Without the messages (TMS-64)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/chat-reviews/{uuid}/approve:
+    post:
+      tags: [Work]
+      operationId: approveWorkChatReview
+      summary: Approve a chat review
+      description: "Not by the person who asked (`403 WORK_CHAT_REVIEW_FORBIDDEN`), and only after a recent step-up (`403 STEP_UP_REQUIRED`). They can read from now on for `duration_hours`; the one who approves cannot (TMS-64). `409`: `WORK_CHAT_REVIEW_DECIDED` when it is not pending any more, `WORK_CHAT_REVIEW_CLOSED` when the project is private now or the person who asked lost the permission."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/chat-reviews/{uuid}/reject:
+    post:
+      tags: [Work]
+      operationId: rejectWorkChatReview
+      summary: Refuse a chat review
+      description: "Not by the person who asked, who reads the reason (TMS-64). `409 WORK_CHAT_REVIEW_DECIDED` when it is not pending any more."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkChatReviewRejection"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/chat-reviews/{uuid}/cancel:
+    post:
+      tags: [Work]
+      operationId: cancelWorkChatReview
+      summary: Take a chat review request back
+      description: "Only the person who asked (TMS-64). `409 WORK_CHAT_REVIEW_DECIDED` when it is not pending any more."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/chat-reviews/{uuid}/revoke:
+    post:
+      tags: [Work]
+      operationId: revokeWorkChatReview
+      summary: End an open chat review early
+      description: "Anybody with the permission (TMS-64). `409 WORK_CHAT_REVIEW_CLOSED` when it is not open."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/chat-reviews/{uuid}/messages:
+    get:
+      tags: [Work]
+      operationId: getWorkChatReviewMessages
+      summary: Read the messages of a chat review
+      description: "Only the person who asked, while the review is open (`409 WORK_CHAT_REVIEW_CLOSED`); `404` for everybody else (TMS-64). **Every call is written to the audit log** with the messages it returned; when that fails nothing is returned. Oldest first, replies among the rest. The text of a deleted message no longer exists."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkChatReviewMessagePage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/chat-reviews/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url:
+    post:
+      tags: [Work]
+      operationId: createWorkChatReviewFileUrl
+      summary: Get a short-lived link to a file of a reviewed message
+      description: "Like reading the messages, and also written to the audit log (TMS-64). `404` for a file in quarantine or of a message outside the range."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: messageUuid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: attachmentUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeAttachmentSignedUrl"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/work/access-reviews/settings:
     get:
       tags: [Work]
@@ -70109,6 +70355,137 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkAccessRequestPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkChatReviewInput:
+      type: object
+      required: [channel_uuid, from, to, reason]
+      properties:
+        channel_uuid: { type: string, format: uuid }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time, description: Messages before this moment; in the future it means now }
+        reason: { type: string, minLength: 10, maxLength: 500 }
+        duration_hours: { type: integer, minimum: 1, maximum: 72, default: 24, description: How long the access lasts from the approval }
+    WorkChatReviewRejection:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    WorkChatReviewChannel:
+      type: object
+      required: [uuid, title, scope]
+      properties:
+        uuid: { type: string, format: uuid }
+        title: { type: string }
+        scope: { type: string, enum: [department, team, project] }
+    WorkChatReview:
+      type: object
+      required: [uuid, channel_uuid, channel, user, from, to, duration_hours, reason, status, open, created_at, decided_at, decided_by, decision_reason, expires_at, revoked_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        channel_uuid: { type: string, format: uuid }
+        channel:
+          description: Null once its project is private
+          oneOf:
+            - $ref: "#/components/schemas/WorkChatReviewChannel"
+            - type: "null"
+        user:
+          type: object
+          required: [uuid, name, surname]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+            surname: { type: string }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        duration_hours: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, cancelled] }
+        open: { type: boolean, description: Whether the person who asked can read the channel now }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: ["string", "null"], format: date-time }
+        decided_by:
+          description: Null while pending, and after that account was deleted
+          oneOf:
+            - type: object
+              required: [uuid, name, surname]
+              properties:
+                uuid: { type: string, format: uuid }
+                name: { type: string }
+                surname: { type: string }
+            - type: "null"
+        decision_reason: { type: ["string", "null"], description: Why it was rejected }
+        expires_at: { type: ["string", "null"], format: date-time, description: End of the access }
+        revoked_at: { type: ["string", "null"], format: date-time, description: When it was ended early }
+    WorkChatReviewMessage:
+      type: object
+      required: [uuid, parent_uuid, sender, body, is_ai, created_at, edited_at, deleted_at, files]
+      properties:
+        uuid: { type: string, format: uuid }
+        parent_uuid: { type: ["string", "null"], format: uuid, description: The message this one answers; it may be outside the range }
+        sender:
+          type: object
+          required: [uuid, name, surname]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+            surname: { type: string }
+        body: { type: string, description: Empty for a deleted message }
+        is_ai: { type: boolean }
+        created_at: { type: string, format: date-time }
+        edited_at: { type: ["string", "null"], format: date-time }
+        deleted_at: { type: ["string", "null"], format: date-time }
+        files: { type: array, items: { $ref: "#/components/schemas/ChatFile" } }
+    WorkChatReviewChannelPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkChatReviewChannel" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkChatReviewPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkChatReview" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    WorkChatReviewMessagePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkChatReviewMessage" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeWorkChatReview:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChatReview" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChatReviewPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChatReviewPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChatReviewChannelPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChatReviewChannelPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkChatReviewMessagePage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkChatReviewMessagePage" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkAlertPerson:
       type: object

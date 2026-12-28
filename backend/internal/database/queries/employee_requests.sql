@@ -177,6 +177,16 @@ WHERE p.organization_id = sqlc.arg(organization_id) AND sqlc.arg(user_id)::bigin
 SELECT b.uuid, b.reason, b.starts_at, b.expires_at, b.revoked_at FROM work_break_glass b
 WHERE b.organization_id = sqlc.arg(organization_id) AND b.user_id = sqlc.arg(user_id) ORDER BY b.id;
 
+-- name: ExportEmployeeChatReviews :many
+-- Reviews of a channel the person asked for or decided on. The reason of a
+-- request is only in it when it is theirs.
+SELECT k.uuid, (k.requested_by = sqlc.arg(user_id)::bigint)::boolean AS by_the_person, k.range_from, k.range_to, k.status,
+       (CASE WHEN k.requested_by = sqlc.arg(user_id)::bigint THEN k.reason ELSE '' END)::text AS reason,
+       (CASE WHEN k.decided_by = sqlc.arg(user_id)::bigint THEN COALESCE(k.decision_reason, '') ELSE '' END)::text AS decision_reason,
+       k.created_at, k.decided_at, k.expires_at, k.revoked_at
+FROM work_chat_reviews k
+WHERE k.organization_id = sqlc.arg(organization_id) AND sqlc.arg(user_id)::bigint IN (k.requested_by, k.decided_by, k.revoked_by) ORDER BY k.id;
+
 -- name: ExportEmployeePrivacyReads :many
 SELECT n.uuid AS notice_uuid, n.version, n.title, r.read_at
 FROM work_privacy_reads r JOIN work_privacy_notices n ON n.organization_id = r.organization_id AND n.id = r.notice_id
@@ -209,6 +219,9 @@ WITH views AS (DELETE FROM work_task_views v WHERE v.organization_id = sqlc.arg(
      requests AS (DELETE FROM work_access_requests q WHERE q.organization_id = sqlc.arg(organization_id)::bigint AND q.user_id = sqlc.arg(user_id)::bigint),
      notices AS (DELETE FROM notifications n WHERE n.organization_id = sqlc.arg(organization_id)::bigint AND n.user_id = sqlc.arg(user_id)::bigint),
      glass AS (UPDATE work_break_glass b SET reason = 'Silindi (KVKK)' WHERE b.organization_id = sqlc.arg(organization_id)::bigint AND b.user_id = sqlc.arg(user_id)::bigint),
+     chats AS (UPDATE work_chat_reviews k SET reason = CASE WHEN k.requested_by = sqlc.arg(user_id)::bigint THEN 'Silindi (KVKK)' ELSE k.reason END,
+         decision_reason = CASE WHEN k.decided_by = sqlc.arg(user_id)::bigint AND k.decision_reason IS NOT NULL THEN 'Silindi (KVKK)' ELSE k.decision_reason END
+         WHERE k.organization_id = sqlc.arg(organization_id)::bigint AND sqlc.arg(user_id)::bigint IN (k.requested_by, k.decided_by)),
      hours AS (UPDATE work_time_entries e SET note = '' WHERE e.organization_id = sqlc.arg(organization_id)::bigint AND e.user_id = sqlc.arg(user_id)::bigint AND e.note <> '')
 UPDATE activity_events a SET payload = '{}', ip_address = NULL, user_agent = NULL
 WHERE a.organization_id = sqlc.arg(organization_id)::bigint AND a.actor_user_id = sqlc.arg(user_id)::bigint;

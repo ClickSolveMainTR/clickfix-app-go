@@ -32,6 +32,20 @@ type Lookup interface {
 	RetentionDue(ctx context.Context, organizationID int64) (RetentionInfo, error)
 	Destroyed(ctx context.Context, organizationID int64, report uuid.UUID) (RetentionInfo, error)
 	AccessReview(ctx context.Context, organizationID int64, id uuid.UUID) (AccessReviewInfo, error)
+	ChatReview(ctx context.Context, organizationID int64, id uuid.UUID) (ChatReviewInfo, error)
+}
+
+// ChatReviewInfo is what the notifications about a chat review need.
+type ChatReviewInfo struct {
+	// Status is empty when the review is gone or its project is private now.
+	Status      string
+	UserID      int64
+	UserName    string
+	ChannelName string
+	ExpiresAt   time.Time
+	Timezone    string
+	// ReviewerIDs may ask for reviews and decide on them.
+	ReviewerIDs []int64
 }
 
 // AccessReviewInfo is what the notification about an access review needs.
@@ -288,6 +302,21 @@ func (l DBLookup) AccessReview(ctx context.Context, organizationID int64, id uui
 	return AccessReviewInfo{Period: r.Period.Time.Format(time.DateOnly), DueAt: r.DueAt.Time, Timezone: r.Timezone, ReviewerIDs: managers}, nil
 }
 
+// ChatReview loads a chat review (TMS-64) and who can decide on it.
+func (l DBLookup) ChatReview(ctx context.Context, organizationID int64, id uuid.UUID) (ChatReviewInfo, error) {
+	r, err := l.Q.WorkChatReviewNotice(ctx, db.WorkChatReviewNoticeParams{OrganizationID: organizationID, Uuid: id})
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && r.Private {
+		return ChatReviewInfo{}, nil
+	}
+	if err != nil {
+		return ChatReviewInfo{}, err
+	}
+	reviewers, err := l.Q.WorkChatReviewerIDs(ctx, organizationID)
+	return ChatReviewInfo{
+		Status: r.Status, UserID: r.RequestedBy, UserName: r.UserName, ChannelName: r.ChannelTitle, ExpiresAt: r.ExpiresAt.Time, Timezone: r.Timezone, ReviewerIDs: reviewers,
+	}, err
+}
+
 func conversationURL(id uuid.UUID) string {
 	return "/inbox?c=" + id.String()
 }
@@ -306,6 +335,7 @@ var consumedEvents = []string{
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
 	events.WorkAccessReviewCreated,
+	events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected,
 }
 
 // messageWindow coalesces new-message notifications: one per conversation
@@ -557,6 +587,27 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 			Event: ev.Name, UserIDs: info.ReviewerIDs, ActionURL: workApprovalsURL, DedupeKey: fmt.Sprintf("%s:%d:%s", ev.Name, org, info.Period),
 			Vars: map[string]string{"at": info.DueAt.UTC().Format(time.RFC3339), "timezone": info.Timezone, "url": workApprovalsURL},
 		}, nil
+	case events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected:
+		p, err := events.DecodePayload[events.WorkPayload](ev)
+		if err != nil {
+			return nil, err
+		}
+		c, err := lookup.ChatReview(ctx, org, p.EntityUUID)
+		if err != nil || c.Status == "" {
+			return nil, err
+		}
+		in := &notifusecase.NotifyInput{Event: ev.Name, UserIDs: []int64{c.UserID}, ActionURL: workRequestsURL, Vars: map[string]string{"channel": c.ChannelName}}
+		switch ev.Name {
+		case events.WorkChatReviewCreated:
+			if c.Status != "pending" {
+				return nil, nil // taken back or decided by now
+			}
+			in.UserIDs, in.ActionURL, in.Vars["actor"] = without(c.ReviewerIDs, c.UserID), workApprovalsURL, c.UserName
+		case events.WorkChatReviewApproved:
+			in.Vars["end"], in.Vars["timezone"] = c.ExpiresAt.UTC().Format(time.RFC3339), c.Timezone
+		}
+		in.Vars["url"] = in.ActionURL
+		return in, nil
 	case events.CompanyHealthDropped:
 		p, err := events.DecodePayload[events.CompanyHealthPayload](ev)
 		if err != nil {

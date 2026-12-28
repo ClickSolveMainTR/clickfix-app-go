@@ -111,6 +111,13 @@ var eventCatalog = []model.EventType{
 	{Key: events.WorkAccessRequestApproved, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
 	{Key: events.WorkAccessRequestRejected, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
 	{
+		// The person waits until somebody decides.
+		Key: events.WorkChatReviewCreated, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{Key: events.WorkChatReviewApproved, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{Key: events.WorkChatReviewRejected, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{
 		// Suspicious access, or a changed audit log.
 		Key: events.WorkAlertRaised, Group: "work", Priority: model.PriorityCritical,
 		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),

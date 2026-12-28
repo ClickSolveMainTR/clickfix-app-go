@@ -226,6 +226,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"work alarms", s.seedAlerts},
 			{"retention", func(ctx context.Context) error { return s.seedRetention(ctx, tx) }},
 			{"access reviews", func(ctx context.Context) error { return s.seedAccessReviews(ctx, tx) }},
+			{"chat reviews", func(ctx context.Context) error { return s.seedChatReviews(ctx, tx) }},
 			{"conversations", func(ctx context.Context) error { return s.seedConversations(ctx, tx) }},
 			{"requests", s.seedRequests},
 			{"macros", s.seedMacros},

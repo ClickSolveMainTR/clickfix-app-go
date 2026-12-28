@@ -77,6 +77,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		comments, commentMentions, commentEdits, taskViews, automations, requests         int
 		privacyNotices, privacyReads, subjectRequests, alerts, openAlerts                 int
 		retentionPolicies, destructionReports, openReviews, completedReviews              int
+		pendingChatReviews, endedChatReviews                                              int
 	}
 	read := func() counts {
 		var c counts
@@ -136,8 +137,10 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_retention_policies WHERE organization_id = o.id AND next_run_at > now()),
 			       (SELECT count(*) FROM work_destruction_reports WHERE organization_id = o.id AND finished_at < now()),
 			       (SELECT count(DISTINCT review_id) FROM work_access_review_people WHERE organization_id = o.id AND reviewed_at IS NULL),
-			       (SELECT count(DISTINCT review_id) FROM work_access_review_people WHERE organization_id = o.id AND reviewed_at IS NOT NULL)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews)
+			       (SELECT count(DISTINCT review_id) FROM work_access_review_people WHERE organization_id = o.id AND reviewed_at IS NOT NULL),
+			       (SELECT count(*) FROM work_chat_reviews WHERE organization_id = o.id AND status = 'pending'),
+			       (SELECT count(*) FROM work_chat_reviews WHERE organization_id = o.id AND revoked_at IS NOT NULL)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -208,6 +211,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.openReviews != 1 || a.completedReviews != 1 {
 		t.Fatalf("unexpected access reviews: %+v", a)
+	}
+	if a.pendingChatReviews != 1 || a.endedChatReviews != 1 {
+		t.Fatalf("unexpected chat reviews: %+v", a)
 	}
 	version := accessVersion()
 

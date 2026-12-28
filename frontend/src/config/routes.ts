@@ -156,6 +156,8 @@ export const routes = {
     workApprovals: "/work/approvals",
     /** One quarterly access review (TMS-88); the list is in the approvals. */
     workAccessReview: (uuid: string) => `/work/access-reviews/${uuid}`,
+    /** One chat review (TMS-64); the list is in the approvals. */
+    workChatReview: (uuid: string) => `/work/chat-reviews/${uuid}`,
     /** Append-only audit log and its verification (TMS-81), alarms (TMS-86); tabs in `?tab=`. */
     workAudit: "/work/audit",
     /** Privacy notices and the personal data inventory (TMS-82); tabs in `?tab=`. */
