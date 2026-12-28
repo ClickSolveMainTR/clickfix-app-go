@@ -134,12 +134,9 @@ func (s *AI) SaveSettings(ctx context.Context, org orgctx.Scope, user int64, in 
 // allowed returns the settings when the organization and the project let AI
 // see internal text of the project.
 func (s *AI) allowed(ctx context.Context, org, project int64) (db.WorkAiSetting, error) {
-	set, err := aiSettings(ctx, s.projects.q, org)
+	set, err := s.allowedInOrganization(ctx, org)
 	if err != nil {
 		return set, err
-	}
-	if !set.Enabled {
-		return set, model.ErrAIDisabled
 	}
 	open, err := s.projects.q.WorkProjectAIEnabled(ctx, db.WorkProjectAIEnabledParams{OrganizationID: org, ID: project})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -147,6 +144,16 @@ func (s *AI) allowed(ctx context.Context, org, project int64) (db.WorkAiSetting,
 	}
 	if err == nil && !open {
 		err = model.ErrAIProjectDisabled
+	}
+	return set, err
+}
+
+// allowedInOrganization returns the settings when the organization lets AI see
+// internal text at all.
+func (s *AI) allowedInOrganization(ctx context.Context, org int64) (db.WorkAiSetting, error) {
+	set, err := aiSettings(ctx, s.projects.q, org)
+	if err == nil && !set.Enabled {
+		err = model.ErrAIDisabled
 	}
 	return set, err
 }
@@ -171,7 +178,7 @@ func (s *AI) Availability(ctx context.Context, org, user int64, id uuid.UUID) (r
 	return "", err == nil && set.CustomerData, err
 }
 
-// AICall is one question to a model about one project.
+// AICall is one question to a model.
 type AICall struct {
 	// Task picks the model: triage, reply or complex.
 	Task string
@@ -201,6 +208,24 @@ func (s *AI) Run(ctx context.Context, org, user, project int64, in AICall) (aius
 	if in.Content == model.AIContentCustomer && !set.CustomerData {
 		return aiusecase.RunResult{}, model.ErrAICustomerData
 	}
+	return s.run(ctx, org, user, set, in)
+}
+
+// RunInOrganization is Run for text that belongs to no project, such as the
+// channel of a department (TMS-73). It takes internal text only. Text of a
+// project never goes this way: the setting of the project would not count.
+func (s *AI) RunInOrganization(ctx context.Context, org, user int64, in AICall) (aiusecase.RunResult, error) {
+	if in.Content != model.AIContentInternal {
+		return aiusecase.RunResult{}, errors.New("work: AI call without a project takes internal text only")
+	}
+	set, err := s.allowedInOrganization(ctx, org)
+	if err != nil {
+		return aiusecase.RunResult{}, err
+	}
+	return s.run(ctx, org, user, set, in)
+}
+
+func (s *AI) run(ctx context.Context, org, user int64, set db.WorkAiSetting, in AICall) (aiusecase.RunResult, error) {
 	return s.engine.RunAgent(ctx, org, user,
 		aimodel.RunInput{Task: in.Task, Input: in.Input, Locale: in.Locale, MaxTokens: in.MaxTokens},
 		aiusecase.AgentOptions{Instructions: in.Instructions, Schema: in.Schema, Providers: approved(set), ForceMask: true, OmitContent: true})

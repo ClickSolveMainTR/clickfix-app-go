@@ -30,6 +30,55 @@ func (q *Queries) GetWorkAISettings(ctx context.Context, organizationID int64) (
 	return i, err
 }
 
+const listWorkChannelThreadText = `-- name: ListWorkChannelThreadText :many
+SELECT x.body, (x.parent_id IS NULL)::boolean AS is_root
+FROM internal_messages x
+WHERE x.organization_id = $1 AND x.thread_id = $2
+  AND (x.id = $3::bigint OR x.parent_id = $3::bigint)
+  AND x.deleted_at IS NULL
+ORDER BY (x.parent_id IS NULL) DESC, x.id DESC
+LIMIT $4
+`
+
+type ListWorkChannelThreadTextParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ThreadID       int64 `json:"thread_id"`
+	MessageID      int64 `json:"message_id"`
+	LimitCount     int32 `json:"limit_count"`
+}
+
+type ListWorkChannelThreadTextRow struct {
+	Body   string `json:"body"`
+	IsRoot bool   `json:"is_root"`
+}
+
+// A message with its replies, for a summary (TMS-73): the message first, then
+// the replies, newest first. Deleted ones are left out.
+func (q *Queries) ListWorkChannelThreadText(ctx context.Context, arg ListWorkChannelThreadTextParams) ([]ListWorkChannelThreadTextRow, error) {
+	rows, err := q.db.Query(ctx, listWorkChannelThreadText,
+		arg.OrganizationID,
+		arg.ThreadID,
+		arg.MessageID,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkChannelThreadTextRow{}
+	for rows.Next() {
+		var i ListWorkChannelThreadTextRow
+		if err := rows.Scan(&i.Body, &i.IsRoot); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveWorkAISettings = `-- name: SaveWorkAISettings :one
 INSERT INTO work_ai_settings (organization_id, enabled, customer_data, providers)
 VALUES ($1, $2, $3, $4::text[])

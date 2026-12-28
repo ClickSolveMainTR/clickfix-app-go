@@ -1280,5 +1280,12 @@
   "automations.run_errors.estimate_required": "The task cannot be finished without an estimate or logged time.",
   "automations.run_errors.label_required": "Tasks of this project need at least one label.",
   "automations.run_errors.invalid": "The change was not accepted.",
-  "automations.run_errors.internal": "Something unexpected went wrong."
+  "automations.run_errors.internal": "Something unexpected went wrong.",
+  "summary.action": "Summarize",
+  "summary.again": "Summarize again",
+  "summary.loading": "Preparing the summary…",
+  "summary.open_items": "Still open",
+  "summary.no_text": "There is not enough text to summarize.",
+  "summary.partial": "Some of the text was left out.",
+  "summary.hint": "Written by AI and not saved. Check what matters in the original text."
 }

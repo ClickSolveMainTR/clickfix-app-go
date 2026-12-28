@@ -12,6 +12,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/pkg/response"
+	"github.com/google/uuid"
 )
 
 // AI serves the AI rules of work management (TMS-72).
@@ -137,6 +138,62 @@ func (h *AI) SuggestRequestLabels(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if !answeredAIError(w, r, err) {
 			writeRequestsError(w, r, err)
+		}
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	response.JSON(w, r, http.StatusOK, out)
+}
+
+// SummarizeTask serves POST /v1/work/tasks/{uuid}/summary.
+func (h *AI) SummarizeTask(w http.ResponseWriter, r *http.Request) {
+	id, in, ok := summaryInput(w, r)
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	out, err := h.svc.SummarizeTask(r.Context(), org, user, id, in)
+	writeSummary(w, r, out, err, writeTaskError)
+}
+
+// SummarizeRequest serves POST /v1/work/requests/{uuid}/summary.
+func (h *AI) SummarizeRequest(w http.ResponseWriter, r *http.Request) {
+	id, in, ok := summaryInput(w, r)
+	if !ok {
+		return
+	}
+	out, err := h.svc.SummarizeRequest(r.Context(), requestCaller(r), id, in)
+	writeSummary(w, r, out, err, writeRequestsError)
+}
+
+// SummarizeChannelThread serves POST
+// /v1/tenant/work/channels/{uuid}/messages/{messageUuid}/summary.
+func (h *AI) SummarizeChannelThread(w http.ResponseWriter, r *http.Request) {
+	message, ok := pathUUID(w, r, "messageUuid")
+	if !ok {
+		return
+	}
+	id, in, ok := summaryInput(w, r)
+	if !ok {
+		return
+	}
+	org, user := caller(r)
+	out, err := h.svc.SummarizeChannelThread(r.Context(), org, user, id, message, in)
+	writeSummary(w, r, out, err, writeChannelError)
+}
+
+func summaryInput(w http.ResponseWriter, r *http.Request) (id uuid.UUID, in model.SummaryInput, ok bool) {
+	if id, ok = pathUUID(w, r, "uuid"); ok {
+		ok = decode(w, r, &in)
+	}
+	return id, in, ok
+}
+
+// writeSummary answers with the summary; other answers errors not about AI.
+func writeSummary(w http.ResponseWriter, r *http.Request, out model.Summary, err error, other func(http.ResponseWriter, *http.Request, error)) {
+	if err != nil {
+		if !answeredAIError(w, r, err) {
+			other(w, r, err)
 		}
 		return
 	}

@@ -144,6 +144,11 @@ export type WorkEstimateInput = components["schemas"]["WorkEstimateInput"];
 export type WorkEstimateSuggestion =
   components["schemas"]["WorkEstimateSuggestion"];
 export type WorkAIAvailability = components["schemas"]["WorkAIAvailability"];
+export type WorkAISettings = components["schemas"]["WorkAISettings"];
+
+/** AI summaries (TMS-73). */
+export type WorkSummary = components["schemas"]["WorkSummary"];
+export type WorkSummaryInput = components["schemas"]["WorkSummaryInput"];
 
 /** Time tracking (TMS-31). */
 export type WorkTimeEntry = components["schemas"]["WorkTimeEntry"];

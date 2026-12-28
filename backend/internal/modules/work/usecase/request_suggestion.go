@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
-	convmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 	"github.com/google/uuid"
@@ -180,31 +179,7 @@ func writeChoices[T any](b *strings.Builder, title string, choices []T, name fun
 // bytes: the oldest messages go first. Messages that look like an attack are
 // left out. It is empty when nobody wrote anything.
 func requestText(subject string, messages []db.CaseMemoryMessagesRow, limit int) string {
-	head := ""
-	if subject = oneLine(subject); subject != "" {
-		if line := "Subject: " + subject + "\n"; ai.Guard(line) == nil {
-			head = line
-		}
-	}
-	lines, size := []string{}, len(head)
-	for _, m := range slices.Backward(messages) {
-		text := oneLine(m.Content)
-		if text == "" {
-			continue
-		}
-		who := "Support"
-		if m.SenderType == convmodel.SenderContact {
-			who = "Customer"
-		}
-		line := who + ": " + cutRunes(text, maxRequestMessage) + "\n"
-		if ai.Guard(line) != nil {
-			continue
-		}
-		if size += len(line); size > limit {
-			break
-		}
-		lines = append(lines, line)
-	}
-	slices.Reverse(lines)
-	return head + strings.Join(lines, "")
+	head, _ := textLine("Subject", subject, maxRequestSubject)
+	body, _ := newestText(requestLines(messages), len(messages), maxRequestMessage, limit-len(head))
+	return head + body
 }
