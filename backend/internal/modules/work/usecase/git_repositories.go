@@ -77,10 +77,13 @@ func (s *Git) Link(ctx context.Context, org, user int64, project uuid.UUID, in m
 	entry := func() []audit.Entry {
 		return []audit.Entry{projectAudit(user, "repository_linked", p.Uuid, map[string]any{"repository_uuid": row.Uuid.String(), "repository": row.Repository})}
 	}
-	err = s.projects.change(ctx, org, user, p.ID, entry, func(q *db.Queries, _ db.WorkProject) (string, []string, error) {
+	err = s.projects.change(ctx, org, user, p.ID, entry, func(q *db.Queries, cur db.WorkProject) (string, []string, error) {
 		row, err = q.CreateWorkGitRepository(ctx, db.CreateWorkGitRepositoryParams{OrganizationID: org, ProjectID: p.ID, Provider: gitdriver.ProviderGitHub, Repository: name, WebhookSecretEnc: sealed})
 		if err != nil {
 			return "", nil, mapDBError(err)
+		}
+		if err := s.addGitRules(ctx, q, org, user, cur); err != nil {
+			return "", nil, err
 		}
 		return events.WorkProjectUpdated, []string{"repositories"}, q.TouchWorkProject(ctx, db.TouchWorkProjectParams{OrganizationID: org, ID: p.ID})
 	})

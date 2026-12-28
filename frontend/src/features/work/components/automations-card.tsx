@@ -58,9 +58,11 @@ function describe(rule: WorkAutomation, t: Translate): [string, string] {
         ? person(value)
         : kind === "category"
           ? t(`work.config.categories.${value}`)
-          : kind === "boolean"
-            ? t(`workflows.condition.${value === "true" ? "yes" : "no"}`)
-            : value;
+          : kind === "event"
+            ? t(`work.automations.events.${value.replace(".", "_")}`)
+            : kind === "boolean"
+              ? t(`workflows.condition.${value === "true" ? "yes" : "no"}`)
+              : value;
     return [
       t(`work.automations.fields.${field}`),
       t(`workflows.operators.${operator}`),

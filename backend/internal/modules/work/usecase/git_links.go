@@ -79,6 +79,13 @@ func (s *Git) record(ctx context.Context, repo db.WorkGitRepository, refs []gitd
 			keep := []int64{}
 			for _, t := range tasks {
 				keep = append(keep, t.ID)
+				before, err := q.GetWorkTaskGitLinkState(ctx, db.GetWorkTaskGitLinkStateParams{
+					OrganizationID: org, TaskID: t.ID, RepositoryID: repo.ID, Kind: ref.Kind, ExternalID: ref.ID,
+				})
+				found := err == nil
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+					return err
+				}
 				inserted, err := q.UpsertWorkTaskGitLink(ctx, db.UpsertWorkTaskGitLinkParams{
 					OrganizationID: org, TaskID: t.ID, RepositoryID: repo.ID, Kind: ref.Kind, ExternalID: ref.ID,
 					Title: ref.Title, Url: ref.URL, State: ref.State, SourceAt: stamp,
@@ -92,6 +99,13 @@ func (s *Git) record(ctx context.Context, repo db.WorkGitRepository, refs []gitd
 				changed[t.ID] = t.Uuid
 				if inserted {
 					entries = append(entries, gitAudit("git_linked", t.Uuid, repo, ref))
+				}
+				// The rules of the project decide what the task does (TMS-56).
+				if name := gitEvent(ref.Kind, before, found, ref.State); name != "" {
+					task := db.WorkTask{ID: t.ID, Uuid: t.Uuid, OrganizationID: org}
+					if err := ExternalTaskEvent(ctx, q, task, repo.Provider, name); err != nil {
+						return err
+					}
 				}
 			}
 			// A pull request can be edited to name other tasks.

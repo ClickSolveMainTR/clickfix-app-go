@@ -56,6 +56,33 @@ func (q *Queries) DeleteOtherWorkTaskGitLinks(ctx context.Context, arg DeleteOth
 	return items, nil
 }
 
+const getWorkTaskGitLinkState = `-- name: GetWorkTaskGitLinkState :one
+SELECT state FROM work_task_git_links
+WHERE organization_id = $1 AND task_id = $2 AND repository_id = $3
+  AND kind = $4 AND external_id = $5
+`
+
+type GetWorkTaskGitLinkStateParams struct {
+	OrganizationID int64  `json:"organization_id"`
+	TaskID         int64  `json:"task_id"`
+	RepositoryID   int64  `json:"repository_id"`
+	Kind           string `json:"kind"`
+	ExternalID     string `json:"external_id"`
+}
+
+func (q *Queries) GetWorkTaskGitLinkState(ctx context.Context, arg GetWorkTaskGitLinkStateParams) (string, error) {
+	row := q.db.QueryRow(ctx, getWorkTaskGitLinkState,
+		arg.OrganizationID,
+		arg.TaskID,
+		arg.RepositoryID,
+		arg.Kind,
+		arg.ExternalID,
+	)
+	var state string
+	err := row.Scan(&state)
+	return state, err
+}
+
 const getWorkTaskUUID = `-- name: GetWorkTaskUUID :one
 SELECT uuid FROM work_tasks WHERE organization_id = $1 AND id = $2
 `

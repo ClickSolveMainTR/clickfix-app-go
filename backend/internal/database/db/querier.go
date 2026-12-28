@@ -1573,6 +1573,7 @@ type Querier interface {
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
 	// TMS-37.
 	GetWorkTaskDraft(ctx context.Context, arg GetWorkTaskDraftParams) ([]byte, error)
+	GetWorkTaskGitLinkState(ctx context.Context, arg GetWorkTaskGitLinkStateParams) (string, error)
 	// Where a change of a task shows (TMS-17). Deleted tasks are included.
 	GetWorkTaskLive(ctx context.Context, arg GetWorkTaskLiveParams) (GetWorkTaskLiveRow, error)
 	GetWorkTaskSource(ctx context.Context, arg GetWorkTaskSourceParams) (GetWorkTaskSourceRow, error)

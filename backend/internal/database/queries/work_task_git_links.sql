@@ -6,6 +6,11 @@ SELECT id, uuid, number FROM work_tasks
 WHERE organization_id = sqlc.arg(organization_id) AND project_id = sqlc.arg(project_id)
   AND number = ANY(sqlc.arg(numbers)::bigint[]) AND deleted_at IS NULL;
 
+-- name: GetWorkTaskGitLinkState :one
+SELECT state FROM work_task_git_links
+WHERE organization_id = sqlc.arg(organization_id) AND task_id = sqlc.arg(task_id) AND repository_id = sqlc.arg(repository_id)
+  AND kind = sqlc.arg(kind) AND external_id = sqlc.arg(external_id);
+
 -- name: UpsertWorkTaskGitLink :one
 INSERT INTO work_task_git_links (organization_id, task_id, repository_id, kind, external_id, title, url, state, source_at)
 VALUES (sqlc.arg(organization_id), sqlc.arg(task_id), sqlc.arg(repository_id), sqlc.arg(kind), sqlc.arg(external_id),

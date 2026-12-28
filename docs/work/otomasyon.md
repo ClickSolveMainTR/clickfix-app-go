@@ -51,7 +51,11 @@ Git gibi bir entegrasyon kendi kaydının transaction'ında şunu çağırır:
 usecase.ExternalTaskEvent(ctx, q, task, "github", "pull_request.merged")
 ```
 
-Kural bunu `external.source` ve `external.name` koşullarıyla tanır. Görevin, entegrasyonun bağlı olduğu projede olduğunu çağıran kontrol eder. Henüz çağıran yoktur (TMS-56), bu yüzden ekranda bu tetikleyici sunulmaz.
+Kural bunu `external.source` ve `external.name` koşullarıyla tanır. Görevin, entegrasyonun bağlı olduğu projede olduğunu çağıran kontrol eder.
+
+### Git (TMS-56)
+
+Projeye bağlı depodan `branch.created`, `pull_request.opened` ve `pull_request.merged` gelir (`external.source` = `github`). İlk depo bağlanınca, projeyi yöneten biri bağladıysa ve projede dış olay kuralı yoksa üç kural eklenir: dal açılınca yapılacak görev devam ediyor olur, PR açılınca incelemede, PR birleşince bitti. Sıradan kurallardır; Otomasyon sekmesinden değiştirilir, kapatılır veya silinir.
 
 ## Uçlar
 
