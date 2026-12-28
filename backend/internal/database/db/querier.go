@@ -2316,7 +2316,7 @@ type Querier interface {
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
 	// One decision at a time, so exactly one of them completes the review.
 	LockWorkAccessReview(ctx context.Context, arg LockWorkAccessReviewParams) error
-	// One worker at a time reads the log of an organization.
+	// One worker at a time reads the log of an organization. No row: it was deleted.
 	LockWorkAlertCursor(ctx context.Context, organizationID int64) (int64, error)
 	// Tasks of the work management module (TMS-22).
 	// Held by a change of any set and by a project that changes its department:

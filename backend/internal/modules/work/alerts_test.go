@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications"
@@ -258,6 +259,42 @@ func TestAlertRecipients(t *testing.T) {
 	if _, err := (notifications.DBLookup{Q: a.q}).Alert(ctx, a.b.ID, id); err != pgx.ErrNoRows {
 		t.Errorf("in another organization = %v", err)
 	}
+}
+
+// An organization deleted after the scan has listed it is left out.
+func TestAlertDeletedOrganization(t *testing.T) {
+	pool, q := auditPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var org int64
+	must(pool.QueryRow(ctx, "INSERT INTO organizations (slug, name) VALUES ($1, 'Alarm') RETURNING id", "alarm-"+uuid.NewString()[:8]).Scan(&org))
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM organizations WHERE id = $1", org) })
+	must(audit.Append(ctx, q, org, audit.Entry{Action: "work.test", Resource: "work.test"}))
+
+	tx, err := pool.Begin(ctx)
+	must(err)
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	var pid int32
+	must(tx.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid))
+	_, err = tx.Exec(ctx, "DELETE FROM organizations WHERE id = $1", org)
+	must(err)
+	done := make(chan error, 1)
+	go func() {
+		_, err := usecase.NewAlertScan(pool, q, activity.NewRecorder(q, nil)).Scan(ctx)
+		done <- err
+	}()
+	// The scan has the organization in its list and waits for the deletion.
+	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
+		must(pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))", pid).Scan(&waiting))
+	}
+	must(tx.Commit(ctx))
+	must(<-done)
 }
 
 // A log that was changed raises an alarm once for each place, also when it can
