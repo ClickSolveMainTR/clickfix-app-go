@@ -955,6 +955,7 @@ type Querier interface {
 	// No row: no such channel, or one of a private project.
 	CreateWorkChatReview(ctx context.Context, arg CreateWorkChatReviewParams) (WorkChatReview, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
+	CreateWorkGitRepository(ctx context.Context, arg CreateWorkGitRepositoryParams) (WorkGitRepository, error)
 	CreateWorkGoal(ctx context.Context, arg CreateWorkGoalParams) (WorkGoal, error)
 	// Milestones of work management (TMS-33).
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
@@ -1065,6 +1066,7 @@ type Querier interface {
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
 	DeleteWorkDepartmentEstimation(ctx context.Context, arg DeleteWorkDepartmentEstimationParams) (int64, error)
+	DeleteWorkGitRepository(ctx context.Context, arg DeleteWorkGitRepositoryParams) (WorkGitRepository, error)
 	// The goals below it go with it.
 	DeleteWorkGoal(ctx context.Context, arg DeleteWorkGoalParams) error
 	DeleteWorkMilestone(ctx context.Context, arg DeleteWorkMilestoneParams) error
@@ -1528,6 +1530,7 @@ type Querier interface {
 	GetWorkCommentByUUID(ctx context.Context, arg GetWorkCommentByUUIDParams) (WorkComment, error)
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
+	GetWorkGitRepositoryForWebhook(ctx context.Context, argUuid uuid.UUID) (WorkGitRepository, error)
 	GetWorkMilestone(ctx context.Context, arg GetWorkMilestoneParams) (WorkMilestone, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
 	// The invitation of a link. Archived projects take no customers.
@@ -2251,6 +2254,10 @@ type Querier interface {
 	// Finished tasks of a project that have points or, with by_time, recorded
 	// time; newest first (TMS-75). Cancelled tasks say nothing about size.
 	ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error)
+	// Git repositories linked to a project (TMS-54). Every query is scoped by
+	// organization_id except the webhook lookup, where the link uuid and its secret
+	// are what identify the caller.
+	ListWorkGitRepositories(ctx context.Context, arg ListWorkGitRepositoriesParams) ([]WorkGitRepository, error)
 	ListWorkGoalMilestones(ctx context.Context, organizationID int64) ([]ListWorkGoalMilestonesRow, error)
 	// Deleted and cancelled tasks do not count.
 	ListWorkGoalTasks(ctx context.Context, organizationID int64) ([]ListWorkGoalTasksRow, error)
@@ -3098,6 +3105,7 @@ type Querier interface {
 	TouchWidgetToken(ctx context.Context, id int64) error
 	TouchWorkChannelThread(ctx context.Context, arg TouchWorkChannelThreadParams) error
 	TouchWorkConfigSet(ctx context.Context, arg TouchWorkConfigSetParams) error
+	TouchWorkGitDelivery(ctx context.Context, arg TouchWorkGitDeliveryParams) error
 	// A change of members, departments or environments is a new project version.
 	TouchWorkProject(ctx context.Context, arg TouchWorkProjectParams) error
 	TranscriptByVideo(ctx context.Context, arg TranscriptByVideoParams) (uuid.UUID, error)

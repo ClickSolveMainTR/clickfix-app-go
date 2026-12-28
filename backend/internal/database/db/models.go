@@ -5100,6 +5100,18 @@ type WorkDestructionReport struct {
 	DepartedMembers    int64              `json:"departed_members"`
 }
 
+type WorkGitRepository struct {
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	OrganizationID   int64              `json:"organization_id"`
+	ProjectID        int64              `json:"project_id"`
+	Provider         string             `json:"provider"`
+	Repository       string             `json:"repository"`
+	WebhookSecretEnc string             `json:"webhook_secret_enc"`
+	LastDeliveryAt   pgtype.Timestamptz `json:"last_delivery_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
 type WorkGoal struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
