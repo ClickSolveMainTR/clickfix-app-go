@@ -19,6 +19,7 @@ import { AccessRequestDialog } from "@/features/work/components/access-request-d
 import { AutomationsCard } from "@/features/work/components/automations-card";
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
+import { ProjectRepositoriesCard } from "@/features/work/components/project-repositories-card";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
@@ -319,7 +320,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 />
               </TabsContent>
             ) : null}
-            <TabsContent value="environments">
+            <TabsContent value="environments" className="space-y-4">
+              {project.can_edit_settings ? (
+                <ProjectRepositoriesCard
+                  project={project.uuid}
+                  readOnly={archived}
+                />
+              ) : null}
               <ProjectEnvironmentsTab
                 project={project}
                 canManage={canEditSettings}

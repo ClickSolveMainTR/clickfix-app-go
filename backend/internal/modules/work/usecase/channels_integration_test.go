@@ -2,11 +2,17 @@ package usecase_test
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
 	attachmentsrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/repository"
 	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/gitdriver"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/crypto"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/storage"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -435,6 +441,53 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	}
 	if len(actionCounts) != 4 {
 		t.Fatalf("unexpected audit actions: %+v", actionCounts)
+	}
+
+	// Git repository links (TMS-54): only a delivery signed with the secret
+	// shown once is taken.
+	box, err := crypto.NewSecretBox("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitUC := usecase.NewGit(projUC, usecase.New(stubEntitlements{enabled: map[int64]bool{org.ID: true}}), box)
+	if _, err := gitUC.Link(ctx, org.ID, users["submember"].ID, proj.UUID, model.GitRepositoryInput{Repository: "acme/app"}); !errors.Is(err, model.ErrForbidden) {
+		t.Fatalf("viewer links a repository = %v, want forbidden", err)
+	}
+	linked54, err := gitUC.Link(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.GitRepositoryInput{Repository: "https://github.com/acme/app.git"})
+	if err != nil || linked54.Repository != "acme/app" || linked54.WebhookSecret == "" {
+		t.Fatalf("link = (%+v, %v)", linked54, err)
+	}
+	if _, err := gitUC.Link(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.GitRepositoryInput{Repository: "Acme/App"}); !errors.Is(err, model.ErrGitRepositoryTaken) {
+		t.Fatalf("link twice = %v, want taken", err)
+	}
+	delivery := []byte(`{"repository":{"full_name":"acme/app"}}`)
+	headers := func(secret string) http.Header {
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(delivery)
+		h := http.Header{}
+		h.Set("X-GitHub-Event", "ping")
+		if secret != "" {
+			h.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		}
+		return h
+	}
+	for _, secret := range []string{"", "wrong"} {
+		if err := gitUC.Receive(ctx, linked54.UUID, headers(secret), delivery); !errors.Is(err, gitdriver.ErrSignature) {
+			t.Fatalf("delivery signed with %q = %v, want ErrSignature", secret, err)
+		}
+	}
+	if err := gitUC.Receive(ctx, linked54.UUID, headers(linked54.WebhookSecret), delivery); err != nil {
+		t.Fatalf("signed delivery: %v", err)
+	}
+	repos, err := gitUC.List(adminCtx, org.ID, users["admin"].ID, proj.UUID)
+	if err != nil || len(repos) != 1 || repos[0].LastDeliveryAt == nil {
+		t.Fatalf("repositories = (%+v, %v)", repos, err)
+	}
+	if err := gitUC.Unlink(adminCtx, org.ID, users["admin"].ID, proj.UUID, linked54.UUID); err != nil {
+		t.Fatalf("unlink: %v", err)
+	}
+	if err := gitUC.Receive(ctx, linked54.UUID, headers(linked54.WebhookSecret), delivery); !errors.Is(err, gitdriver.ErrSignature) {
+		t.Fatalf("delivery after unlink = %v, want ErrSignature", err)
 	}
 
 	// 4. Team chat queries never expose work channels.

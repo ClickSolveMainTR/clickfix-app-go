@@ -214,6 +214,39 @@ export function useDeleteEnvironment(project: string) {
   );
 }
 
+/** Linked git repositories (TMS-54); the API gives them to managers only. */
+export function useProjectRepositories(uuid: string, enabled: boolean) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.all(slug), "repositories", uuid],
+    queryFn: () => projectsService.repositories(slug, uuid),
+    enabled: enabled && Boolean(slug && uuid),
+    retry,
+  });
+}
+
+/** Errors are left to the form. */
+export function useLinkRepository(project: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (repository: string) =>
+      projectsService.linkRepository(slug, project, repository),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: projectsKeys.all(slug) }),
+  });
+}
+
+export function useUnlinkRepository(project: string) {
+  return useProjectMutation(
+    (slug, uuid: string) =>
+      projectsService.unlinkRepository(slug, project, uuid),
+    () => "work.projects.toast.repository_unlinked",
+  );
+}
+
 /** Customers and open invitations; the API gives them to managers only. */
 export function useProjectCustomers(uuid: string) {
   const { active } = useActiveOrganization();
