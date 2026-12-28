@@ -594,6 +594,9 @@ func (s *Service) Delete(ctx context.Context, org int64, id uuid.UUID, moveTo de
 				return err
 			}
 		}
+		if err := q.DropWorkDepartmentPageTrash(ctx, db.DropWorkDepartmentPageTrashParams{OrganizationID: org, DepartmentID: cur.ID}); err != nil {
+			return err
+		}
 		n, err := q.DeleteDepartment(ctx, db.DeleteDepartmentParams{OrganizationID: org, ID: cur.ID})
 		if err != nil {
 			return mapDBError(err)

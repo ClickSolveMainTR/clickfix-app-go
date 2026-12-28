@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LiveDraftStatus } from "@/features/work/components/live-draft-status";
 import { TaskEditor } from "@/features/work/components/task-editor";
 import { TaskMarkdown } from "@/features/work/components/task-markdown";
 import {
@@ -90,7 +91,7 @@ function TaskTextForm({
     mention_uuids: task.mentions.map((person) => person.uuid),
   });
   const [discards, setDiscards] = useState(0);
-  const { draft: live, state, failed } = useLiveDraft(task.uuid);
+  const { draft: live, state, failed } = useLiveDraft("task", task.uuid);
   const searchPeople = useTaskPeople(task);
   const except = useMemo(() => [task.uuid], [task.uuid]);
   const searchTasks = useSearchTasks(task.project.uuid, except);
@@ -200,38 +201,13 @@ function TaskTextForm({
             ) : (
               <p>{t("work.tasks.editor_hint")}</p>
             )}
-            {failed ? <p>{t("work.tasks.live.alone")}</p> : null}
-            {state?.denied ? (
-              <p role="alert" className="text-destructive">
-                {t("work.tasks.live.denied")}
-              </p>
-            ) : state && !state.ready ? (
-              <p>{t("work.tasks.live.connecting")}</p>
-            ) : state && !state.online ? (
-              <p>{t("work.tasks.live.offline")}</p>
-            ) : null}
-            {state?.others.length ? (
-              <p className="text-foreground">
-                {t("work.tasks.live.others", {
-                  names: state.others.join(", "),
-                })}
-              </p>
-            ) : null}
-            {live && textChanged ? (
-              <p>
-                {t("work.tasks.live.unsaved")}{" "}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="link"
-                  className="h-auto p-0 text-xs"
-                  disabled={!state?.online || update.isPending}
-                  onClick={() => setDiscards((now) => now + 1)}
-                >
-                  {t("work.tasks.live.discard")}
-                </Button>
-              </p>
-            ) : null}
+            <LiveDraftStatus
+              state={state}
+              failed={failed}
+              unsaved={Boolean(live) && textChanged}
+              pending={update.isPending}
+              onDiscard={() => setDiscards((now) => now + 1)}
+            />
           </div>
         </div>
         <div className="flex justify-end gap-2">

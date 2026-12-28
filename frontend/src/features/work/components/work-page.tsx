@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpen,
   CalendarDays,
   ClipboardCheck,
   KeyRound,
@@ -119,6 +120,12 @@ export function WorkPage() {
             <Link href={routes.cms.workGoals}>
               <Target className="size-4" />
               {t("work.goals.page_title")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workPages}>
+              <BookOpen className="size-4" />
+              {t("work.wiki.page_title")}
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">

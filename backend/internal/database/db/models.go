@@ -5140,6 +5140,43 @@ type WorkMilestone struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkPage struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	OwnerUserID    pgtype.Int8        `json:"owner_user_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
+	Title          string             `json:"title"`
+	Body           string             `json:"body"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	DeletedWith    pgtype.Int8        `json:"deleted_with"`
+}
+
+type WorkPageDraft struct {
+	OrganizationID int64              `json:"organization_id"`
+	PageID         int64              `json:"page_id"`
+	State          []byte             `json:"state"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkPageVersion struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	PageID         int64              `json:"page_id"`
+	Version        int64              `json:"version"`
+	Title          string             `json:"title"`
+	Body           string             `json:"body"`
+	RestoredFrom   pgtype.Int8        `json:"restored_from"`
+	SavedBy        pgtype.Int8        `json:"saved_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type WorkPortalAccount struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

@@ -70,6 +70,7 @@
   "codes.WORK_SPRINT_ACTIVE": "Bu projede zaten aktif bir sprint var.",
   "codes.WORK_SPRINT_STATE": "Sprintin durumu bu işleme uygun değil.",
   "codes.WORK_SPRINT_NO_NEXT": "Bitmeyen görevler için planlanmış bir sprint yok.",
+  "codes.WORK_PAGE_CHANGED": "Sayfa bu arada değişti. Yeniden açıp tekrar deneyin.",
   "codes.WORK_ACCESS_REQUEST_PENDING": "Bu proje için zaten bekleyen bir talebiniz var.",
   "codes.WORK_ACCESS_REQUEST_DECIDED": "Bu talep artık beklemiyor. Listeyi yenileyin.",
   "codes.WORK_CHAT_REVIEW_FORBIDDEN": "Talep eden ve karar veren farklı kişiler olmalı, ikisi de kendi oturumunda işlem yapmalı.",

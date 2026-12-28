@@ -436,6 +436,12 @@ work_departures
 work_goals
 work_goal_tasks
 work_goal_milestones
+
+# TMS-38 notes and wiki
+work_pages
+work_page_versions
+work_page_drafts
+
 # TMS-88 access reviews
 work_access_review_settings
 work_access_reviews

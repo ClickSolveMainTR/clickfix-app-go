@@ -29,6 +29,7 @@ import { ProjectSprintsTab } from "@/features/work/components/project-sprints-ta
 import { ProjectTasksTab } from "@/features/work/components/project-tasks-tab";
 import { ProjectTimeTab } from "@/features/work/components/project-time-tab";
 import { TaskCreateDialog } from "@/features/work/components/task-create-dialog";
+import { WikiSpace } from "@/features/work/components/wiki-space";
 import {
   projectsKeys,
   useArchiveProject,
@@ -48,6 +49,7 @@ import { usePermission } from "@/providers/permission-provider";
 const TABS = [
   "tasks",
   "requests",
+  "wiki",
   "general",
   "members",
   "sprints",
@@ -62,7 +64,7 @@ const TABS = [
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** `/work/projects/{uuid}`: Görevler, Talepler, Genel, Üyeler, Müşteriler, Görev ayarları, Otomasyon and Ortamlar tabs (`?tab=`, TMS-20). */
+/** `/work/projects/{uuid}`: Görevler, Talepler, Wiki, Genel, Üyeler, Müşteriler, Görev ayarları, Otomasyon and Ortamlar tabs (`?tab=`, TMS-20). */
 export function ProjectDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -267,6 +269,9 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 <ProjectRequestsTab project={project} canEdit={canEdit} />
               </TabsContent>
             ) : null}
+            <TabsContent value="wiki">
+              <WikiSpace space={{ scope: "project", uuid: project.uuid }} />
+            </TabsContent>
             <TabsContent value="general">
               <ProjectForm
                 project={project}

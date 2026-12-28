@@ -39,6 +39,7 @@ test("the editor marks mentions and codes of its own project", () => {
   assert.deepEqual(at("bak @Ali T"), { start: 4, end: 10 });
   assert.deepEqual(at("MOB-12 bitti"), { start: 0, end: 6 });
   assert.equal(at("UTF-8 ve @Veli"), null);
+  assert.equal(markedAt([])("MOB-12 @Veli"), null);
 });
 
 test("known codes and mentions become links, code and links stay", () => {

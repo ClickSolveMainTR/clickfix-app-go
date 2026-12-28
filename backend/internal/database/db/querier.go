@@ -182,6 +182,7 @@ type Querier interface {
 	AddWorkDestroyed(ctx context.Context, arg AddWorkDestroyedParams) error
 	AddWorkGoalMilestone(ctx context.Context, arg AddWorkGoalMilestoneParams) (int64, error)
 	AddWorkGoalTask(ctx context.Context, arg AddWorkGoalTaskParams) (int64, error)
+	AddWorkPageVersion(ctx context.Context, arg AddWorkPageVersionParams) error
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
 	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
@@ -864,6 +865,7 @@ type Querier interface {
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkDestructionReports(ctx context.Context, organizationID int64) (int64, error)
 	CountWorkGoals(ctx context.Context, organizationID int64) (int64, error)
+	CountWorkPageVersions(ctx context.Context, arg CountWorkPageVersionsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkPortalRequests(ctx context.Context, arg CountWorkPortalRequestsParams) (int64, error)
 	CountWorkPrivacyNotices(ctx context.Context, arg CountWorkPrivacyNoticesParams) (int64, error)
@@ -958,6 +960,7 @@ type Querier interface {
 	CreateWorkGoal(ctx context.Context, arg CreateWorkGoalParams) (WorkGoal, error)
 	// Milestones of work management (TMS-33).
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
+	CreateWorkPage(ctx context.Context, arg CreateWorkPageParams) (WorkPage, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
 	// TMS-82: privacy notices and who has read them.
@@ -1068,6 +1071,9 @@ type Querier interface {
 	// The goals below it go with it.
 	DeleteWorkGoal(ctx context.Context, arg DeleteWorkGoalParams) error
 	DeleteWorkMilestone(ctx context.Context, arg DeleteWorkMilestoneParams) error
+	DeleteWorkPageDrafts(ctx context.Context, arg DeleteWorkPageDraftsParams) error
+	// Moves pages to the trash together.
+	DeleteWorkPages(ctx context.Context, arg DeleteWorkPagesParams) error
 	DeleteWorkPortalAccount(ctx context.Context, arg DeleteWorkPortalAccountParams) (int64, error)
 	DeleteWorkPortalCode(ctx context.Context, arg DeleteWorkPortalCodeParams) error
 	DeleteWorkPortalSession(ctx context.Context, arg DeleteWorkPortalSessionParams) error
@@ -1100,6 +1106,8 @@ type Querier interface {
 	DispatchWorkTask(ctx context.Context, arg DispatchWorkTaskParams) (int64, error)
 	// After their bytes are gone.
 	DropAttachmentRows(ctx context.Context, arg DropAttachmentRowsParams) error
+	// What is in the trash of a wiki does not keep its department.
+	DropWorkDepartmentPageTrash(ctx context.Context, arg DropWorkDepartmentPageTrashParams) error
 	// Deleted tasks neither block nor wait.
 	DropWorkTaskDependencies(ctx context.Context, arg DropWorkTaskDependenciesParams) error
 	// CF-248: editing a sent message.
@@ -1205,6 +1213,9 @@ type Querier interface {
 	ExportEmployeeMembership(ctx context.Context, arg ExportEmployeeMembershipParams) ([]ExportEmployeeMembershipRow, error)
 	ExportEmployeeMentions(ctx context.Context, arg ExportEmployeeMentionsParams) ([]ExportEmployeeMentionsRow, error)
 	ExportEmployeeMilestones(ctx context.Context, arg ExportEmployeeMilestonesParams) ([]ExportEmployeeMilestonesRow, error)
+	// What the person wrote in notes and wikis: every version they saved. Own notes
+	// end with the membership.
+	ExportEmployeePages(ctx context.Context, arg ExportEmployeePagesParams) ([]ExportEmployeePagesRow, error)
 	ExportEmployeePrivacyReads(ctx context.Context, arg ExportEmployeePrivacyReadsParams) ([]ExportEmployeePrivacyReadsRow, error)
 	ExportEmployeeProjects(ctx context.Context, arg ExportEmployeeProjectsParams) ([]ExportEmployeeProjectsRow, error)
 	ExportEmployeeSprints(ctx context.Context, arg ExportEmployeeSprintsParams) ([]ExportEmployeeSprintsRow, error)
@@ -1529,6 +1540,9 @@ type Querier interface {
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
 	GetWorkMilestone(ctx context.Context, arg GetWorkMilestoneParams) (WorkMilestone, error)
+	GetWorkPage(ctx context.Context, arg GetWorkPageParams) (WorkPage, error)
+	GetWorkPageDraft(ctx context.Context, arg GetWorkPageDraftParams) ([]byte, error)
+	GetWorkPageVersion(ctx context.Context, arg GetWorkPageVersionParams) (GetWorkPageVersionRow, error)
 	GetWorkPortalAccount(ctx context.Context, arg GetWorkPortalAccountParams) (GetWorkPortalAccountRow, error)
 	// The invitation of a link. Archived projects take no customers.
 	GetWorkPortalInvitation(ctx context.Context, arg GetWorkPortalInvitationParams) (GetWorkPortalInvitationRow, error)
@@ -2261,6 +2275,14 @@ type Querier interface {
 	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
+	// Notes and wiki pages of work management (TMS-38). The three ids of a space
+	// are compared as a whole: exactly one of them is set.
+	// Departments whose wiki the person reads: those they belong to, directly or
+	// by a team, and those a role shows them (ids).
+	ListWorkPageDepartments(ctx context.Context, arg ListWorkPageDepartmentsParams) ([]ListWorkPageDepartmentsRow, error)
+	ListWorkPageVersions(ctx context.Context, arg ListWorkPageVersionsParams) ([]ListWorkPageVersionsRow, error)
+	// The pages of one space without their text; with deleted, what is in its trash.
+	ListWorkPages(ctx context.Context, arg ListWorkPagesParams) ([]ListWorkPagesRow, error)
 	ListWorkPortalAccounts(ctx context.Context, arg ListWorkPortalAccountsParams) ([]ListWorkPortalAccountsRow, error)
 	ListWorkPortalAccountsForExport(ctx context.Context, arg ListWorkPortalAccountsForExportParams) ([]ListWorkPortalAccountsForExportRow, error)
 	// The messages of a request a customer sees, newest first: never notes, events
@@ -2359,6 +2381,8 @@ type Querier interface {
 	LockWorkDestructionReport(ctx context.Context, arg LockWorkDestructionReportParams) (int64, error)
 	// Serializes changes of the goal tree of one organization.
 	LockWorkGoalOrganization(ctx context.Context, organizationID int64) error
+	// Serializes changes of the pages of one organization.
+	LockWorkPages(ctx context.Context, organizationID int64) error
 	// Read again under the project's lock: the link may have been used, renewed or
 	// withdrawn in the meantime.
 	LockWorkPortalInvitation(ctx context.Context, arg LockWorkPortalInvitationParams) (WorkProjectCustomer, error)
@@ -2484,6 +2508,7 @@ type Querier interface {
 	// into another conversation (split).
 	MoveMessagesFrom(ctx context.Context, arg MoveMessagesFromParams) (int64, error)
 	MoveSideConversations(ctx context.Context, arg MoveSideConversationsParams) error
+	MoveWorkPage(ctx context.Context, arg MoveWorkPageParams) error
 	// Contact merge: the account follows to the surviving contact unless that one
 	// has its own; the one left behind goes with the merged contact.
 	MoveWorkPortalAccount(ctx context.Context, arg MoveWorkPortalAccountParams) error
@@ -2775,6 +2800,7 @@ type Querier interface {
 	// public help endpoint resolves active organization and brand by configured subdomain or organization slug plus brand help path
 	ResolvePublicBrandIdentity(ctx context.Context, arg ResolvePublicBrandIdentityParams) (Brand, error)
 	ResolveUnknownCustomFieldKey(ctx context.Context, arg ResolveUnknownCustomFieldKeyParams) error
+	RestoreWorkPages(ctx context.Context, arg RestoreWorkPagesParams) (int64, error)
 	// A row left in processing (worker crash, lost status write) is resumed as a
 	// new attempt, so a delivery that keeps hanging cannot loop forever.
 	ResumeNotificationProcessing(ctx context.Context, id int64) (Notification, error)
@@ -2877,6 +2903,9 @@ type Querier interface {
 	SaveEmailIMAPCursor(ctx context.Context, arg SaveEmailIMAPCursorParams) error
 	SaveKnowledgeArticleAudience(ctx context.Context, arg SaveKnowledgeArticleAudienceParams) error
 	SaveWorkAISettings(ctx context.Context, arg SaveWorkAISettingsParams) (WorkAiSetting, error)
+	// No row when the page was deleted meanwhile.
+	SaveWorkPageDraft(ctx context.Context, arg SaveWorkPageDraftParams) (int64, error)
+	SaveWorkPageText(ctx context.Context, arg SaveWorkPageTextParams) error
 	SaveWorkRetentionPolicy(ctx context.Context, arg SaveWorkRetentionPolicyParams) (WorkRetentionPolicy, error)
 	// No row when the task was deleted meanwhile.
 	SaveWorkTaskDraft(ctx context.Context, arg SaveWorkTaskDraftParams) (int64, error)

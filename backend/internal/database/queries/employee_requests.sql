@@ -114,6 +114,16 @@ WHERE m.organization_id = sqlc.arg(organization_id) AND m.created_by = sqlc.arg(
 SELECT g.uuid, g.name, g.description, g.due_date, g.created_at FROM work_goals g
 WHERE g.organization_id = sqlc.arg(organization_id) AND g.created_by = sqlc.arg(user_id)::bigint ORDER BY g.id;
 
+-- name: ExportEmployeePages :many
+-- What the person wrote in notes and wikis: every version they saved. Own notes
+-- end with the membership.
+SELECT v.id, p.uuid, (CASE WHEN p.owner_user_id IS NOT NULL THEN 'personal' WHEN p.project_id IS NOT NULL THEN 'project' ELSE 'department' END)::text AS scope,
+       v.version, v.title, v.body, v.created_at, p.deleted_at
+FROM work_page_versions v JOIN work_pages p ON p.organization_id = v.organization_id AND p.id = v.page_id
+WHERE v.organization_id = sqlc.arg(organization_id) AND v.saved_by = sqlc.arg(user_id)::bigint
+  AND v.id > sqlc.arg(after_id)
+ORDER BY v.id LIMIT sqlc.arg(limit_count);
+
 -- name: ExportEmployeeAutomations :many
 SELECT r.uuid, r.name, r.trigger_event, r.conditions, r.actions, r.enabled, r.created_at FROM automation_rules r
 WHERE r.organization_id = sqlc.arg(organization_id) AND r.created_by = sqlc.arg(user_id)::bigint AND r.trigger_event LIKE 'work.%' ORDER BY r.id;

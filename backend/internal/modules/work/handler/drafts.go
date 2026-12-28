@@ -20,7 +20,7 @@ const collabKeyHeader = "X-Collab-Key"
 // maxDraftPeople bounds one question of the collab service.
 const maxDraftPeople = 200
 
-// Drafts serves live editing of descriptions (TMS-37).
+// Drafts serves live editing of descriptions (TMS-37) and wiki pages (TMS-38).
 type Drafts struct {
 	svc    *usecase.Drafts
 	secret string
@@ -42,6 +42,17 @@ func (h *Drafts) Open(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, r, http.StatusOK, out)
+}
+
+// OpenPage serves POST /v1/work/pages/{uuid}/draft-session.
+func (h *Drafts) OpenPage(w http.ResponseWriter, r *http.Request) {
+	page, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	p := authctx.MustPrincipal(r.Context())
+	out, err := h.svc.OpenPage(r.Context(), orgctx.Must(r.Context()), p.UserInternal, p.UserID, page)
+	answerPage(w, r, http.StatusOK, out, err)
 }
 
 // Service lets only the collab service through.
