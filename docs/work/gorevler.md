@@ -75,7 +75,7 @@ TMS-36. Ekran: `features/work/components/task-editor.tsx` (yazma), `task-markdow
 
 ## Ortak düzenleme
 
-TMS-37. Görev açıklamasını birkaç kişi aynı anda yazar; yorumlar tek kişiliktir. Servis: `frontend/collab/` (Hocuspocus, compose servisi `collab`); Go: `usecase/drafts.go`, `handler/drafts.go`; ekran: `features/work/lib/live-draft.ts`, `components/live-draft-plugin.tsx`. Tablo: `work_task_drafts` (migration 000291).
+TMS-37. Görev açıklamasını birkaç kişi aynı anda yazar; yorumlar tek kişiliktir. Servis: `frontend/collab/` (Hocuspocus, compose servisi `collab`); Go: `usecase/drafts.go`, `handler/drafts.go`; ekran: `features/work/lib/live-draft.ts`, `components/live-draft-plugin.tsx`. Tablo: `work_task_drafts` (migration 000292).
 
 - Düzenleyenler ortak bir taslak yazar. Görevin açıklaması ancak biri **Kaydet**'e basınca, her zamanki `PATCH /v1/work/tasks/{uuid}` ile değişir; yetki, denetim, olay ve bahsetme bildirimi aynıdır. Taslağın kendisi denetime ve outbox'a yazılmaz.
 - **Kapat** taslağı silmez, sonra açan kaldığı yerden sürdürür. **Taslağı sil** kayıtlı metne döner. Başlık ortak değildir.
