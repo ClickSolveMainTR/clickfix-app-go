@@ -314,6 +314,8 @@
   "actions.work.projects.monitor_unlinked": "Monitor removed from an environment",
   "actions.work.projects.uptime_webhook_created": "Uptime Kuma address created",
   "actions.work.projects.uptime_webhook_deleted": "Uptime Kuma address removed",
+  "actions.work.projects.outage_requests_enabled": "Outage requests turned on",
+  "actions.work.projects.outage_requests_disabled": "Outage requests turned off",
   "actions.work.projects.monitor_down": "A monitor reported an outage",
   "actions.work.projects.monitor_up": "A monitor is up again",
   "actions.work.projects.repository_linked": "Repository linked to the project",

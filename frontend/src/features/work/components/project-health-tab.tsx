@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
+import { OutageRequestsCard } from "@/features/work/components/outage-requests-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -243,6 +244,9 @@ export function ProjectHealthTab({
           </p>
         )}
       </EntitySectionCard>
+      {canEdit && !readOnly ? (
+        <OutageRequestsCard project={project.uuid} />
+      ) : null}
       {canEdit ? (
         <WebhookCard project={project.uuid} readOnly={readOnly} />
       ) : null}

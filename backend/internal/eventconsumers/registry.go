@@ -72,6 +72,8 @@ type Deps struct {
 	WorkLiveOrgs worklive.Lookup
 	// WorkAutomations runs the automation rules of tasks (TMS-28).
 	WorkAutomations *workusecase.AutomationRunner
+	// WorkOutages opens requests for monitor outages (TMS-59).
+	WorkOutages *workusecase.Outages
 	// WorkSearch keeps the search index of work management in step (TMS-76);
 	// registered only when search is on.
 	WorkSearch *worksearch.Index
@@ -137,6 +139,9 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 	}
 	if deps.WorkAutomations != nil {
 		consumers = append(consumers, deps.WorkAutomations.Consumer())
+	}
+	if deps.WorkOutages != nil {
+		consumers = append(consumers, deps.WorkOutages.Consumer())
 	}
 	if deps.WorkSearch.Enabled() {
 		consumers = append(consumers, deps.WorkSearch.Consumer())

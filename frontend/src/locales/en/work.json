@@ -1548,5 +1548,14 @@
   "summary.open_items": "Still open",
   "summary.no_text": "There is not enough text to summarize.",
   "summary.partial": "Some of the text was left out.",
-  "summary.hint": "Written by AI and not saved. Check what matters in the original text."
+  "summary.hint": "Written by AI and not saved. Check what matters in the original text.",
+  "projects.health.outage_requests.title": "Open a request on outage",
+  "projects.health.outage_requests.description": "When a monitor reports an outage a request is opened in the project, and noted on when it recovers.",
+  "projects.health.outage_requests.on": "On. One request is opened per outage.",
+  "projects.health.outage_requests.off": "Off. Choose an inbox and a contact to turn it on.",
+  "projects.health.outage_requests.enable": "Turn on",
+  "projects.health.outage_requests.save": "Save",
+  "projects.health.outage_requests.disable": "Turn off",
+  "projects.toast.outage_requests_saved": "Outage request setting saved",
+  "projects.toast.outage_requests_disabled": "Outage requests turned off"
 }

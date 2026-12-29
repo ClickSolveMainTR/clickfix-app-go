@@ -5185,6 +5185,23 @@ type WorkMonitorEvent struct {
 	OccurredAt     pgtype.Timestamptz `json:"occurred_at"`
 }
 
+type WorkMonitorOutage struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	MonitorID      int64              `json:"monitor_id"`
+	ConversationID int64              `json:"conversation_id"`
+	OpenedAt       pgtype.Timestamptz `json:"opened_at"`
+	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
+}
+
+type WorkOutageSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	InboxID        int64              `json:"inbox_id"`
+	ContactID      int64              `json:"contact_id"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkPage struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

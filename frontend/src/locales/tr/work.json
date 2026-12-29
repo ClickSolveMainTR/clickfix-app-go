@@ -1548,5 +1548,14 @@
   "summary.open_items": "Açık kalanlar",
   "summary.no_text": "Özetlenecek yeterli metin yok.",
   "summary.partial": "Bazı metinler özete girmedi.",
-  "summary.hint": "AI hazırladı ve kaydedilmedi. Önemli bilgileri asıl metinden kontrol edin."
+  "summary.hint": "AI hazırladı ve kaydedilmedi. Önemli bilgileri asıl metinden kontrol edin.",
+  "projects.health.outage_requests.title": "Kesintide talep aç",
+  "projects.health.outage_requests.description": "İzleyici kesinti bildirince projede bir talep açılır, düzelince talebe not düşülür.",
+  "projects.health.outage_requests.on": "Açık. Aynı kesinti için tek talep açılır.",
+  "projects.health.outage_requests.off": "Kapalı. Gelen kutusu ve müşteri kişisi seçip açın.",
+  "projects.health.outage_requests.enable": "Aç",
+  "projects.health.outage_requests.save": "Kaydet",
+  "projects.health.outage_requests.disable": "Kapat",
+  "projects.toast.outage_requests_saved": "Kesinti talebi ayarı kaydedildi",
+  "projects.toast.outage_requests_disabled": "Kesintide talep açma kapatıldı"
 }
