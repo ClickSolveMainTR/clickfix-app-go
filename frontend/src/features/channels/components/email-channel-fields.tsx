@@ -253,10 +253,14 @@ export function EmailChannelFields({
 
       <div className="grid gap-3 sm:grid-cols-2">
         {text("from_address", {
-          placeholder: "destek@acme.com",
-          hint: mailbox
-            ? t("channels.email.from_hint_mailbox")
-            : t("channels.email.from_hint"),
+          placeholder:
+            provider === "resend"
+              ? "destek@destek.acme.com"
+              : "destek@acme.com",
+          hint:
+            provider === "resend"
+              ? t("channels.email.from_hint")
+              : t("channels.email.from_hint_mailbox"),
         })}
         {text("from_name")}
       </div>
@@ -317,7 +321,7 @@ export function EmailChannelFields({
       ) : null}
 
       {provider === "resend" ? (
-        !editing && values.from_address?.includes("@") ? (
+        values.from_address?.includes("@") ? (
           <EmailDomainWizard
             key={values.from_address.split("@")[1]}
             initialDomain={values.from_address.split("@")[1] ?? ""}

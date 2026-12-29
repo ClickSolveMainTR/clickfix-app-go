@@ -108,7 +108,10 @@ type Sender struct {
 	Username       string
 	Email          string
 	Phone          string
-	Meta           map[string]any
+	// Verified: the adapter proved that the address is the sender's own. Only
+	// e-mail sets it, where anybody can write any address (TMS-49).
+	Verified bool
+	Meta     map[string]any
 }
 
 // InboundAttachment is a file of an inbound message. Open streams it from
@@ -136,8 +139,12 @@ type InboundMessage struct {
 	ThreadID          string
 	Subject           string
 	ReplyToExternalID string
-	Attributes        map[string]any
-	At                time.Time
+	// References are the messages an e-mail says it answers: provider ids, and
+	// the uuids of ours. They find the conversation when ThreadID is unknown.
+	References     []string
+	ReferenceUUIDs []uuid.UUID
+	Attributes     map[string]any
+	At             time.Time
 }
 
 // Delivery statuses an adapter may report.
@@ -238,6 +245,8 @@ type OutboundMessage struct {
 	Subject           string
 	ReplyToExternalID string
 	Attributes        map[string]any
+	// Automatic: no person wrote it (AI and auto-replies).
+	Automatic bool
 }
 
 // SendResult is the provider's answer to a send.

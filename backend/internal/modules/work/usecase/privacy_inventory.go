@@ -40,6 +40,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_comment_mentions", Columns: []string{"user_id"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "attachments", Columns: []string{"uploaded_by", "filename", "object_key", "thumb_key"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_requests", Columns: []string{"conversation_id", "linked_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_waiting_requests", Columns: []string{"conversation_id"}, Subjects: customers, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_goals", Columns: []string{"name", "description", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_pages", Columns: []string{"owner_user_id", "title", "body", "created_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_page_versions", Columns: []string{"title", "body", "saved_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},

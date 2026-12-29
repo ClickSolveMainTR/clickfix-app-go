@@ -526,6 +526,36 @@ func (q *Queries) ConversationVisibleTo(ctx context.Context, arg ConversationVis
 	return visible, err
 }
 
+const countAutomaticMessagesToContact = `-- name: CountAutomaticMessagesToContact :one
+SELECT COUNT(*) FROM messages m
+JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+WHERE m.organization_id = $1 AND m.channel_instance_id = $2::bigint
+  AND m.direction = 'out' AND m.deleted_at IS NULL AND m.sender_type = 'bot'
+  AND m.status IN ('sent', 'delivered', 'read') AND m.created_at > $3::timestamptz
+  AND c.contact_id = $4
+`
+
+type CountAutomaticMessagesToContactParams struct {
+	OrganizationID    int64              `json:"organization_id"`
+	ChannelInstanceID int64              `json:"channel_instance_id"`
+	Since             pgtype.Timestamptz `json:"since"`
+	ContactID         int64              `json:"contact_id"`
+}
+
+// What bots sent a contact from one inbox since a time, over all its
+// conversations: an autoresponder may open a new one each time (TMS-49).
+func (q *Queries) CountAutomaticMessagesToContact(ctx context.Context, arg CountAutomaticMessagesToContactParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAutomaticMessagesToContact,
+		arg.OrganizationID,
+		arg.ChannelInstanceID,
+		arg.Since,
+		arg.ContactID,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countConversations = `-- name: CountConversations :one
 SELECT COUNT(*)::bigint
 FROM conversations c
@@ -747,6 +777,83 @@ func (q *Queries) FilterVisibleConversationUUIDs(ctx context.Context, arg Filter
 		return nil, err
 	}
 	return items, nil
+}
+
+const findConversationByReferences = `-- name: FindConversationByReferences :one
+SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at FROM messages m
+JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id AND c.deleted_at IS NULL
+WHERE m.organization_id = $1 AND m.channel_instance_id = $2::bigint
+  AND m.deleted_at IS NULL AND NOT m.private
+  AND (m.external_id = ANY($3::text[]) OR m.uuid = ANY($4::uuid[]))
+ORDER BY m.id DESC
+LIMIT 1
+`
+
+type FindConversationByReferencesParams struct {
+	OrganizationID    int64       `json:"organization_id"`
+	ChannelInstanceID int64       `json:"channel_instance_id"`
+	ExternalIds       []string    `json:"external_ids"`
+	Uuids             []uuid.UUID `json:"uuids"`
+}
+
+// The conversation of the newest message an e-mail refers to: by the id the
+// provider knows, or by the uuid our own Message-IDs carry (TMS-49).
+func (q *Queries) FindConversationByReferences(ctx context.Context, arg FindConversationByReferencesParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, findConversationByReferences,
+		arg.OrganizationID,
+		arg.ChannelInstanceID,
+		arg.ExternalIds,
+		arg.Uuids,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Number,
+		&i.ChannelType,
+		&i.ChannelInstanceID,
+		&i.ContactID,
+		&i.CompanyID,
+		&i.Subject,
+		&i.Status,
+		&i.StatusID,
+		&i.Priority,
+		&i.Source,
+		&i.AssigneeUserID,
+		&i.AssigneeTeamID,
+		&i.CustomFields,
+		&i.ExternalThreadID,
+		&i.SlaPolicyID,
+		&i.FirstResponseDueAt,
+		&i.NextResponseDueAt,
+		&i.ResolutionDueAt,
+		&i.SlaBreachedAt,
+		&i.FirstResponseAt,
+		&i.WaitingSince,
+		&i.SnoozedUntil,
+		&i.ResolvedAt,
+		&i.ClosedAt,
+		&i.LastMessageAt,
+		&i.LastInboundAt,
+		&i.LastOutboundAt,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.MessageCount,
+		&i.Meta,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
+		&i.AnonymizedAt,
+		&i.BrandID,
+		&i.DepartmentID,
+		&i.DepartmentSource,
+		&i.DepartmentConfidence,
+		&i.DepartmentRoutedAt,
+	)
+	return i, err
 }
 
 const findConversationByThread = `-- name: FindConversationByThread :one

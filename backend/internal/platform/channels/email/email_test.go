@@ -40,7 +40,7 @@ func instance() channels.Instance {
 
 func TestParseGmailReplyTurkish(t *testing.T) {
 	a := New(Config{InboundDomain: domain})
-	res, err := a.ParseRaw(fixture(t, "gmail_reply_tr.eml"), instance(), "x")
+	res, err := a.ParseRaw(context.Background(), fixture(t, "gmail_reply_tr.eml"), instance(), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestParseGmailReplyTurkish(t *testing.T) {
 
 func TestParseWindows1254AndOutlookQuote(t *testing.T) {
 	a := New(Config{InboundDomain: domain})
-	res, err := a.ParseRaw(fixture(t, "outlook_new_1254.eml"), instance(), "x")
+	res, err := a.ParseRaw(context.Background(), fixture(t, "outlook_new_1254.eml"), instance(), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,25 +102,29 @@ func TestParseWindows1254AndOutlookQuote(t *testing.T) {
 
 func TestAutoReplyAndLoopDropped(t *testing.T) {
 	a := New(Config{InboundDomain: domain})
-	res, err := a.ParseRaw(fixture(t, "auto_reply.eml"), instance(), "x")
+	res, err := a.ParseRaw(context.Background(), fixture(t, "auto_reply.eml"), instance(), "x")
 	if err != nil || len(res.Messages) != 0 {
 		t.Fatalf("auto reply kept: %v %v", res, err)
 	}
 	inst := instance()
 	loop := "From: Acme <destek@acme.com>\r\nTo: x@y.com\r\nSubject: hi\r\n" + HeaderInstance + ": " + inst.UUID.String() + "\r\nMessage-ID: <a@b>\r\n\r\nhello\r\n"
-	res, err = a.ParseRaw([]byte(loop), inst, "x")
+	res, err = a.ParseRaw(context.Background(), []byte(loop), inst, "x")
 	if err != nil || len(res.Messages) != 0 {
 		t.Fatalf("own message read back: %v %v", res, err)
 	}
+	bounced := "Return-Path: <>\r\nFrom: postmaster@acme.com\r\nSubject: hi\r\nMessage-ID: <e@f>\r\n\r\nhello\r\n"
+	if res, _ := a.ParseRaw(context.Background(), []byte(bounced), inst, "x"); len(res.Messages) != 0 {
+		t.Fatal("mail with an empty return path kept")
+	}
 	fromSelf := "From: acme-destek@in.clickfix.test\r\nTo: acme-destek@in.clickfix.test\r\nSubject: hi\r\nMessage-ID: <c@d>\r\n\r\nhello\r\n"
-	if res, _ := a.ParseRaw([]byte(fromSelf), inst, "x"); len(res.Messages) != 0 {
+	if res, _ := a.ParseRaw(context.Background(), []byte(fromSelf), inst, "x"); len(res.Messages) != 0 {
 		t.Fatal("mail from the routing domain kept")
 	}
 }
 
 func TestBounceReport(t *testing.T) {
 	a := New(Config{InboundDomain: domain})
-	res, err := a.ParseRaw(fixture(t, "bounce_dsn.eml"), instance(), "x")
+	res, err := a.ParseRaw(context.Background(), fixture(t, "bounce_dsn.eml"), instance(), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,6 +310,30 @@ func TestSendResend(t *testing.T) {
 	}
 	if !strings.Contains(b["html"].(string), "<p>Çözüldü.</p>") {
 		t.Fatalf("html = %v", b["html"])
+	}
+
+	if h["Auto-Submitted"] != nil {
+		t.Fatal("a reply of a person says it is automatic")
+	}
+	sent = nil
+	if _, err := a.Send(context.Background(), inst, channels.OutboundMessage{MessageUUID: msgID, To: channels.Recipient{ExternalID: "ayse@musteri.com.tr"}, Text: "Aldık", Automatic: true}); err != nil {
+		t.Fatal(err)
+	}
+	auto := sent[0]["headers"].(map[string]any)
+	if auto["Auto-Submitted"] != "auto-replied" {
+		t.Fatalf("automatic headers = %v", auto)
+	}
+	// Another inbox of ClickFix drops it, so two bots do not answer each other.
+	other := instance()
+	other.UUID = uuid.New()
+	raw := "From: destek@acme.com\r\nAuto-Submitted: auto-replied\r\nMessage-ID: <1@x>\r\n\r\nAldık\r\n"
+	if res, err := a.ParseRaw(context.Background(), []byte(raw), other, "x"); err != nil || len(res.Messages) != 0 {
+		t.Fatalf("automatic mail kept: %v %v", res, err)
+	}
+	// The answer to a mail without a thread root names our message.
+	raw = "From: ayse@musteri.com.tr\r\nIn-Reply-To: " + auto["Message-ID"].(string) + "\r\nMessage-ID: <2@x>\r\n\r\nTamam\r\n"
+	if res, err := a.ParseRaw(context.Background(), []byte(raw), inst, "x"); err != nil || len(res.Messages) != 1 || len(res.Messages[0].ReferenceUUIDs) != 1 || res.Messages[0].ReferenceUUIDs[0] != msgID {
+		t.Fatalf("references = %+v %v", res, err)
 	}
 
 	// CF-177: the HTML part is formatted, the text part carries no marks.

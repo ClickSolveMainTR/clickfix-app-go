@@ -168,6 +168,18 @@ func (s *Service) Merge(ctx context.Context, orgID int64, actor Actor, targetID,
 				_, err := tx.Q.DeleteWorkRequest(ctx, db.DeleteWorkRequestParams{OrganizationID: orgID, ConversationID: source.ID})
 				return err
 			},
+			// TMS-50: so does the place in the waiting box, unless the target is a
+			// request by now.
+			func() error {
+				return tx.Q.CopyWorkWaitingRequest(ctx, db.CopyWorkWaitingRequestParams{OrganizationID: orgID, IntoID: target.ID, FromID: source.ID})
+			},
+			func() error {
+				_, err := tx.Q.DeleteWorkWaitingRequest(ctx, db.DeleteWorkWaitingRequestParams{OrganizationID: orgID, ConversationID: source.ID})
+				return err
+			},
+			func() error {
+				return tx.Q.DropAnsweredWorkWaitingRequest(ctx, db.DropAnsweredWorkWaitingRequestParams{OrganizationID: orgID, ConversationID: target.ID})
+			},
 			func() error {
 				return tx.Q.MoveConversationLinks(ctx, db.MoveConversationLinksParams{OrganizationID: orgID, ID: source.ID})
 			},
@@ -285,6 +297,9 @@ func (s *Service) Split(ctx context.Context, in SplitInput) (db.Conversation, er
 		}
 		// TMS-46: both halves belong to the same project.
 		if err := tx.Q.CopyWorkRequest(ctx, db.CopyWorkRequestParams{OrganizationID: in.OrganizationID, IntoID: child.ID, FromID: src.ID}); err != nil {
+			return err
+		}
+		if err := tx.Q.CopyWorkWaitingRequest(ctx, db.CopyWorkWaitingRequestParams{OrganizationID: in.OrganizationID, IntoID: child.ID, FromID: src.ID}); err != nil {
 			return err
 		}
 		if _, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: in.OrganizationID, ID: src.ID}); err != nil {

@@ -452,3 +452,6 @@ work_access_review_people
 
 # TMS-64 reviews of work channels
 work_chat_reviews
+
+# TMS-50 waiting box
+work_waiting_requests

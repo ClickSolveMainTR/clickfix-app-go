@@ -124,7 +124,7 @@ type Service struct {
 // conversation opened by a channel delivery. An error refuses the delivery,
 // which the provider then repeats.
 type OpenedHook interface {
-	ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation) error
+	ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation, first channels.InboundMessage) error
 }
 
 // WithOpenedHook sets the hook.

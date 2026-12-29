@@ -96,6 +96,7 @@ type EmailDomainView struct {
 	Status           string            `json:"status"`
 	Records          []email.DNSRecord `json:"records"`
 	DMARC            string            `json:"dmarc"`
+	DMARCName        string            `json:"dmarc_name"`
 	DMARCRecommended string            `json:"dmarc_recommended"`
 	InboundDomain    string            `json:"inbound_domain"`
 	ProviderID       string            `json:"-"`
@@ -150,10 +151,10 @@ func (h *Handler) emailDomain(ctx context.Context, name string, create bool) (Em
 			return EmailDomainView{}, err
 		}
 	}
-	dmarc, _ := email.LookupDMARC(ctx, nil, name)
+	dmarc, _ := email.LookupDMARC(ctx, name)
 	return EmailDomainView{
 		ProviderID: d.ID, Domain: name, Status: d.Status, Records: d.Records, DMARC: dmarc,
-		DMARCRecommended: email.RecommendedDMARC, InboundDomain: h.providers.Email.InboundDomain(),
+		DMARCName: email.DMARCName(name), DMARCRecommended: email.RecommendedDMARC, InboundDomain: h.providers.Email.InboundDomain(),
 	}, nil
 }
 

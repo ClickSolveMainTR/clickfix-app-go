@@ -60,9 +60,19 @@ func (f *mailFixture) mailbox(org string) channels.Instance {
 // mail delivers a message and returns its conversation.
 func (f *mailFixture) mail(inst channels.Instance, id, thread string) db.Conversation {
 	f.t.Helper()
+	return f.mailFrom(inst, id, thread, true)
+}
+
+func (f *mailFixture) mailFrom(inst channels.Instance, id, thread string, verified bool) db.Conversation {
+	f.t.Helper()
+	return f.mailBy(inst, "musteri@example.test", id, thread, verified)
+}
+
+func (f *mailFixture) mailBy(inst channels.Instance, from, id, thread string, verified bool) db.Conversation {
+	f.t.Helper()
 	_, err := f.inbox.Receive(f.ctx, inst, channels.WebhookResult{Messages: []channels.InboundMessage{{
 		ExternalID: id, ThreadID: thread, Subject: "Yazıcı", Text: "Çalışmıyor", Kind: "email", At: time.Now(),
-		From: channels.Sender{ExternalID: "musteri@example.test", Email: "musteri@example.test", Name: "Müşteri"},
+		From: channels.Sender{ExternalID: from, Email: from, Name: "Müşteri", Verified: verified},
 	}}})
 	f.must(err)
 	var conv int64
@@ -70,6 +80,13 @@ func (f *mailFixture) mail(inst channels.Instance, id, thread string) db.Convers
 	c, err := f.q.GetConversationByID(f.ctx, db.GetConversationByIDParams{OrganizationID: inst.OrganizationID, ID: conv})
 	f.must(err)
 	return c
+}
+
+// invite leaves an open invitation.
+func (f *mailFixture) invite(p db.WorkProject, email string) {
+	f.t.Helper()
+	f.exec("INSERT INTO work_project_customers (organization_id, project_id, email, token_hash, expires_at) VALUES ($1, $2, $3, $4, now() - interval '1 day')",
+		p.OrganizationID, p.ID, email, uuid.NewString())
 }
 
 func (f *mailFixture) requestProject(conv db.Conversation) (id int64) {
@@ -81,10 +98,12 @@ func (f *mailFixture) requestProject(conv db.Conversation) (id int64) {
 func TestMailboxes(t *testing.T) {
 	f := newMailFixture(t)
 	org := f.orgs["a"]
-	checkAudit(t, org, "work.requests.received", "work.requests.received")
+	checkAudit(t, org, "work.requests.received", "work.requests.received", "work.requests.waiting")
 	one := f.project("a", "ONE", map[string]string{"owner": authz.Manager, "ali": authz.Manager, "veli": authz.Viewer})
 	two := f.project("a", "TWO", map[string]string{"owner": authz.Manager, "disi": authz.Manager})
 	foreign := f.project("b", "FOR", map[string]string{"owner": authz.Manager})
+	f.invite(one, "musteri@example.test")
+	f.invite(two, "musteri@example.test")
 	inst, other := f.mailbox("a"), f.mailbox("b")
 	type obj = map[string]any
 	path := "/v1/work/mailboxes/" + inst.UUID.String()
@@ -156,6 +175,17 @@ func TestMailboxes(t *testing.T) {
 	f.mail(inst, "<1b@x>", "<1@x>")
 	if f.requestProject(first) != 0 {
 		t.Error("a reply linked an older conversation")
+	}
+
+	// A forged sender opens no request, not even by writing again; the mail is
+	// in the inbox (TMS-49), and in the waiting box (TMS-50).
+	forged := f.mailFrom(inst, "<f1@x>", "<f1@x>", false)
+	f.mail(inst, "<f2@x>", "<f1@x>")
+	if f.requestProject(forged) != 0 {
+		t.Error("mail of an unproven sender became a request")
+	}
+	if n := f.count("SELECT count(*) FROM work_audit_events WHERE organization_id = $1 AND resource_uuid = $2 AND action <> 'work.requests.waiting'", org, forged.Uuid); n != 0 {
+		t.Errorf("audit records of a forged mail = %d", n)
 	}
 
 	// A request that was taken out stays out when the customer answers.
