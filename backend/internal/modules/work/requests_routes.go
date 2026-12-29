@@ -30,6 +30,8 @@ func RegisterRequestRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	manage := middleware.RequireTenantPermission(rbac.PermTenantConversationsManage)
 	panel("GET /v1/work/projects/{uuid}/requests", h.List)
 	panel("POST /v1/work/projects/{uuid}/requests", h.Create, manage)
+	panel("GET /v1/work/projects/{uuid}/waiting-requests", h.Waiting)
+	panel("DELETE /v1/work/requests/{uuid}/waiting", h.Reject, manage)
 	panel("GET /v1/work/requests/{uuid}", h.Get)
 	panel("PUT /v1/work/requests/{uuid}", h.Put, manage)
 	panel("PATCH /v1/work/requests/{uuid}", h.Patch, manage)

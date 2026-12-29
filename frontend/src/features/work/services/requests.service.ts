@@ -5,6 +5,7 @@ import type {
   WorkRequestPage,
   WorkRequestPatch,
   WorkRequestSuggestion,
+  WorkWaitingRequestList,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
 
@@ -63,6 +64,29 @@ export const requestsService = {
       { params: { header: header(slug), path: { uuid } } },
     );
     return unwrap<WorkRequestSuggestion>(result, silent);
+  },
+
+  /** The mail that waits for a decision in a project (TMS-50). */
+  waiting: async (slug: string, project: string, limit: number) => {
+    const result = await apiClient.GET(
+      "/v1/work/projects/{uuid}/waiting-requests",
+      {
+        params: {
+          header: header(slug),
+          path: { uuid: project },
+          query: { limit },
+        },
+      },
+    );
+    return unwrap<WorkWaitingRequestList>(result, silent);
+  },
+
+  /** Approving is `link`. */
+  reject: async (slug: string, uuid: string) => {
+    const result = await apiClient.DELETE("/v1/work/requests/{uuid}/waiting", {
+      params: { header: header(slug), path: { uuid } },
+    });
+    return unwrap<WorkRequestLink>(result, silent);
   },
 
   unlink: async (slug: string, uuid: string) => {

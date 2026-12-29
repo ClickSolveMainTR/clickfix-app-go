@@ -123,6 +123,34 @@ func (h *Requests) Delete(w http.ResponseWriter, r *http.Request) {
 	h.finish(w, r, http.StatusOK, model.RequestLink{}, change, err)
 }
 
+// Waiting serves GET /v1/work/projects/{uuid}/waiting-requests (TMS-50).
+func (h *Requests) Waiting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	q, ok := listQuery(w, r)
+	if !ok {
+		return
+	}
+	items, total, err := h.svc.Waiting(r.Context(), requestCaller(r), id, q.Limit)
+	if err != nil {
+		writeRequestsError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, map[string]any{"items": items, "total": total})
+}
+
+// Reject serves DELETE /v1/work/requests/{uuid}/waiting.
+func (h *Requests) Reject(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	change, err := h.svc.Reject(r.Context(), requestCaller(r), id)
+	h.finish(w, r, http.StatusOK, model.RequestLink{}, change, err)
+}
+
 // finish records the change, if there is one, and answers. A change that was
 // saved is recorded even when the answer could not be read afterwards.
 func (h *Requests) finish(w http.ResponseWriter, r *http.Request, status int, out model.RequestLink, change *model.RequestChange, err error) {

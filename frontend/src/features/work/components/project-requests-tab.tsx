@@ -17,6 +17,7 @@ import { routes } from "@/config/routes";
 import { ProjectMailboxes } from "@/features/work/components/project-mailboxes";
 import { RequestCreateDialog } from "@/features/work/components/request-create-dialog";
 import { ItemChip } from "@/features/work/components/task-parts";
+import { ProjectWaitingRequests } from "@/features/work/components/waiting-requests";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useRequestsList } from "@/features/work/hooks/use-requests";
 import type {
@@ -173,6 +174,7 @@ export function ProjectRequestsTab({
   return (
     <>
       <ProjectMailboxes project={project.uuid} />
+      <ProjectWaitingRequests project={project.uuid} canEdit={canEdit} />
       <EntityTable
         columns={columns}
         data={query.data?.items ?? []}

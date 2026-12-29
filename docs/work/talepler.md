@@ -34,8 +34,8 @@ Kod: `usecase/mailboxes.go`; ekran: kanal ayarlarında "Gelen e-postalar nereye 
 
 Bir e-posta kanalı **bir projeye** veya **bir departmana** bağlanabilir. Bağlı değilse e-postalar eskisi gibi yalnız gelen kutusunda açılır. Bir projenin birden çok kutusu olabilir. E-postanın nasıl alındığı fark etmez: IMAP ve Resend Inbound aynı yoldan (`conversations` `Receive`) geçer. POP yoktur; IMAP aynı sunucularda onun yerini tutar.
 
-- Projeye bağlı kutuda **konuşma açan** e-posta projenin talebi olur. Bağ, ilk mesajla aynı transaction'da yazılır.
-- Göndereni doğrulanmamış e-posta talep olmaz (aşağıda).
+- Projeye bağlı kutuda, projeye **davetli** ve doğrulanmış bir adresten gelip **konuşma açan** e-posta projenin talebi olur. Bağ, ilk mesajla aynı transaction'da yazılır.
+- Öteki e-postalar projenin [bekleme kutusuna](#bekleme-kutusu-tms-50) düşer.
 - Departmana bağlı kutuda yeni konuşma o departmanda açılır (`department_source = rule`); AI departman tahmini çalışmaz.
 - Yanıtlar var olan konuşmaya düşer ve bağı değiştirmez: projeden ayrılmış konuşma, müşteri yazınca geri bağlanmaz. Kutuyu bağlamak eski konuşmalara dokunmaz.
 - Ekibin gelen kutusundan kendisinin başlattığı konuşma kendiliğinden bağlanmaz.
@@ -61,10 +61,32 @@ Gönderen şu iki yoldan biriyle doğrulanır:
 
 Doğrulanmamış sayılan öteki durumlar: birden çok "Kimden", "Kimden"den farklı bir yanıt adresi (`reply_to`) ve DNS'in cevap vermemesi.
 
-- Doğrulanmamış e-posta **kaybolmaz**: gelen kutusunda uyarıyla görünür, projeye bağlı kutuda bile talep olmaz. Ekip isterse konuşmayı elle projeye bağlar.
+- Doğrulanmamış e-posta **kaybolmaz**: gelen kutusunda uyarıyla görünür, projeye bağlı kutuda talep olmaz, [bekleme kutusunda](#bekleme-kutusu-tms-50) onay bekler.
 - Var olan konuşmaya gelen doğrulanmamış yanıt o konuşmaya düşer ve uyarı taşır.
 - Departman yönlendirmesi bundan etkilenmez.
 - Web sitesi formu müşterinin adresini yanıt adresine yazıyorsa o e-postalar da doğrulanmamış sayılır.
+
+### Bekleme kutusu (TMS-50)
+
+Kod: `usecase/waiting_requests.go`; ekran: projenin Talepler sekmesi ve gelen kutusunda konuşmanın proje bölümü (`waiting-requests.tsx`). Tablo: `work_waiting_requests` (migration 000299). Satır yalnız karar beklenirken vardır.
+
+| Neden | Ne zaman |
+| --- | --- |
+| `uninvited` | Adres projenin müşterileri arasında yok, ya da portal hesabı kapalı veya kişi engelli |
+| `unverified` | Göndereni doğrulanamadı; adres davetli olsa da bekler |
+
+- Projeye eklenmiş adres, daveti henüz kabul etmemiş veya davetin süresi dolmuş olsa da davetlidir. Daveti geri çekmek veya müşteriyi çıkarmak bunu bitirir.
+- Bekleyen e-posta gelen kutusunda **normal bir konuşmadır**; yalnız talep değildir, portalda da görünmez.
+- **Onaylamak** konuşmayı projeye bağlar (`work.requests.approved`). Göndereni davet etmez: aynı kişinin sonraki **yeni** e-postası yine bekler. Beklememesi için kişi "Müşteriler" sekmesinden davet edilir.
+- **Reddetmek** e-postayı yalnız bekleme kutusundan çıkarır (`work.requests.rejected`). Konuşma kapanmaz, çünkü kapanış tanınmayan bir adrese anket gönderebilir. Gönderene haber verilmez, kişi engellenmez. Aynı konuşmaya gelen yanıt onu geri getirmez.
+- Konuşma elle herhangi bir projeye bağlanırsa beklemekten çıkar. Birleştirme ve bölme beklemeyi de taşır; talep olan konuşma beklemez.
+- Listeyi talepler gibi yalnız hem projeyi hem konuşmayı gören kişi görür. Karar için `tenant.conversations.manage` ve projede `can_edit` gerekir. Arşivdeki projede karar verilemez.
+
+| Uç | Ne yapar |
+| --- | --- |
+| `GET /v1/work/projects/{uuid}/waiting-requests` | Bekleyenlerin en yenileri ve toplamı |
+| `PUT /v1/work/requests/{uuid}` | Onaylar (projeye bağlama ucu) |
+| `DELETE /v1/work/requests/{uuid}/waiting` | Reddeder |
 
 ### Otomatik yanıt döngüsü ve konu birleştirme (TMS-49)
 

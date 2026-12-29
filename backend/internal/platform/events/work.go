@@ -34,6 +34,10 @@ const (
 	WorkRequestCreated = "work.request.created"
 	WorkRequestUpdated = "work.request.updated"
 	WorkRequestRemoved = "work.request.removed"
+	// WorkRequestWaiting and WorkRequestRejected (TMS-50): the conversation is
+	// no request; it came into the waiting box of a project, or was turned down.
+	WorkRequestWaiting  = "work.request.waiting"
+	WorkRequestRejected = "work.request.rejected"
 )
 
 // Comment events (TMS-24): the entity is the comment.

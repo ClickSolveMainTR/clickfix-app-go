@@ -149,8 +149,11 @@ func (s *Requests) conversation(ctx context.Context, c Caller, id uuid.UUID) (co
 // see is not named.
 func (s *Requests) Get(ctx context.Context, c Caller, id uuid.UUID) (model.RequestLink, error) {
 	conv, p, v, err := s.conversation(ctx, c, id)
-	if err != nil || p == nil {
+	if err != nil {
 		return model.RequestLink{}, err
+	}
+	if p == nil {
+		return s.waiting(ctx, c, conv)
 	}
 	sees, err := s.projects.check.Check(ctx, c.Org.ID, authz.User(c.User), authz.CanView, object(p.ID))
 	if err != nil {
@@ -274,6 +277,13 @@ func (s *Requests) Link(ctx context.Context, c Caller, id uuid.UUID, in model.Re
 		}
 		if err := s.unchanged(ctx, q, conv, old); err != nil {
 			return err
+		}
+		w, err := q.GetWorkWaitingRequest(ctx, db.GetWorkWaitingRequestParams{OrganizationID: c.Org.ID, ConversationID: conv.ID})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err == nil && w.ProjectID == p.ID { // out of the waiting box (TMS-50)
+			change.Action, change.Payload["reason"] = "approved", w.Reason
 		}
 		if err := setRequestProject(ctx, q, c.User, conv, p, in.CategoryUUID); err != nil {
 			return err
@@ -473,10 +483,14 @@ func setRequestProject(ctx context.Context, q *db.Queries, user int64, conv db.C
 	if err != nil {
 		return err
 	}
-	return q.SetWorkRequestProject(ctx, db.SetWorkRequestProjectParams{
+	if err := q.SetWorkRequestProject(ctx, db.SetWorkRequestProjectParams{
 		OrganizationID: p.OrganizationID, ConversationID: conv.ID, ProjectID: p.ID, CategoryID: id,
 		LinkedBy: pgtype.Int8{Int64: user, Valid: user > 0}, // 0: a customer in the portal
-	})
+	}); err != nil {
+		return err
+	}
+	_, err = q.DeleteWorkWaitingRequest(ctx, db.DeleteWorkWaitingRequestParams{OrganizationID: p.OrganizationID, ConversationID: conv.ID})
+	return err
 }
 
 func requestCategory(ctx context.Context, q *db.Queries, p db.WorkProject, id *uuid.UUID) (pgtype.Int8, error) {

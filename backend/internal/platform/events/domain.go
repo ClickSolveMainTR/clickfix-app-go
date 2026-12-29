@@ -289,6 +289,8 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkPayload](WorkRequestCreated, false),
 		def[WorkPayload](WorkRequestUpdated, false),
 		def[WorkPayload](WorkRequestRemoved, false),
+		def[WorkPayload](WorkRequestWaiting, false),
+		def[WorkPayload](WorkRequestRejected, false),
 		def[WorkPayload](WorkTimeEntryCreated, false),
 		def[WorkPayload](WorkTimeEntryUpdated, false),
 		def[WorkPayload](WorkTimeEntryDeleted, false),

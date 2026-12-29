@@ -22,6 +22,10 @@ import { useActiveOrganization } from "@/features/organizations/lib/use-active-o
 import { RequestSummary } from "@/features/work/components/ai-summary";
 import { RequestSuggestion } from "@/features/work/components/request-suggestion";
 import { ItemChip } from "@/features/work/components/task-parts";
+import {
+  WaitingActions,
+  WaitingReason,
+} from "@/features/work/components/waiting-requests";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import {
   useConversationRequest,
@@ -172,6 +176,7 @@ export function ConversationProjectPanel({
   const link = query.data;
   const project = link?.project ?? null;
   const request = link?.request ?? null;
+  const waiting = link?.waiting ?? null;
   const config = useWorkConfig({ type: "project", uuid: project?.uuid ?? "" });
   const update = useUpdateRequest(uuid);
   const unlink = useUnlinkRequest(uuid);
@@ -260,6 +265,23 @@ export function ConversationProjectPanel({
         </div>
       ) : (
         <>
+          {waiting ? (
+            <div className="mb-3 space-y-2 rounded-md border p-2">
+              <p className="text-xs">
+                {t("work.requests.waiting.in_project", {
+                  name: waiting.project.name,
+                })}
+              </p>
+              <WaitingReason reason={waiting.reason} />
+              {link.can_edit ? (
+                <WaitingActions
+                  conversation={uuid}
+                  project={waiting.project.uuid}
+                  reason={waiting.reason}
+                />
+              ) : null}
+            </div>
+          ) : null}
           <p className="text-muted-foreground text-xs">
             {t(
               link.hidden

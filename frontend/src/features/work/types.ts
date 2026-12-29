@@ -219,6 +219,9 @@ export type WorkAuditFilters = {
 export type WorkRequest = Schemas["WorkRequest"];
 export type WorkRequestPage = Schemas["WorkRequestPage"];
 export type WorkRequestLink = Schemas["WorkRequestLink"];
+/** Mail that is no request yet (TMS-50). */
+export type WorkWaitingRequest = Schemas["WorkWaitingRequest"];
+export type WorkWaitingRequestList = Schemas["WorkWaitingRequestList"];
 export type WorkRequestInput = Schemas["WorkRequestInput"];
 export type WorkRequestPatch = Schemas["WorkRequestPatch"];
 export type WorkRequestSuggestion = Schemas["WorkRequestSuggestion"];

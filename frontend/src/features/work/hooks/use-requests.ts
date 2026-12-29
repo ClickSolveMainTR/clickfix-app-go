@@ -38,6 +38,17 @@ export function useRequestsList(
   });
 }
 
+/** The mail that waits for a decision in a project (TMS-50). */
+export function useWaitingRequests(project: string, limit: number) {
+  const slug = useSlug();
+  return useQuery({
+    queryKey: [...requestsKey(slug), "waiting", project, limit],
+    queryFn: () => requestsService.waiting(slug, project, limit),
+    enabled: Boolean(slug),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /**
  * The project of a conversation. `state` is anything that also changes the
  * request when it changes in the inbox, such as the status.
@@ -106,6 +117,18 @@ export const useLinkRequest = (uuid: string) =>
   useRequestMutation(
     (slug, project: string) => requestsService.link(slug, uuid, project),
     "work.requests.toast.linked",
+  );
+
+export const useApproveRequest = (uuid: string) =>
+  useRequestMutation(
+    (slug, project: string) => requestsService.link(slug, uuid, project),
+    "work.requests.waiting.approved",
+  );
+
+export const useRejectRequest = (uuid: string) =>
+  useRequestMutation(
+    (slug, _: void) => requestsService.reject(slug, uuid),
+    "work.requests.waiting.rejected",
   );
 
 export const useUpdateRequest = (uuid: string) =>

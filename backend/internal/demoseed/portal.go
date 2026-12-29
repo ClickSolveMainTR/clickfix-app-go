@@ -104,6 +104,22 @@ func (s *seeder) seedRequests(ctx context.Context) error {
 			}
 		}
 	}
+	// Two mails of other people wait for a decision (TMS-50).
+	waiting := []string{model.WaitingUninvited, model.WaitingUnverified}
+	for i := range scenarios {
+		for _, conv := range s.convByScn[i] {
+			if len(waiting) == 0 || conv.ChannelType != "email" || conv.Status != "open" ||
+				conv.CompanyID.Int64 == s.companies[0].row.ID || conv.CompanyID.Int64 == s.companies[1].row.ID {
+				continue
+			}
+			if err := s.q.AddWorkWaitingRequest(ctx, db.AddWorkWaitingRequestParams{
+				OrganizationID: s.org.ID, ConversationID: conv.ID, ProjectID: project.ID, Reason: waiting[0],
+			}); err != nil {
+				return err
+			}
+			waiting = waiting[1:]
+		}
+	}
 	// New mail to the support address becomes a request of the project (TMS-48).
 	return s.q.SetWorkMailbox(ctx, db.SetWorkMailboxParams{OrganizationID: s.org.ID, ChannelInstanceID: s.channels["email"].ID, ProjectID: i8(project.ID)})
 }

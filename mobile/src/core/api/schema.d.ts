@@ -1483,12 +1483,12 @@ export interface paths {
         };
         /**
          * Get the project of a conversation
-         * @description `project` and `request` are null when it belongs to none. `hidden` tells that it belongs to a project the caller may not see, which is not named. `404` when they do not see the conversation in the inbox. Needs `tenant.work.access` and `tenant.conversations.read`.
+         * @description `project` and `request` are null when it belongs to none. `hidden` tells that it belongs to a project the caller may not see, which is not named. `waiting` is set while it waits for a decision in a project the caller sees (TMS-50). `404` when they do not see the conversation in the inbox. Needs `tenant.work.access` and `tenant.conversations.read`.
          */
         get: operations["getWorkRequest"];
         /**
          * Put a conversation in a project
-         * @description Moves it when it belongs to another project; its status starts over there. Nothing changes when it is in the project already. Editors of the project, and of the one it leaves. Nobody new gets to see the conversation. `409`: `WORK_REQUEST_LINKED` when it belongs to a project the caller may not see, `WORK_REQUEST_MERGED` when it was merged into another conversation, `WORK_REQUEST_CHANGED` when somebody was faster, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         * @description Moves it when it belongs to another project; its status starts over there. Nothing changes when it is in the project already. Editors of the project, and of the one it leaves. Nobody new gets to see the conversation. This also approves a mail that waits in the project. `409`: `WORK_REQUEST_LINKED` when it belongs to a project the caller may not see, `WORK_REQUEST_MERGED` when it was merged into another conversation, `WORK_REQUEST_CHANGED` when somebody was faster, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
          */
         put: operations["linkWorkRequest"];
         post?: never;
@@ -1504,6 +1504,46 @@ export interface paths {
          * @description Fields left out stay as they are. A status of another category also changes the state of the conversation, by the rules of the inbox: `400` on `status_uuid` when it may not be resolved yet. Project editors only. `409`: `WORK_REQUEST_CHANGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
          */
         patch: operations["updateWorkRequest"];
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/waiting-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the mail that waits in a project
+         * @description Mail to an inbox of the project from an address it did not invite (`uninvited`), or whose sender is not proven (`unverified`), is no request until the team decides (TMS-50). Approve with `PUT /v1/work/requests/{uuid}`, turn down with `DELETE /v1/work/requests/{uuid}/waiting`. The latest `limit` ones come first; only those the caller also sees in the inbox are listed and counted. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["listWorkWaitingRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Turn down a mail that waits
+         * @description It leaves the waiting box of the project. The conversation stays in the inbox as it is and the sender is not told. Project editors only. `404` when it does not wait. `409`: `WORK_REQUEST_CHANGED` when somebody was faster, `WORK_REQUEST_MERGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        delete: operations["rejectWorkRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/work/requests/{uuid}/label-suggestion": {
@@ -37909,8 +37949,49 @@ export interface components {
             request: components["schemas"]["WorkRequest"] | null;
             /** @description It belongs to a project the caller may not see. */
             hidden: boolean;
-            /** @description May change the request, move it and take it out of the project. */
+            /** @description May change the request, move it and take it out of the project, or decide about it while it waits. */
             can_edit: boolean;
+            waiting: components["schemas"]["WorkRequestWaiting"] | null;
+        };
+        /** @description The project a conversation waits in. */
+        WorkRequestWaiting: {
+            project: components["schemas"]["WorkProjectRef"];
+            /**
+             * @description `uninvited`: the project did not invite the address. `unverified`: anybody may have written it.
+             * @enum {string}
+             */
+            reason: "uninvited" | "unverified";
+        };
+        WorkWaitingRequest: {
+            /**
+             * Format: uuid
+             * @description The uuid of the conversation.
+             */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            /** @description The start of the latest message. */
+            preview: string;
+            contact: components["schemas"]["WorkNamedRef"];
+            email: string;
+            /**
+             * @description `uninvited`: the project did not invite the address. `unverified`: anybody may have written it.
+             * @enum {string}
+             */
+            reason: "uninvited" | "unverified";
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkWaitingRequestList: {
+            items: components["schemas"]["WorkWaitingRequest"][];
+            total: number;
+        };
+        EnvelopeWorkWaitingRequestList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkWaitingRequestList"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         WorkRequestInput: {
             /** Format: uuid */
@@ -42036,6 +42117,75 @@ export interface operations {
                 "application/json": components["schemas"]["WorkRequestPatch"];
             };
         };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkWaitingRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkWaitingRequestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rejectWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {

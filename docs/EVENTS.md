@@ -180,7 +180,10 @@ conversation. Moving to another project is `work.request.updated` with
 `project`. A change of the conversation itself, also of its status, writes the
 `conversation.*` events only; so do merges and splits, which take the project
 along. A customer who opens a request in the support portal (TMS-47) writes
-`work.request.created`; their messages are those of the conversation.
+`work.request.created`; their messages are those of the conversation. Mail that
+comes into the waiting box of a project (TMS-50) writes `work.request.waiting`; it
+is no request until `work.request.created`, and never one after
+`work.request.rejected`.
 
 `work.privacy_notice.*` (`published`, `read`) names a version of a privacy notice
 (TMS-82). `read` has the user as its actor, and none when a customer read it in
