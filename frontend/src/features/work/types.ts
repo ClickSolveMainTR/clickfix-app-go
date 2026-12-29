@@ -236,6 +236,7 @@ export type WorkRequestPatch = Schemas["WorkRequestPatch"];
 export type WorkRequestSuggestion = Schemas["WorkRequestSuggestion"];
 /** The tasks of a request, and the requests of a task (TMS-51). */
 export type WorkTaskProgress = Schemas["WorkTaskProgress"];
+export type WorkProjectSla = Schemas["WorkProjectSla"];
 export type WorkRequestTarget = Schemas["WorkRequestTarget"];
 export type WorkRequestTasks = Schemas["WorkRequestTasks"];
 export type WorkTaskRequests = Schemas["WorkTaskRequests"];

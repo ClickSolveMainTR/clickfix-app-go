@@ -1638,6 +1638,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/sla-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the SLA policy of a project
+         * @description The policy that counts for the requests of the project (TMS-52). It comes before the policy of the department, brand and company. `options` are the active policies, only for who has `can_edit_settings`. For everybody who sees the project. Needs `tenant.work.access`.
+         */
+        get: operations["getWorkProjectSla"];
+        /**
+         * Set the SLA policy of a project
+         * @description Chooses an active SLA policy of the organization; null takes it away. The open requests are recomputed shortly after. Needs `can_edit_settings` on the project and `tenant.work.access`. `409 PROJECT_ARCHIVED` when the project is archived.
+         */
+        put: operations["setWorkProjectSla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/requests/{uuid}/label-suggestion": {
         parameters: {
             query?: never;
@@ -38425,6 +38449,34 @@ export interface components {
             /** @description How many the caller does not see. */
             hidden: number;
         };
+        WorkSlaPolicyRef: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkProjectSlaPolicy: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /** @description False when the policy is switched off, so it does not count. */
+            is_active: boolean;
+        };
+        WorkProjectSla: {
+            policy: components["schemas"]["WorkProjectSlaPolicy"] | null;
+            /** @description False when neither the policy nor the organization has working hours: the time then also runs at night and on holidays. */
+            has_hours: boolean;
+            options: components["schemas"]["WorkSlaPolicyRef"][];
+        };
+        WorkProjectSlaInput: {
+            /** Format: uuid */
+            policy_uuid: string | null;
+        };
+        EnvelopeWorkProjectSla: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectSla"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** @description Exactly one of `category` and `department` is set. */
         WorkRequestRule: {
             category: components["schemas"]["WorkConfigItem"] | null;
@@ -42969,6 +43021,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkRequestRuleList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkProjectSla: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectSla"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkProjectSla: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectSlaInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectSla"];
                 };
             };
             400: components["responses"]["BadRequest"];

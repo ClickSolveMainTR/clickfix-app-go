@@ -25,6 +25,7 @@ import { ProjectHealthTab } from "@/features/work/components/project-health-tab"
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
 import { ProjectRequestsTab } from "@/features/work/components/project-requests-tab";
+import { ProjectSlaCard } from "@/features/work/components/project-sla-card";
 import { RequestTargetsCard } from "@/features/work/components/request-targets-card";
 import { WorkCalendarView } from "@/features/work/components/work-calendar-view";
 import { ProjectMilestonesTab } from "@/features/work/components/project-milestones-tab";
@@ -318,6 +319,10 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                   type: "department",
                   uuid: project.owner_department.uuid,
                 }}
+              />
+              <ProjectSlaCard
+                project={project.uuid}
+                canEdit={canEditSettings}
               />
               <RequestTargetsCard
                 project={project.uuid}

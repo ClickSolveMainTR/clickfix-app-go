@@ -39,8 +39,8 @@ func RegisterSLASchedule(scheduler ScheduleRegistrar) error {
 	return nil
 }
 
-// EnqueueSLAResync queues a resync; repeated changes within a minute share
-// one task.
+// EnqueueSLAResync queues a resync; changes made before it runs share one
+// task. A finished task is not retained: its id would swallow the next change.
 func (c *Client) EnqueueSLAResync(ctx context.Context, orgID int64) error {
 	body, err := json.Marshal(SLAResyncPayload{OrganizationID: orgID})
 	if err != nil {
@@ -48,8 +48,7 @@ func (c *Client) EnqueueSLAResync(ctx context.Context, orgID int64) error {
 	}
 	_, err = c.EnqueueContext(ctx, asynq.NewTask(TaskSLAResync, body),
 		asynq.Queue(QueueEvents), asynq.MaxRetry(3), asynq.Timeout(10*time.Minute),
-		asynq.TaskID("sla-resync:"+strconv.FormatInt(orgID, 10)), asynq.ProcessIn(5*time.Second),
-		asynq.Retention(time.Minute))
+		asynq.TaskID("sla-resync:"+strconv.FormatInt(orgID, 10)), asynq.ProcessIn(5*time.Second))
 	if errors.Is(err, asynq.ErrTaskIDConflict) {
 		return nil
 	}

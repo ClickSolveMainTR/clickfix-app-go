@@ -36,6 +36,8 @@ func RegisterProjectRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	route("PUT /v1/work/projects/{uuid}/members/{userUuid}", h.PutMember)
 	route("DELETE /v1/work/projects/{uuid}/members/{userUuid}", h.DeleteMember)
 	route("PUT /v1/work/projects/{uuid}/departments", h.PutDepartments)
+	route("GET /v1/work/projects/{uuid}/sla-policy", h.GetSLA)
+	route("PUT /v1/work/projects/{uuid}/sla-policy", h.PutSLA)
 	route("POST /v1/work/projects/{uuid}/environments", h.CreateEnvironment)
 	route("PATCH /v1/work/projects/{uuid}/environments/{envUuid}", h.PatchEnvironment)
 	route("DELETE /v1/work/projects/{uuid}/environments/{envUuid}", h.DeleteEnvironment)

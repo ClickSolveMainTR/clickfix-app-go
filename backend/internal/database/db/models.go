@@ -5340,6 +5340,7 @@ type WorkProject struct {
 	LabelRequired     bool               `json:"label_required"`
 	EstimationMeasure pgtype.Text        `json:"estimation_measure"`
 	AiEnabled         pgtype.Bool        `json:"ai_enabled"`
+	SlaPolicyID       pgtype.Int8        `json:"sla_policy_id"`
 }
 
 type WorkProjectCustomer struct {

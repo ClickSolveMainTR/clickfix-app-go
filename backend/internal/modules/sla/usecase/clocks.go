@@ -36,6 +36,10 @@ type Resyncer interface {
 // background of the request process.
 func (s *Service) WithResyncer(r Resyncer) *Service { s.resyncer = r; return s }
 
+// Resync recomputes the open conversations of an organization soon, outside
+// the caller's transaction.
+func (s *Service) Resync(orgID int64) { s.resyncLater(orgID) }
+
 func (s *Service) resyncLater(orgID int64) {
 	ctx := context.Background()
 	if s.resyncer != nil {
@@ -163,13 +167,42 @@ func (s *Service) mirror(ctx context.Context, q *db.Queries, conv db.Conversatio
 	return q.SetConversationSLA(ctx, p)
 }
 
-// match picks the policy of a conversation: the company's contracted policy
-// when it is active and has targets for the priority, else the first active
-// policy (by position) whose conditions fit.
+// request returns the policy of the project a conversation is a request of
+// (TMS-52). Without a department of its own the request counts for the one that
+// owns the project, for the policy and for the working hours; that is set on
+// conv, which the caller must not store.
+func (s *Service) request(ctx context.Context, q *db.Queries, conv *db.Conversation) (pgtype.Int8, error) {
+	r, err := q.GetRequestSLA(ctx, db.GetRequestSLAParams{OrganizationID: conv.OrganizationID, ConversationID: conv.ID})
+	if isNoRows(err) {
+		return pgtype.Int8{}, nil
+	}
+	if err != nil {
+		return pgtype.Int8{}, err
+	}
+	if !conv.DepartmentID.Valid {
+		conv.DepartmentID = pgtype.Int8{Int64: r.OwnerDepartmentID, Valid: true}
+	}
+	return r.SlaPolicyID, nil
+}
+
+// match picks the policy of a conversation: that of its project, department,
+// brand or company, in this order, when it is active and has targets for the
+// priority, else the first active policy (by position) whose conditions fit.
 func (s *Service) match(ctx context.Context, q *db.Queries, conv db.Conversation) (*engine.Policy, error) {
 	policies, err := q.ListActiveSLAPolicies(ctx, conv.OrganizationID)
 	if err != nil || len(policies) == 0 {
 		return nil, err
+	}
+	project, err := s.request(ctx, q, &conv)
+	if err != nil {
+		return nil, err
+	}
+	if project.Valid {
+		if i := slices.IndexFunc(policies, func(p db.SlaPolicy) bool { return p.ID == project.Int64 }); i >= 0 {
+			if out, err := s.policyFor(ctx, q, conv, policies[i]); err != nil || out != nil {
+				return out, err
+			}
+		}
 	}
 	// A department's policy (CF-215) is more specific than the brand's.
 	if conv.DepartmentID.Valid {
@@ -576,6 +609,9 @@ func (s *Service) ConversationSLA(ctx context.Context, orgID int64, id uuid.UUID
 	if conv.SlaPolicyID.Valid {
 		p, err := s.q.GetSLAPolicyByID(ctx, db.GetSLAPolicyByIDParams{OrganizationID: orgID, ID: conv.SlaPolicyID.Int64})
 		if err == nil {
+			if _, err := s.request(ctx, s.q, &conv); err != nil {
+				return out, err
+			}
 			out.Policy = &model.PolicyRef{UUID: p.Uuid, Name: p.Name}
 			if cal, err = s.calendarFor(ctx, s.q, conv, p.BusinessHoursID); err != nil {
 				return out, err

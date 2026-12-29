@@ -79,7 +79,7 @@ also ends the direct memberships; its top-level teams get `work.team.updated`.
 
 Projects write `work.project.*` (`created`, `updated`, `archived`, `unarchived`,
 `member_set`, `member_removed`). `changed_fields` of `work.project.updated` also
-names `departments`, `environments`, `request_targets` (TMS-51) and `customers`
+names `departments`, `environments`, `request_targets` (TMS-51), `sla_policy` (TMS-52) and `customers`
 (invited, joined or removed; no actor when the customer accepted the invitation).
 
 Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity

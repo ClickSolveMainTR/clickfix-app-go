@@ -1514,6 +1514,9 @@ type Querier interface {
 	// The inbox of the support portal of an organization (TMS-47).
 	GetPortalChannelInstance(ctx context.Context, organizationID int64) (ChannelInstance, error)
 	GetRequestFormByUUID(ctx context.Context, arg GetRequestFormByUUIDParams) (RequestForm, error)
+	// TMS-52: what a request takes from its project: the policy and, while the
+	// conversation has no department, the department that owns the project.
+	GetRequestSLA(ctx context.Context, arg GetRequestSLAParams) (GetRequestSLARow, error)
 	GetRoleByID(ctx context.Context, id int64) (Role, error)
 	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
 	GetRoleByUUID(ctx context.Context, argUuid uuid.UUID) (Role, error)
@@ -3148,6 +3151,7 @@ type Querier interface {
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
 	// Without starts_at and expires_at the membership is permanent.
 	SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error
+	SetWorkProjectSLAPolicy(ctx context.Context, arg SetWorkProjectSLAPolicyParams) error
 	// Links a conversation or moves it to another project. The status starts over:
 	// it belongs to the project.
 	SetWorkRequestProject(ctx context.Context, arg SetWorkRequestProjectParams) error

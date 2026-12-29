@@ -137,6 +137,27 @@ Kod: `usecase/request_tasks.go`; ekran: gelen kutusunda konuşmanın proje böl�
 | `GET /v1/work/tasks/{uuid}/requests` | Görevin talepleri |
 | `GET`, `PUT /v1/work/projects/{uuid}/request-targets` | Eşlemeler; `project_uuid` boşsa o eşleme silinir |
 
+## SLA politikası (TMS-52)
+
+Kod: `usecase/project_sla.go` (seçim), `modules/sla/usecase/clocks.go` (süre); ekran: projenin "Görev ayarları" sekmesi (`project-sla-card.tsx`). Sütun: `work_projects.sla_policy_id` (migration 000305).
+
+Süreler, çalışma saatleri ve tatiller SLA modülünde tanımlanır; proje hazır politikalardan birini **seçer**. Talebin politikası şu sırayla bulunur:
+
+1. Projenin politikası.
+2. Konuşmanın departmanının politikası. Konuşmanın departmanı yoksa **projenin sahibi olan departman** sayılır; çalışma saatleri için de öyle.
+3. Markanın, sonra şirket sözleşmesinin politikası.
+4. Koşulu uyan ilk politika.
+
+- Kapalı olan veya talebin önceliği için süresi bulunmayan politika atlanır, sıradakine bakılır.
+- Süre çalışma saati dışında, tatilde ve müşteri beklenirken durur. Hiçbir yerde çalışma saati yoksa süre 7/24 işler; ekran bunu söyler.
+- Talep projeye bağlanınca, taşınınca veya ayrılınca süreleri yeniden hesaplanır. Projenin politikası veya sahibi, departmanın politikası veya saatleri değişince organizasyonun açık konuşmaları birkaç saniye içinde yeniden hesaplanır.
+- Politikayı silmek projedeki seçimi kaldırır.
+
+| Uç | Kim |
+| --- | --- |
+| `GET /v1/work/projects/{uuid}/sla-policy` | Projeyi gören; seçenekler yalnız seçebilene döner |
+| `PUT /v1/work/projects/{uuid}/sla-policy` | Projede `can_edit_settings`; `policy_uuid` boşsa seçim kalkar |
+
 ## Kategori ve etiket önerisi (TMS-74)
 
 Kod: `usecase/request_suggestion.go`; ekran: gelen kutusunda konuşmanın proje bölümü (`request-suggestion.tsx`).
