@@ -20,8 +20,8 @@ import (
 const (
 	KindHTTP      = "http"
 	KindHeartbeat = "heartbeat"
-	// HeartbeatSecretHeader carries the secret of a heartbeat monitor.
-	HeartbeatSecretHeader = "X-Webhook-Secret"
+	// HeartbeatAuthHeader carries the secret of a heartbeat monitor.
+	HeartbeatAuthHeader = "X-Webhook-Secret"
 	// heartbeatGrace absorbs the jitter of the sender's scheduler.
 	heartbeatGrace = time.Minute
 )
@@ -82,7 +82,7 @@ func (s *Service) receivePing(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		err = supportops.ErrDenied
 	} else {
-		err = s.Ping(r.Context(), id, r.Header.Get(HeartbeatSecretHeader))
+		err = s.Ping(r.Context(), id, r.Header.Get(HeartbeatAuthHeader))
 	}
 	switch {
 	case errors.Is(err, supportops.ErrDenied):

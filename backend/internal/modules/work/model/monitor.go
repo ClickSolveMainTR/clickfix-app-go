@@ -51,9 +51,9 @@ type MonitorOption struct {
 // ErrUptimeSignature: unknown webhook or wrong secret; both answer alike.
 var ErrUptimeSignature = errors.New("invalid webhook secret")
 
-// UptimeSecretHeader carries the secret; Uptime Kuma sends it as an
+// UptimeAuthHeader carries the secret; Uptime Kuma sends it as an
 // additional header of its webhook notification.
-const UptimeSecretHeader = "X-Webhook-Secret"
+const UptimeAuthHeader = "X-Webhook-Secret"
 
 // UptimeWebhook is where Uptime Kuma of a project reports to (TMS-58).
 type UptimeWebhook struct {

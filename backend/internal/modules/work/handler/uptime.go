@@ -103,7 +103,7 @@ func (h *Uptime) Receive(w http.ResponseWriter, r *http.Request) {
 		response.BadRequest(w, r, response.CodeValidationError, "Payload too large")
 		return
 	}
-	err = h.svc.Receive(r.Context(), id, r.Header.Get(model.UptimeSecretHeader), body)
+	err = h.svc.Receive(r.Context(), id, r.Header.Get(model.UptimeAuthHeader), body)
 	switch {
 	case errors.Is(err, model.ErrUptimeSignature):
 		response.RecordFailure(w, err)

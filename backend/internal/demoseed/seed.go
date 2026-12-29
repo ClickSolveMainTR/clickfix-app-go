@@ -450,10 +450,12 @@ func (s *seeder) seedTeams(ctx context.Context) error {
 // three-level team branch and a direct member of both departments.
 func (s *seeder) seedDepartments(ctx context.Context) error {
 	ids := map[string]pgtype.Int8{}
-	for i, d := range demoDepartments {
+	order := int32(-1)
+	for _, d := range demoDepartments {
+		order++
 		row, err := s.q.CreateDepartment(ctx, db.CreateDepartmentParams{
 			OrganizationID: s.org.ID, Name: d.name, Description: d.description, Color: d.color,
-			SortOrder: int32(i), AiEnabled: true, //nolint:gosec // short fixture list
+			SortOrder: order, AiEnabled: true,
 		})
 		if err != nil {
 			return err

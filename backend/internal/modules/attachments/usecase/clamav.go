@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"strings"
 	"time"
@@ -73,7 +74,10 @@ func sendInstream(w io.Writer, data []byte) error {
 	var size [4]byte
 	for r := bytes.NewReader(data); r.Len() > 0; {
 		n := min(r.Len(), clamAVChunkSize)
-		binary.BigEndian.PutUint32(size[:], uint32(n)) //nolint:gosec // at most clamAVChunkSize
+		if n < 0 || n > math.MaxUint32 {
+			return fmt.Errorf("clamav: chunk of %d bytes", n)
+		}
+		binary.BigEndian.PutUint32(size[:], uint32(n))
 		if _, err := w.Write(size[:]); err != nil {
 			return err
 		}
