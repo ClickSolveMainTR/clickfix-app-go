@@ -186,5 +186,9 @@
   "suggestions.title": "Follow-ups",
   "tool_note": "Assistant note",
   "action.kind.proposed": "Waiting for your approval",
-  "action.kind.destructive": "Cannot be undone"
+  "action.kind.destructive": "Cannot be undone",
+  "documents.remove_confirm_title": "Remove {{name}}?",
+  "documents.remove_confirm_description": "The document is removed from this chat and the assistant no longer answers from it.",
+  "documents.remove_confirm": "Remove",
+  "documents.removed": "Document removed."
 }

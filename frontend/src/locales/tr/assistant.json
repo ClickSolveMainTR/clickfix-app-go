@@ -186,5 +186,9 @@
   "suggestions.title": "Devam önerileri",
   "tool_note": "Asistan notu",
   "action.kind.proposed": "Onayınızı bekliyor",
-  "action.kind.destructive": "Geri alınamayan işlem"
+  "action.kind.destructive": "Geri alınamayan işlem",
+  "documents.remove_confirm_title": "{{name}} belgesi kaldırılsın mı?",
+  "documents.remove_confirm_description": "Belge bu sohbetten kaldırılır ve asistan artık ona bakarak cevap vermez.",
+  "documents.remove_confirm": "Kaldır",
+  "documents.removed": "Belge kaldırıldı."
 }

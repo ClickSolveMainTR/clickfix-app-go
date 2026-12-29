@@ -4,6 +4,7 @@ import { Info, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import {
   EntityTable,
   EntityToolbar,
@@ -72,6 +73,15 @@ export function AccessExplainerTab() {
   );
 
   const columns = useProjectAccessColumns();
+  // No project for this person and nothing filtered: show a plain empty state
+  // instead of the table, so the tab never sits on its skeleton (CF-291). A
+  // query that cannot run yet (no person) counts as empty, not as loading.
+  const idle = query.fetchStatus === "idle" && !query.data && !query.isError;
+  const noProjects =
+    !q &&
+    !archived &&
+    !query.isError &&
+    (idle || (query.isSuccess && query.data.total === 0));
 
   return (
     <div className="space-y-4">
@@ -104,60 +114,67 @@ export function AccessExplainerTab() {
           <AlertDescription>{t("work.access.no_module")}</AlertDescription>
         </Alert>
       ) : null}
-      <EntityTable
-        columns={columns}
-        data={query.data?.items ?? []}
-        getRowId={(row) => row.project.uuid}
-        // The person's project may be closed to the caller, so only own rows open.
-        onRowClick={
-          person === self
-            ? (row) => router.push(routes.cms.workProject(row.project.uuid))
-            : undefined
-        }
-        isLoading={query.isLoading}
-        isError={query.isError}
-        errorDescription={t("work.access.load_failed")}
-        onRetry={() => void query.refetch()}
-        emptyTitle={t(q ? "work.access.empty_filtered" : "work.access.empty")}
-        emptyDescription=""
-        total={query.data?.total ?? 0}
-        state={listState.tableState}
-        features={{
-          viewMode: false,
-          columnFilters: false,
-          rowSelection: false,
-        }}
-        toolbarExtra={
-          <>
-            <Select
-              value={archived ? "archived" : "active"}
-              onValueChange={(next) => {
-                setArchived(next === "archived");
-                firstPage();
-              }}
-            >
-              <SelectTrigger
-                className="h-8 w-auto"
-                aria-label={t("work.projects.filter.status")}
+      {noProjects ? (
+        <EmptyState
+          title={t("work.access.empty")}
+          description={t("work.access.empty_description")}
+        />
+      ) : (
+        <EntityTable
+          columns={columns}
+          data={query.data?.items ?? []}
+          getRowId={(row) => row.project.uuid}
+          // The person's project may be closed to the caller, so only own rows open.
+          onRowClick={
+            person === self
+              ? (row) => router.push(routes.cms.workProject(row.project.uuid))
+              : undefined
+          }
+          isLoading={query.isLoading}
+          isError={query.isError}
+          errorDescription={t("work.access.load_failed")}
+          onRetry={() => void query.refetch()}
+          emptyTitle={t(q ? "work.access.empty_filtered" : "work.access.empty")}
+          emptyDescription=""
+          total={query.data?.total ?? 0}
+          state={listState.tableState}
+          features={{
+            viewMode: false,
+            columnFilters: false,
+            rowSelection: false,
+          }}
+          toolbarExtra={
+            <>
+              <Select
+                value={archived ? "archived" : "active"}
+                onValueChange={(next) => {
+                  setArchived(next === "archived");
+                  firstPage();
+                }}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">
-                  {t("work.projects.filter.active")}
-                </SelectItem>
-                <SelectItem value="archived">
-                  {t("work.projects.filter.archived")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <EntityToolbar
-              onRefresh={() => void query.refetch()}
-              refreshDisabled={query.isFetching}
-            />
-          </>
-        }
-      />
+                <SelectTrigger
+                  className="h-8 w-auto"
+                  aria-label={t("work.projects.filter.status")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">
+                    {t("work.projects.filter.active")}
+                  </SelectItem>
+                  <SelectItem value="archived">
+                    {t("work.projects.filter.archived")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <EntityToolbar
+                onRefresh={() => void query.refetch()}
+                refreshDisabled={query.isFetching}
+              />
+            </>
+          }
+        />
+      )}
       {mayPick ? (
         <p className="text-muted-foreground flex items-start gap-2 text-xs">
           <Info className="size-4 shrink-0" aria-hidden />

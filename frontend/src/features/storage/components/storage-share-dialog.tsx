@@ -3,6 +3,8 @@
 import { Copy, Link2, QrCode, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -276,6 +278,7 @@ function ExistingLinksPanel({
   const { t, locale } = useLocale();
   const linksQuery = useStorageLinks(object.key);
   const revoke = useRevokeLink();
+  const [revoking, setRevoking] = useState<StorageLink | null>(null);
 
   const copy = (url: string) => {
     void navigator.clipboard.writeText(url).then(() => {
@@ -295,6 +298,17 @@ function ExistingLinksPanel({
       <p className="text-muted-foreground text-sm">
         {t("storage.loading_links")}
       </p>
+    );
+  }
+
+  if (linksQuery.isError) {
+    return (
+      <ErrorState
+        className="py-6"
+        title={t("storage.links_load_failed")}
+        onRetry={() => void linksQuery.refetch()}
+        retryLabel={t("common.retry")}
+      />
     );
   }
 
@@ -370,9 +384,7 @@ function ExistingLinksPanel({
                 type="button"
                 size="sm"
                 variant="destructive"
-                onClick={() =>
-                  revoke.mutate({ uuid: link.uuid, key: object.key })
-                }
+                onClick={() => setRevoking(link)}
               >
                 <Trash2 /> {t("storage.revoke_link")}
               </Button>
@@ -380,6 +392,22 @@ function ExistingLinksPanel({
           </div>
         </div>
       ))}
+      <ConfirmDialog
+        open={Boolean(revoking)}
+        title={t("storage.revoke_link_confirm_title")}
+        description={t("storage.revoke_link_confirm_description")}
+        confirmLabel={t("storage.revoke_link")}
+        variant="destructive"
+        isPending={revoke.isPending}
+        onCancel={() => setRevoking(null)}
+        onConfirm={() => {
+          if (!revoking) return;
+          revoke.mutate(
+            { uuid: revoking.uuid, key: object.key },
+            { onSettled: () => setRevoking(null) },
+          );
+        }}
+      />
     </div>
   );
 }

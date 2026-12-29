@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -353,7 +354,15 @@ export function PreChatFormPicker({ disabled }: { disabled: boolean }) {
           ))}
         </SelectContent>
       </Select>
-      {!forms.isLoading && widgetForms.length === 0 ? (
+      {forms.isError ? (
+        <ErrorState
+          className="py-4"
+          title={t("widget.f.prechat_form_failed")}
+          onRetry={() => void forms.refetch()}
+          retryLabel={t("common.retry")}
+        />
+      ) : null}
+      {!forms.isLoading && !forms.isError && widgetForms.length === 0 ? (
         <Alert>
           <TriangleAlert />
           <AlertDescription>{t("widget.f.prechat_form_none")}</AlertDescription>

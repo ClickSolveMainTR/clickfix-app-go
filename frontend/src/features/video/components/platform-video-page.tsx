@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { PageHeader } from "@/components/layout/page-header";
 import { createColumn, DataTable } from "@/components/tables";
 import { Button } from "@/components/ui/button";
@@ -140,8 +141,15 @@ function PlanOverrides({ data }: { data: VideoPlatformSettings }) {
   });
   const remove = useMutation({
     mutationFn: (uuid: string) => platformVideoService.deletePlan(uuid),
-    onSuccess: onDone,
+    onSuccess: (next: VideoPlatformSettings) => {
+      qc.setQueryData(KEY, next);
+      appToast.success(t("video.platform.override_removed"));
+    },
   });
+  const [removing, setRemoving] = useState<{
+    uuid: string;
+    name: string;
+  } | null>(null);
   return (
     <div className="space-y-4">
       <Card>
@@ -176,7 +184,7 @@ function PlanOverrides({ data }: { data: VideoPlatformSettings }) {
                 variant="ghost"
                 className="ml-auto"
                 aria-label={t("video.platform.remove_override")}
-                onClick={() => remove.mutate(p.plan_uuid)}
+                onClick={() => setRemoving({ uuid: p.plan_uuid, name: p.name })}
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -221,6 +229,21 @@ function PlanOverrides({ data }: { data: VideoPlatformSettings }) {
           ) : null}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={t("video.platform.remove_override_confirm_title", {
+          name: removing?.name ?? "",
+        })}
+        description={t("video.platform.remove_override_confirm_description")}
+        confirmLabel={t("video.platform.remove_override")}
+        variant="destructive"
+        isPending={remove.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          remove.mutate(removing.uuid, { onSettled: () => setRemoving(null) });
+        }}
+      />
     </div>
   );
 }

@@ -38845,6 +38845,8 @@ export interface components {
             can_create_projects: boolean;
             /** @description The caller manages the roles of some scope. */
             can_manage_roles: boolean;
+            /** @description The organization has no department yet; projects belong to a department, so one must be created before any project (CF-291). */
+            needs_department: boolean;
         };
         WorkAccessRef: {
             /** @enum {string} */

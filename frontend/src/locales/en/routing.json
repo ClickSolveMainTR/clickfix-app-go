@@ -67,5 +67,8 @@
   "reason.queue": "Queue",
   "reason.offline": "Offline",
   "reason.unanswered": "Unanswered",
-  "reason.vip": "VIP"
+  "reason.vip": "VIP",
+  "rules.delete_confirm_title": "Delete this rule?",
+  "rules.delete_confirm_description": "This routing rule is deleted for good. This cannot be undone.",
+  "rules.deleted": "Rule deleted."
 }

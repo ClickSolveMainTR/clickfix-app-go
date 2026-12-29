@@ -206,5 +206,8 @@
   "call.chat_placeholder": "Mesaj yazın",
   "call.leave": "Görüşmeden ayrıl",
   "mobile.update_required": "Uygulamayı güncelleyin",
-  "mobile.update_required_body": "Görüntülü görüşme için uygulamanın yeni sürümü gerekiyor."
+  "mobile.update_required_body": "Görüntülü görüşme için uygulamanın yeni sürümü gerekiyor.",
+  "platform.remove_override_confirm_title": "{{name}} planının kuralı kaldırılsın mı?",
+  "platform.remove_override_confirm_description": "Bu plan yeniden platform kuralını kullanır. Plana özel alanlar silinir.",
+  "platform.override_removed": "Plan kuralı kaldırıldı."
 }

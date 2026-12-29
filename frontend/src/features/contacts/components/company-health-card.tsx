@@ -3,6 +3,7 @@
 import { HeartPulse, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
@@ -67,6 +68,13 @@ export function CompanyHealthCard({
       </header>
       {q.isLoading ? (
         <Skeleton className="h-24 rounded-lg" />
+      ) : q.isError ? (
+        <ErrorState
+          className="py-6"
+          title={t("common.error_generic")}
+          onRetry={() => void q.refetch()}
+          retryLabel={t("common.retry")}
+        />
       ) : !h || h.score == null ? (
         <p className="text-muted-foreground text-sm">
           {t("contacts.health.empty")}

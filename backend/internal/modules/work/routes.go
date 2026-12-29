@@ -33,7 +33,11 @@ func RegisterRoutes(
 	overview := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		out, err := svc.Overview(r.Context(), orgctx.Must(r.Context()))
 		if err == nil && access != nil {
-			out.CanCreateProjects, out.CanManageRoles, err = access.May(r.Context(), orgctx.Must(r.Context()), authctx.MustPrincipal(r.Context()).UserInternal)
+			scope := orgctx.Must(r.Context())
+			out.CanCreateProjects, out.CanManageRoles, err = access.May(r.Context(), scope, authctx.MustPrincipal(r.Context()).UserInternal)
+			if err == nil {
+				out.NeedsDepartment, err = access.NeedsDepartment(r.Context(), scope.ID)
+			}
 		}
 		if err != nil {
 			if errors.Is(err, entitlement.ErrDenied) {

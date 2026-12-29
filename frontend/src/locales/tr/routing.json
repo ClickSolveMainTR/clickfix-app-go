@@ -67,5 +67,8 @@
   "reason.queue": "Kuyruk",
   "reason.offline": "Çevrimdışı",
   "reason.unanswered": "Yanıtsız",
-  "reason.vip": "VIP"
+  "reason.vip": "VIP",
+  "rules.delete_confirm_title": "Kural silinsin mi?",
+  "rules.delete_confirm_description": "Bu yönlendirme kuralı kalıcı olarak silinir. Bu işlem geri alınamaz.",
+  "rules.deleted": "Kural silindi."
 }
