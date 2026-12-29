@@ -115,7 +115,8 @@ func (q *Queries) GetWorkUptimeMonitorID(ctx context.Context, arg GetWorkUptimeM
 const listWorkEnvironmentMonitors = `-- name: ListWorkEnvironmentMonitors :many
 
 SELECT em.uuid, em.provider, em.external_name, e.uuid AS environment_uuid,
-       m.uuid AS monitor_uuid, m.name AS monitor_name, m.last_up, m.last_checked_at
+       m.uuid AS monitor_uuid, m.name AS monitor_name, m.last_up, m.last_checked_at,
+       em.last_up AS external_up, em.last_checked_at AS external_checked_at
 FROM work_environment_monitors em
 JOIN work_project_environments e ON e.organization_id = em.organization_id AND e.id = em.environment_id
 LEFT JOIN uptime_monitors m ON m.organization_id = em.organization_id AND m.id = em.uptime_monitor_id
@@ -129,14 +130,16 @@ type ListWorkEnvironmentMonitorsParams struct {
 }
 
 type ListWorkEnvironmentMonitorsRow struct {
-	Uuid            uuid.UUID          `json:"uuid"`
-	Provider        string             `json:"provider"`
-	ExternalName    string             `json:"external_name"`
-	EnvironmentUuid uuid.UUID          `json:"environment_uuid"`
-	MonitorUuid     pgtype.UUID        `json:"monitor_uuid"`
-	MonitorName     pgtype.Text        `json:"monitor_name"`
-	LastUp          pgtype.Bool        `json:"last_up"`
-	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
+	Uuid              uuid.UUID          `json:"uuid"`
+	Provider          string             `json:"provider"`
+	ExternalName      string             `json:"external_name"`
+	EnvironmentUuid   uuid.UUID          `json:"environment_uuid"`
+	MonitorUuid       pgtype.UUID        `json:"monitor_uuid"`
+	MonitorName       pgtype.Text        `json:"monitor_name"`
+	LastUp            pgtype.Bool        `json:"last_up"`
+	LastCheckedAt     pgtype.Timestamptz `json:"last_checked_at"`
+	ExternalUp        pgtype.Bool        `json:"external_up"`
+	ExternalCheckedAt pgtype.Timestamptz `json:"external_checked_at"`
 }
 
 // Monitors of project environments (TMS-57).
@@ -158,6 +161,8 @@ func (q *Queries) ListWorkEnvironmentMonitors(ctx context.Context, arg ListWorkE
 			&i.MonitorName,
 			&i.LastUp,
 			&i.LastCheckedAt,
+			&i.ExternalUp,
+			&i.ExternalCheckedAt,
 		); err != nil {
 			return nil, err
 		}

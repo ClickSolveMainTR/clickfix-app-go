@@ -21,6 +21,7 @@ import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectRepositoriesCard } from "@/features/work/components/project-repositories-card";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
+import { ProjectHealthTab } from "@/features/work/components/project-health-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
 import { ProjectRequestsTab } from "@/features/work/components/project-requests-tab";
@@ -62,6 +63,7 @@ const TABS = [
   "config",
   "automations",
   "environments",
+  "health",
 ] as const;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -340,6 +342,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
               <ProjectEnvironmentsTab
                 project={project}
                 canManage={canEditSettings}
+              />
+            </TabsContent>
+            <TabsContent value="health" className="space-y-4">
+              <ProjectHealthTab
+                project={project}
+                canEdit={project.can_edit_settings}
+                readOnly={archived}
               />
             </TabsContent>
           </Tabs>

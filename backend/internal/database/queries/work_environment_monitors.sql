@@ -2,7 +2,8 @@
 
 -- name: ListWorkEnvironmentMonitors :many
 SELECT em.uuid, em.provider, em.external_name, e.uuid AS environment_uuid,
-       m.uuid AS monitor_uuid, m.name AS monitor_name, m.last_up, m.last_checked_at
+       m.uuid AS monitor_uuid, m.name AS monitor_name, m.last_up, m.last_checked_at,
+       em.last_up AS external_up, em.last_checked_at AS external_checked_at
 FROM work_environment_monitors em
 JOIN work_project_environments e ON e.organization_id = em.organization_id AND e.id = em.environment_id
 LEFT JOIN uptime_monitors m ON m.organization_id = em.organization_id AND m.id = em.uptime_monitor_id

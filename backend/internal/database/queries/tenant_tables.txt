@@ -363,6 +363,8 @@ work_projects
 work_project_departments
 work_project_members
 work_environment_monitors
+work_monitor_events
+work_uptime_webhooks
 work_git_repositories
 work_project_environments
 work_private_projects

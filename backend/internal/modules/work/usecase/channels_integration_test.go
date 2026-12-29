@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
 	attachmentsrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/repository"
 	attachmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/attachments/usecase"
@@ -505,6 +506,35 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	}
 	if _, err := projUC.LinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, environment.UUID, own, true); !errors.Is(err, model.ErrMonitorNotFound) {
 		t.Fatalf("link of an unknown monitor = %v, want not found", err)
+	}
+	// TMS-58: Uptime Kuma reports an outage of the linked monitor.
+	uptime := usecase.NewUptime(projUC, usecase.New(stubEntitlements{enabled: map[int64]bool{org.ID: true}}))
+	hook, err := uptime.CreateWebhook(adminCtx, org.ID, users["admin"].ID, proj.UUID)
+	if err != nil {
+		t.Fatalf("uptime webhook: %v", err)
+	}
+	beat := func(status int, at string) []byte {
+		return []byte(fmt.Sprintf(`{"heartbeat":{"status":%d,"time":"%s","msg":"m"},"monitor":{"name":"web"}}`, status, at))
+	}
+	if err := uptime.Receive(ctx, hook.UUID, "wrong", beat(0, "2026-12-29 10:00:00")); !errors.Is(err, model.ErrUptimeSignature) {
+		t.Fatalf("wrong secret = %v", err)
+	}
+	for _, body := range [][]byte{beat(1, "2026-12-29 09:00:00"), beat(0, "2026-12-29 10:00:00"), beat(0, "2026-12-29 10:01:00"), beat(1, "2026-12-29 09:30:00")} {
+		if err := uptime.Receive(ctx, hook.UUID, hook.Secret, body); err != nil {
+			t.Fatalf("receive: %v", err)
+		}
+	}
+	state, err := projUC.Monitors(adminCtx, org.ID, users["admin"].ID, proj.UUID)
+	if err != nil || len(state) != 1 || state[0].Up == nil || *state[0].Up {
+		t.Fatalf("monitor after outage = (%+v, %v), want down", state, err)
+	}
+	history, err := uptime.Events(adminCtx, org.ID, users["admin"].ID, proj.UUID)
+	if err != nil || len(history) != 2 || history[0].Up {
+		t.Fatalf("history = (%+v, %v), want up then down", history, err)
+	}
+	var downs int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM outbox_events WHERE organization_id = $1 AND event_name = $2", org.ID, events.WorkMonitorDown).Scan(&downs); err != nil || downs != 1 {
+		t.Fatalf("down events = (%d, %v), want 1", downs, err)
 	}
 	if err := projUC.UnlinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, link.UUID); err != nil {
 		t.Fatalf("unlink monitor: %v", err)

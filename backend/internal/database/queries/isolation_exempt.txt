@@ -157,3 +157,4 @@ RemoteSupportExpiredRecordings      platform retention worker over every organiz
 WorkExpireRoles                     platform expiry worker over every organization; rows carry organization_id
 WorkExpireBreakGlass                platform expiry worker over every organization; rows carry organization_id
 GetWorkGitRepositoryForWebhook      the link uuid and its secret identify the organization (TMS-54)
+GetWorkUptimeWebhookForDelivery     the webhook uuid and its secret identify the organization (TMS-58)

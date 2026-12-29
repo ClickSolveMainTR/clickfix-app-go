@@ -3308,6 +3308,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/uptime-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the Uptime Kuma webhook of a project
+         * @description TMS-58. Needs `can_edit_settings`. `webhook` is null when there is none.
+         */
+        get: operations["getWorkUptimeWebhook"];
+        put?: never;
+        /**
+         * Create or replace the Uptime Kuma webhook
+         * @description The answer carries the secret, shown only here. In Uptime Kuma add a Webhook notification to `/api/v1/webhooks/work/uptime/{uuid}` with content type `application/json` and the additional header `X-Webhook-Secret`. A replaced webhook stops working.
+         */
+        post: operations["createWorkUptimeWebhook"];
+        /** Remove the Uptime Kuma webhook */
+        delete: operations["deleteWorkUptimeWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitor-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest state changes of the monitors of a project
+         * @description Needs `can_view`. At most 50, newest first.
+         */
+        get: operations["listWorkMonitorEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/work/uptime/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a heartbeat notification of Uptime Kuma
+         * @description TMS-58. No session; `X-Webhook-Secret` authenticates. Down and up of a monitor that an environment has are recorded; anything else is accepted and ignored.
+         */
+        post: operations["receiveWorkUptimeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/tasks/{uuid}/git-links": {
         parameters: {
             query?: never;
@@ -36475,6 +36540,60 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkUptimeWebhook: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            last_delivery_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkNewUptimeWebhook: components["schemas"]["WorkUptimeWebhook"] & {
+            secret: string;
+        };
+        WorkMonitorEvent: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            monitor_uuid: string;
+            /** Format: uuid */
+            environment_uuid: string;
+            name: string;
+            up: boolean;
+            message: string;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        EnvelopeWorkUptimeWebhook: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                webhook: components["schemas"]["WorkUptimeWebhook"] | null;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkNewUptimeWebhook: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkNewUptimeWebhook"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMonitorEventList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkMonitorEvent"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkUptimeAccepted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                accepted: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkGitRepository: {
             /** Format: uuid */
             uuid: string;
@@ -46828,6 +46947,165 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkUptimeWebhook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkNewUptimeWebhook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkMonitorEvents: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMonitorEventList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Webhook-Secret": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkUptimeAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkTaskGitLinks: {

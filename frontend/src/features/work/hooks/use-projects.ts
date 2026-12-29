@@ -246,6 +246,7 @@ export function useProjectMonitors(uuid: string) {
     queryKey: [...projectsKeys.all(slug), "monitors", uuid],
     queryFn: () => projectsService.monitors(slug, uuid),
     enabled: Boolean(slug && uuid),
+    refetchInterval: 30_000,
     retry,
   });
 }
@@ -283,6 +284,49 @@ export function useUnlinkMonitor(project: string) {
   return useProjectMutation(
     (slug, uuid: string) => projectsService.unlinkMonitor(slug, project, uuid),
     () => "work.projects.toast.monitor_unlinked",
+  );
+}
+
+/** What the monitors reported lately; refreshed while the tab is open. */
+export function useMonitorEvents(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.all(slug), "monitor-events", uuid],
+    queryFn: () => projectsService.monitorEvents(slug, uuid),
+    enabled: Boolean(slug && uuid),
+    refetchInterval: 30_000,
+    retry,
+  });
+}
+
+export function useUptimeWebhook(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.all(slug), "uptime-webhook", uuid],
+    queryFn: () => projectsService.uptimeWebhook(slug, uuid),
+    enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
+/** The answer carries the secret, so the card keeps it. */
+export function useCreateUptimeWebhook(project: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => projectsService.createUptimeWebhook(slug, project),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: projectsKeys.all(slug) }),
+  });
+}
+
+export function useDeleteUptimeWebhook(project: string) {
+  return useProjectMutation(
+    (slug) => projectsService.deleteUptimeWebhook(slug, project),
+    () => "work.projects.toast.uptime_webhook_deleted",
   );
 }
 

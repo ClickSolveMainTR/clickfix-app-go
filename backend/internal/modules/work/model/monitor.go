@@ -47,3 +47,34 @@ type MonitorOption struct {
 	Name string    `json:"name"`
 	URL  string    `json:"url"`
 }
+
+// ErrUptimeSignature: unknown webhook or wrong secret; both answer alike.
+var ErrUptimeSignature = errors.New("invalid webhook secret")
+
+// UptimeSecretHeader carries the secret; Uptime Kuma sends it as an
+// additional header of its webhook notification.
+const UptimeSecretHeader = "X-Webhook-Secret"
+
+// UptimeWebhook is where Uptime Kuma of a project reports to (TMS-58).
+type UptimeWebhook struct {
+	UUID           uuid.UUID  `json:"uuid"`
+	LastDeliveryAt *time.Time `json:"last_delivery_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+}
+
+// NewUptimeWebhook is the answer to creating: the only time the secret is shown.
+type NewUptimeWebhook struct {
+	UptimeWebhook
+	Secret string `json:"secret"`
+}
+
+// MonitorEvent is a change of the state of a monitor.
+type MonitorEvent struct {
+	UUID        uuid.UUID `json:"uuid"`
+	Monitor     uuid.UUID `json:"monitor_uuid"`
+	Environment uuid.UUID `json:"environment_uuid"`
+	Name        string    `json:"name"`
+	Up          bool      `json:"up"`
+	Message     string    `json:"message"`
+	OccurredAt  time.Time `json:"occurred_at"`
+}

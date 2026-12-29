@@ -39,6 +39,9 @@ func (s *Projects) Monitors(ctx context.Context, org, user int64, project uuid.U
 			UUID: r.Uuid, Environment: r.EnvironmentUuid, Provider: r.Provider, Name: r.ExternalName,
 			CheckedAt: timePtr(r.LastCheckedAt),
 		}
+		if r.Provider == model.MonitorUptimeKuma {
+			r.LastUp, m.CheckedAt = r.ExternalUp, timePtr(r.ExternalCheckedAt)
+		}
 		if r.MonitorUuid.Valid {
 			id := uuid.UUID(r.MonitorUuid.Bytes)
 			m.MonitorUUID, m.Name = &id, r.MonitorName.String

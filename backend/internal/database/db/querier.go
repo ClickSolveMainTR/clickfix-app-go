@@ -984,6 +984,7 @@ type Querier interface {
 	CreateWorkGoal(ctx context.Context, arg CreateWorkGoalParams) (WorkGoal, error)
 	// Milestones of work management (TMS-33).
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
+	CreateWorkMonitorEvent(ctx context.Context, arg CreateWorkMonitorEventParams) error
 	CreateWorkPage(ctx context.Context, arg CreateWorkPageParams) (WorkPage, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
@@ -1120,6 +1121,7 @@ type Querier interface {
 	DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTreeParams) ([]DeleteWorkTaskTreeRow, error)
 	DeleteWorkTaskView(ctx context.Context, arg DeleteWorkTaskViewParams) (int64, error)
 	DeleteWorkTimeEntry(ctx context.Context, arg DeleteWorkTimeEntryParams) (int64, error)
+	DeleteWorkUptimeWebhook(ctx context.Context, arg DeleteWorkUptimeWebhookParams) (int64, error)
 	DeleteWorkWaitingRequest(ctx context.Context, arg DeleteWorkWaitingRequestParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
@@ -1586,6 +1588,7 @@ type Querier interface {
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
 	GetWorkEnvironmentForMonitor(ctx context.Context, arg GetWorkEnvironmentForMonitorParams) (int64, error)
 	GetWorkGitRepositoryForWebhook(ctx context.Context, argUuid uuid.UUID) (WorkGitRepository, error)
+	GetWorkKumaMonitor(ctx context.Context, arg GetWorkKumaMonitorParams) (GetWorkKumaMonitorRow, error)
 	// E-mail inboxes of projects and departments (TMS-48).
 	// Where the new conversations of an inbox go; no row: just the inbox.
 	GetWorkMailbox(ctx context.Context, arg GetWorkMailboxParams) (GetWorkMailboxRow, error)
@@ -1631,6 +1634,10 @@ type Querier interface {
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
 	GetWorkUptimeMonitorID(ctx context.Context, arg GetWorkUptimeMonitorIDParams) (int64, error)
+	// Uptime Kuma receiver (TMS-58). Every query is scoped by organization_id
+	// except the webhook lookup, where the uuid and its secret identify the caller.
+	GetWorkUptimeWebhook(ctx context.Context, arg GetWorkUptimeWebhookParams) (WorkUptimeWebhook, error)
+	GetWorkUptimeWebhookForDelivery(ctx context.Context, argUuid uuid.UUID) (WorkUptimeWebhook, error)
 	GetWorkWaitingRequest(ctx context.Context, arg GetWorkWaitingRequestParams) (GetWorkWaitingRequestRow, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
 	GuideByKey(ctx context.Context, arg GuideByKeyParams) (Guide, error)
@@ -2344,6 +2351,7 @@ type Querier interface {
 	// The milestones of a project with what is linked to them; with id only that
 	// one. Cancelled and deleted tasks do not count.
 	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
+	ListWorkMonitorEvents(ctx context.Context, arg ListWorkMonitorEventsParams) ([]ListWorkMonitorEventsRow, error)
 	ListWorkMonitorOptions(ctx context.Context, organizationID int64) ([]ListWorkMonitorOptionsRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
@@ -2751,6 +2759,8 @@ type Querier interface {
 	ProjectAnalyticsConversation(ctx context.Context, arg ProjectAnalyticsConversationParams) error
 	// Drops vectors whose text is no longer one of the category's texts.
 	PruneCategoryExamples(ctx context.Context, arg PruneCategoryExamplesParams) error
+	// A monitor keeps its latest 500 changes.
+	PruneWorkMonitorEvents(ctx context.Context, arg PruneWorkMonitorEventsParams) error
 	PurgeEventConsumptionsBefore(ctx context.Context, before pgtype.Timestamptz) (int64, error)
 	// retention worker deletes expired context only, after matching attachment removal in the same organization
 	PurgeExpiredWidgetDiagnosticContext(ctx context.Context) error
@@ -2774,6 +2784,8 @@ type Querier interface {
 	// Empties deleted tasks. Their rows keep the number.
 	PurgeWorkTasks(ctx context.Context, arg PurgeWorkTasksParams) (int64, error)
 	PurgeWorkTimeEntries(ctx context.Context, arg PurgeWorkTimeEntriesParams) (int64, error)
+	// A new secret gets a new address, so the old one stops working.
+	PutWorkUptimeWebhook(ctx context.Context, arg PutWorkUptimeWebhookParams) (WorkUptimeWebhook, error)
 	QAAcknowledge(ctx context.Context, arg QAAcknowledgeParams) (int64, error)
 	QAAutoCards(ctx context.Context, organizationID int64) ([]QaScorecard, error)
 	QACountReviews(ctx context.Context, arg QACountReviewsParams) (int64, error)
@@ -3117,6 +3129,7 @@ type Querier interface {
 	SetWorkCommentMentions(ctx context.Context, arg SetWorkCommentMentionsParams) error
 	SetWorkDepartmentEstimation(ctx context.Context, arg SetWorkDepartmentEstimationParams) error
 	SetWorkMailbox(ctx context.Context, arg SetWorkMailboxParams) error
+	SetWorkMonitorState(ctx context.Context, arg SetWorkMonitorStateParams) error
 	SetWorkPortalCode(ctx context.Context, arg SetWorkPortalCodeParams) error
 	SetWorkProjectArchived(ctx context.Context, arg SetWorkProjectArchivedParams) (WorkProject, error)
 	// Without starts_at and expires_at the membership is permanent.
@@ -3229,6 +3242,7 @@ type Querier interface {
 	TouchWorkGitDelivery(ctx context.Context, arg TouchWorkGitDeliveryParams) error
 	// A change of members, departments or environments is a new project version.
 	TouchWorkProject(ctx context.Context, arg TouchWorkProjectParams) error
+	TouchWorkUptimeDelivery(ctx context.Context, arg TouchWorkUptimeDeliveryParams) error
 	TranscriptByVideo(ctx context.Context, arg TranscriptByVideoParams) (uuid.UUID, error)
 	TranscriptClaim(ctx context.Context, arg TranscriptClaimParams) (RecordingTranscript, error)
 	TranscriptConversation(ctx context.Context, arg TranscriptConversationParams) ([]RecordingTranscript, error)
