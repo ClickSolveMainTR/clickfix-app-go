@@ -2,6 +2,8 @@
 
 Issue: #387 (F13.8). Testler: 2026-12-28 ve 29. Kod: `work` dalı (`a902cbc`).
 
+> **Güncelleme (2026-12-29):** testlerden sonra birleşen #485, `backend` içinde `golang.org/x/net` sürümünü 0.65.0'a çıkardı. Bulgu 1 `work` dalında giderildi (sürüm kontrolüyle; tarama yeniden koşturulmadı). `main` ve canlı için geçerliliğini koruyor.
+
 ## 1. Özet
 
 | İş | Durum | Sonuç |
@@ -18,7 +20,7 @@ Bu işte uygulama kodu değiştirilmedi ve hiçbir bağımlılık güncellenmedi
 
 | # | Öncelik | Bulgu | Öneri | Kaynak |
 | --- | --- | --- | --- | --- |
-| 1 | Yüksek | `backend`: `golang.org/x/net` 0.62.0 için bilinen açık (GO-2026-7051, CVE-2026-97044); `govulncheck` açıklı işleve erişildiğini bildiriyor | 0.64.0 veya üstüne güncelle. Ayrıntı ekibe ayrıca iletilir | 4.3 |
+| 1 | Yüksek | `backend`: `golang.org/x/net` 0.62.0 için bilinen açık (GO-2026-7051, CVE-2026-97044); `govulncheck` açıklı işleve erişildiğini bildirdi. **`work`'te giderildi (#485, 0.65.0); `main`'de sürüyor** | `work` → `main` geçişi geciktirilmesin; canlıdaki sürüm doğrulansın | 4.3 |
 | 2 | Orta | Tek IP'den çok sayıda adrese aynı parolayı denemek sınırlanmıyor | IP başına toplam giriş sınırı (CF-153 takip maddesi 1) | A7 |
 | 3 | Orta | Herkese açık yorum ve oy uçlarında hız sınırı yok | Hız sınırı ekle (CF-153 takip maddeleri 2 ve 3) | G6 |
 | 4 | Orta | `work` → `main` geçişinde CI `security` işinin düşmesi beklenir (`gosec`, 4 yanlış alarm) | İlgili satırlara gerekçeli `// #nosec G115` | 4.4 |
@@ -146,14 +148,14 @@ En yüksek değerler; %100 bir çekirdektir, makinede 4 çekirdek var.
 | `desktop/sidecar/go.mod` | 13 | `klauspost/compress` 1.19.2 (8.7) |
 | `desktop/spikes/*` | deneme kodu | `pion/dtls` 3.1.8 (9.1), `klauspost/compress` |
 
-Öneri: `sidecar`'da `klauspost/compress` ve `golang.org/x/net` güncellensin; `spikes` kullanılmıyorsa taramadan çıkarılsın.
+Öneri: `sidecar`'da `klauspost/compress` ve `golang.org/x/net` (`desktop` modülü, #485'te değişmedi) güncellensin; `spikes` kullanılmıyorsa taramadan çıkarılsın.
 
 ### 4.3 Go: `govulncheck` (Go 1.26.12)
 
 | Modül | Sonuç |
 | --- | --- |
 | `sdks/go` | Açık bulunmadı |
-| `backend` | 1 erişilebilir açık: GO-2026-7051, `golang.org/x/net` 0.62.0. `main` dalında da aynı sürüm; canlıdaki sürüm doğrulanmadı |
+| `backend` | 1 erişilebilir açık: GO-2026-7051, `golang.org/x/net` 0.62.0. `work`'te #485 ile 0.65.0'a çıktı; `main`'de 0.62.0; canlıdaki sürüm doğrulanmadı |
 
 ### 4.4 Go: `gosec` (high)
 
@@ -228,7 +230,7 @@ Denemeler yalnız gerçek veri içermeyen test ortamına karşı yapıldı; canl
 | G4 | Web arayüzünde script CSP'si | kod | **kaldı** | `script-src` yok |
 | G5 | Repoda sır yok | kod | geçti | yalnız `.env.example` dosyaları; anahtar desenine uyanlar test verisi. Git geçmişi taranmadı |
 | G6 | Herkese açık yorum ve oy uçlarında hız sınırı | kod | **kaldı** | `modules/feedback/routes.go` içinde sınır yok |
-| G7 | Erişilebilir bilinen bağımlılık açığı yok | tarama | **kaldı** | GO-2026-7051 (bulgu 1) |
+| G7 | Erişilebilir bilinen bağımlılık açığı yok | tarama | **kaldı** | GO-2026-7051 (bulgu 1); sonradan #485 ile `work`'te giderildi |
 
 ### 5.6 Kapsam dışı
 
