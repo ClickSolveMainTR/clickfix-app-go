@@ -225,8 +225,9 @@ func NewMailboxRouter(module *Service) *MailboxRouter { return &MailboxRouter{mo
 // ConversationOpened runs in the transaction that stores the first message, so
 // the request exists as soon as the conversation does. Mail is never lost over
 // it: with the module off, or when the project was archived, the conversation
-// is just in the inbox.
-func (s *MailboxRouter) ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation) error {
+// is just in the inbox. Mail from somebody the project did not invite, or whose
+// sender is not proven (TMS-49), waits until the team decides (TMS-50).
+func (s *MailboxRouter) ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation, first channels.InboundMessage) error {
 	if inst.Type != channels.TypeEmail {
 		return nil
 	}
@@ -255,6 +256,13 @@ func (s *MailboxRouter) ConversationOpened(ctx context.Context, q *db.Queries, i
 	}
 	if err != nil {
 		return err
+	}
+	reason, err := waitingReason(ctx, q, p, first.From)
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		return putWaiting(ctx, q, inst.UUID, conv, p, reason)
 	}
 	if err := setRequestProject(ctx, q, 0, conv, p, nil); err != nil {
 		return err

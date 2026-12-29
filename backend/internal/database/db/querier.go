@@ -185,6 +185,7 @@ type Querier interface {
 	AddWorkPageVersion(ctx context.Context, arg AddWorkPageVersionParams) error
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
 	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
+	AddWorkWaitingRequest(ctx context.Context, arg AddWorkWaitingRequestParams) error
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
 	AnalyticsDashboard(ctx context.Context, arg AnalyticsDashboardParams) ([]byte, error)
 	AnalyticsTimezone(ctx context.Context, id int64) (string, error)
@@ -783,6 +784,9 @@ type Querier interface {
 	// project unless it is a request already.
 	CopyWorkRequest(ctx context.Context, arg CopyWorkRequestParams) error
 	CopyWorkTaskLabel(ctx context.Context, arg CopyWorkTaskLabelParams) error
+	// A merge (then DeleteWorkWaitingRequest) or a split: the other conversation
+	// waits as well unless it is a request already.
+	CopyWorkWaitingRequest(ctx context.Context, arg CopyWorkWaitingRequestParams) error
 	CountActivityEvents(ctx context.Context, arg CountActivityEventsParams) (int64, error)
 	CountAllBulkJobs(ctx context.Context) (int64, error)
 	CountAllExportJobs(ctx context.Context) (int64, error)
@@ -790,6 +794,9 @@ type Querier interface {
 	CountAppLogs(ctx context.Context, arg CountAppLogsParams) (int64, error)
 	CountAppLogsByLevel(ctx context.Context) ([]CountAppLogsByLevelRow, error)
 	CountAttachments(ctx context.Context, arg CountAttachmentsParams) (int64, error)
+	// What bots sent a contact from one inbox since a time, over all its
+	// conversations: an autoresponder may open a new one each time (TMS-49).
+	CountAutomaticMessagesToContact(ctx context.Context, arg CountAutomaticMessagesToContactParams) (int64, error)
 	CountAutomationExecutions(ctx context.Context, organizationID int64) (int64, error)
 	CountAutomationRules(ctx context.Context, organizationID int64) (int64, error)
 	CountBrands(ctx context.Context, organizationID int64) (int64, error)
@@ -1101,6 +1108,7 @@ type Querier interface {
 	DeleteWorkTaskTree(ctx context.Context, arg DeleteWorkTaskTreeParams) ([]DeleteWorkTaskTreeRow, error)
 	DeleteWorkTaskView(ctx context.Context, arg DeleteWorkTaskViewParams) (int64, error)
 	DeleteWorkTimeEntry(ctx context.Context, arg DeleteWorkTimeEntryParams) (int64, error)
+	DeleteWorkWaitingRequest(ctx context.Context, arg DeleteWorkWaitingRequestParams) (int64, error)
 	DepartmentNameTaken(ctx context.Context, arg DepartmentNameTakenParams) (bool, error)
 	// Knowledge a department still owns (it cannot be deleted while it does).
 	DepartmentUsage(ctx context.Context, arg DepartmentUsageParams) (DepartmentUsageRow, error)
@@ -1115,6 +1123,8 @@ type Querier interface {
 	// ends its dispatches by trigger (migration 000271).
 	// 0 rows when the department has the task already.
 	DispatchWorkTask(ctx context.Context, arg DispatchWorkTaskParams) (int64, error)
+	// After a merge brought a project along: a request does not wait.
+	DropAnsweredWorkWaitingRequest(ctx context.Context, arg DropAnsweredWorkWaitingRequestParams) error
 	// After their bytes are gone.
 	DropAttachmentRows(ctx context.Context, arg DropAttachmentRowsParams) error
 	// What is in the trash of a wiki does not keep its department.
@@ -1276,6 +1286,9 @@ type Querier interface {
 	FindContactByPhone(ctx context.Context, arg FindContactByPhoneParams) (Contact, error)
 	FindContactByPhoneLast10(ctx context.Context, arg FindContactByPhoneLast10Params) (Contact, error)
 	FindContactIdentity(ctx context.Context, arg FindContactIdentityParams) (ContactIdentity, error)
+	// The conversation of the newest message an e-mail refers to: by the id the
+	// provider knows, or by the uuid our own Message-IDs carry (TMS-49).
+	FindConversationByReferences(ctx context.Context, arg FindConversationByReferencesParams) (Conversation, error)
 	FindConversationByThread(ctx context.Context, arg FindConversationByThreadParams) (Conversation, error)
 	// The conversation an inbound message of this contact on this inbox joins
 	// (the usecase decides whether a resolved one is reopened or a new one starts).
@@ -1597,6 +1610,7 @@ type Querier interface {
 	GetWorkTaskUUID(ctx context.Context, arg GetWorkTaskUUIDParams) (uuid.UUID, error)
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
+	GetWorkWaitingRequest(ctx context.Context, arg GetWorkWaitingRequestParams) (GetWorkWaitingRequestRow, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
 	GuideByKey(ctx context.Context, arg GuideByKeyParams) (Guide, error)
 	GuideByUUID(ctx context.Context, argUuid uuid.UUID) (Guide, error)
@@ -1806,6 +1820,10 @@ type Querier interface {
 	IntegrationWidgetRejections(ctx context.Context, organizationID int64) ([]IntegrationWidgetRejectionsRow, error)
 	InvalidateActiveOTPs(ctx context.Context, arg InvalidateActiveOTPsParams) error
 	IsOrganizationMember(ctx context.Context, arg IsOrganizationMemberParams) (bool, error)
+	// The waiting box of a project (TMS-50): mail that is no request yet.
+	// Whether the project invited the address, accepted or not. Not somebody whose
+	// portal account is closed or whose contact is blocked.
+	IsWorkProjectCustomer(ctx context.Context, arg IsWorkProjectCustomerParams) (bool, error)
 	KnowledgeArticle(ctx context.Context, arg KnowledgeArticleParams) (KnowledgeArticle, error)
 	// CF-196: article audiences (catalog conditions by option id).
 	KnowledgeArticleAudience(ctx context.Context, arg KnowledgeArticleAudienceParams) (KnowledgeArticleAudienceRow, error)
@@ -2384,6 +2402,9 @@ type Querier interface {
 	ListWorkTasksByNumbers(ctx context.Context, arg ListWorkTasksByNumbersParams) ([]ListWorkTasksByNumbersRow, error)
 	// Entries of one task, newest first; with id only that entry.
 	ListWorkTimeEntries(ctx context.Context, arg ListWorkTimeEntriesParams) ([]ListWorkTimeEntriesRow, error)
+	// What waits in a project and the viewer also sees in the inbox: the rule of
+	// ListWorkRequests. The latest comes first.
+	ListWorkWaitingRequests(ctx context.Context, arg ListWorkWaitingRequestsParams) ([]ListWorkWaitingRequestsRow, error)
 	LockAgentPresence(ctx context.Context, arg LockAgentPresenceParams) (AgentPresence, error)
 	LockAnalyticsConversation(ctx context.Context, arg LockAnalyticsConversationParams) error
 	LockAttachmentQuota(ctx context.Context, lockKey int64) error

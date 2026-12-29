@@ -57,8 +57,37 @@ type RequestLink struct {
 	Request *Request    `json:"request"`
 	// Hidden: it belongs to a project the caller does not see.
 	Hidden bool `json:"hidden"`
-	// CanEdit: may change the request, move it and take it out of the project.
+	// CanEdit: may change the request, move it and take it out of the project;
+	// or decide about it while it waits.
 	CanEdit bool `json:"can_edit"`
+	// Waiting is set while the conversation waits in a project the caller sees.
+	Waiting *RequestWaiting `json:"waiting"`
+}
+
+// Why mail waits in a project (TMS-50).
+const (
+	// WaitingUninvited: the project did not invite the address.
+	WaitingUninvited = "uninvited"
+	// WaitingUnverified: anybody may have written the address (TMS-49).
+	WaitingUnverified = "unverified"
+)
+
+// RequestWaiting says where a conversation waits to become a request.
+type RequestWaiting struct {
+	Project ProjectRef `json:"project"`
+	Reason  string     `json:"reason"`
+}
+
+// WaitingRequest is a mail in the waiting box of a project.
+type WaitingRequest struct {
+	UUID      uuid.UUID `json:"uuid"`
+	Number    int64     `json:"number"`
+	Subject   string    `json:"subject"`
+	Preview   string    `json:"preview"`
+	Contact   NamedRef  `json:"contact"`
+	Email     string    `json:"email"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // RequestFilter narrows the requests of a project.

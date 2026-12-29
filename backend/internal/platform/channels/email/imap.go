@@ -274,7 +274,7 @@ func (a *Adapter) PollIMAP(ctx context.Context, inst channels.Instance, cursor I
 			if err != nil || len(raw) > 25<<20 {
 				return &IMAPError{Step: "fetch"}
 			}
-			res, err := a.ParseRaw(raw, inst, fmt.Sprintf("imap:%s:%d:%d", cfg.Key(), box.UidValidity, uid))
+			res, err := a.ParseRaw(ctx, raw, inst, fmt.Sprintf("imap:%s:%d:%d", cfg.Key(), box.UidValidity, uid))
 			if err != nil {
 				return &IMAPError{Step: "parse"}
 			}

@@ -73,6 +73,8 @@
   "timeline.label": "Mesajlar",
   "timeline.new_messages": "{{count}} yeni mesaj",
   "timeline.private_note": "iç not",
+  "timeline.sender_unverified": "Göndereni doğrulanamadı. E-posta, yazan adresten gelmemiş olabilir; kişisel bilgi paylaşmadan önce emin olun.",
+  "timeline.sender_reply_to": "Yanıt adresi, gönderen adresten farklı. E-postayı bu kişi yazmamış olabilir; kişisel bilgi paylaşmadan önce emin olun.",
   "timeline.unsupported": "Desteklenmeyen mesaj türü",
   "sender.contact": "Kişi",
   "sender.agent": "Temsilci",
