@@ -19,6 +19,13 @@ const (
 // The integration that hears of it writes the event; automations react to it.
 const WorkTaskExternal = "work.task.external"
 
+// Monitor events (TMS-58): a monitor of a project environment went down or came
+// back. The entity is the link of the monitor to the environment.
+const (
+	WorkMonitorDown = "work.monitor.down"
+	WorkMonitorUp   = "work.monitor.up"
+)
+
 // Automation rule events (TMS-28): the entity is the rule.
 const (
 	WorkAutomationCreated = "work.automation.created"

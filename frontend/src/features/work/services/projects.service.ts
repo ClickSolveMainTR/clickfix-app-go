@@ -3,6 +3,9 @@ import type {
   WorkEnvironmentMonitor,
   WorkEnvironmentMonitorInput,
   WorkMonitorOption,
+  WorkMonitorEvent,
+  WorkNewUptimeWebhook,
+  WorkUptimeWebhook,
   WorkGitRepository,
   WorkLinkedGitRepository,
   WorkProjectDetail,
@@ -171,6 +174,42 @@ export const projectsService = {
     const result = await apiClient.DELETE(
       "/v1/work/projects/{uuid}/monitors/{monitorUuid}",
       { params: { header: header(slug), path: { uuid, monitorUuid } } },
+    );
+    return unwrap(result);
+  },
+
+  monitorEvents: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ items: WorkMonitorEvent[] }>(
+      await apiClient.GET("/v1/work/projects/{uuid}/monitor-events", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    );
+    return data.items;
+  },
+
+  uptimeWebhook: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ webhook: WorkUptimeWebhook | null }>(
+      await apiClient.GET("/v1/work/projects/{uuid}/uptime-webhook", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    );
+    return data.webhook;
+  },
+
+  createUptimeWebhook: async (slug: string, uuid: string) =>
+    unwrap<WorkNewUptimeWebhook>(
+      await apiClient.POST("/v1/work/projects/{uuid}/uptime-webhook", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    ),
+
+  deleteUptimeWebhook: async (slug: string, uuid: string) => {
+    const result = await apiClient.DELETE(
+      "/v1/work/projects/{uuid}/uptime-webhook",
+      { params: { header: header(slug), path: { uuid } } },
     );
     return unwrap(result);
   },

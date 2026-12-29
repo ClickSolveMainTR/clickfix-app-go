@@ -435,6 +435,7 @@ const WEBHOOK_HEADERS = [
   "linear-signature",
   "sentry-hook-signature",
   "sentry-hook-resource",
+  "x-webhook-secret",
 ];
 
 /** Edge geo headers forwarded for the QR sign-in approval screen. */

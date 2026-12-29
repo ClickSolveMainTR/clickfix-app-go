@@ -14,6 +14,9 @@ export type WorkEnvironmentMonitor = Schemas["WorkEnvironmentMonitor"];
 export type WorkEnvironmentMonitorInput =
   Schemas["WorkEnvironmentMonitorInput"];
 export type WorkMonitorOption = Schemas["WorkMonitorOption"];
+export type WorkMonitorEvent = Schemas["WorkMonitorEvent"];
+export type WorkUptimeWebhook = Schemas["WorkUptimeWebhook"];
+export type WorkNewUptimeWebhook = Schemas["WorkNewUptimeWebhook"];
 export type WorkLinkedGitRepository = Schemas["WorkLinkedGitRepository"];
 export type WorkProjectEnvironment = Schemas["WorkProjectEnvironment"];
 export type WorkProjectEnvironmentInput =

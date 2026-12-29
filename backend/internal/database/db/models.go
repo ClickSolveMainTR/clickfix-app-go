@@ -5110,6 +5110,8 @@ type WorkEnvironmentMonitor struct {
 	UptimeMonitorID pgtype.Int8        `json:"uptime_monitor_id"`
 	ExternalName    string             `json:"external_name"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	LastUp          pgtype.Bool        `json:"last_up"`
+	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
 }
 
 type WorkGitRepository struct {
@@ -5171,6 +5173,16 @@ type WorkMilestone struct {
 	CreatedBy      pgtype.Int8        `json:"created_by"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkMonitorEvent struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	MonitorID      int64              `json:"monitor_id"`
+	Up             bool               `json:"up"`
+	Message        string             `json:"message"`
+	OccurredAt     pgtype.Timestamptz `json:"occurred_at"`
 }
 
 type WorkPage struct {
@@ -5547,6 +5559,16 @@ type WorkTimeEntry struct {
 	Manual         bool               `json:"manual"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkUptimeWebhook struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	SecretHash     []byte             `json:"secret_hash"`
+	LastDeliveryAt pgtype.Timestamptz `json:"last_delivery_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
 type WorkWaitingRequest struct {

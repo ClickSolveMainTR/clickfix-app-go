@@ -10,3 +10,11 @@ Projenin bir ortamına (canlı, test, geliştirme) onu izleyen izleyiciler bağl
 - Görmek projeyi görmeye (`can_view`), bağlamak ve kaldırmak ayarlarını değiştirmeye (`can_edit_settings`) bağlıdır.
 - ClickFix izleyicisini seçmek ayrıca izleyici ekranının izinlerini ister: `tenant.schedules.read` ve `tenant.conversations.read_all`. Bağlandıktan sonra adı ve durumu projeyi görenlere görünür, adresi görünmez.
 - Ortam veya izleyici silinince bağlantı da silinir.
+
+## Uptime Kuma bildirimi (TMS-58)
+
+**Sağlık** sekmesinden proje için bir adres oluşturulur. Uptime Kuma'da *Webhook* bildirimi eklenir: Post URL olarak `/api/v1/webhooks/work/uptime/{uuid}`, içerik türü `application/json`, *Additional Headers* alanına `{"X-Webhook-Secret": "..."}`. Anahtar yalnız oluşturulurken gösterilir ve veritabanında özeti durur.
+
+- Bildirimdeki izleyici adı, projede `uptime_kuma` olarak bağlanmış adla eşlenir (büyük/küçük harf ayrımı yok). Eşleşmeyen ad, deneme bildirimi, *pending* ve *maintenance* kabul edilir ve yok sayılır.
+- Yalnız durum değişince geçmişe satır yazılır. İzleyici başına son 500 satır tutulur. Bilinenden eski bildirim uygulanmaz. Arşivli projede durum değişmez.
+- Kesinti ve düzelme `work.monitor.down` / `work.monitor.up` olayı ve denetim kaydı üretir (TMS-59 bunları dinler). İlk bildirim "çalışıyor" ise olay üretilmez.

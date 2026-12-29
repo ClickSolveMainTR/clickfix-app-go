@@ -608,6 +608,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, workAccess, workAccess)
 	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workProjects, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterGitRoutes(mux, workSvc, workhandler.NewGit(workusecase.NewGit(workProjects, workSvc, secretBox), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterUptimeRoutes(mux, workSvc, workhandler.NewUptime(workusecase.NewUptime(workProjects, workSvc), activityRec), tokens, loader, tenantResolver)
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess).WithFiles(attachmentsSvc)
 	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterChatReviewRoutes(mux, workSvc, workhandler.NewChatReviews(workusecase.NewChatReviews(deps.DB, deps.Queries, attachmentsSvc), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
