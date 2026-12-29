@@ -4,7 +4,12 @@ import type {
   WorkRequestLink,
   WorkRequestPage,
   WorkRequestPatch,
+  WorkRequestRule,
+  WorkRequestRuleInput,
   WorkRequestSuggestion,
+  WorkRequestTasks,
+  WorkTaskDetail,
+  WorkTaskInput,
   WorkWaitingRequestList,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
@@ -87,6 +92,64 @@ export const requestsService = {
       params: { header: header(slug), path: { uuid } },
     });
     return unwrap<WorkRequestLink>(result, silent);
+  },
+
+  /** The tasks of a request (TMS-51). */
+  tasks: async (slug: string, uuid: string) => {
+    const result = await apiClient.GET("/v1/work/requests/{uuid}/tasks", {
+      params: { header: header(slug), path: { uuid } },
+    });
+    return unwrap<WorkRequestTasks>(result, silent);
+  },
+
+  openTask: async (
+    slug: string,
+    uuid: string,
+    project_uuid: string,
+    task: WorkTaskInput,
+  ) => {
+    const result = await apiClient.POST("/v1/work/requests/{uuid}/tasks", {
+      params: { header: header(slug), path: { uuid } },
+      body: { ...task, project_uuid },
+    });
+    return unwrap<WorkTaskDetail>(result, silent);
+  },
+
+  addTask: async (slug: string, uuid: string, task_uuid: string) => {
+    const result = await apiClient.PUT(
+      "/v1/work/requests/{uuid}/tasks/{task_uuid}",
+      { params: { header: header(slug), path: { uuid, task_uuid } } },
+    );
+    return unwrap<WorkRequestTasks>(result, silent);
+  },
+
+  removeTask: async (slug: string, uuid: string, task_uuid: string) => {
+    const result = await apiClient.DELETE(
+      "/v1/work/requests/{uuid}/tasks/{task_uuid}",
+      { params: { header: header(slug), path: { uuid, task_uuid } } },
+    );
+    return unwrap<WorkRequestTasks>(result, silent);
+  },
+
+  /** In which project the tasks of its requests are opened. */
+  targets: async (slug: string, project: string) => {
+    const result = await apiClient.GET(
+      "/v1/work/projects/{uuid}/request-targets",
+      { params: { header: header(slug), path: { uuid: project } } },
+    );
+    return (await unwrap<{ items: WorkRequestRule[] }>(result, silent)).items;
+  },
+
+  setTarget: async (
+    slug: string,
+    project: string,
+    body: WorkRequestRuleInput,
+  ) => {
+    const result = await apiClient.PUT(
+      "/v1/work/projects/{uuid}/request-targets",
+      { params: { header: header(slug), path: { uuid: project } }, body },
+    );
+    return (await unwrap<{ items: WorkRequestRule[] }>(result, silent)).items;
   },
 
   unlink: async (slug: string, uuid: string) => {

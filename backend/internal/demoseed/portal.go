@@ -83,6 +83,7 @@ func (s *seeder) seedRequests(ctx context.Context) error {
 		items[kinds[r.SetID]] = append(items[kinds[r.SetID]], r.ID)
 	}
 	statuses, categories := items[model.ConfigRequestStatus], items[model.ConfigRequestCategory]
+	var open, rest []int64
 	for i := range scenarios {
 		for _, conv := range s.convByScn[i] {
 			if conv.CompanyID.Int64 != s.companies[0].row.ID && conv.CompanyID.Int64 != s.companies[1].row.ID {
@@ -94,6 +95,11 @@ func (s *seeder) seedRequests(ctx context.Context) error {
 			}); err != nil {
 				return err
 			}
+			if conv.Status == "open" {
+				open = append(open, conv.ID)
+			} else {
+				rest = append(rest, conv.ID)
+			}
 			// Somebody works on it: the second open status.
 			if conv.Status == "open" && conv.AssigneeUserID.Valid {
 				if err := s.q.UpdateWorkRequest(ctx, db.UpdateWorkRequestParams{
@@ -102,6 +108,33 @@ func (s *seeder) seedRequests(ctx context.Context) error {
 					return err
 				}
 			}
+		}
+	}
+	// Tasks of requests (TMS-51), open ones first: one is done, two requests wait
+	// for the same one.
+	withTasks := append(open, rest...)
+	for i, titles := range [][]string{
+		{"Portal giriş metinleri"},
+		{"PDF indirme bazı faturalarda hata veriyor", "Bildirimlere dokununca doğru ekran açılsın"},
+		{"PDF indirme bazı faturalarda hata veriyor"},
+	} {
+		if i >= len(withTasks) {
+			break
+		}
+		for _, title := range titles {
+			if _, err := s.q.AddWorkRequestTask(ctx, db.AddWorkRequestTaskParams{OrganizationID: s.org.ID, ConversationID: withTasks[i], TaskID: s.tasks[title].ID}); err != nil {
+				return err
+			}
+		}
+	}
+	// Tasks of the second category go to the mobile app, those of Finans to its own project.
+	for _, rule := range []db.AddWorkRequestTargetParams{
+		{CategoryID: i8(categories[1]), TargetProjectID: s.projects["MU"].ID},
+		{DepartmentID: i8(s.departments["Finans"].ID), TargetProjectID: s.projects["EF"].ID},
+	} {
+		rule.OrganizationID, rule.ProjectID = s.org.ID, project.ID
+		if err := s.q.AddWorkRequestTarget(ctx, rule); err != nil {
+			return err
 		}
 	}
 	// Two mails of other people wait for a decision (TMS-50).

@@ -66,19 +66,19 @@ func TestRunIsIdempotent(t *testing.T) {
 	defer pool.Close()
 
 	type counts struct {
-		conversations, messages, contacts, members, published, versions                      int
-		ratings, views, notes, analytics, invalidNotes                                       int
-		appointments, appointmentTypes, appointmentMonths                                    int
-		departments, directMembers, teamDepth                                                int
-		projects, archivedProjects, projectMembers, projectTuples                            int
-		environments, portalAccounts, projectCustomers                                       int
-		labels, projectStatuses, workDefaults, auditEvents                                   int
-		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass, accessRequests    int
-		comments, commentMentions, commentEdits, taskViews, automations, requests, mailboxes int
-		privacyNotices, privacyReads, subjectRequests, alerts, openAlerts                    int
-		retentionPolicies, destructionReports, openReviews, completedReviews                 int
-		pendingChatReviews, endedChatReviews                                                 int
-		pages, pageVersions                                                                  int
+		conversations, messages, contacts, members, published, versions                                    int
+		ratings, views, notes, analytics, invalidNotes                                                     int
+		appointments, appointmentTypes, appointmentMonths                                                  int
+		departments, directMembers, teamDepth                                                              int
+		projects, archivedProjects, projectMembers, projectTuples                                          int
+		environments, portalAccounts, projectCustomers                                                     int
+		labels, projectStatuses, workDefaults, auditEvents                                                 int
+		tasks, subtasks, taskLabels, dependencies, dispatches, breakGlass, accessRequests                  int
+		comments, commentMentions, commentEdits, taskViews, automations, requests, mailboxes, requestTasks int
+		privacyNotices, privacyReads, subjectRequests, alerts, openAlerts                                  int
+		retentionPolicies, destructionReports, openReviews, completedReviews                               int
+		pendingChatReviews, endedChatReviews                                                               int
+		pages, pageVersions                                                                                int
 	}
 	read := func() counts {
 		var c counts
@@ -131,6 +131,7 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM automation_rules WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_requests r JOIN work_portal_visible_requests v ON v.conversation_id = r.conversation_id JOIN work_portal_accounts a ON a.id = v.account_id AND a.role = 'all' WHERE r.organization_id = o.id),
 			       (SELECT count(*) FROM work_mailboxes WHERE organization_id = o.id AND project_id IS NOT NULL),
+			       (SELECT count(*) FROM work_request_tasks WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_privacy_notices WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_privacy_reads WHERE organization_id = o.id),
 			       (SELECT count(*) FROM data_subject_requests WHERE organization_id = o.id AND user_id IS NOT NULL),
@@ -144,7 +145,7 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_chat_reviews WHERE organization_id = o.id AND revoked_at IS NOT NULL),
 			       (SELECT count(*) FROM work_pages WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_page_versions WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pages, &c.pageVersions)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pages, &c.pageVersions)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,6 +193,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.portalAccounts != 4 || a.projectCustomers != 6 {
 		t.Fatalf("unexpected portal accounts: %+v", a)
+	}
+	if a.requestTasks != 4 {
+		t.Errorf("tasks of requests = %d, want 4", a.requestTasks)
 	}
 	if a.requests == 0 {
 		t.Error("the portal accounts have no requests")

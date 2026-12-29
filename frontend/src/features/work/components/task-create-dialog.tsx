@@ -34,6 +34,7 @@ import {
   useProjectPeople,
 } from "@/features/work/hooks/use-tasks";
 import { showFormError } from "@/features/work/lib/form-errors";
+import { requestErrorKey } from "@/features/work/lib/request-errors";
 import { pointOptions } from "@/features/work/lib/story-points";
 import {
   createTaskSchema,
@@ -48,16 +49,19 @@ import type {
   WorkProjectDetail,
   WorkTaskDetail,
 } from "@/features/work/types";
+import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 const toOptions = (items: WorkConfigItem[]) =>
   items.map(({ uuid, name }) => ({ value: uuid, label: name }));
 
-/** What a task opened from a chat message starts with (TMS-43). */
+/** What a task opened from a chat message (TMS-43) or a request (TMS-51) starts with. */
 export type TaskFromSource = {
   title: string;
-  description: string;
-  source_message_uuid: string;
+  description?: string;
+  source_message_uuid?: string;
+  request_uuid?: string;
 };
 
 function TaskForm({
@@ -78,7 +82,7 @@ function TaskForm({
   const { t } = useLocale();
   const { active } = useActiveOrganization();
   const slug = active?.slug ?? "";
-  const create = useCreateTask(project.uuid);
+  const create = useCreateTask(project.uuid, source?.request_uuid);
   const members = useProjectMembers(project.uuid);
   const schema = useMemo(
     () => createTaskSchema(t, project.label_required),
@@ -122,6 +126,14 @@ function TaskForm({
       onClose();
       onCreated?.(task);
     } catch (error) {
+      const key =
+        source?.request_uuid && isApiError(error) && !error.isValidation
+          ? requestErrorKey(error)
+          : null;
+      if (key) {
+        appToast.error(t(key));
+        return;
+      }
       showFormError(
         error,
         form.setError,

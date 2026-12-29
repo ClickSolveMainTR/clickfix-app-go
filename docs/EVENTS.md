@@ -79,8 +79,8 @@ also ends the direct memberships; its top-level teams get `work.team.updated`.
 
 Projects write `work.project.*` (`created`, `updated`, `archived`, `unarchived`,
 `member_set`, `member_removed`). `changed_fields` of `work.project.updated` also
-names `departments`, `environments` and `customers` (invited, joined or removed;
-no actor when the customer accepted the invitation).
+names `departments`, `environments`, `request_targets` (TMS-51) and `customers`
+(invited, joined or removed; no actor when the customer accepted the invitation).
 
 Tasks write `work.task.*` (`created`, `updated`, `deleted`) with the entity
 `work_task`. Deleting a task writes one event for each task below it as well
@@ -183,7 +183,9 @@ along. A customer who opens a request in the support portal (TMS-47) writes
 `work.request.created`; their messages are those of the conversation. Mail that
 comes into the waiting box of a project (TMS-50) writes `work.request.waiting`; it
 is no request until `work.request.created`, and never one after
-`work.request.rejected`.
+`work.request.rejected`. Opening, linking or unlinking a task (TMS-51) is
+`work.request.updated` with `tasks`; a task that was there already also gets
+`work.task.updated` with `requests`. A finished task writes nothing for its requests.
 
 `work.privacy_notice.*` (`published`, `read`) names a version of a privacy notice
 (TMS-82). `read` has the user as its actor, and none when a customer read it in

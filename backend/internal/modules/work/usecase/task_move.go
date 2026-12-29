@@ -72,7 +72,14 @@ func moveTasks(ctx context.Context, q *db.Queries, org int64, kind string, proje
 	// Requests ask nobody: without a match they have the first status of their
 	// state and no category.
 	if kind == model.ConfigRequestStatus || kind == model.ConfigRequestCategory {
-		return q.MoveWorkRequestItems(ctx, db.MoveWorkRequestItemsParams{OrganizationID: org, Kind: kind, ProjectIds: projects, ItemIds: ids})
+		if err := q.MoveWorkRequestItems(ctx, db.MoveWorkRequestItemsParams{OrganizationID: org, Kind: kind, ProjectIds: projects, ItemIds: ids}); err != nil || kind != model.ConfigRequestCategory {
+			return err
+		}
+		// Where tasks of a category are opened moves along (TMS-51).
+		if err := q.DropWorkRequestTargetCategories(ctx, db.DropWorkRequestTargetCategoriesParams{OrganizationID: org, ProjectIds: projects, ItemIds: ids}); err != nil {
+			return err
+		}
+		return q.MoveWorkRequestTargetCategories(ctx, db.MoveWorkRequestTargetCategoriesParams{OrganizationID: org, ProjectIds: projects, ItemIds: ids})
 	}
 	left, err := q.WorkTaskItemsLeft(ctx, db.WorkTaskItemsLeftParams{Kind: kind, OrganizationID: org, ProjectIds: projects, ItemIds: ids})
 	if err != nil {

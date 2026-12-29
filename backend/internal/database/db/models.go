@@ -5395,6 +5395,23 @@ type WorkRequest struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkRequestTarget struct {
+	ID              int64       `json:"id"`
+	OrganizationID  int64       `json:"organization_id"`
+	ProjectID       int64       `json:"project_id"`
+	CategoryID      pgtype.Int8 `json:"category_id"`
+	CategoryKind    string      `json:"category_kind"`
+	DepartmentID    pgtype.Int8 `json:"department_id"`
+	TargetProjectID int64       `json:"target_project_id"`
+}
+
+type WorkRequestTask struct {
+	OrganizationID int64              `json:"organization_id"`
+	ConversationID int64              `json:"conversation_id"`
+	TaskID         int64              `json:"task_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type WorkRetentionPolicy struct {
 	OrganizationID     int64              `json:"organization_id"`
 	DeletedTaskDays    pgtype.Int4        `json:"deleted_task_days"`

@@ -15,6 +15,7 @@ import { personName } from "@/features/teams/types";
 import { projectsKeys } from "@/features/work/hooks/use-projects";
 import { useSearchPeople } from "@/features/work/hooks/use-search-people";
 import { taskErrorKey } from "@/features/work/lib/task-errors";
+import { requestsService } from "@/features/work/services/requests.service";
 import { projectsService } from "@/features/work/services/projects.service";
 import { tasksService } from "@/features/work/services/tasks.service";
 import type {
@@ -50,15 +51,25 @@ function retry(failureCount: number, error: unknown) {
   return failureCount < 1;
 }
 
-/** Opens a task. Errors are left to the form, which shows them by field. */
-export function useCreateTask(project: string) {
+/**
+ * Opens a task, with `request` for a request (TMS-51). Errors are left to the
+ * form, which shows them by field.
+ */
+export function useCreateTask(project: string, request?: string) {
   const slug = useSlug();
   const { t } = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: WorkTaskInput) =>
-      tasksService.create(slug, project, body),
+      request
+        ? requestsService.openTask(slug, request, project, body)
+        : tasksService.create(slug, project, body),
     onSuccess: (task) => {
+      if (request) {
+        void queryClient.invalidateQueries({
+          queryKey: ["tenant", slug, "work", "requests"],
+        });
+      }
       appToast.success(t("work.tasks.toast.created", { code: task.code }));
       void queryClient.invalidateQueries({ queryKey: tasksKeys.all(slug) });
       // The first task fixes the key of the project.
@@ -98,6 +109,19 @@ export function useMessageTasks(messages: string[]) {
     queryKey: [...tasksKeys.all(slug), "messages", messages.join()],
     queryFn: () => tasksService.messageTasks(slug, messages),
     enabled: Boolean(slug && messages.length),
+    retry,
+  });
+}
+
+/** Customer requests behind a task (TMS-51), for who has an inbox. */
+export function useTaskRequests(uuid: string) {
+  const slug = useSlug();
+  const { can } = usePermission();
+  return useQuery({
+    queryKey: [...tasksKeys.all(slug), "requests", uuid],
+    queryFn: () => tasksService.requests(slug, uuid),
+    enabled:
+      Boolean(slug && uuid) && can(permissions.tenant.conversations.read),
     retry,
   });
 }

@@ -15,6 +15,7 @@ import type {
   WorkTaskInput,
   WorkTaskPage,
   WorkTaskPatch,
+  WorkTaskRequests,
   WorkMessageTask,
   WorkTaskGitLink,
   WorkTaskRef,
@@ -116,6 +117,15 @@ export const tasksService = {
     );
     return data.items;
   },
+
+  /** The customer requests behind a task (TMS-51). */
+  requests: async (slug: string, uuid: string) =>
+    unwrap<WorkTaskRequests>(
+      await apiClient.GET("/v1/work/tasks/{uuid}/requests", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      silent,
+    ),
 
   messageTasks: async (slug: string, messages: string[]) => {
     const data = await unwrap<{ items: WorkMessageTask[] }>(

@@ -36,6 +36,23 @@ func RegisterRequestRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	panel("PUT /v1/work/requests/{uuid}", h.Put, manage)
 	panel("PATCH /v1/work/requests/{uuid}", h.Patch, manage)
 	panel("DELETE /v1/work/requests/{uuid}", h.Delete, manage)
+	// The tasks of a request (TMS-51).
+	panel("GET /v1/work/requests/{uuid}/tasks", h.ListTasks)
+	panel("POST /v1/work/requests/{uuid}/tasks", h.OpenTask, manage)
+	panel("PUT /v1/work/requests/{uuid}/tasks/{task_uuid}", h.PutTask, manage)
+	panel("DELETE /v1/work/requests/{uuid}/tasks/{task_uuid}", h.DeleteTask, manage)
+	panel("GET /v1/work/tasks/{uuid}/requests", h.ListOfTask)
+	// Settings of the project, also for who has no inbox.
+	settings := func(pattern string, fn http.HandlerFunc) {
+		mux.Handle(pattern, middleware.Chain(fn,
+			middleware.Authenticate(tokens, loader),
+			middleware.RequireOrganization(resolver),
+			moduleGate(svc),
+			middleware.RequireTenantPermission(rbac.PermTenantWorkAccess),
+		))
+	}
+	settings("GET /v1/work/projects/{uuid}/request-targets", h.ListRules)
+	settings("PUT /v1/work/projects/{uuid}/request-targets", h.PutRule)
 
 	customer := func(pattern string, fn http.HandlerFunc, guards ...func(http.Handler) http.Handler) {
 		mux.Handle(pattern, middleware.Chain(fn, append([]func(http.Handler) http.Handler{

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import { permissions } from "@/config/permissions";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
@@ -48,6 +49,28 @@ function retry(failureCount: number, error: unknown) {
 }
 
 /** Projects the caller may see, sorted by name. */
+/** Projects for a combobox, without `except`. */
+export function useSearchProjects(except?: string) {
+  const slug = useActiveOrganization().active?.slug ?? "";
+  return useCallback(
+    async (q: string) => {
+      const page = await projectsService.list(slug, {
+        limit: 20,
+        offset: 0,
+        q: q || undefined,
+      });
+      return page.items
+        .filter((project) => project.uuid !== except)
+        .map((project) => ({
+          value: project.uuid,
+          label: `${project.key} · ${project.name}`,
+          description: project.owner_department.name,
+        }));
+    },
+    [except, slug],
+  );
+}
+
 export function useProjectsList(params: ListWorkProjectsParams) {
   const { active } = useActiveOrganization();
   const slug = active?.slug ?? "";
