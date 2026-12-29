@@ -38,6 +38,8 @@ Her görev şunlarla biter; issue'larda tekrar yazılmaz:
 9. Yeni tablo kişisel veri envanterine yazılmış ([kisisel-veri.md](kisisel-veri.md)). `users`'a bağlı yeni kolon, ayrılanları anonimleştiren sorguya eklenmiş ([saklama-imha.md](saklama-imha.md)).
 10. Seed: yeni varlık `cmd/seed-demo`'daki İş Yönetimi verisine eklenir.
 
+500 kullanıcılık yük testi, bağımlılık taraması, sızma testi kontrol listesi ve bulgular: [tms-89-test-raporu.md](tms-89-test-raporu.md).
+
 ## Çalışma akışı
 
 1. Panodan (ClickFix projesi, `tms` etiketi) bağımlılıkları bitmiş bir issue seçin, kendinize atayın, Status'u **In Progress** yapın.

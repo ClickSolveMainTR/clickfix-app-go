@@ -1,0 +1,10 @@
+# Override of compose.prod.yml for the load test stack (TMS-89). Run with
+# compose.sh; see README.md. No proxy here, so Centrifugo stays on the app
+# network and nothing is published except the API, on the loopback interface.
+services:
+  backend:
+    ports:
+      - "127.0.0.1:18080:8080"
+  centrifugo:
+    networks: !override
+      - app

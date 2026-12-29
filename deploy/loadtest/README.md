@@ -48,6 +48,39 @@ WIDGET_ID=<seed-demo çıktısındaki widget public id> k6 run widget-message.js
 | `WIDGET_ID` | — | `widget-message.js` için zorunlu |
 | `WIDGET_ORIGIN` | — | Widget'ın izinli alan adları varsa `Origin` başlığı |
 
+## İş Yönetimi: 500 kullanıcılık testler (TMS-89)
+
+Kendi ad öneki, ağı ve volume'leri olan ayrı bir ortamda çalışır; geliştirme verisine dokunmaz. Staging veya
+production'da **çalıştırılmaz**: `work-seed.sql` 500 hesap açar ve yalnız `clickfix_loadtest` veritabanını kabul eder.
+En az 4 CPU ve 16 GB RAM'li bir makine önerilir (örneğin GitHub Codespaces).
+
+| Script | Ne yapar | Eşik (p95) |
+|--------|----------|------------|
+| `work-list.js` | Proje, görev, görev detayı, yorum, kanal mesajı, talep listeleri | liste < 500 ms |
+| `work-search.js` | Cmd+K araması | < 400 ms |
+| `work-socket.js` | `VUS` açık socket; 20 yazıcı mesaj atar ve görev taşır | teslim < 1 sn |
+| `work-mixed.js` | Socket, liste ve arama birlikte (**asıl sonuç**) | yukarıdakilerin hepsi |
+
+```sh
+docker build -t clickfix-backend:loadtest backend
+cd deploy/loadtest
+export LOADTEST_ENV=$HOME/loadtest.env          # repo dışında; ilk kullanımda rastgele değerlerle oluşur
+./compose.sh up -d --wait backend worker
+
+export DEMO_PASSWORD=...                        # en az 8 karakter; büyük, küçük harf ve rakam
+./compose.sh run --rm -T --no-deps -e APP_ENV=development -e DEMO_PASSWORD \
+  --entrypoint /app/seed-demo backend -dev-catalog -conversations 2000
+./compose.sh exec -T postgres psql -q -U loadtest -d clickfix_loadtest < work-seed.sql
+./compose.sh run --rm -T --no-deps --entrypoint /app/search-reindex backend
+
+./compose.sh k6 work-mixed.js -e VUS=1 -e WRITERS=1 -e RAMP=10s -e DURATION=1m     # duman testi
+./compose.sh k6 work-mixed.js -e VUS=50 -e RAMP=1m -e DURATION=3m                  # sonra 100, 250, 500
+./compose.sh down -v                             # ortamı ve verisini siler
+```
+
+`work-socket.js` ve `work-mixed.js` için süreler yalnız `s` veya `m` ile yazılır. Kullanıcı başına bir giriş yapılır;
+giriş sınırı adres başına 15 dakikada 10 olduğundan art arda çok kısa koşu yapmayın.
+
 ## Staging / production'da güvenli çalıştırma
 
 - **Düşük başlayın.** Varsayılan 5 sanal kullanıcı ve 2 dakikadır. Önce `VUS=1 DURATION=30s` ile duman testi
