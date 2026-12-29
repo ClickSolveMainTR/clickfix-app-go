@@ -97,7 +97,7 @@ func (s *Service) Resolve(ctx context.Context, in ResolveInput) (Resolved, error
 	out := Resolved{
 		SessionUUID: row.Uuid, ClientSecret: secret, ModeRequested: row.ModeRequested, MaxDurationMinutes: row.MaxDurationMinutes,
 		RecordingRequested: row.RecordingConsent.Valid && set.Recording == "optional", ConsentDeadline: row.ResolvedAt.Time.UTC().Add(CodeTTL),
-		Organization: Organization{UUID: org.Uuid, Name: org.Name, LogoURL: orgusecase.LogoURL(org.Uuid, org.LogoObjectKey), Verified: org.Status == "active"},
+		Organization: Organization{UUID: org.Uuid, Name: org.Name, LogoURL: orgusecase.LogoURL(org.Uuid, org.LogoObjectKey), Verified: org.VerifiedAt.Valid},
 		Warning:      warningTR, Locale: "tr",
 	}
 	if strings.HasPrefix(org.Locale, "en") {

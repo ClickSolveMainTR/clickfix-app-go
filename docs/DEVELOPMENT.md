@@ -63,6 +63,8 @@ Helpers:
 | Meilisearch | http://127.0.0.1:7700 |
 | Centrifugo WS | ws://127.0.0.1:8000/connection/websocket |
 
+Outgoing mail requires TLS: in `starttls` mode a server that does not offer STARTTLS gets no message and the error is logged. MailHog has no STARTTLS, so local `.env` sets `SMTP_ALLOW_INSECURE=true` (already in `.env.example`). Do not set it anywhere else; the API ignores it when `APP_ENV=production`.
+
 Login: http://localhost:3000/login
 
 ## Branding
@@ -148,7 +150,7 @@ Local dev reads `SENTRY_DSN` from the root `.env` directly.
 
 Notification e-mails go through the `notifications` queue, never inline. Each delivery is one attempt (`notifications.attempt_count`, at most `max_attempts`, default 5): a transient failure (connect timeout, refused, SMTP 4xx) is retried with exponential backoff (30 s, 1 m, 2 m, 4 m ... capped at 30 m, with jitter); a permanent one (`SMTP_HOST` empty, SMTP 5xx, bad credentials, certificate error) or the last attempt dead-letters the row (`status=failed`, no attempts left, `notification_history` event `dead_lettered`). Rows stuck in `processing` are re-queued at worker start and count as an attempt, so nothing is reclaimed forever. The tracker gets one event per channel and cause per hour.
 
-SMTP settings: `SMTP_DIAL_TIMEOUT` (default `10s`) bounds the TCP connect and `SMTP_SEND_TIMEOUT` (`30s`) the whole exchange. `SMTP_TLS_MODE=starttls` (default) or `implicit` (SMTPS). `SMTP_FALLBACK_PORT` (e.g. `465`, or `2465` for Resend) retries a message once over implicit TLS when the primary port cannot be reached. `GET /v1/platform/health` (Platform → Health) shows the transport (`mail.status`: `ok` / `down` / `not_configured`, probed at most every 5 minutes, no mail sent) and 24-hour delivery counts (sent, retrying, dead-lettered, last error); `/readyz` lists the cached result under `checks.mail` without affecting readiness.
+SMTP settings: `SMTP_DIAL_TIMEOUT` (default `10s`) bounds the TCP connect and `SMTP_SEND_TIMEOUT` (`30s`) the whole exchange. `SMTP_TLS_MODE=starttls` (default) or `implicit` (SMTPS); TLS is required in both, and `SMTP_ALLOW_INSECURE=true` (local MailHog only, ignored in production) is the only way to send in plain text. `SMTP_FALLBACK_PORT` (e.g. `465`, or `2465` for Resend) retries a message once over implicit TLS when the primary port cannot be reached. `GET /v1/platform/health` (Platform → Health) shows the transport (`mail.status`: `ok` / `down` / `not_configured`, probed at most every 5 minutes, no mail sent) and 24-hour delivery counts (sent, retrying, dead-lettered, last error); `/readyz` lists the cached result under `checks.mail` without affecting readiness.
 - **Frontend**: `instrumentation.ts` (server/edge, `onRequestError`), `instrumentation-client.ts` (browser), `global-error.tsx`, route error boundaries, the `/api/v1` BFF proxy, and the NextAuth `logger.error` hook (user errors like `CredentialsSignin` are logged, not reported). The browser gets its DSN at runtime from `/api/client-env` (loaded `beforeInteractive` in the root layout), so the image needs no build arg.
 - **Never sent**: request bodies, cookies, query strings, `Authorization` / adapter headers, tokens, secrets, emails, phone numbers. The user is the internal user uuid only. Code: `backend/internal/observability`, `frontend/src/lib/observability`.
 

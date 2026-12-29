@@ -30,9 +30,9 @@ Veriler Türkiye dışında tutuluyor. KVKK yurt dışına aktarım koşulların
 | --- | --- | --- |
 | Dış adreslerde HTTPS | Var | Let's Encrypt, HTTP istekleri 301 ile HTTPS'e gidiyor (`getclickfix.com`, `api.getclickfix.com`) |
 | HSTS, web | Var | `getclickfix.com` |
-| HSTS, API | Eksik | `api.getclickfix.com` yanıtlarında başlık yok |
+| HSTS, API | Var | API, web ile aynı değeri gönderiyor (CF-278); yerel HTTP geliştirmede gönderilmez |
 | Sunucu içi bağlantılar (Postgres, Redis, S3, arama) | Eksik | Şifresiz (`DB_SSLMODE=disable`, `http://` S3). Trafik tek sunucudaki özel Docker ağında kalıyor. Servisler ayrı sunuculara taşınırsa TLS gerekir |
-| Giden e-posta | Eksik | Varsayılan `starttls` sunucu önerirse şifreliyor, zorunlu tutmuyor |
+| Giden e-posta | Var | TLS zorunlu (CF-279): sunucu STARTTLS önermezse ileti gönderilmez, hata loglanır. Yerel geliştirme için açık bayrak var, prod'da yok sayılır |
 | Görüntülü görüşme | Var | DTLS-SRTP (`compose.prod.yml`) |
 
 ## Yedek şifreleme

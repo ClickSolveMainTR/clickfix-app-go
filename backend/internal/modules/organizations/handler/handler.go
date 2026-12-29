@@ -330,6 +330,35 @@ func (h *Handler) SetAccess(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, org)
 }
 
+// SetVerification serves POST /v1/platform/organizations/{uuid}/verification
+// (CF-276): a platform admin marks the organization as a verified business
+// or clears the mark. The change lands in the activity log of the platform
+// and of the organization.
+func (h *Handler) SetVerification(w http.ResponseWriter, r *http.Request) {
+	id, ok := parsePathUUID(w, r, "uuid", "organization uuid is invalid")
+	if !ok {
+		return
+	}
+	var in struct {
+		Verified *bool `json:"verified"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return
+	}
+	if in.Verified == nil {
+		response.ValidationError(w, r, []response.Detail{{Field: "verified", Message: "verified is required", Code: "required"}})
+		return
+	}
+	p := authctx.MustPrincipal(r.Context())
+	org, err := h.svc.SetVerification(r.Context(), id, *in.Verified, p.UserInternal)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	h.record(r, "organizations.verification_updated", &org.UUID, map[string]any{"verified": org.Verified})
+	response.JSON(w, r, http.StatusOK, org)
+}
+
 func (h *Handler) ListMembers(w http.ResponseWriter, r *http.Request) {
 	id, ok := parsePathUUID(w, r, "uuid", "organization uuid is invalid")
 	if !ok {

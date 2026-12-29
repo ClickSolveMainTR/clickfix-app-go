@@ -2,9 +2,11 @@ package mail
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/textproto"
 	"strings"
@@ -106,7 +108,9 @@ func closedPort(t *testing.T) int {
 
 func TestSMTPSenderDeliversAndProbes(t *testing.T) {
 	srv := newFakeSMTP(t, false)
-	s := NewSMTPSender(config.SMTPConfig{Host: "127.0.0.1", Port: srv.port(), From: "noreply@example.com", FromName: "ClickFix"})
+	// The fake server offers no STARTTLS: plain text only with the local
+	// development flag (CF-279).
+	s := NewSMTPSender(config.SMTPConfig{Host: "127.0.0.1", Port: srv.port(), From: "noreply@example.com", FromName: "ClickFix", AllowInsecure: true})
 	if err := s.Send(context.Background(), Message{To: []string{"a@example.com"}, Subject: "Hi\r\nBcc: x", Body: "hello"}); err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -118,6 +122,38 @@ func TestSMTPSenderDeliversAndProbes(t *testing.T) {
 	}
 	if err := s.Probe(context.Background()); err != nil {
 		t.Fatalf("probe: %v", err)
+	}
+}
+
+// CF-279: by default a server without STARTTLS gets no message, the refusal
+// is logged and classified as a permanent TLS failure; the probe reports it
+// too.
+func TestSMTPSenderRequiresTLS(t *testing.T) {
+	srv := newFakeSMTP(t, false)
+	s := NewSMTPSender(config.SMTPConfig{Host: "127.0.0.1", Port: srv.port(), From: "noreply@example.com"})
+	var logs bytes.Buffer
+	s.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	if tr := s.Transport(); !tr.TLSRequired {
+		t.Fatal("TLS must be required by default")
+	}
+	err := s.Send(context.Background(), Message{To: []string{"a@example.com"}, Subject: "Hi", Body: "secret body"})
+	if !errors.Is(err, ErrTLSRequired) || Cause(err) != CauseTLS || IsTransient(err) {
+		t.Fatalf("want permanent ErrTLSRequired, got %v (cause %s)", err, Cause(err))
+	}
+	srv.mu.Lock()
+	sent := len(srv.bodies)
+	srv.mu.Unlock()
+	if sent != 0 {
+		t.Fatalf("message sent without TLS (%d)", sent)
+	}
+	if !strings.Contains(logs.String(), "level=ERROR") || !strings.Contains(logs.String(), "STARTTLS") {
+		t.Fatalf("refusal not logged: %q", logs.String())
+	}
+	if err := s.Probe(context.Background()); !errors.Is(err, ErrTLSRequired) {
+		t.Fatalf("probe: want ErrTLSRequired, got %v", err)
+	}
+	if insecure := NewSMTPSender(config.SMTPConfig{Host: "127.0.0.1", Port: srv.port(), AllowInsecure: true}); insecure.Transport().TLSRequired {
+		t.Fatal("SMTP_ALLOW_INSECURE must be reported")
 	}
 }
 

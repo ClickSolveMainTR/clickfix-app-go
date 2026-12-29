@@ -175,6 +175,23 @@ export function useSetOrganizationAccess() {
   });
 }
 
+export function useSetOrganizationVerification() {
+  const { t } = useLocale();
+  const invalidate = useInvalidateOrganizations();
+  return useMutation({
+    mutationFn: ({ uuid, verified }: { uuid: string; verified: boolean }) =>
+      organizationsService.setVerification(uuid, verified),
+    onSuccess: (org) => {
+      appToast.success(
+        org.verified
+          ? t("organizations.toast.verified")
+          : t("organizations.toast.unverified"),
+      );
+      invalidate();
+    },
+  });
+}
+
 export function useAddOrganizationMember(uuid: string) {
   const { t } = useLocale();
   const invalidate = useInvalidateOrganizations();

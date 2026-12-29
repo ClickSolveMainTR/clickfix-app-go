@@ -3159,6 +3159,9 @@ type Querier interface {
 	SetOrganizationAccessWindow(ctx context.Context, arg SetOrganizationAccessWindowParams) (Organization, error)
 	SetOrganizationLogo(ctx context.Context, arg SetOrganizationLogoParams) (Organization, error)
 	SetOrganizationStatus(ctx context.Context, arg SetOrganizationStatusParams) (Organization, error)
+	// CF-276: platform admins only. Verifying stamps the time and the user;
+	// clearing removes both.
+	SetOrganizationVerification(ctx context.Context, arg SetOrganizationVerificationParams) (Organization, error)
 	SetRolePermissions(ctx context.Context, roleID int64) error
 	// Moves a team with its whole branch of sub-teams. A sub-team that leaves its
 	// parent's department becomes a top-level team (TMS-4).

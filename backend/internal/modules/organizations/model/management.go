@@ -87,6 +87,9 @@ type OrganizationSummary struct {
 	AICredits              int64      `json:"ai_credits"`
 	VideoMinutes           int64      `json:"video_minutes"`
 	PendingInvitationCount int64      `json:"pending_invitation_count"`
+	// VerifiedBy is the platform user who verified the organization (null
+	// when it is not verified or the user is gone).
+	VerifiedBy *UserRef `json:"verified_by"`
 }
 
 // UserRef is a person shown next to a record (inviter).

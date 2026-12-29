@@ -5973,6 +5973,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/organizations/{uuid}/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the verified business mark
+         * @description CF-276. Platform admins only (`platform.organizations.write`); no tenant route can change it. `verified: true` stamps `verified_at` and the caller as `verified_by`, `false` clears both. Recorded as `organizations.verification_updated` in the platform and the organization activity log. Returns the organization summary.
+         */
+        post: operations["postPlatformOrganizationVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/organizations/{uuid}/activity": {
         parameters: {
             query?: never;
@@ -27237,6 +27257,13 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Verified business mark (CF-276). Only a platform admin sets it (`POST /v1/platform/organizations/{uuid}/verification`); new and existing organizations start unverified. The remote support app shows the verified badge only when it is true. */
+            verified: boolean;
+            /**
+             * Format: date-time
+             * @description When the organization was verified; `null` when not verified
+             */
+            verified_at: string | null;
         };
         CreateOrganizationRequest: {
             name: string;
@@ -27384,6 +27411,15 @@ export interface components {
              * @example TR
              */
             country_code: string;
+            /** @description Verified business mark (CF-276). Only a platform admin sets it (`POST /v1/platform/organizations/{uuid}/verification`); new and existing organizations start unverified. The remote support app shows the verified badge only when it is true. */
+            verified: boolean;
+            /**
+             * Format: date-time
+             * @description When the organization was verified; `null` when not verified
+             */
+            verified_at: string | null;
+            /** @description Platform user who verified the organization; `null` when not verified or the user was deleted */
+            verified_by: components["schemas"]["UserRef"] | null;
         };
         OrganizationSummaryPage: {
             items: components["schemas"]["OrganizationSummary"][];
@@ -27795,6 +27831,10 @@ export interface components {
         SetOrganizationStatusRequest: {
             /** @enum {string} */
             status: "active" | "suspended";
+        };
+        SetOrganizationVerificationRequest: {
+            /** @description `true` marks the organization as a verified business, `false` clears the mark */
+            verified: boolean;
         };
         SetOrganizationAccessRequest: {
             /** Format: date-time */
@@ -30968,6 +31008,8 @@ export interface components {
             tls_mode: "starttls" | "implicit";
             /** @description Implicit TLS port tried when the primary port is unreachable */
             fallback_port?: number;
+            /** @description CF-279. `true` unless `SMTP_ALLOW_INSECURE` (local development only, ignored in production) lets starttls mode send without TLS. When TLS is required and the server offers no STARTTLS, nothing is sent and the probe reports `down` with cause `tls`. */
+            tls_required?: boolean;
             /** @enum {string} */
             status: "ok" | "down" | "not_configured" | "unknown";
             /** @description Failure class when down (timeout, connection_refused, dns, network, tls, auth, smtp_4xx, smtp_5xx, not_configured, other) */
@@ -35194,6 +35236,7 @@ export interface components {
                 uuid: string;
                 name: string;
                 logo_url: string | null;
+                /** @description CF-276: true only when a platform admin verified the organization; show the verified badge only then. */
                 verified: boolean;
             };
             agent: components["schemas"]["RemoteSupportPerson"];
@@ -53472,6 +53515,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeOrganization"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postPlatformOrganizationVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                uuid: components["parameters"]["ResourceUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOrganizationVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Organization summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeOrganizationSummary"];
                 };
             };
             400: components["responses"]["BadRequest"];

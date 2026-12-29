@@ -321,6 +321,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	}
 
 	mailer := mail.NewSMTPSender(cfg.SMTP)
+	mailer.SetLogger(log)
 	s.mailMonitor = mail.NewMonitor(mailer, 5*time.Minute)
 	provs := []providers.Provider{
 		providers.InappProvider{},
@@ -1137,7 +1138,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 
 	s.http = &http.Server{
 		Addr:         cfg.HTTP.Addr,
-		Handler:      middleware.SecurityHeaders(middleware.RequestID(middleware.ServerErrors(log)(metrics.Middleware(marketingmodule.CaptureSignup(deps.Queries, log)(mux))))),
+		Handler:      middleware.SecurityHeadersWith(middleware.SecurityOptions{Production: cfg.App.Env == "production"})(middleware.RequestID(middleware.ServerErrors(log)(metrics.Middleware(marketingmodule.CaptureSignup(deps.Queries, log)(mux))))),
 		ReadTimeout:  cfg.HTTP.ReadTimeout,
 		WriteTimeout: cfg.HTTP.WriteTimeout,
 		IdleTimeout:  cfg.HTTP.IdleTimeout,

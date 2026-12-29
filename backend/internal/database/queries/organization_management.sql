@@ -7,6 +7,11 @@
 SELECT o.id, o.uuid, o.slug, o.name, o.logo_object_key, o.status,
        o.access_starts_at, o.access_ends_at, o.settings, o.created_at, o.updated_at,
        o.timezone, o.locale, o.currency, o.country_code,
+       o.verified_at, o.verified_by_user_id,
+       COALESCE(vb.uuid::text, '')::text AS verified_by_uuid,
+       COALESCE(vb.email::text, '')::text AS verified_by_email,
+       COALESCE(vb.name::text, '')::text AS verified_by_name,
+       COALESCE(vb.surname::text, '')::text AS verified_by_surname,
        mc.member_count::bigint AS member_count,
        la.last_activity_at::timestamptz AS last_activity_at,
        sc.billable_seats::bigint AS billable_seats,
@@ -23,6 +28,7 @@ SELECT o.id, o.uuid, o.slug, o.name, o.logo_object_key, o.status,
        COALESCE(ow.owner_name, '')::text AS owner_name,
        COALESCE(ow.owner_surname, '')::text AS owner_surname
 FROM organizations o
+LEFT JOIN users vb ON vb.id = o.verified_by_user_id
 CROSS JOIN LATERAL (
     SELECT COUNT(*) AS member_count
     FROM organization_members om

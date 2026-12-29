@@ -78,7 +78,8 @@ x-backend-environment: &backend-environment
   SMTP_USERNAME: ${SMTP_USERNAME:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   # starttls | implicit (465). SMTP_FALLBACK_PORT=465 retries over implicit
-  # TLS when 587 is unreachable (egress blocked).
+  # TLS when 587 is unreachable (egress blocked). TLS is required: without
+  # STARTTLS the message is not sent (SMTP_ALLOW_INSECURE is ignored here).
   SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
   SMTP_FALLBACK_PORT: ${SMTP_FALLBACK_PORT:-0}
   SMTP_DIAL_TIMEOUT: ${SMTP_DIAL_TIMEOUT:-10s}

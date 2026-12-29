@@ -95,6 +95,11 @@ const listOrganizationsWithStats = `-- name: ListOrganizationsWithStats :many
 SELECT o.id, o.uuid, o.slug, o.name, o.logo_object_key, o.status,
        o.access_starts_at, o.access_ends_at, o.settings, o.created_at, o.updated_at,
        o.timezone, o.locale, o.currency, o.country_code,
+       o.verified_at, o.verified_by_user_id,
+       COALESCE(vb.uuid::text, '')::text AS verified_by_uuid,
+       COALESCE(vb.email::text, '')::text AS verified_by_email,
+       COALESCE(vb.name::text, '')::text AS verified_by_name,
+       COALESCE(vb.surname::text, '')::text AS verified_by_surname,
        mc.member_count::bigint AS member_count,
        la.last_activity_at::timestamptz AS last_activity_at,
        sc.billable_seats::bigint AS billable_seats,
@@ -111,6 +116,7 @@ SELECT o.id, o.uuid, o.slug, o.name, o.logo_object_key, o.status,
        COALESCE(ow.owner_name, '')::text AS owner_name,
        COALESCE(ow.owner_surname, '')::text AS owner_surname
 FROM organizations o
+LEFT JOIN users vb ON vb.id = o.verified_by_user_id
 CROSS JOIN LATERAL (
     SELECT COUNT(*) AS member_count
     FROM organization_members om
@@ -242,6 +248,12 @@ type ListOrganizationsWithStatsRow struct {
 	Locale                 string             `json:"locale"`
 	Currency               string             `json:"currency"`
 	CountryCode            string             `json:"country_code"`
+	VerifiedAt             pgtype.Timestamptz `json:"verified_at"`
+	VerifiedByUserID       pgtype.Int8        `json:"verified_by_user_id"`
+	VerifiedByUuid         string             `json:"verified_by_uuid"`
+	VerifiedByEmail        string             `json:"verified_by_email"`
+	VerifiedByName         string             `json:"verified_by_name"`
+	VerifiedBySurname      string             `json:"verified_by_surname"`
 	MemberCount            int64              `json:"member_count"`
 	LastActivityAt         pgtype.Timestamptz `json:"last_activity_at"`
 	BillableSeats          int64              `json:"billable_seats"`
@@ -298,6 +310,12 @@ func (q *Queries) ListOrganizationsWithStats(ctx context.Context, arg ListOrgani
 			&i.Locale,
 			&i.Currency,
 			&i.CountryCode,
+			&i.VerifiedAt,
+			&i.VerifiedByUserID,
+			&i.VerifiedByUuid,
+			&i.VerifiedByEmail,
+			&i.VerifiedByName,
+			&i.VerifiedBySurname,
 			&i.MemberCount,
 			&i.LastActivityAt,
 			&i.BillableSeats,
@@ -397,7 +415,7 @@ const setOrganizationLogo = `-- name: SetOrganizationLogo :one
 UPDATE organizations
 SET logo_object_key = $1
 WHERE id = $2 AND deleted_at IS NULL
-RETURNING id, uuid, slug, name, logo_object_key, status, access_starts_at, access_ends_at, settings, created_at, updated_at, deleted_at, billing_revision, timezone, locale, currency, country_code
+RETURNING id, uuid, slug, name, logo_object_key, status, access_starts_at, access_ends_at, settings, created_at, updated_at, deleted_at, billing_revision, timezone, locale, currency, country_code, verified_at, verified_by_user_id
 `
 
 type SetOrganizationLogoParams struct {
@@ -426,6 +444,8 @@ func (q *Queries) SetOrganizationLogo(ctx context.Context, arg SetOrganizationLo
 		&i.Locale,
 		&i.Currency,
 		&i.CountryCode,
+		&i.VerifiedAt,
+		&i.VerifiedByUserID,
 	)
 	return i, err
 }
@@ -439,7 +459,7 @@ SET name = COALESCE($1, name),
     country_code = COALESCE($5, country_code),
     settings = COALESCE($6, settings)
 WHERE id = $7 AND deleted_at IS NULL
-RETURNING id, uuid, slug, name, logo_object_key, status, access_starts_at, access_ends_at, settings, created_at, updated_at, deleted_at, billing_revision, timezone, locale, currency, country_code
+RETURNING id, uuid, slug, name, logo_object_key, status, access_starts_at, access_ends_at, settings, created_at, updated_at, deleted_at, billing_revision, timezone, locale, currency, country_code, verified_at, verified_by_user_id
 `
 
 type UpdateOrganizationProfileParams struct {
@@ -483,6 +503,8 @@ func (q *Queries) UpdateOrganizationProfile(ctx context.Context, arg UpdateOrgan
 		&i.Locale,
 		&i.Currency,
 		&i.CountryCode,
+		&i.VerifiedAt,
+		&i.VerifiedByUserID,
 	)
 	return i, err
 }

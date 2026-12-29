@@ -55,6 +55,7 @@ func RegisterRoutes(
 	route("DELETE /v1/platform/organizations/{uuid}", h.Delete, write)
 	route("POST /v1/platform/organizations/{uuid}/status", h.SetStatus, write)
 	route("POST /v1/platform/organizations/{uuid}/access", h.SetAccess, write)
+	route("POST /v1/platform/organizations/{uuid}/verification", h.SetVerification, write)
 	route("GET /v1/platform/organizations/{uuid}/activity", h.ListActivity, read)
 	route("GET /v1/platform/organizations/{uuid}/roles", h.ListRoles, read)
 	route("GET /v1/platform/organizations/{uuid}/members", h.ListMembers, read)
