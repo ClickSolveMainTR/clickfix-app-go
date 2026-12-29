@@ -417,7 +417,7 @@ function LobbyPopover({ room }: { room: VideoRoom }) {
             : t("video.lobby.title")}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96" align="end">
+      <PopoverContent className="w-[min(24rem,calc(100vw-2rem))]" align="end">
         <ParticipantList room={room} items={items} />
       </PopoverContent>
     </Popover>

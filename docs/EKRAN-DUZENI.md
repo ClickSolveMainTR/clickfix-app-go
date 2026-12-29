@@ -83,7 +83,8 @@ Ayar sekmeleri, kart ızgarası gibi geniş içerik tam genişlikte kalır.
 
 Bu ekranlar tam ekran çalışma alanıdır; kabuğun boşluğunu taşır ve kendi araç çubuğunu kullanır. `PageHeader` almaz:
 
-- Gelen kutusu (`/inbox`), Ekip sohbeti (`/team-chat`), Akış düzenleyici (`/workflows/[uuid]`).
+- Gelen kutusu (`/inbox`), Ekip sohbeti (`/team-chat`), İş Yönetimi kanalları (`/work/channels`), Akış düzenleyici (`/workflows/[uuid]`). İş Yönetimi kanalları ekip sohbetiyle aynı deseni kullanır: liste sütununun üstünde küçük `<h1>` ve birincil düğme.
+- Akıllı kurulum (`/getting-started`): kenar çubuğu olmayan `(setup)` rota grubunda, kendi `SetupShell` kabuğuyla (adım listesi, marka rengi) tam ekran çalışır. Adım başlıkları kabuğun parçasıdır, `PageHeader` almaz; yüklenirken de aynı kabuk ve iskelet gösterilir (`SmartSetupSkeleton`).
 - Kişi profili (`/contacts/[uuid]`): kimlik kartı başlığı içeriğin parçasıdır; sayfa kökü yine tam genişlik ve `gap-4`.
 - Yönlendirme ve geri çağrı sayfaları (`/profile/password`, `/profile/preferences`, `/channels/connect/[type]`, `/settings/engineering/callback/[provider]`, `/platform/settings`): ekran çizmez.
 

@@ -5,6 +5,9 @@ import * as React from "react";
 const MOBILE_BREAKPOINT = 768;
 const MOBILE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`;
 
+/** Tailwind `lg` — 1024px */
+const LG_QUERY = "(min-width: 1024px)";
+
 /** Tailwind `xl` — 1280px */
 const XL_QUERY = "(min-width: 1280px)";
 
@@ -17,6 +20,19 @@ export function useIsMobile() {
     },
     () => window.matchMedia(MOBILE_QUERY).matches,
     () => false,
+  );
+}
+
+/** At least Tailwind `lg`; true on the server, like `useIsXl`. */
+export function useIsLg() {
+  return React.useSyncExternalStore(
+    (callback) => {
+      const mql = window.matchMedia(LG_QUERY);
+      mql.addEventListener("change", callback);
+      return () => mql.removeEventListener("change", callback);
+    },
+    () => window.matchMedia(LG_QUERY).matches,
+    () => true,
   );
 }
 

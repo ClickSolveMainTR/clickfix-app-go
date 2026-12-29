@@ -809,7 +809,7 @@ export function BillingPortalPage() {
         { label: t("billing.portal.title") },
       ]}
     >
-      <div className="space-y-10">
+      <div className="space-y-6">
         <PaymentReturnBanner />
         <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="min-w-0 space-y-6">
