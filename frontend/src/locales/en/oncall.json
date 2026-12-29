@@ -167,5 +167,18 @@
   "status_subscription.unsubscribe_done_body": "You will no longer receive status e-mails for {{page}}.",
   "status_subscription.invalid_title": "Invalid link",
   "status_subscription.invalid_body": "This link has expired or is broken. Confirmation links are valid for 24 hours; you can subscribe again from the status page.",
-  "status_subscription.failed": "That did not work. Please try again."
+  "status_subscription.failed": "That did not work. Please try again.",
+  "monitors.kind": "Type",
+  "monitors.kinds.http": "HTTP check",
+  "monitors.kinds.heartbeat": "Heartbeat",
+  "monitors.heartbeat.form_hint": "A service that cannot be reached from outside calls ClickFix at an interval. Silence opens an outage.",
+  "monitors.heartbeat.secret_title": "Heartbeat command",
+  "monitors.heartbeat.secret_hint": "Run this command on a schedule in your service. The secret is shown only now.",
+  "monitors.heartbeat.command": "Command",
+  "monitors.heartbeat.copy": "Copy",
+  "monitors.heartbeat.copied": "Copied",
+  "monitors.heartbeat.last": "last signal {time}",
+  "monitors.heartbeat.never": "no signal yet",
+  "monitors.heartbeat.replace": "Replace secret",
+  "monitors.heartbeat.replace_confirm": "The old command stops working and the service needs the new one."
 }

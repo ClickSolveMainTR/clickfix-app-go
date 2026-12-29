@@ -106,6 +106,12 @@ export const oncallService = {
       `/v1/tenant/uptime-monitors/${uuid}`,
       { body },
     ),
+  replaceHeartbeatSecret: (slug: string, uuid: string) =>
+    tenantRequest<{ heartbeat_secret: string }>(
+      slug,
+      "POST",
+      `/v1/tenant/uptime-monitors/${uuid}/secret`,
+    ),
   removeMonitor: (slug: string, uuid: string) =>
     tenantRequest<{ deleted: boolean }>(
       slug,

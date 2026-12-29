@@ -170,22 +170,24 @@ func (q *Queries) OncallCloseSourceAlerts(ctx context.Context, organizationID in
 }
 
 const oncallCreateMonitor = `-- name: OncallCreateMonitor :one
-INSERT INTO uptime_monitors(organization_id,name,url,interval_seconds,expected_status,keyword,component_id,policy_id,enabled)
-SELECT c.organization_id,$1,$2,$3,$4,$5,c.id,p.id,$6
-FROM status_components c LEFT JOIN escalation_policies p ON p.organization_id=c.organization_id AND p.uuid=$7::uuid
-WHERE c.organization_id=$8 AND c.uuid=$9 RETURNING id, uuid, organization_id, name, url, interval_seconds, expected_status, keyword, component_id, policy_id, incident_id, enabled, next_check_at, last_checked_at, last_up, last_status, created_at, updated_at
+INSERT INTO uptime_monitors(organization_id,name,url,interval_seconds,expected_status,keyword,component_id,policy_id,enabled,kind,heartbeat_secret_hash,heartbeat_since)
+SELECT c.organization_id,$1,$2,$3,$4,$5,c.id,p.id,$6,$7,$8,CASE WHEN $7::text='heartbeat' THEN now() END
+FROM status_components c LEFT JOIN escalation_policies p ON p.organization_id=c.organization_id AND p.uuid=$9::uuid
+WHERE c.organization_id=$10 AND c.uuid=$11 RETURNING id, uuid, organization_id, name, url, interval_seconds, expected_status, keyword, component_id, policy_id, incident_id, enabled, next_check_at, last_checked_at, last_up, last_status, created_at, updated_at, kind, heartbeat_secret_hash, heartbeat_since, last_ping_at
 `
 
 type OncallCreateMonitorParams struct {
-	Name            string      `json:"name"`
-	Url             string      `json:"url"`
-	IntervalSeconds int32       `json:"interval_seconds"`
-	ExpectedStatus  int32       `json:"expected_status"`
-	Keyword         string      `json:"keyword"`
-	Enabled         bool        `json:"enabled"`
-	PolicyUuid      pgtype.UUID `json:"policy_uuid"`
-	OrganizationID  int64       `json:"organization_id"`
-	ComponentUuid   uuid.UUID   `json:"component_uuid"`
+	Name                string      `json:"name"`
+	Url                 string      `json:"url"`
+	IntervalSeconds     int32       `json:"interval_seconds"`
+	ExpectedStatus      int32       `json:"expected_status"`
+	Keyword             string      `json:"keyword"`
+	Enabled             bool        `json:"enabled"`
+	Kind                string      `json:"kind"`
+	HeartbeatSecretHash []byte      `json:"heartbeat_secret_hash"`
+	PolicyUuid          pgtype.UUID `json:"policy_uuid"`
+	OrganizationID      int64       `json:"organization_id"`
+	ComponentUuid       uuid.UUID   `json:"component_uuid"`
 }
 
 func (q *Queries) OncallCreateMonitor(ctx context.Context, arg OncallCreateMonitorParams) (UptimeMonitor, error) {
@@ -196,6 +198,8 @@ func (q *Queries) OncallCreateMonitor(ctx context.Context, arg OncallCreateMonit
 		arg.ExpectedStatus,
 		arg.Keyword,
 		arg.Enabled,
+		arg.Kind,
+		arg.HeartbeatSecretHash,
 		arg.PolicyUuid,
 		arg.OrganizationID,
 		arg.ComponentUuid,
@@ -220,6 +224,10 @@ func (q *Queries) OncallCreateMonitor(ctx context.Context, arg OncallCreateMonit
 		&i.LastStatus,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.HeartbeatSecretHash,
+		&i.HeartbeatSince,
+		&i.LastPingAt,
 	)
 	return i, err
 }
@@ -297,6 +305,20 @@ func (q *Queries) OncallCreateRota(ctx context.Context, arg OncallCreateRotaPara
 	return i, err
 }
 
+const oncallDeferMonitor = `-- name: OncallDeferMonitor :exec
+UPDATE uptime_monitors SET next_check_at=now()+interval '1 minute' WHERE organization_id=$1 AND id=$2
+`
+
+type OncallDeferMonitorParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+func (q *Queries) OncallDeferMonitor(ctx context.Context, arg OncallDeferMonitorParams) error {
+	_, err := q.db.Exec(ctx, oncallDeferMonitor, arg.OrganizationID, arg.ID)
+	return err
+}
+
 const oncallDeleteMonitor = `-- name: OncallDeleteMonitor :execrows
 DELETE FROM uptime_monitors WHERE organization_id=$1 AND uuid=$2
 `
@@ -349,7 +371,7 @@ func (q *Queries) OncallDeleteRota(ctx context.Context, arg OncallDeleteRotaPara
 }
 
 const oncallFinishMonitor = `-- name: OncallFinishMonitor :exec
-UPDATE uptime_monitors SET next_check_at=now()+interval_seconds*interval '1 second',last_checked_at=now(),last_up=$3,last_status=$4,incident_id=$5 WHERE organization_id=$1 AND id=$2
+UPDATE uptime_monitors SET next_check_at=now()+CASE WHEN kind='heartbeat' THEN 60 ELSE interval_seconds END*interval '1 second',last_checked_at=now(),last_up=$3,last_status=$4,incident_id=$5 WHERE organization_id=$1 AND id=$2
 `
 
 type OncallFinishMonitorParams struct {
@@ -368,6 +390,38 @@ func (q *Queries) OncallFinishMonitor(ctx context.Context, arg OncallFinishMonit
 		arg.LastStatus,
 		arg.IncidentID,
 	)
+	return err
+}
+
+const oncallHeartbeatMonitor = `-- name: OncallHeartbeatMonitor :one
+SELECT organization_id,id,heartbeat_secret_hash FROM uptime_monitors WHERE uuid=$1 AND kind='heartbeat'
+`
+
+type OncallHeartbeatMonitorRow struct {
+	OrganizationID      int64  `json:"organization_id"`
+	ID                  int64  `json:"id"`
+	HeartbeatSecretHash []byte `json:"heartbeat_secret_hash"`
+}
+
+func (q *Queries) OncallHeartbeatMonitor(ctx context.Context, argUuid uuid.UUID) (OncallHeartbeatMonitorRow, error) {
+	row := q.db.QueryRow(ctx, oncallHeartbeatMonitor, argUuid)
+	var i OncallHeartbeatMonitorRow
+	err := row.Scan(&i.OrganizationID, &i.ID, &i.HeartbeatSecretHash)
+	return i, err
+}
+
+const oncallHeartbeatPing = `-- name: OncallHeartbeatPing :exec
+UPDATE uptime_monitors SET last_ping_at=now(),next_check_at=CASE WHEN last_up IS DISTINCT FROM true THEN now() ELSE next_check_at END WHERE organization_id=$1 AND id=$2
+`
+
+type OncallHeartbeatPingParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// A monitor that is down is checked at once, so the recovery does not wait.
+func (q *Queries) OncallHeartbeatPing(ctx context.Context, arg OncallHeartbeatPingParams) error {
+	_, err := q.db.Exec(ctx, oncallHeartbeatPing, arg.OrganizationID, arg.ID)
 	return err
 }
 
@@ -492,7 +546,7 @@ func (q *Queries) OncallLockAlert(ctx context.Context, arg OncallLockAlertParams
 }
 
 const oncallLockMonitor = `-- name: OncallLockMonitor :one
-SELECT id, uuid, organization_id, name, url, interval_seconds, expected_status, keyword, component_id, policy_id, incident_id, enabled, next_check_at, last_checked_at, last_up, last_status, created_at, updated_at FROM uptime_monitors WHERE organization_id=$1 AND id=$2 AND enabled AND next_check_at<=now() FOR UPDATE SKIP LOCKED
+SELECT id, uuid, organization_id, name, url, interval_seconds, expected_status, keyword, component_id, policy_id, incident_id, enabled, next_check_at, last_checked_at, last_up, last_status, created_at, updated_at, kind, heartbeat_secret_hash, heartbeat_since, last_ping_at FROM uptime_monitors WHERE organization_id=$1 AND id=$2 AND enabled AND next_check_at<=now() FOR UPDATE SKIP LOCKED
 `
 
 type OncallLockMonitorParams struct {
@@ -522,6 +576,10 @@ func (q *Queries) OncallLockMonitor(ctx context.Context, arg OncallLockMonitorPa
 		&i.LastStatus,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.HeartbeatSecretHash,
+		&i.HeartbeatSince,
+		&i.LastPingAt,
 	)
 	return i, err
 }
@@ -566,8 +624,24 @@ func (q *Queries) OncallMonitorDue(ctx context.Context) ([]OncallMonitorDueRow, 
 	return items, nil
 }
 
+const oncallMonitorKind = `-- name: OncallMonitorKind :one
+SELECT kind FROM uptime_monitors WHERE organization_id=$1 AND uuid=$2
+`
+
+type OncallMonitorKindParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+func (q *Queries) OncallMonitorKind(ctx context.Context, arg OncallMonitorKindParams) (string, error) {
+	row := q.db.QueryRow(ctx, oncallMonitorKind, arg.OrganizationID, arg.Uuid)
+	var kind string
+	err := row.Scan(&kind)
+	return kind, err
+}
+
 const oncallMonitors = `-- name: OncallMonitors :many
-SELECT m.uuid,m.name,m.url,m.interval_seconds,m.expected_status,m.keyword,m.enabled,m.next_check_at,m.last_checked_at,m.last_up,m.last_status,c.uuid AS component_uuid,p.uuid AS policy_uuid
+SELECT m.uuid,m.name,m.url,m.interval_seconds,m.expected_status,m.keyword,m.enabled,m.next_check_at,m.last_checked_at,m.last_up,m.last_status,m.kind,m.last_ping_at,c.uuid AS component_uuid,p.uuid AS policy_uuid
 FROM uptime_monitors m JOIN status_components c ON c.organization_id=m.organization_id AND c.id=m.component_id
 LEFT JOIN escalation_policies p ON p.organization_id=m.organization_id AND p.id=m.policy_id
 WHERE m.organization_id=$1 ORDER BY m.id DESC LIMIT $3 OFFSET $2
@@ -591,6 +665,8 @@ type OncallMonitorsRow struct {
 	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
 	LastUp          pgtype.Bool        `json:"last_up"`
 	LastStatus      int32              `json:"last_status"`
+	Kind            string             `json:"kind"`
+	LastPingAt      pgtype.Timestamptz `json:"last_ping_at"`
 	ComponentUuid   uuid.UUID          `json:"component_uuid"`
 	PolicyUuid      pgtype.UUID        `json:"policy_uuid"`
 }
@@ -616,6 +692,8 @@ func (q *Queries) OncallMonitors(ctx context.Context, arg OncallMonitorsParams) 
 			&i.LastCheckedAt,
 			&i.LastUp,
 			&i.LastStatus,
+			&i.Kind,
+			&i.LastPingAt,
 			&i.ComponentUuid,
 			&i.PolicyUuid,
 		); err != nil {
@@ -899,6 +977,24 @@ func (q *Queries) OncallRotas(ctx context.Context, arg OncallRotasParams) ([]Onc
 	return items, nil
 }
 
+const oncallSetHeartbeatSecret = `-- name: OncallSetHeartbeatSecret :execrows
+UPDATE uptime_monitors SET heartbeat_secret_hash=$3 WHERE organization_id=$1 AND uuid=$2 AND kind='heartbeat'
+`
+
+type OncallSetHeartbeatSecretParams struct {
+	OrganizationID      int64     `json:"organization_id"`
+	Uuid                uuid.UUID `json:"uuid"`
+	HeartbeatSecretHash []byte    `json:"heartbeat_secret_hash"`
+}
+
+func (q *Queries) OncallSetHeartbeatSecret(ctx context.Context, arg OncallSetHeartbeatSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oncallSetHeartbeatSecret, arg.OrganizationID, arg.Uuid, arg.HeartbeatSecretHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const oncallSetNextAlert = `-- name: OncallSetNextAlert :exec
 UPDATE oncall_alerts SET next_notify_at=$3 WHERE organization_id=$1 AND id=$2
 `
@@ -947,9 +1043,11 @@ func (q *Queries) OncallTeamMembers(ctx context.Context, arg OncallTeamMembersPa
 }
 
 const oncallUpdateMonitor = `-- name: OncallUpdateMonitor :one
-UPDATE uptime_monitors m SET name=$1,url=$2,interval_seconds=$3,expected_status=$4,keyword=$5,enabled=$6,component_id=c.id,policy_id=p.id
+UPDATE uptime_monitors m SET name=$1,url=$2,interval_seconds=$3,expected_status=$4,keyword=$5,enabled=$6,component_id=c.id,policy_id=p.id,
+ heartbeat_since=CASE WHEN m.kind='heartbeat' AND NOT m.enabled AND $6::boolean THEN now() ELSE m.heartbeat_since END,
+ last_ping_at=CASE WHEN m.kind='heartbeat' AND NOT m.enabled AND $6::boolean THEN NULL ELSE m.last_ping_at END
 FROM status_components c LEFT JOIN escalation_policies p ON p.organization_id=c.organization_id AND p.uuid=$10::uuid
-WHERE m.organization_id=$7 AND m.uuid=$8 AND c.organization_id=m.organization_id AND c.uuid=$9 AND m.incident_id IS NULL RETURNING m.id, m.uuid, m.organization_id, m.name, m.url, m.interval_seconds, m.expected_status, m.keyword, m.component_id, m.policy_id, m.incident_id, m.enabled, m.next_check_at, m.last_checked_at, m.last_up, m.last_status, m.created_at, m.updated_at
+WHERE m.organization_id=$7 AND m.uuid=$8 AND c.organization_id=m.organization_id AND c.uuid=$9 AND m.incident_id IS NULL RETURNING m.id, m.uuid, m.organization_id, m.name, m.url, m.interval_seconds, m.expected_status, m.keyword, m.component_id, m.policy_id, m.incident_id, m.enabled, m.next_check_at, m.last_checked_at, m.last_up, m.last_status, m.created_at, m.updated_at, m.kind, m.heartbeat_secret_hash, m.heartbeat_since, m.last_ping_at
 `
 
 type OncallUpdateMonitorParams struct {
@@ -998,6 +1096,10 @@ func (q *Queries) OncallUpdateMonitor(ctx context.Context, arg OncallUpdateMonit
 		&i.LastStatus,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.HeartbeatSecretHash,
+		&i.HeartbeatSince,
+		&i.LastPingAt,
 	)
 	return i, err
 }

@@ -13,7 +13,7 @@ func view(v any) any {
 	case db.EscalationPolicy:
 		return map[string]any{"uuid": x.Uuid, "name": x.Name, "steps": json.RawMessage(x.Steps), "urgent_conversations": x.UrgentConversations, "incidents": x.Incidents, "enabled": x.Enabled, "created_at": x.CreatedAt, "updated_at": x.UpdatedAt}
 	case db.UptimeMonitor:
-		return map[string]any{"uuid": x.Uuid, "name": x.Name, "url": x.Url, "interval_seconds": x.IntervalSeconds, "expected_status": x.ExpectedStatus, "keyword": x.Keyword, "enabled": x.Enabled, "next_check_at": x.NextCheckAt, "last_checked_at": x.LastCheckedAt, "last_up": x.LastUp, "last_status": x.LastStatus}
+		return map[string]any{"uuid": x.Uuid, "name": x.Name, "url": x.Url, "interval_seconds": x.IntervalSeconds, "expected_status": x.ExpectedStatus, "keyword": x.Keyword, "enabled": x.Enabled, "next_check_at": x.NextCheckAt, "last_checked_at": x.LastCheckedAt, "last_up": x.LastUp, "last_status": x.LastStatus, "kind": x.Kind, "last_ping_at": x.LastPingAt}
 	case []db.OncallRota:
 		out := make([]any, 0, len(x))
 		for _, r := range x {

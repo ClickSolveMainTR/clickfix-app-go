@@ -3317,7 +3317,7 @@ export interface paths {
         };
         /**
          * Get the outage request setting
-         * @description TMS-59. Needs `can_edit_settings` and `tenant.conversations.manage`. `setting` is null while it is off.
+         * @description TMS-59. Needs `can_edit_settings`, `tenant.conversations.manage` and `tenant.channels.manage`. `setting` is null while it is off.
          */
         get: operations["getWorkOutageSetting"];
         /**
@@ -3328,7 +3328,7 @@ export interface paths {
         post?: never;
         /**
          * Turn outage requests off
-         * @description TMS-59. Needs `can_edit_settings` and `tenant.conversations.manage`.
+         * @description TMS-59. Needs `can_edit_settings`, `tenant.conversations.manage` and `tenant.channels.manage`.
          */
         delete: operations["deleteWorkOutageSetting"];
         options?: never;
@@ -20051,6 +20051,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/uptime-monitors/{uuid}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the secret of a heartbeat monitor
+         * @description Requires tenant.schedules.manage and tenant.conversations.read_all. The old secret stops working. The new one is shown only here.
+         */
+        post: operations["replaceHeartbeatSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/heartbeat/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Heartbeat of a monitored service
+         * @description The monitored service calls this at least every interval_seconds (one minute of grace). The X-Webhook-Secret header is the permission.
+         */
+        post: operations["receiveHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/uptime-monitors/{uuid}/results": {
         parameters: {
             query?: never;
@@ -22735,15 +22775,20 @@ export interface components {
         UptimeMonitorInput: {
             name: string;
             /** Format: uri */
-            url: string;
+            url?: string;
             interval_seconds: number;
-            expected_status: number;
+            expected_status?: number;
             keyword?: string;
             /** Format: uuid */
             component_uuid: string;
             /** Format: uuid */
             policy_uuid?: string;
             enabled: boolean;
+            /**
+             * @description Default http. Cannot be changed. For heartbeat, url, expected_status and keyword are ignored.
+             * @enum {string}
+             */
+            kind?: "http" | "heartbeat";
         };
         UptimeMonitor: {
             /** Format: uuid */
@@ -22764,6 +22809,12 @@ export interface components {
             last_checked_at: string | null;
             last_up: boolean | null;
             last_status: number;
+            /** @enum {string} */
+            kind: "http" | "heartbeat";
+            /** Format: date-time */
+            last_ping_at?: string | null;
+            /** @description Only in the answer that creates a heartbeat monitor. */
+            heartbeat_secret?: string;
         };
         OncallAlert: {
             /** Format: uuid */
@@ -85150,6 +85201,73 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    replaceHeartbeatSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            heartbeat_secret: string;
+                        };
+                        meta: components["schemas"]["ResponseMeta"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveHeartbeat: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Webhook-Secret": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            accepted: boolean;
+                        };
+                        meta: components["schemas"]["ResponseMeta"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
     listUptimeResults: {
