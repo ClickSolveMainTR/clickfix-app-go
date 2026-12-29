@@ -42,8 +42,58 @@ export const teamChatService = {
     );
   },
 
+  /** The replies of one message, newest first. */
+  async replies(uuid: string, messageUuid: string) {
+    return unwrap<ThreadMessage[]>(
+      await apiClient.GET(
+        "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/replies",
+        {
+          params: {
+            header: header(),
+            path: { uuid, messageUuid },
+            query: { limit: 100 },
+          },
+        },
+      ),
+    );
+  },
+
+  async upload(uuid: string, messageUuid: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return unwrap<unknown>(
+      await apiClient.POST(
+        "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/attachments",
+        {
+          params: { header: header(), path: { uuid, messageUuid } },
+          body: form as never,
+          bodySerializer: (body: unknown) => body as FormData,
+        },
+      ),
+    );
+  },
+
+  async fileUrl(uuid: string, messageUuid: string, attachmentUuid: string) {
+    return unwrap<{ url: string }>(
+      await apiClient.POST(
+        "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url",
+        {
+          params: {
+            header: header(),
+            path: { uuid, messageUuid, attachmentUuid },
+          },
+        },
+      ),
+    );
+  },
+
   /** Mentioned members (thread members only) are notified by the backend. */
-  async send(uuid: string, body: string, mentions: string[] = []) {
+  async send(
+    uuid: string,
+    body: string,
+    mentions: string[] = [],
+    parentUuid?: string,
+  ) {
     return unwrap<ThreadMessage>(
       await apiClient.POST("/v1/tenant/team-chat/{uuid}/messages", {
         params: { header: header(), path: { uuid } },
@@ -51,6 +101,7 @@ export const teamChatService = {
           body,
           client_id: crypto.randomUUID(),
           ...(mentions.length ? { mentions } : {}),
+          ...(parentUuid ? { parent_uuid: parentUuid } : {}),
         },
       }),
     );

@@ -634,6 +634,8 @@ type UpdateInput struct {
 	// status only when the category changes.
 	CustomStatus **uuid.UUID
 	SnoozedUntil *time.Time
+	// After runs last in the same transaction, also when nothing changed (TMS-46).
+	After func(ctx context.Context, tx *repository.Tx, conv db.Conversation) error
 }
 
 // Update applies status, priority, subject and assignment changes. Every
@@ -685,6 +687,12 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (db.Conversation, 
 	var timeline []db.Message
 	var previous []uuid.UUID
 	assignedTo := int64(0)
+	after := func(ctx context.Context, tx *repository.Tx) error {
+		if in.After == nil {
+			return nil
+		}
+		return in.After(ctx, tx, out)
+	}
 	err := s.store.InTx(ctx, func(ctx context.Context, tx *repository.Tx) error {
 		cur, err := tx.Q.GetConversationByUUID(ctx, db.GetConversationByUUIDParams{OrganizationID: in.OrganizationID, Uuid: in.ConversationUUID})
 		if err != nil {
@@ -817,7 +825,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (db.Conversation, 
 		}
 		if len(changes) == 0 {
 			out = cur
-			return nil
+			return after(ctx, tx)
 		}
 		out, err = tx.Q.UpdateConversationState(ctx, next)
 		if err != nil {
@@ -837,7 +845,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (db.Conversation, 
 				return err
 			}
 		}
-		return nil
+		return after(ctx, tx)
 	})
 	if err != nil {
 		return db.Conversation{}, notFound(err)

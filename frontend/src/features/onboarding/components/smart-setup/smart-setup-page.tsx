@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
@@ -163,6 +164,7 @@ export function SmartSetupPage() {
   const [direction, setDirection] = useState(1);
   const [runUuid, setRunUuid] = useState<string | null>(params.get("calisma"));
   const [error, setError] = useState<string | null>(null);
+  const [websiteRejected, setWebsiteRejected] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
 
   const latest = useLatestSetupRun(slug, canManage && !runUuid);
@@ -208,15 +210,18 @@ export function SmartSetupPage() {
     });
   };
 
-  const fail = (err: unknown) =>
+  const fail = (err: unknown) => {
+    setWebsiteRejected(isApiError(err) && err.code === "SETUP_WEBSITE_INVALID");
     setError(
       t(
         (isApiError(err) && ERRORS[err.code ?? ""]) ||
           "onboarding.setup.errors.generic",
       ),
     );
+  };
 
   const onDiscover = ({ website, answers }: DiscoveryResult) => {
+    setWebsiteRejected(false);
     discover.mutate(
       { website, answers, locale: locale === "en" ? "en" : "tr" },
       { onSuccess: open, onError: fail },
@@ -306,16 +311,18 @@ export function SmartSetupPage() {
               <DiscoveryChat
                 companyName={organization.name}
                 busy={discover.isPending}
+                websiteRejected={websiteRejected}
                 onDone={onDiscover}
               />
               {!discover.isPending ? (
-                <button
+                <Button
                   type="button"
+                  variant="link"
                   onClick={() => go("gallery")}
-                  className="text-muted-foreground w-fit text-sm hover:underline"
+                  className="text-muted-foreground w-fit px-0"
                 >
                   {t("onboarding.setup.discover.to_gallery")}
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : null}
@@ -333,16 +340,19 @@ export function SmartSetupPage() {
               <TemplateGallery
                 templates={templates.data}
                 loading={templates.isLoading}
+                error={templates.isError}
+                onRetry={() => void templates.refetch()}
                 pendingKey={pendingTemplate}
                 onPick={onTemplate}
               />
-              <button
+              <Button
                 type="button"
+                variant="link"
                 onClick={() => go("source")}
-                className="text-muted-foreground w-fit text-sm hover:underline"
+                className="text-muted-foreground w-fit px-0"
               >
                 {t("onboarding.setup.back")}
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -356,6 +366,27 @@ export function SmartSetupPage() {
                   go(run.source === "template" ? "gallery" : "discover")
                 }
                 onApply={onApply}
+              />
+            ) : runQuery.isError ? (
+              <ErrorState
+                title={t("onboarding.setup.load_failed")}
+                description={t("onboarding.setup.load_failed_hint")}
+                onRetry={() => void runQuery.refetch()}
+                action={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setRunUuid(null);
+                      setDirection(-1);
+                      setError(null);
+                      setChosen("source");
+                      router.replace(routes.cms.smartSetup, { scroll: false });
+                    }}
+                  >
+                    {t("onboarding.setup.build.start_over")}
+                  </Button>
+                }
               />
             ) : (
               <Skeleton className="h-96 w-full rounded-2xl" />
@@ -383,6 +414,27 @@ export function SmartSetupPage() {
                   }
                   go("team");
                 }}
+              />
+            ) : runQuery.isError ? (
+              <ErrorState
+                title={t("onboarding.setup.load_failed")}
+                description={t("onboarding.setup.load_failed_hint")}
+                onRetry={() => void runQuery.refetch()}
+                action={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setRunUuid(null);
+                      setDirection(-1);
+                      setError(null);
+                      setChosen("source");
+                      router.replace(routes.cms.smartSetup, { scroll: false });
+                    }}
+                  >
+                    {t("onboarding.setup.build.start_over")}
+                  </Button>
+                }
               />
             ) : (
               <Skeleton className="h-96 w-full rounded-2xl" />

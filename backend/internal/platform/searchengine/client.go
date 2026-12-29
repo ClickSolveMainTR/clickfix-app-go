@@ -96,8 +96,12 @@ func (c *Client) UpsertDocuments(ctx context.Context, spec string, docs []Docume
 	if err != nil {
 		return fmt.Errorf("searchengine: upsert %q: %w", uid, err)
 	}
-	if _, err := c.client.WaitForTaskWithContext(ctx, task.TaskUID, 0); err != nil {
+	done, err := c.client.WaitForTaskWithContext(ctx, task.TaskUID, 0)
+	if err != nil {
 		return fmt.Errorf("searchengine: wait upsert %q: %w", uid, err)
+	}
+	if done.Status != meilisearch.TaskStatusSucceeded {
+		return fmt.Errorf("searchengine: upsert %q: task %s: %s", uid, done.Status, done.Error.Code)
 	}
 	return nil
 }
@@ -132,6 +136,26 @@ func (c *Client) DeleteDocuments(ctx context.Context, spec string, ids []string)
 		return fmt.Errorf("searchengine: wait batch delete %q: %w", uid, err)
 	}
 	return nil
+}
+
+// IDs returns a page of the document ids of a spec index.
+func (c *Client) IDs(ctx context.Context, spec string, offset, limit int) ([]string, error) {
+	if !c.Enabled() {
+		return nil, nil
+	}
+	uid := c.indexUID(spec)
+	var res meilisearch.DocumentsResult
+	err := c.client.Index(uid).GetDocumentsWithContext(ctx, &meilisearch.DocumentsQuery{
+		Offset: int64(offset), Limit: int64(limit), Fields: []string{"id"},
+	}, &res)
+	if err != nil {
+		return nil, fmt.Errorf("searchengine: list %q: %w", uid, err)
+	}
+	ids := make([]string, 0, len(res.Results))
+	for _, row := range res.Results {
+		ids = append(ids, str(row, "id"))
+	}
+	return ids, nil
 }
 
 // Stats returns document count for a spec index (0 when missing).

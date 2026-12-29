@@ -30,7 +30,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { permissions } from "@/config/permissions";
 import { SettingsForbidden } from "@/features/settings/components/settings-forbidden";
-import { SettingsPageHeader } from "@/features/settings/components/settings-page-header";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   useSystemInfo,
   useSystemPing,
@@ -295,10 +295,11 @@ export function SystemOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {t("settings.system.title")}
+      <PageHeader
+        title={t("settings.system.title")}
+        description={t("settings.system.description")}
+        actions={
+          <>
             <Badge
               variant="outline"
               className={cn(
@@ -309,11 +310,6 @@ export function SystemOverviewPage() {
               <span className={cn("mr-1.5 size-1.5 rounded-full", tone.dot)} />
               {t(tone.labelKey)}
             </Badge>
-          </span>
-        }
-        description={t("settings.system.description")}
-        actions={
-          <>
             <Button
               variant="outline"
               size="sm"

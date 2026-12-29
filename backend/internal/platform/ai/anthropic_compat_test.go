@@ -47,11 +47,11 @@ func TestNoAssistantPrefill(t *testing.T) {
 }
 
 func TestRejectionDetail(t *testing.T) {
-	d := rejectionDetail(strings.NewReader(`{"type":"error","error":{"type":"invalid_request_error","message":"bad schema"}}`))
+	d := rejectionDetail(strings.NewReader(`{"type":"error","error":{"type":"invalid_request_error","message":"bad schema"}}`), "")
 	if d != "invalid_request_error: bad schema" {
 		t.Fatalf("got %q", d)
 	}
-	if rejectionDetail(strings.NewReader("not json")) != "" {
+	if rejectionDetail(strings.NewReader("not json"), "") != "" {
 		t.Fatal("non-JSON body must give empty detail")
 	}
 }

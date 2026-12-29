@@ -114,3 +114,30 @@ func MaskEmail(email string) string {
 	r := []rune(email[:at])
 	return string(r[0]) + "***" + email[at:]
 }
+
+// DropEmails returns a copy of payload without e-mail fields, for records that
+// can never be cleaned again: a masked address still points to a person.
+func DropEmails(payload map[string]any) map[string]any {
+	out := make(map[string]any, len(payload))
+	for k, v := range payload {
+		if !isEmailKey(strings.ToLower(k)) {
+			out[k] = dropEmailValue(v)
+		}
+	}
+	return out
+}
+
+func dropEmailValue(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		return DropEmails(t)
+	case []any:
+		cp := make([]any, len(t))
+		for i, x := range t {
+			cp[i] = dropEmailValue(x)
+		}
+		return cp
+	default:
+		return v
+	}
+}

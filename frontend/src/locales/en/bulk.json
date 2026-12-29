@@ -14,7 +14,7 @@
   "actions.users.disable": "Disable users",
   "actions.users.enable": "Enable users",
   "actions.roles.delete": "Delete roles",
-  "confirm.users.disable": "Disable {{count}} selected users?",
+  "confirm.users.disable": "Disable {{count}} selected users? Their sessions, MCP connections, API keys and temporary access are permanently revoked; undoing the action does not restore them.",
   "confirm.roles.delete": "Delete {{count}} selected roles?",
   "actions.organizations.activate": "Activate organizations",
   "actions.organizations.suspend": "Suspend organizations",

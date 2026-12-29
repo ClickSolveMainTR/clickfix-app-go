@@ -85,17 +85,42 @@ WHERE tm.organization_id = sqlc.arg(organization_id) AND tm.role = 'lead'
 ORDER BY 1, u.name, u.surname;
 
 -- name: ListUserDepartments :many
--- Departments of a member (through their teams) and whether they lead one.
-SELECT t.department_id::bigint AS department_id, bool_or(tm.role = 'lead')::boolean AS lead
-FROM team_members tm
-INNER JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
-WHERE tm.organization_id = sqlc.arg(organization_id) AND tm.user_id = sqlc.arg(user_id) AND t.department_id IS NOT NULL
-GROUP BY t.department_id
-ORDER BY t.department_id;
+-- Departments of a member (through their teams, or directly) and whether they
+-- lead one; a direct member is never a lead.
+SELECT m.department_id::bigint AS department_id, bool_or(m.lead)::boolean AS lead
+FROM (
+    SELECT t.department_id, tm.role = 'lead' AS lead
+    FROM team_members tm
+    INNER JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
+    WHERE tm.organization_id = sqlc.arg(organization_id) AND tm.user_id = sqlc.arg(user_id) AND t.department_id IS NOT NULL
+    UNION ALL
+    SELECT dm.department_id, false AS lead
+    FROM department_members dm
+    WHERE dm.organization_id = sqlc.arg(organization_id) AND dm.user_id = sqlc.arg(user_id)
+) m
+GROUP BY m.department_id
+ORDER BY m.department_id;
 
 -- name: SetTeamDepartment :execrows
-UPDATE teams SET department_id = sqlc.narg(department_id)
-WHERE organization_id = sqlc.arg(organization_id) AND uuid = sqlc.arg(uuid);
+-- Moves a team with its whole branch of sub-teams. A sub-team that leaves its
+-- parent's department becomes a top-level team (TMS-4).
+WITH RECURSIVE branch AS (
+    SELECT r.id FROM teams r
+    WHERE r.organization_id = sqlc.arg(organization_id) AND r.uuid = sqlc.arg(uuid)
+    UNION
+    SELECT c.id FROM teams c JOIN branch ON c.parent_id = branch.id
+    WHERE c.organization_id = sqlc.arg(organization_id)
+)
+UPDATE teams u
+SET department_id = sqlc.narg(department_id),
+    parent_id = CASE
+        WHEN u.uuid = sqlc.arg(uuid) AND (
+            SELECT p.department_id FROM teams p
+            WHERE p.organization_id = sqlc.arg(organization_id) AND p.id = u.parent_id
+        ) IS DISTINCT FROM sqlc.narg(department_id) THEN NULL
+        ELSE u.parent_id
+    END
+WHERE u.organization_id = sqlc.arg(organization_id) AND u.id IN (SELECT branch.id FROM branch);
 
 -- name: DepartmentUsage :one
 -- Knowledge a department still owns (it cannot be deleted while it does).
@@ -273,3 +298,44 @@ SELECT COALESCE(CASE sqlc.arg(resource_kind)::text
     WHEN 'source' THEN (SELECT s.department_id FROM knowledge_sources s WHERE s.organization_id = sqlc.arg(organization_id) AND s.id = sqlc.arg(resource_id))
     ELSE (SELECT b.department_id FROM business_context_sections b WHERE b.organization_id = sqlc.arg(organization_id) AND b.id = sqlc.arg(resource_id))
 END, 0)::bigint AS department_id;
+
+-- Direct department members (TMS-4).
+
+-- name: ListDepartmentNodes :many
+-- Every department with its number of direct members (department tree).
+SELECT d.uuid, d.name, d.color, d.sort_order,
+       (SELECT COUNT(*) FROM department_members dm
+        JOIN users u ON u.id = dm.user_id AND u.deleted_at IS NULL
+        WHERE dm.organization_id = d.organization_id AND dm.department_id = d.id)::bigint AS member_count
+FROM departments d
+WHERE d.organization_id = sqlc.arg(organization_id)
+ORDER BY d.sort_order, lower(d.name), d.id;
+
+-- name: AddDepartmentMember :execrows
+INSERT INTO department_members (organization_id, department_id, user_id)
+VALUES (sqlc.arg(organization_id), sqlc.arg(department_id), sqlc.arg(user_id))
+ON CONFLICT (organization_id, department_id, user_id) DO NOTHING;
+
+-- name: RemoveDepartmentMember :execrows
+DELETE FROM department_members
+WHERE organization_id = sqlc.arg(organization_id) AND department_id = sqlc.arg(department_id) AND user_id = sqlc.arg(user_id);
+
+-- name: ListDepartmentMembers :many
+SELECT u.uuid, u.email, u.name, u.surname, u.status, dm.created_at
+FROM department_members dm
+JOIN users u ON u.id = dm.user_id AND u.deleted_at IS NULL
+WHERE dm.organization_id = sqlc.arg(organization_id) AND dm.department_id = sqlc.arg(department_id)
+ORDER BY u.name, u.surname, u.id
+LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: CountDepartmentMembers :one
+SELECT COUNT(*)::bigint FROM department_members dm
+JOIN users u ON u.id = dm.user_id AND u.deleted_at IS NULL
+WHERE dm.organization_id = sqlc.arg(organization_id) AND dm.department_id = sqlc.arg(department_id);
+
+-- name: ListUserDirectDepartments :many
+SELECT d.uuid, d.name, d.color
+FROM department_members dm
+JOIN departments d ON d.organization_id = dm.organization_id AND d.id = dm.department_id
+WHERE dm.organization_id = sqlc.arg(organization_id) AND dm.user_id = sqlc.arg(user_id)
+ORDER BY d.sort_order, lower(d.name), d.id;

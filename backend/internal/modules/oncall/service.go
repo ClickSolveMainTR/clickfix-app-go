@@ -166,21 +166,51 @@ func (s *Service) Policy(ctx context.Context, org int64, id uuid.UUID, in Policy
 	return s.Repo.Q.OncallUpdatePolicy(ctx, db.OncallUpdatePolicyParams{OrganizationID: org, Uuid: id, Name: in.Name, Steps: raw, UrgentConversations: in.UrgentConversations, Incidents: in.Incidents, Enabled: in.Enabled})
 }
 
-func (s *Service) Monitor(ctx context.Context, org int64, id uuid.UUID, in MonitorInput) (db.UptimeMonitor, error) {
-	if !nameValid(in.Name) || in.IntervalSeconds < 60 || in.IntervalSeconds > 86400 || in.ExpectedStatus < 100 || in.ExpectedStatus > 599 || len(in.Keyword) > 1000 || webhook.ValidateMonitorURL(in.URL) != nil {
-		return db.UptimeMonitor{}, supportops.ErrInvalid
+// Monitor creates or changes a monitor. The secret is returned only when a
+// heartbeat monitor is created.
+func (s *Service) Monitor(ctx context.Context, org int64, id uuid.UUID, in MonitorInput) (db.UptimeMonitor, string, error) {
+	fail := func(err error) (db.UptimeMonitor, string, error) { return db.UptimeMonitor{}, "", err }
+	kind := in.Kind
+	if id != uuid.Nil {
+		current, err := s.Repo.Q.OncallMonitorKind(ctx, db.OncallMonitorKindParams{OrganizationID: org, Uuid: id})
+		if err != nil {
+			return fail(err)
+		}
+		if kind != "" && kind != current {
+			return fail(supportops.ErrInvalid)
+		}
+		kind = current
+	}
+	if kind == "" {
+		kind = KindHTTP
+	}
+	if kind == KindHeartbeat {
+		in.URL, in.Keyword, in.ExpectedStatus = "", "", http.StatusOK
+	}
+	if (kind != KindHTTP && kind != KindHeartbeat) || !nameValid(in.Name) || in.IntervalSeconds < 60 || in.IntervalSeconds > 86400 || in.ExpectedStatus < 100 || in.ExpectedStatus > 599 || len(in.Keyword) > 1000 || kind == KindHTTP && webhook.ValidateMonitorURL(in.URL) != nil {
+		return fail(supportops.ErrInvalid)
 	}
 	var policy pgtype.UUID
 	if in.Policy != nil {
 		if _, err := s.Repo.Q.OncallPolicy(ctx, db.OncallPolicyParams{OrganizationID: org, Uuid: *in.Policy}); err != nil {
-			return db.UptimeMonitor{}, supportops.ErrInvalid
+			return fail(supportops.ErrInvalid)
 		}
 		policy = pgtype.UUID{Bytes: *in.Policy, Valid: true}
 	}
-	if id == uuid.Nil {
-		return s.Repo.Q.OncallCreateMonitor(ctx, db.OncallCreateMonitorParams{OrganizationID: org, Name: in.Name, Url: in.URL, IntervalSeconds: in.IntervalSeconds, ExpectedStatus: in.ExpectedStatus, Keyword: in.Keyword, ComponentUuid: in.Component, PolicyUuid: policy, Enabled: in.Enabled})
+	if id != uuid.Nil {
+		row, err := s.Repo.Q.OncallUpdateMonitor(ctx, db.OncallUpdateMonitorParams{ComponentUuid: in.Component, PolicyUuid: policy, OrganizationID: org, Uuid: id, Name: in.Name, Url: in.URL, IntervalSeconds: in.IntervalSeconds, ExpectedStatus: in.ExpectedStatus, Keyword: in.Keyword, Enabled: in.Enabled})
+		return row, "", err
 	}
-	return s.Repo.Q.OncallUpdateMonitor(ctx, db.OncallUpdateMonitorParams{ComponentUuid: in.Component, PolicyUuid: policy, OrganizationID: org, Uuid: id, Name: in.Name, Url: in.URL, IntervalSeconds: in.IntervalSeconds, ExpectedStatus: in.ExpectedStatus, Keyword: in.Keyword, Enabled: in.Enabled})
+	var secret string
+	var hash []byte
+	if kind == KindHeartbeat {
+		var err error
+		if secret, hash, err = newHeartbeatSecret(); err != nil {
+			return fail(err)
+		}
+	}
+	row, err := s.Repo.Q.OncallCreateMonitor(ctx, db.OncallCreateMonitorParams{OrganizationID: org, Name: in.Name, Url: in.URL, IntervalSeconds: in.IntervalSeconds, ExpectedStatus: in.ExpectedStatus, Keyword: in.Keyword, ComponentUuid: in.Component, PolicyUuid: policy, Enabled: in.Enabled, Kind: kind, HeartbeatSecretHash: hash})
+	return row, secret, err
 }
 
 func (s *Service) Probe(ctx context.Context, m db.UptimeMonitor) (bool, int32, int64) {
@@ -225,9 +255,21 @@ func (s *Service) check(ctx context.Context, org, id int64) error {
 		if err != nil {
 			return err
 		}
-		probeCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
-		defer cancel()
-		up, status, latency := s.Probe(probeCtx, m)
+		var up bool
+		var status int32
+		var latency int64
+		failed, recovered := "HTTP uptime check failed", "HTTP uptime check recovered"
+		if m.Kind == KindHeartbeat {
+			var known bool
+			if up, known = heartbeatState(m, time.Now()); !known {
+				return r.Q.OncallDeferMonitor(ctx, db.OncallDeferMonitorParams{OrganizationID: org, ID: id})
+			}
+			failed, recovered = "Heartbeat not received", "Heartbeat received again"
+		} else {
+			probeCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+			defer cancel()
+			up, status, latency = s.Probe(probeCtx, m)
+		}
 		if err = r.Q.OncallInsertResult(ctx, db.OncallInsertResultParams{OrganizationID: org, MonitorID: id, Up: up, StatusCode: status, LatencyMs: latency}); err != nil {
 			return err
 		}
@@ -241,11 +283,11 @@ func (s *Service) check(ctx context.Context, org, id int64) error {
 			if err = r.Q.OncallLinkComponent(ctx, db.OncallLinkComponentParams{OrganizationID: org, IncidentID: i.ID, ComponentID: m.ComponentID}); err != nil {
 				return err
 			}
-			u, err := r.Q.StatusAddUpdate(ctx, db.StatusAddUpdateParams{OrganizationID: org, IncidentID: i.ID, Status: "investigating", Body: "HTTP uptime check failed"})
+			u, err := r.Q.StatusAddUpdate(ctx, db.StatusAddUpdateParams{OrganizationID: org, IncidentID: i.ID, Status: "investigating", Body: failed})
 			if err != nil {
 				return err
 			}
-			if err = r.Emit(ctx, events.New("status.changed").WithOrganization(org).WithEntity("incident", &i.ID, &i.Uuid).WithPayload(map[string]any{"update_uuid": u, "body": "HTTP uptime check failed", "public": true, "status": "investigating"}).WithIdempotencyKey(u.String())); err != nil {
+			if err = r.Emit(ctx, events.New("status.changed").WithOrganization(org).WithEntity("incident", &i.ID, &i.Uuid).WithPayload(map[string]any{"update_uuid": u, "body": failed, "public": true, "status": "investigating"}).WithIdempotencyKey(u.String())); err != nil {
 				return err
 			}
 			if m.PolicyID.Valid {
@@ -264,11 +306,11 @@ func (s *Service) check(ctx context.Context, org, id int64) error {
 				if err != nil {
 					return err
 				}
-				u, err := r.Q.StatusAddUpdate(ctx, db.StatusAddUpdateParams{OrganizationID: org, IncidentID: i.ID, Status: "resolved", Body: "HTTP uptime check recovered"})
+				u, err := r.Q.StatusAddUpdate(ctx, db.StatusAddUpdateParams{OrganizationID: org, IncidentID: i.ID, Status: "resolved", Body: recovered})
 				if err != nil {
 					return err
 				}
-				if err = r.Emit(ctx, events.New("status.changed").WithOrganization(org).WithEntity("incident", &i.ID, &i.Uuid).WithPayload(map[string]any{"update_uuid": u, "body": "HTTP uptime check recovered", "public": true, "status": "resolved"}).WithIdempotencyKey(u.String())); err != nil {
+				if err = r.Emit(ctx, events.New("status.changed").WithOrganization(org).WithEntity("incident", &i.ID, &i.Uuid).WithPayload(map[string]any{"update_uuid": u, "body": recovered, "public": true, "status": "resolved"}).WithIdempotencyKey(u.String())); err != nil {
 					return err
 				}
 			}

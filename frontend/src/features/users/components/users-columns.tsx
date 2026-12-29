@@ -17,7 +17,7 @@ import {
   UserRowActionsMenu,
   type UserRowActionHandlers,
 } from "@/features/users/components/user-row-actions";
-import { userFullName } from "@/features/users/lib/user-display";
+import { userFullName, userStatusKey } from "@/features/users/lib/user-display";
 import type {
   PublicUser,
   UserStatus,
@@ -79,7 +79,7 @@ export function useUsersColumns({
           })),
           cell: ({ row }) => (
             <StatusChip
-              label={t(`users.status.${row.original.status}`)}
+              label={t(userStatusKey(row.original))}
               tone={statusTone(row.original.status)}
             />
           ),

@@ -270,14 +270,20 @@ export function useSendMessage(uuid: string) {
     },
     onSuccess: (msg) => upsertMessage(qc, key, msg),
     onError: (_err, body) => {
-      upsertMessage(qc, key, {
-        ...(qc
-          .getQueryData<MessagesData>(key)
-          ?.pages.flatMap((p) => p.items)
-          .find((m) => m.client_id === body.client_id) as Message),
-        status: "failed",
-        error: "not_sent",
-      });
+      // The composer puts the text and files back for another try, so drop
+      // the optimistic bubble instead of leaving a failed copy with no
+      // retry next to the resent one (the error itself is toasted).
+      qc.setQueryData<MessagesData>(key, (data) =>
+        data
+          ? {
+              ...data,
+              pages: data.pages.map((p) => ({
+                ...p,
+                items: p.items.filter((m) => m.client_id !== body.client_id),
+              })),
+            }
+          : data,
+      );
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: inboxKeys.lists(org) });
@@ -325,8 +331,13 @@ export function useMessageEdits(
 }
 
 export function useRetryMessage(uuid: string) {
+  const { org } = useInboxScope();
+  const qc = useQueryClient();
   return useAppMutation({
     mutationFn: (message: string) => inboxService.retry(uuid, message),
+    // Show the new delivery state without waiting for a live update.
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: inboxKeys.messages(org, uuid) }),
   });
 }
 

@@ -134,16 +134,24 @@ func RegisterRoutes(rt supportops.Router, s *Service) {
 			if r.Method == http.MethodPut && supportops.ID(r) == uuid.Nil {
 				return nil, supportops.ErrInvalid
 			}
-			row, err := s.Monitor(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r), in)
+			row, secret, err := s.Monitor(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r), in)
 			if err != nil {
 				return nil, err
 			}
 			out := view(row).(map[string]any)
 			out["component_uuid"] = in.Component
 			out["policy_uuid"] = in.Policy
+			if secret != "" {
+				out["heartbeat_secret"] = secret
+			}
 			return out, nil
 		})
 	}
+	route("POST /v1/tenant/uptime-monitors/{uuid}/secret", write, func(r *http.Request) (any, error) {
+		secret, err := s.ReplaceHeartbeatSecret(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r))
+		return map[string]any{"heartbeat_secret": secret}, err
+	})
+	rt.Mux.HandleFunc("POST /v1/webhooks/heartbeat/{uuid}", s.receivePing)
 	route("DELETE /v1/tenant/uptime-monitors/{uuid}", write, func(r *http.Request) (any, error) {
 		n, err := s.Repo.Q.OncallDeleteMonitor(r.Context(), db.OncallDeleteMonitorParams{OrganizationID: orgctx.Must(r.Context()).ID, Uuid: supportops.ID(r)})
 		return map[string]bool{"deleted": n > 0}, err

@@ -38,7 +38,7 @@ SELECT organization_id,uuid FROM billing_usage_periods WHERE closed_at IS NULL A
 SELECT g.key::text AS key, g.quantity::bigint AS quantity FROM (
  SELECT 'seats' AS key, count(*) AS quantity FROM organization_members WHERE organization_id=sqlc.arg(organization_id)::bigint
  UNION ALL SELECT 'brands', count(*) FROM brands WHERE organization_id=sqlc.arg(organization_id)::bigint
- UNION ALL SELECT 'channels', count(*) FROM channel_instances WHERE organization_id=sqlc.arg(organization_id)::bigint AND deleted_at IS NULL
+ UNION ALL SELECT 'channels', count(*) FROM channel_instances WHERE organization_id=sqlc.arg(organization_id)::bigint AND deleted_at IS NULL AND channel_type<>'portal'
  UNION ALL SELECT 'channels.email', count(*) FROM channel_instances WHERE organization_id=sqlc.arg(organization_id)::bigint AND deleted_at IS NULL AND channel_type='email'
  UNION ALL SELECT 'channels.whatsapp', count(*) FROM channel_instances WHERE organization_id=sqlc.arg(organization_id)::bigint AND deleted_at IS NULL AND channel_type='whatsapp'
  UNION ALL SELECT 'contacts', count(*) FROM contacts WHERE organization_id=sqlc.arg(organization_id)::bigint AND deleted_at IS NULL

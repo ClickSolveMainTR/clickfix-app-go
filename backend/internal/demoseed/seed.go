@@ -32,6 +32,7 @@ import (
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	orgrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/password"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
@@ -95,6 +96,11 @@ type seeder struct {
 	tenant bool
 	users  map[string]db.User // by demoUser.key
 	teams  map[string]db.Team
+	// by demoDepartments name
+	departments    map[string]db.Department
+	tasks          map[string]db.WorkTask // by title
+	projects       map[string]db.WorkProject
+	portalAccounts []db.WorkPortalAccount
 	// team name -> member user ids
 	teamMembers map[string][]int64
 	tags        map[string]db.Tag
@@ -137,6 +143,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool, opts Options) (Result, error) 
 	if err := s.ensureSubscription(ctx, billing); err != nil {
 		return res, fmt.Errorf("subscription: %w", err)
 	}
+	if err := s.ensureWorkOverride(ctx); err != nil {
+		return res, fmt.Errorf("work override: %w", err)
+	}
 	res.Created = created
 	res.OrganizationUUID = s.org.Uuid
 
@@ -176,7 +185,7 @@ func newSeeder(pool *pgxpool.Pool, opts Options, domain string) (*seeder, error)
 		pool: pool, q: db.New(pool), opts: opts, domain: domain,
 		// A fixed seed keeps the sample data the same on every refresh.
 		rnd:   mrand.New(mrand.NewPCG(134, 2026)), // #nosec G404 -- reproducible fixture data, not a secret
-		users: map[string]db.User{}, teams: map[string]db.Team{}, teamMembers: map[string][]int64{},
+		users: map[string]db.User{}, teams: map[string]db.Team{}, departments: map[string]db.Department{}, projects: map[string]db.WorkProject{}, teamMembers: map[string][]int64{},
 		tags: map[string]db.Tag{}, channels: map[string]db.ChannelInstance{}, policies: map[string]db.SlaPolicy{},
 		targets: map[string]map[string]int32{}, convByScn: map[int][]db.Conversation{},
 	}, nil
@@ -191,6 +200,10 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			if err := wipe(ctx, tx, s.org.ID); err != nil {
 				return fmt.Errorf("wipe: %w", err)
 			}
+			// A new organization gets these from a trigger (000258).
+			if _, err := tx.Exec(ctx, "SELECT work_seed_config($1)", s.org.ID); err != nil {
+				return fmt.Errorf("work defaults: %w", err)
+			}
 		}
 		steps := []struct {
 			name string
@@ -198,11 +211,27 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 		}{
 			{"memberships", s.memberships},
 			{"teams", s.seedTeams},
+			{"departments", s.seedDepartments},
+			{"projects", s.seedProjects},
+			{"break-glass access", s.seedBreakGlass},
+			{"access requests", s.seedAccessRequests},
+			{"work config", s.seedConfig},
+			{"work tasks", s.seedTasks},
+			{"work planning", func(ctx context.Context) error { return s.seedPlanning(ctx, tx) }},
+			{"work pages", s.seedPages},
 			{"sla", s.seedSLA},
 			{"tags", s.seedTags},
 			{"channels", s.seedChannels},
 			{"companies", s.seedCompanies},
+			{"portal accounts", s.seedPortalAccounts},
+			{"project customers", s.seedProjectCustomers},
+			{"privacy notices", s.seedPrivacyNotices},
+			{"work alarms", s.seedAlerts},
+			{"retention", func(ctx context.Context) error { return s.seedRetention(ctx, tx) }},
+			{"access reviews", func(ctx context.Context) error { return s.seedAccessReviews(ctx, tx) }},
+			{"chat reviews", func(ctx context.Context) error { return s.seedChatReviews(ctx, tx) }},
 			{"conversations", func(ctx context.Context) error { return s.seedConversations(ctx, tx) }},
+			{"requests", s.seedRequests},
 			{"macros", s.seedMacros},
 			{"views", s.seedViews},
 			{"surveys", s.seedSurveys},
@@ -415,6 +444,83 @@ func (s *seeder) seedTeams(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// seedDepartments builds the department tree (TMS-4): two departments, a
+// three-level team branch and a direct member of both departments.
+func (s *seeder) seedDepartments(ctx context.Context) error {
+	ids := map[string]pgtype.Int8{}
+	order := int32(-1)
+	for _, d := range demoDepartments {
+		order++
+		row, err := s.q.CreateDepartment(ctx, db.CreateDepartmentParams{
+			OrganizationID: s.org.ID, Name: d.name, Description: d.description, Color: d.color,
+			SortOrder: order, AiEnabled: true,
+		})
+		if err != nil {
+			return err
+		}
+		ids[d.name] = pgtype.Int8{Int64: row.ID, Valid: true}
+		s.departments[d.name] = row
+		for _, key := range d.members {
+			if _, err := s.q.AddDepartmentMember(ctx, db.AddDepartmentMemberParams{OrganizationID: s.org.ID, DepartmentID: row.ID, UserID: s.users[key].ID}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, t := range demoSubTeams {
+		row, err := s.q.CreateTeam(ctx, db.CreateTeamParams{OrganizationID: s.org.ID, Name: t.name, Description: t.description, Color: s.teams[t.parent].Color, Skills: []string{}})
+		if err != nil {
+			return err
+		}
+		s.teams[t.name] = row
+		if err := s.q.SetTeamParent(ctx, db.SetTeamParentParams{OrganizationID: s.org.ID, ID: row.ID, ParentID: pgtype.Int8{Int64: s.teams[t.parent].ID, Valid: true}}); err != nil {
+			return err
+		}
+		if err := s.q.UpsertTeamMember(ctx, db.UpsertTeamMemberParams{OrganizationID: s.org.ID, TeamID: row.ID, UserID: s.users[t.member].ID, Role: "member"}); err != nil {
+			return err
+		}
+	}
+	// Sub-teams follow their top-level team into the department.
+	for _, d := range demoDepartments {
+		for _, team := range d.teams {
+			if _, err := s.q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: s.org.ID, Uuid: s.teams[team].Uuid, DepartmentID: ids[d.name]}); err != nil {
+				return err
+			}
+		}
+		// Work management role (TMS-8): reaches the department's teams and projects.
+		if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+			OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids[d.name].Int64, Relation: authz.Manager,
+			SubjectType: authz.TypeUser, SubjectID: s.users[d.manager].ID,
+		}); err != nil {
+			return err
+		}
+	}
+	// A custom role (TMS-9): looks after the people on the projects of support.
+	role, err := s.q.CreateWorkRole(ctx, db.CreateWorkRoleParams{
+		OrganizationID: s.org.ID, DepartmentID: ids["Destek"].Int64, Name: "Proje koordinatörü",
+		Description: "Projelerin üyelerini ve ayarlarını yönetir.",
+		Permissions: []string{authz.PermissionView, authz.PermissionEdit, authz.PermissionEditProjectSettings, authz.PermissionManageMembers},
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+		OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids["Destek"].Int64, Relation: authz.Custom,
+		RoleID: pgtype.Int8{Int64: role.ID, Valid: true}, SubjectType: authz.TypeUser, SubjectID: s.users["zeynep.aydin"].ID,
+	}); err != nil {
+		return err
+	}
+	// A temporary role (TMS-12): the finance manager looks into support for a while.
+	starts, expires, err := s.temporaryWindow(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = s.q.WorkAddTuple(ctx, db.WorkAddTupleParams{
+		OrganizationID: s.org.ID, ObjectType: authz.TypeDepartment, ObjectID: ids["Destek"].Int64, Relation: authz.Viewer,
+		SubjectType: authz.TypeUser, SubjectID: s.users["emre.koc"].ID, StartsAt: starts, ExpiresAt: expires,
+	})
+	return err
 }
 
 func (s *seeder) seedSLA(ctx context.Context) error {

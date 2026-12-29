@@ -38,7 +38,7 @@ import {
   type AIEvaluationCaseInput,
 } from "../services/ai-insights.service";
 import { percent } from "./insights-tab";
-import { QueryState, SettingRow } from "./parts";
+import { QueryState, SettingRow, useConfirmDiscard } from "./parts";
 import type { AISettingsTabProps } from "./tab-registry";
 
 const UUID_RE =
@@ -119,6 +119,9 @@ function CaseDialog({
     editing ? fromCase(editing) : emptyDraft,
   );
   const [saving, setSaving] = useState(false);
+  const [initialDraft] = useState(draft);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft);
+  const confirmDiscard = useConfirmDiscard();
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
   const input = toInput(draft, editing ?? undefined);
@@ -152,7 +155,12 @@ function CaseDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) void confirmDiscard(dirty).then((ok) => ok && onClose());
+      }}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>

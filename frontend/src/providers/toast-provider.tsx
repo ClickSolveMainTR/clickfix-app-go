@@ -2,7 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { useEffect, type ReactNode } from "react";
-import { Toaster, toast } from "sonner";
+import { Toaster, toast, type ExternalToast } from "sonner";
 
 import { ApiError, setGlobalApiErrorHandler } from "@/lib/api";
 import { useLocale } from "@/providers/locale-provider";
@@ -65,9 +65,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The app's one toast helper. Options (description, an Undo `action`, an
+ * `id` to replace a toast) pass through to sonner.
+ */
 export const appToast = {
-  success: (message: string) => toast.success(message),
-  error: (message: string) => toast.error(message),
-  warning: (message: string) => toast.warning(message),
-  info: (message: string) => toast.info(message),
+  success: (message: string, options?: ExternalToast) =>
+    toast.success(message, options),
+  error: (message: string, options?: ExternalToast) =>
+    toast.error(message, options),
+  warning: (message: string, options?: ExternalToast) =>
+    toast.warning(message, options),
+  info: (message: string, options?: ExternalToast) =>
+    toast.info(message, options),
+  /** Neutral notice without a status icon. */
+  message: (message: string, options?: ExternalToast) =>
+    toast(message, options),
 };

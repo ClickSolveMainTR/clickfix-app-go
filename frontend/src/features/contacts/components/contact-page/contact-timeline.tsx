@@ -24,6 +24,7 @@ import { routes } from "@/config/routes";
 import { ChannelGlyph } from "@/features/inbox/components/channel-glyph";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 import {
@@ -160,6 +161,7 @@ export const ContactTimeline = forwardRef<
               value={from}
               onChange={setFrom}
               placeholder={t("contacts.profile.timeline.from")}
+              aria-label={t("contacts.profile.timeline.from")}
               className="sm:w-40"
               align="end"
             />
@@ -168,6 +170,7 @@ export const ContactTimeline = forwardRef<
               value={to}
               onChange={setTo}
               placeholder={t("contacts.profile.timeline.to")}
+              aria-label={t("contacts.profile.timeline.to")}
               className="sm:w-40"
               align="end"
             />
@@ -213,6 +216,20 @@ export const ContactTimeline = forwardRef<
 
       {timeline.isLoading ? (
         <TimelineSkeleton />
+      ) : timeline.isError && items.length === 0 ? (
+        <EmptyState
+          title={t("contacts.profile.timeline.load_failed")}
+          description={t("contacts.profile.timeline.load_failed_hint")}
+          action={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void timeline.refetch()}
+            >
+              {t("common.retry")}
+            </Button>
+          }
+        />
       ) : items.length === 0 ? (
         <EmptyState
           title={
@@ -367,6 +384,7 @@ function TimelineRow({
   canDelete: boolean;
 }) {
   const { t, locale } = useLocale();
+  const { confirmDelete } = useDialogs();
   const notes = useContactNoteMutations(contactUuid);
   const { icon: Icon, tone } = KIND_META[item.kind];
   const d = (item.data ?? {}) as Record<string, unknown>;
@@ -596,7 +614,13 @@ function TimelineRow({
               aria-label={t("contacts.profile.delete_note")}
               className="text-muted-foreground hover:text-destructive focus-visible:ring-ring rounded opacity-0 outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
               disabled={notes.remove.isPending}
-              onClick={() => notes.remove.mutate(item.ref as string)}
+              onClick={async () => {
+                const ok = await confirmDelete({
+                  title: t("contacts.profile.delete_note_confirm"),
+                  description: t("contacts.profile.delete_note_confirm_body"),
+                });
+                if (ok) notes.remove.mutate(item.ref as string);
+              }}
             >
               <Trash2 className="size-3.5" />
             </button>

@@ -29,7 +29,11 @@ import {
   useEnableUser,
 } from "@/features/users/hooks/use-user-mutations";
 import { useUser } from "@/features/users/hooks/use-users-query";
-import { userFullName, userInitials } from "@/features/users/lib/user-display";
+import {
+  userFullName,
+  userInitials,
+  userStatusKey,
+} from "@/features/users/lib/user-display";
 import type {
   PlatformUserDetail,
   UserStatus,
@@ -176,7 +180,7 @@ export function UserDetailPage({ uuid }: UserDetailPageProps) {
             title={userFullName(user)}
             badges={
               <StatusChip
-                label={t(`users.status.${user.status}`)}
+                label={t(userStatusKey(user))}
                 tone={statusTone(user.status)}
               />
             }
@@ -231,7 +235,7 @@ export function UserDetailPage({ uuid }: UserDetailPageProps) {
                       label: t("users.fields.status"),
                       value: (
                         <StatusChip
-                          label={t(`users.status.${user.status}`)}
+                          label={t(userStatusKey(user))}
                           tone={statusTone(user.status)}
                         />
                       ),

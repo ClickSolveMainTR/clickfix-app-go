@@ -13,6 +13,7 @@ export function buildNavPageItems(
   catalogs: NavCatalog[],
   access: AccessFns,
   t: (key: string) => string,
+  visibleIds?: Set<string>,
 ): PaletteItem[] {
   const items: PaletteItem[] = [];
   const seenHrefs = new Set<string>();
@@ -23,6 +24,7 @@ export function buildNavPageItems(
       const groupLabel = t(group.labelKey);
       for (const item of group.items) {
         if (!isNavEntryVisible(item, access)) continue;
+        if (item.Visible && !visibleIds?.has(item.id)) continue;
         if (item.soon || seenHrefs.has(item.href)) continue;
         seenHrefs.add(item.href);
         items.push({

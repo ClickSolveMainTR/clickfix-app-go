@@ -492,5 +492,13 @@
   "portal.return.unknown_title": "Ödeme durumu alınamadı",
   "portal.return.unknown": "Bu ödemeyi bulamadık. Faturalar listesinden durumu kontrol edin veya destek ekibine yazın.",
   "portal.return.slow": "Onay beklenenden uzun sürüyor. Sonuç birkaç dakika içinde faturalar listesine yansır.",
-  "portal.return.dismiss": "Kapat"
+  "portal.return.dismiss": "Kapat",
+  "portal.usage.load_failed": "Kullanım bilgileri yüklenemedi.",
+  "portal.cards.load_failed": "Kayıtlı kartlar yüklenemedi.",
+  "portal.pay.copy_failed": "Kopyalanamadı; değeri seçip elle kopyalayın.",
+  "portal.overview.load_failed": "Abonelik bilgisi yüklenemedi",
+  "portal.overview.load_failed_hint": "Planınız ve ödemeleriniz etkilenmez. Bağlantınızı kontrol edip tekrar deneyin.",
+  "portal.invoices.empty_hint": "Kesilen faturalar burada listelenir; ödenmemiş olanları buradan ödeyebilirsiniz.",
+  "portal.change.catalog_failed": "Planlar yüklenemedi.",
+  "portal.change.preview_failed": "Fiyat önizlemesi alınamadı. Seçimi değiştirip tekrar deneyin."
 }

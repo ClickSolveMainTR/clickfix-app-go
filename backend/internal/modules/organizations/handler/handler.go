@@ -10,6 +10,7 @@ import (
 
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	orgusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/usecase"
+	workmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
@@ -649,6 +650,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		response.NotFound(w, r, "Resource was not found")
 	case errors.Is(err, orgusecase.ErrLastOrganizationOwner):
 		response.Conflict(w, r, response.CodeLastOrganizationOwner, "Cannot remove or demote the last organization owner")
+	case errors.Is(err, workmodel.ErrManagerRequired):
+		response.Conflict(w, r, response.CodeProjectManagerRequired, err.Error())
 	case errors.Is(err, orgusecase.ErrInvitationExpired):
 		response.Error(w, r, http.StatusGone, response.CodeInvitationExpired, err.Error())
 	case errors.Is(err, orgusecase.ErrInvitationUsed):

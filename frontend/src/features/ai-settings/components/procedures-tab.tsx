@@ -19,7 +19,7 @@ import {
   Upload,
   Undo2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { EntityTable, useServerListState } from "@/components/entity";
 import { createColumn } from "@/components/tables";
@@ -56,7 +56,7 @@ import {
   type AIProcedureInput,
   type AIProcedureRecord,
 } from "../services/ai-settings.service";
-import { SettingRow } from "./parts";
+import { SettingRow, useConfirmDiscard } from "./parts";
 import type { AISettingsTabProps } from "./tab-registry";
 import { toolsKey } from "./tools-tab";
 
@@ -144,6 +144,11 @@ function ProcedureStatus({ record }: { record: AIProcedureRecord }) {
 /** "Prosedürler" tab (CF-68): intent-specific step lists with draft/publish. */
 export function ProceduresTab({ slug, canWrite }: AISettingsTabProps) {
   const { t } = useLocale();
+  const confirmDiscard = useConfirmDiscard();
+  const editorDirty = useRef(false);
+  const reportDirty = useCallback((dirty: boolean) => {
+    editorDirty.current = dirty;
+  }, []);
   const listState = useServerListState({ initialPageSize: 50 });
   const { limit, offset } = listState.params;
   const query = useQuery({
@@ -257,7 +262,12 @@ export function ProceduresTab({ slug, canWrite }: AISettingsTabProps) {
       <Sheet
         open={editing !== null}
         onOpenChange={(open) => {
-          if (!open) setEditing(null);
+          if (open) return;
+          void confirmDiscard(editorDirty.current).then((ok) => {
+            if (!ok) return;
+            editorDirty.current = false;
+            setEditing(null);
+          });
         }}
       >
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
@@ -268,6 +278,7 @@ export function ProceduresTab({ slug, canWrite }: AISettingsTabProps) {
               canWrite={canWrite}
               record={editing === "new" ? null : editing}
               onRecord={(record) => setEditing(record)}
+              onDirtyChange={reportDirty}
             />
           )}
         </SheetContent>
@@ -281,11 +292,14 @@ function ProcedureEditor({
   canWrite,
   record: initial,
   onRecord,
+  onDirtyChange,
 }: {
   slug: string;
   canWrite: boolean;
   record: AIProcedureRecord | null;
   onRecord: (record: AIProcedureRecord) => void;
+  /** Unsaved edits exist; the sheet asks before closing. */
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
   const qc = useQueryClient();
@@ -313,6 +327,20 @@ function ProcedureEditor({
       totalChars > MAX_TOTAL_CHARS,
   };
   const invalid = errors.intent || errors.title || errors.steps;
+  // Errors show once the user tried to save, so an empty form is not red.
+  const [showErrors, setShowErrors] = useState(false);
+  const edited = isNew
+    ? Boolean(
+        form.intent.trim() ||
+        form.title.trim() ||
+        form.tools.length ||
+        form.steps.some((s) => s.text.trim()),
+      )
+    : dirty;
+  const editable = !readOnly && edited;
+  useEffect(() => {
+    onDirtyChange(editable);
+  }, [editable, onDirtyChange]);
 
   const accept = (next: AIProcedureRecord) => {
     setRecord(next);
@@ -482,6 +510,11 @@ function ProcedureEditor({
               : t("ai_settings.procedures.intent_locked")
           }
           htmlFor="proc-intent"
+          error={
+            showErrors && errors.intent && isNew
+              ? t("ai_settings.procedures.intent_required")
+              : null
+          }
         >
           <Input
             id="proc-intent"
@@ -489,7 +522,12 @@ function ProcedureEditor({
             maxLength={100}
             disabled={!isNew || readOnly}
             placeholder="refund_request"
-            aria-invalid={errors.intent && form.intent !== ""}
+            aria-invalid={
+              (errors.intent && (showErrors || form.intent !== "")) || undefined
+            }
+            aria-describedby={
+              showErrors && errors.intent ? "proc-intent-error" : undefined
+            }
             onChange={(e) => setForm((f) => ({ ...f, intent: e.target.value }))}
           />
         </SettingRow>
@@ -521,9 +559,18 @@ function ProcedureEditor({
       <SettingRow
         label={t("ai_settings.procedures.title_label")}
         htmlFor="proc-title"
+        error={
+          showErrors && errors.title
+            ? t("ai_settings.procedures.title_required")
+            : null
+        }
       >
         <Input
           id="proc-title"
+          aria-invalid={(showErrors && errors.title) || undefined}
+          aria-describedby={
+            showErrors && errors.title ? "proc-title-error" : undefined
+          }
           value={form.title}
           maxLength={200}
           disabled={readOnly}
@@ -539,6 +586,13 @@ function ProcedureEditor({
         <p className="text-muted-foreground text-xs">
           {t("ai_settings.procedures.steps_hint")}
         </p>
+        {showErrors && errors.steps ? (
+          <p className="text-destructive text-xs">
+            {t("ai_settings.procedures.steps_invalid", {
+              max: MAX_TOTAL_CHARS,
+            })}
+          </p>
+        ) : null}
         <ol className="space-y-2">
           {form.steps.map((step, index) => (
             <li key={step.id} className="flex gap-2">
@@ -556,6 +610,11 @@ function ProcedureEditor({
                 aria-label={t("ai_settings.procedures.step_label", {
                   n: index + 1,
                 })}
+                aria-invalid={
+                  (showErrors &&
+                    (!step.text.trim() || step.text.length > MAX_STEP_CHARS)) ||
+                  undefined
+                }
                 className="min-h-0 flex-1"
                 onChange={(e) => setStep(index, e.target.value)}
               />
@@ -788,9 +847,20 @@ function ProcedureEditor({
               })}
             </Button>
           )}
+          {showErrors && invalid ? (
+            <p role="alert" className="text-destructive me-auto text-sm">
+              {t("ai_settings.procedures.fix_errors")}
+            </p>
+          ) : null}
           <Button
-            disabled={!dirty || invalid || save.isPending}
-            onClick={() => save.mutate()}
+            disabled={!dirty || save.isPending}
+            onClick={() => {
+              if (invalid) {
+                setShowErrors(true);
+                return;
+              }
+              save.mutate();
+            }}
           >
             <Save className="size-4" />
             {isNew

@@ -84,6 +84,9 @@ Kurallar:
 | `LIVEKIT_API_URL` | Girilmez | Hayır | `compose.prod.yml` kurar: `http://livekit.<ağ>:7880` (API → LiveKit iç ağ). Yerelde `.env.example` |
 | `VIDEO_EGRESS_S3_ENDPOINT` | Girilmez | Hayır | `compose.prod.yml` kurar: `http://seaweedfs.<ağ>:8333` (egress → platform kayıt deposu). Yerelde `.env.example` |
 | `LIVEKIT_RTC_TCP_PORT`, `LIVEKIT_RTC_PORT_START`, `LIVEKIT_RTC_PORT_END`, `LIVEKIT_TURN_RELAY_START`, `LIVEKIT_TURN_RELAY_END`, `LIVEKIT_USE_EXTERNAL_IP`, `LIVEKIT_EGRESS_MEM_LIMIT` | Hayır | Hayır | Varsayılanlar `7881`, `50000`-`50100`, `50200`-`50300`, `true`, `2g`. Değişirse güvenlik duvarı da güncellenir |
+| **Ortak düzenleme (TMS-37)**: ayrıntı [work/gorevler.md](./work/gorevler.md) | | | |
+| `COLLAB_SECRET` | Ortak düzenleme için | Evet | Kendiniz üretin: `openssl rand -hex 32` (en az 32 karakter). Aynı değer backend'e ve `collab` servisine gider; boş = özellik kapalı |
+| `COLLAB_WS_URL` | Ortak düzenleme için | Hayır | `wss://collab.getclickfix.com` (Dokploy'da `collab` servisine verilen domain, port 1234) |
 | **Güvenlik** | | | |
 | `SSO_TRUSTED_PROXY_CIDRS` | IP kısıtlaması kullanılacaksa | Hayır | Dokploy/Traefik ağının CIDR'ı. Boş = `X-Forwarded-For` yok sayılır ve IP kısıtlaması doğrudan TCP adresine göre çalışır |
 | `AUTH_QR_TRUST_GEO_HEADERS` | Hayır | Hayır | Sadece Cloudflare arkasında ve konum başlıkları açıkken `true` |
@@ -94,6 +97,7 @@ Kurallar:
 `HTTP_WRITE_TIMEOUT` (30s), `HTTP_IDLE_TIMEOUT` (60s), `STORAGE_MAX_BYTES`, `BULK_SYNC_MAX` (50),
 `BULK_ROLLBACK_HOURS` (24), `CENTRIFUGO_ENABLED` (true), `CENTRIFUGO_TOKEN_TTL` (1h),
 `ATTACHMENT_MAX_FILE_BYTES`, `ATTACHMENT_ORG_QUOTA_BYTES`, `ATTACHMENT_SIGNED_URL_TTL`,
+`CLAMD_ADDR` (boş; ClamAV adresi `host:port`. Boşsa dosyalar taranmaz, doluysa ve ClamAV'a ulaşılamazsa hiçbir dosya yüklenemez. `compose.prod.yml` bunu henüz geçirmez),
 `TENANCY_CACHE_TTL`, `TENANCY_INVITE_TTL`, `ONBOARDING_AI_CREDITS` (40; yeni organizasyonun akıllı kurulum için tek seferlik AI kredisi, [onboarding-kurulum.md](./onboarding-kurulum.md)), `META_RECONCILE_INTERVAL`, `META_RECONCILE_WINDOW`,
 `CHANNEL_HEALTH_INTERVAL`.
 

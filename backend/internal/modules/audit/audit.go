@@ -37,6 +37,9 @@ const Resource = "tenant.audit"
 // MaxExportRows bounds a CSV export.
 const MaxExportRows = 10000
 
+// MaxFilterValues bounds the values of one multi-value filter (actor).
+const MaxFilterValues = 100
+
 // Actor is the person behind an event (joined at read time; never stored in
 // the payload).
 type Actor struct {
@@ -66,7 +69,7 @@ type Facet struct {
 
 // Filter narrows the list.
 type Filter struct {
-	ActorUUID uuid.UUID
+	Actors    []uuid.UUID
 	Resources []string
 	Actions   []string
 	From, To  *time.Time
@@ -85,7 +88,7 @@ func NewService(q *db.Queries) *Service { return &Service{q: q} }
 // List returns one page of the organization's events.
 func (s *Service) List(ctx context.Context, orgID int64, f Filter) ([]Event, int64, error) {
 	rows, err := s.q.ListOrganizationAuditEvents(ctx, db.ListOrganizationAuditEventsParams{
-		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, ActorUuid: pgUUID(f.ActorUUID), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
+		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, Actors: nilIfEmpty(f.Actors), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
 		FromAt: pgTime(f.From), ToAt: pgTime(f.To), Q: pgText(f.Q), SortDesc: f.Desc,
 		LimitCount: f.Limit, OffsetCount: f.Offset,
 	})
@@ -93,7 +96,7 @@ func (s *Service) List(ctx context.Context, orgID int64, f Filter) ([]Event, int
 		return nil, 0, err
 	}
 	total, err := s.q.CountOrganizationAuditEvents(ctx, db.CountOrganizationAuditEventsParams{
-		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, ActorUuid: pgUUID(f.ActorUUID), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
+		OrganizationID: pgtype.Int8{Int64: orgID, Valid: true}, Actors: nilIfEmpty(f.Actors), Resources: nilIfEmpty(f.Resources), Actions: nilIfEmpty(f.Actions),
 		FromAt: pgTime(f.From), ToAt: pgTime(f.To), Q: pgText(f.Q),
 	})
 	if err != nil {
@@ -255,15 +258,15 @@ func (h *Handler) Export(w http.ResponseWriter, r *http.Request) {
 		}
 		payload, _ := json.Marshal(e.Payload)
 		_ = cw.Write([]string{
-			e.CreatedAt.Format(time.RFC3339), actorUUID, csvSafe(email), csvSafe(actorName),
-			e.Action, e.Resource, resUUID, ip, csvSafe(string(payload)),
+			e.CreatedAt.Format(time.RFC3339), actorUUID, CSVSafe(email), CSVSafe(actorName),
+			e.Action, e.Resource, resUUID, ip, CSVSafe(string(payload)),
 		})
 	}
 	cw.Flush()
 }
 
-// csvSafe neutralises spreadsheet formula injection.
-func csvSafe(v string) string {
+// CSVSafe neutralises spreadsheet formula injection.
+func CSVSafe(v string) string {
 	if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
 		return "'" + v
 	}
@@ -286,13 +289,15 @@ func parseFilter(w http.ResponseWriter, r *http.Request) (Filter, apiquery.Query
 	if len(q.Sort) > 0 {
 		f.Desc = q.Sort[0].Desc
 	}
-	if raw := strings.TrimSpace(values.Get("actor")); raw != "" {
+	// actor: one user uuid or several, comma separated (CF-274).
+	actors := apiquery.SplitCSV(values.Get("actor"))
+	for _, raw := range actors {
 		id, err := uuid.Parse(raw)
-		if err != nil {
-			response.ValidationError(w, r, []response.Detail{{Field: "actor", Message: "actor must be a user uuid", Code: "invalid"}})
+		if err != nil || len(actors) > MaxFilterValues {
+			response.ValidationError(w, r, []response.Detail{{Field: "actor", Message: "actor must be user uuids", Code: "invalid"}})
 			return Filter{}, q, false
 		}
-		f.ActorUUID = id
+		f.Actors = append(f.Actors, id)
 	}
 	for _, p := range []struct {
 		key string
@@ -303,7 +308,7 @@ func parseFilter(w http.ResponseWriter, r *http.Request) (Filter, apiquery.Query
 		if raw == "" {
 			continue
 		}
-		t, err := parseTime(raw, p.end)
+		t, err := ParseTime(raw, p.end)
 		if err != nil {
 			response.ValidationError(w, r, []response.Detail{{Field: p.key, Message: p.key + " must be RFC 3339 or YYYY-MM-DD", Code: "invalid"}})
 			return Filter{}, q, false
@@ -317,9 +322,9 @@ func parseFilter(w http.ResponseWriter, r *http.Request) (Filter, apiquery.Query
 	return f, q, true
 }
 
-// parseTime accepts RFC 3339 or a date; a date `to` is exclusive end of that
+// ParseTime accepts RFC 3339 or a date; a date `to` is exclusive end of that
 // day (UTC).
-func parseTime(raw string, end bool) (time.Time, error) {
+func ParseTime(raw string, end bool) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339, raw); err == nil {
 		return t.UTC(), nil
 	}
@@ -331,13 +336,6 @@ func parseTime(raw string, end bool) (time.Time, error) {
 		d = d.Add(24 * time.Hour)
 	}
 	return d, nil
-}
-
-func pgUUID(id uuid.UUID) pgtype.UUID {
-	if id == uuid.Nil {
-		return pgtype.UUID{}
-	}
-	return pgtype.UUID{Bytes: id, Valid: true}
 }
 
 func pgTime(t *time.Time) pgtype.Timestamptz {
@@ -355,7 +353,7 @@ func pgText(v string) pgtype.Text {
 	return pgtype.Text{String: v, Valid: true}
 }
 
-func nilIfEmpty(v []string) []string {
+func nilIfEmpty[T any](v []T) []T {
 	if len(v) == 0 {
 		return nil
 	}

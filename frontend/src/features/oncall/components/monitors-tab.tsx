@@ -2,12 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { EntityTable } from "@/components/entity";
 import { createColumn } from "@/components/tables";
 import { StatusChip } from "@/components/common/status-chip";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { DeleteDialog } from "@/components/dialogs/delete-dialog";
 import { Button } from "@/components/ui/button";
 import { cn, relativeDatetime } from "@/lib/utils";
@@ -21,6 +22,7 @@ import {
   type UptimeMonitorInput,
   type UptimeResult,
 } from "../services/oncall.service";
+import { HeartbeatSecretDialog } from "./heartbeat-secret-dialog";
 import { intervalLabel, MonitorDialog } from "./monitor-dialog";
 
 export function MonitorsTab({
@@ -52,13 +54,30 @@ export function MonitorsTab({
   const [editing, setEditing] = useState<UptimeMonitor | "new" | null>(null);
   const [deleting, setDeleting] = useState<UptimeMonitor | null>(null);
 
+  const [secret, setSecret] = useState<{
+    uuid: string;
+    secret: string;
+  } | null>(null);
+  const [replacing, setReplacing] = useState<UptimeMonitor | null>(null);
+  const replace = useMutation({
+    mutationFn: (uuid: string) =>
+      oncallService.replaceHeartbeatSecret(slug, uuid),
+    onSuccess: (data, uuid) => {
+      setReplacing(null);
+      setSecret({ uuid, secret: data.heartbeat_secret });
+    },
+    onError,
+  });
+
   const save = useMutation({
     mutationFn: (body: UptimeMonitorInput) =>
       editing && editing !== "new"
         ? oncallService.updateMonitor(slug, editing.uuid, body)
         : oncallService.createMonitor(slug, body),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       setEditing(null);
+      if (saved.heartbeat_secret)
+        setSecret({ uuid: saved.uuid, secret: saved.heartbeat_secret });
       await qc.invalidateQueries({ queryKey: key });
       appToast.success(t("oncall.toast.saved"));
     },
@@ -99,27 +118,46 @@ export function MonitorsTab({
                   <MonitorStatus monitor={m} />
                   <span className="font-medium">{m.name}</span>
                 </div>
-                <a
-                  href={m.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-muted-foreground block truncate font-mono text-xs hover:underline"
-                >
-                  {m.url}
-                </a>
-                <p className="text-muted-foreground text-xs whitespace-normal">
-                  {t("oncall.monitors.every", {
-                    interval: intervalLabel(m.interval_seconds, t),
-                  })}{" "}
-                  ·{" "}
-                  {t("oncall.monitors.expects", { status: m.expected_status })}
-                  {m.keyword && ` · "${m.keyword}"`} ·{" "}
-                  {componentName(m.component_uuid)}
-                  {m.last_checked_at &&
-                    ` · ${t("oncall.monitors.checked", {
-                      time: relativeDatetime(m.last_checked_at, locale),
-                    })}`}
-                </p>
+                {m.kind === "heartbeat" ? null : (
+                  <a
+                    href={m.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-muted-foreground block truncate font-mono text-xs hover:underline"
+                  >
+                    {m.url}
+                  </a>
+                )}
+                {m.kind === "heartbeat" ? (
+                  <p className="text-muted-foreground text-xs whitespace-normal">
+                    {t("oncall.monitors.kinds.heartbeat")} ·{" "}
+                    {t("oncall.monitors.every", {
+                      interval: intervalLabel(m.interval_seconds, t),
+                    })}{" "}
+                    · {componentName(m.component_uuid)} ·{" "}
+                    {m.last_ping_at
+                      ? t("oncall.monitors.heartbeat.last", {
+                          time: relativeDatetime(m.last_ping_at, locale),
+                        })
+                      : t("oncall.monitors.heartbeat.never")}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground text-xs whitespace-normal">
+                    {t("oncall.monitors.every", {
+                      interval: intervalLabel(m.interval_seconds, t),
+                    })}{" "}
+                    ·{" "}
+                    {t("oncall.monitors.expects", {
+                      status: m.expected_status,
+                    })}
+                    {m.keyword && ` · "${m.keyword}"`} ·{" "}
+                    {componentName(m.component_uuid)}
+                    {m.last_checked_at &&
+                      ` · ${t("oncall.monitors.checked", {
+                        time: relativeDatetime(m.last_checked_at, locale),
+                      })}`}
+                  </p>
+                )}
               </div>
             );
           },
@@ -143,6 +181,16 @@ export function MonitorsTab({
                 },
                 cell: ({ row }) => (
                   <div className="flex justify-end gap-1">
+                    {row.original.kind === "heartbeat" ? (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={t("oncall.monitors.heartbeat.replace")}
+                        onClick={() => setReplacing(row.original)}
+                      >
+                        <KeyRound className="size-4" />
+                      </Button>
+                    ) : null}
                     <Button
                       size="icon"
                       variant="ghost"
@@ -218,6 +266,19 @@ export function MonitorsTab({
           onSubmit={(body) => save.mutate(body)}
         />
       )}
+      {secret ? (
+        <HeartbeatSecretDialog {...secret} onClose={() => setSecret(null)} />
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(replacing)}
+        title={t("oncall.monitors.heartbeat.replace")}
+        description={t("oncall.monitors.heartbeat.replace_confirm")}
+        confirmLabel={t("oncall.monitors.heartbeat.replace")}
+        variant="destructive"
+        isPending={replace.isPending}
+        onCancel={() => setReplacing(null)}
+        onConfirm={() => replacing && replace.mutate(replacing.uuid)}
+      />
       <DeleteDialog
         open={Boolean(deleting)}
         title={t("oncall.monitors.delete_title", {

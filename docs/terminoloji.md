@@ -37,6 +37,7 @@ Kaynak dosyalar:
 | Hata ve geliştirme isteklerinin ürün ekibine iletilmesi | **Ürün talebi** (çoğul: ürün talepleri) | **Product request** | Mobil "Daha fazla", konuşma menüsü, iş akışı eylemi, etkinlik kaydı, plan özellikleri | TR: mühendislik kaydı, mühendislik sorunu, issue. EN: engineering issue, engineering record |
 | Ürün taleplerinin açıldığı dış araç (Jira, Linear, GitHub) | **Ürün talebi aracı** | **Issue tracker** | Entegrasyonlar, iş akışı yardım metni | TR: mühendislik aracı, geliştirme aracı |
 | Destek makaleleri | **Bilgi bankası**, **makale** | **Knowledge base**, **article** | Bilgi bankası, AI ajanı | TR: KB, wiki |
+| Ekibin kendi arasında yazdığı sayfalar | **Wiki**, **sayfa**; yalnız kişinin gördüğü: **not** | **Wiki**, **page**; **note** | İş Yönetimi: proje ve departman | TR: makale, doküman |
 | Son müşterinin makaleleri okuduğu site | **Yardım merkezi** | **Help center** | Yardım merkezi ayarları | TR: destek portalı (yardım merkezi anlamında) |
 | Panelde açılan dış araç | **Uygulama** | **App** | Menü "Uygulamalar", konuşma kenar çubuğu, kişi paneli | TR: eklenti, widget (uygulama anlamında), kenar çubuğu uygulaması (modül adı olarak) |
 | Tek tıkla kurulan örnek uygulamalar | **Uygulama galerisi** | **App gallery** | Uygulamalar ayarları | TR: mağaza, market |

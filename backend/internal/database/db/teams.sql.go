@@ -54,7 +54,7 @@ VALUES (
     $1, $2, $3, $4,
     $5, $6, $7::text[]
 )
-RETURNING id, uuid, organization_id, name, description, color, timezone, working_hours, skills, created_at, updated_at, department_id
+RETURNING id, uuid, organization_id, name, description, color, timezone, working_hours, skills, created_at, updated_at, department_id, parent_id
 `
 
 type CreateTeamParams struct {
@@ -92,6 +92,7 @@ func (q *Queries) CreateTeam(ctx context.Context, arg CreateTeamParams) (Team, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DepartmentID,
+		&i.ParentID,
 	)
 	return i, err
 }
@@ -156,7 +157,7 @@ func (q *Queries) GetOrganizationMemberUserID(ctx context.Context, arg GetOrgani
 }
 
 const getTeamByUUID = `-- name: GetTeamByUUID :one
-SELECT t.id, t.uuid, t.organization_id, t.name, t.description, t.color, t.timezone, t.working_hours, t.skills, t.created_at, t.updated_at, t.department_id,
+SELECT t.id, t.uuid, t.organization_id, t.name, t.description, t.color, t.timezone, t.working_hours, t.skills, t.created_at, t.updated_at, t.department_id, t.parent_id,
        (SELECT COUNT(*) FROM team_members tm
         WHERE tm.organization_id = t.organization_id AND tm.team_id = t.id)::bigint AS member_count
 FROM teams t
@@ -181,6 +182,7 @@ type GetTeamByUUIDRow struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 	MemberCount    int64              `json:"member_count"`
 }
 
@@ -200,6 +202,7 @@ func (q *Queries) GetTeamByUUID(ctx context.Context, arg GetTeamByUUIDParams) (G
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DepartmentID,
+		&i.ParentID,
 		&i.MemberCount,
 	)
 	return i, err
@@ -230,6 +233,42 @@ func (q *Queries) ListOrganizationSkills(ctx context.Context, organizationID int
 			return nil, err
 		}
 		items = append(items, skill)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamChildren = `-- name: ListTeamChildren :many
+SELECT id, uuid FROM teams
+WHERE organization_id = $1 AND parent_id = $2::bigint
+ORDER BY id
+`
+
+type ListTeamChildrenParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ParentID       int64 `json:"parent_id"`
+}
+
+type ListTeamChildrenRow struct {
+	ID   int64     `json:"id"`
+	Uuid uuid.UUID `json:"uuid"`
+}
+
+func (q *Queries) ListTeamChildren(ctx context.Context, arg ListTeamChildrenParams) ([]ListTeamChildrenRow, error) {
+	rows, err := q.db.Query(ctx, listTeamChildren, arg.OrganizationID, arg.ParentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamChildrenRow{}
+	for rows.Next() {
+		var i ListTeamChildrenRow
+		if err := rows.Scan(&i.ID, &i.Uuid); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -330,6 +369,112 @@ func (q *Queries) ListTeamMembers(ctx context.Context, arg ListTeamMembersParams
 	return items, nil
 }
 
+const listTeamRefs = `-- name: ListTeamRefs :many
+SELECT id, uuid, name, color FROM teams
+WHERE organization_id = $1 AND id = ANY($2::bigint[])
+`
+
+type ListTeamRefsParams struct {
+	OrganizationID int64   `json:"organization_id"`
+	Ids            []int64 `json:"ids"`
+}
+
+type ListTeamRefsRow struct {
+	ID    int64     `json:"id"`
+	Uuid  uuid.UUID `json:"uuid"`
+	Name  string    `json:"name"`
+	Color string    `json:"color"`
+}
+
+func (q *Queries) ListTeamRefs(ctx context.Context, arg ListTeamRefsParams) ([]ListTeamRefsRow, error) {
+	rows, err := q.db.Query(ctx, listTeamRefs, arg.OrganizationID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamRefsRow{}
+	for rows.Next() {
+		var i ListTeamRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.Name,
+			&i.Color,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamTree = `-- name: ListTeamTree :many
+WITH RECURSIVE tree AS (
+    SELECT t.id, 0 AS depth FROM teams t
+    WHERE t.organization_id = $1 AND t.parent_id IS NULL
+    UNION ALL
+    SELECT c.id, tree.depth + 1 FROM teams c JOIN tree ON c.parent_id = tree.id
+    WHERE c.organization_id = $1
+)
+SELECT t.id, t.uuid, t.name, t.color, t.parent_id, p.uuid AS parent_uuid,
+       t.department_id, d.uuid AS department_uuid, tree.depth::int AS depth,
+       (SELECT COUNT(*) FROM team_members tm
+        WHERE tm.organization_id = t.organization_id AND tm.team_id = t.id)::bigint AS member_count
+FROM tree
+JOIN teams t ON t.organization_id = $1 AND t.id = tree.id
+LEFT JOIN teams p ON p.organization_id = t.organization_id AND p.id = t.parent_id
+LEFT JOIN departments d ON d.organization_id = t.organization_id AND d.id = t.department_id
+ORDER BY tree.depth, lower(t.name), t.id
+`
+
+type ListTeamTreeRow struct {
+	ID             int64       `json:"id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	Name           string      `json:"name"`
+	Color          string      `json:"color"`
+	ParentID       pgtype.Int8 `json:"parent_id"`
+	ParentUuid     pgtype.UUID `json:"parent_uuid"`
+	DepartmentID   pgtype.Int8 `json:"department_id"`
+	DepartmentUuid pgtype.UUID `json:"department_uuid"`
+	Depth          int32       `json:"depth"`
+	MemberCount    int64       `json:"member_count"`
+}
+
+// Every team of the organization, parents before their sub-teams.
+func (q *Queries) ListTeamTree(ctx context.Context, organizationID int64) ([]ListTeamTreeRow, error) {
+	rows, err := q.db.Query(ctx, listTeamTree, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamTreeRow{}
+	for rows.Next() {
+		var i ListTeamTreeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.Name,
+			&i.Color,
+			&i.ParentID,
+			&i.ParentUuid,
+			&i.DepartmentID,
+			&i.DepartmentUuid,
+			&i.Depth,
+			&i.MemberCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeamUUIDsForUser = `-- name: ListTeamUUIDsForUser :many
 SELECT t.uuid
 FROM team_members tm
@@ -364,7 +509,7 @@ func (q *Queries) ListTeamUUIDsForUser(ctx context.Context, arg ListTeamUUIDsFor
 }
 
 const listTeams = `-- name: ListTeams :many
-SELECT t.id, t.uuid, t.organization_id, t.name, t.description, t.color, t.timezone, t.working_hours, t.skills, t.created_at, t.updated_at, t.department_id,
+SELECT t.id, t.uuid, t.organization_id, t.name, t.description, t.color, t.timezone, t.working_hours, t.skills, t.created_at, t.updated_at, t.department_id, t.parent_id,
        (SELECT COUNT(*) FROM team_members tm
         WHERE tm.organization_id = t.organization_id AND tm.team_id = t.id)::bigint AS member_count
 FROM teams t
@@ -412,6 +557,7 @@ type ListTeamsRow struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 	MemberCount    int64              `json:"member_count"`
 }
 
@@ -446,6 +592,7 @@ func (q *Queries) ListTeams(ctx context.Context, arg ListTeamsParams) ([]ListTea
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DepartmentID,
+			&i.ParentID,
 			&i.MemberCount,
 		); err != nil {
 			return nil, err
@@ -456,6 +603,71 @@ func (q *Queries) ListTeams(ctx context.Context, arg ListTeamsParams) ([]ListTea
 		return nil, err
 	}
 	return items, nil
+}
+
+const listUserTeams = `-- name: ListUserTeams :many
+SELECT t.uuid, t.name, t.color, tm.role, p.uuid AS parent_uuid, d.uuid AS department_uuid
+FROM team_members tm
+JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
+LEFT JOIN teams p ON p.organization_id = t.organization_id AND p.id = t.parent_id
+LEFT JOIN departments d ON d.organization_id = t.organization_id AND d.id = t.department_id
+WHERE tm.organization_id = $1 AND tm.user_id = $2
+ORDER BY lower(t.name), t.id
+`
+
+type ListUserTeamsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type ListUserTeamsRow struct {
+	Uuid           uuid.UUID   `json:"uuid"`
+	Name           string      `json:"name"`
+	Color          string      `json:"color"`
+	Role           string      `json:"role"`
+	ParentUuid     pgtype.UUID `json:"parent_uuid"`
+	DepartmentUuid pgtype.UUID `json:"department_uuid"`
+}
+
+// Teams a member is directly in, with the team role.
+func (q *Queries) ListUserTeams(ctx context.Context, arg ListUserTeamsParams) ([]ListUserTeamsRow, error) {
+	rows, err := q.db.Query(ctx, listUserTeams, arg.OrganizationID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserTeamsRow{}
+	for rows.Next() {
+		var i ListUserTeamsRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.Name,
+			&i.Color,
+			&i.Role,
+			&i.ParentUuid,
+			&i.DepartmentUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockTeamTree = `-- name: LockTeamTree :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended('team-tree:' || $1::bigint::text, 0))
+`
+
+// Team tree (TMS-4).
+// Serializes changes of the organization's team tree until the transaction
+// ends, so two concurrent moves cannot build a cycle.
+func (q *Queries) LockTeamTree(ctx context.Context, organizationID int64) error {
+	_, err := q.db.Exec(ctx, lockTeamTree, organizationID)
+	return err
 }
 
 const setMemberSkills = `-- name: SetMemberSkills :execrows
@@ -476,6 +688,59 @@ func (q *Queries) SetMemberSkills(ctx context.Context, arg SetMemberSkillsParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setTeamParent = `-- name: SetTeamParent :exec
+UPDATE teams SET parent_id = $1
+WHERE organization_id = $2 AND id = $3
+`
+
+type SetTeamParentParams struct {
+	ParentID       pgtype.Int8 `json:"parent_id"`
+	OrganizationID int64       `json:"organization_id"`
+	ID             int64       `json:"id"`
+}
+
+func (q *Queries) SetTeamParent(ctx context.Context, arg SetTeamParentParams) error {
+	_, err := q.db.Exec(ctx, setTeamParent, arg.ParentID, arg.OrganizationID, arg.ID)
+	return err
+}
+
+const teamAncestorIDs = `-- name: TeamAncestorIDs :many
+WITH RECURSIVE up AS (
+    SELECT t.id, t.parent_id FROM teams t
+    WHERE t.organization_id = $1 AND t.id = $2
+    UNION
+    SELECT p.id, p.parent_id FROM teams p JOIN up ON p.id = up.parent_id
+    WHERE p.organization_id = $1
+)
+SELECT up.id::bigint FROM up
+`
+
+type TeamAncestorIDsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// The team itself and every team above it (cycle check on moving a team).
+func (q *Queries) TeamAncestorIDs(ctx context.Context, arg TeamAncestorIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, teamAncestorIDs, arg.OrganizationID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var up_id int64
+		if err := rows.Scan(&up_id); err != nil {
+			return nil, err
+		}
+		items = append(items, up_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const teamNameTaken = `-- name: TeamNameTaken :one
@@ -509,7 +774,7 @@ SET name = $1,
     working_hours = $5,
     skills = $6::text[]
 WHERE organization_id = $7 AND uuid = $8
-RETURNING id, uuid, organization_id, name, description, color, timezone, working_hours, skills, created_at, updated_at, department_id
+RETURNING id, uuid, organization_id, name, description, color, timezone, working_hours, skills, created_at, updated_at, department_id, parent_id
 `
 
 type UpdateTeamParams struct {
@@ -548,6 +813,7 @@ func (q *Queries) UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DepartmentID,
+		&i.ParentID,
 	)
 	return i, err
 }

@@ -123,7 +123,7 @@ SELECT
         WHERE ka.organization_id = $1 AND ka.deleted_at IS NULL)::bigint AS articles,
     (SELECT COUNT(*) FROM sla_policies sp
         WHERE sp.organization_id = $1 AND sp.is_active)::bigint AS sla_policies,
-    ((SELECT COUNT(*) FROM automation_rules ar WHERE ar.organization_id = $1)
+    ((SELECT COUNT(*) FROM automation_rules ar WHERE ar.organization_id = $1 AND ar.trigger_event NOT LIKE 'work.%')
         + (SELECT COUNT(*) FROM workflows w WHERE w.organization_id = $1))::bigint AS automations
 `
 

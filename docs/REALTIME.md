@@ -47,3 +47,24 @@ status menu, mounted by the sidebar user card), `useConversationViewers(uuid)`,
 `useTyping(uuid)` (`typing`, `notifyTyping()`). Generic `useChannel` and
 `usePresence` live in `@/hooks/use-realtime`; channel names come from
 `RealtimeChannels`.
+
+## Work module channels
+
+The `work` namespace carries live updates for projects, tasks, and work chat
+channels. Clients never subscribe or publish directly, and backend publication
+is the only write path.
+
+| Channel | Who may subscribe |
+|---|---|
+| `work:{org_uuid}:project:{project_uuid}` | Organization members with `tenant.work.access`, the work module enabled for the organization, and `can_view` on the project (no super admin bypass) |
+| `work:{org_uuid}:task:{task_uuid}` | Same as the project channel, checked against the task's owning project |
+| `work:{org_uuid}:channel:{channel_uuid}` | Organization members with `tenant.work.access`, the work module enabled for the organization, and `member` on the department/team or `can_view` on the project (no super admin bypass) |
+
+Outbox consumer `work.project_live` (`backend/internal/modules/work/live`)
+subscribes to `work.project.*` domain events and publishes
+`{type: "work.project.changed", data: {project_uuid, event}}` to
+`work:{org_uuid}:project:{project_uuid}`. Outbox consumer `work.channel_live`
+subscribes to `work.channel.*` domain events and publishes
+`{type: "work.channel.changed", data: {channel_uuid, event}}` to
+`work:{org_uuid}:channel:{channel_uuid}`. Payloads carry only the type and
+identifiers, never names, message bodies, or field values.

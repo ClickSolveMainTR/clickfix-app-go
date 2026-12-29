@@ -38,6 +38,15 @@ export const routes = {
     forumTopic: (org: string, slug: string, locale = "tr") =>
       `/help/${encodeURIComponent(org)}/community/topic/${encodeURIComponent(slug)}${helpLang(locale)}`,
   },
+  /** The customer's support portal (TMS-47); a session of its own. */
+  portal: {
+    home: (org: string, project?: string) =>
+      `/portal/${encodeURIComponent(org)}${project ? `?project=${encodeURIComponent(project)}` : ""}`,
+    create: (org: string, project: string) =>
+      `/portal/${encodeURIComponent(org)}/new?project=${encodeURIComponent(project)}`,
+    request: (org: string, uuid: string) =>
+      `/portal/${encodeURIComponent(org)}/requests/${encodeURIComponent(uuid)}`,
+  },
   /** Public booking pages (CF-138, no session). */
   booking: {
     index: (org: string) => `/book/${encodeURIComponent(org)}`,
@@ -143,6 +152,29 @@ export const routes = {
       root: "/engineering",
       detail: (uuid: string) => `/engineering/${encodeURIComponent(uuid)}`,
     },
+    /** Work management (TMS-1). */
+    work: "/work",
+    workChannels: "/work/channels",
+    workCalendar: "/work/calendar",
+    workGoals: "/work/goals",
+    workPages: "/work/pages",
+    workProjectCreate: "/work/projects/create",
+    workSettings: "/work/settings",
+    /** Who can see what and why, roles, break-glass access (TMS-14); tabs in `?tab=`. */
+    workAccess: "/work/access",
+    /** Approvals to give and own requests (TMS-63); `?tab=mine`. */
+    workApprovals: "/work/approvals",
+    /** One quarterly access review (TMS-88); the list is in the approvals. */
+    workAccessReview: (uuid: string) => `/work/access-reviews/${uuid}`,
+    /** One chat review (TMS-64); the list is in the approvals. */
+    workChatReview: (uuid: string) => `/work/chat-reviews/${uuid}`,
+    /** Append-only audit log and its verification (TMS-81), alarms (TMS-86); tabs in `?tab=`. */
+    workAudit: "/work/audit",
+    /** Privacy notices and the personal data inventory (TMS-82); tabs in `?tab=`. */
+    workPrivacy: "/work/privacy",
+    workProject: (uuid: string) => `/work/projects/${uuid}`,
+    /** One task with everything on it (TMS-29). */
+    workTask: (uuid: string) => `/work/tasks/${uuid}`,
     teams: {
       root: "/teams",
       create: "/teams/create",

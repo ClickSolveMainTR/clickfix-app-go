@@ -54,6 +54,11 @@ import type {
   ChannelOperationalSettings,
 } from "@/features/channels/types";
 import { useTenant } from "@/features/tenant/components/tenant-provider";
+import {
+  MailboxTargetField,
+  type MailboxTarget,
+} from "@/features/work/components/mailbox-target-field";
+import { useSetMailbox } from "@/features/work/hooks/use-mailboxes";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useLocale } from "@/providers/locale-provider";
@@ -120,6 +125,9 @@ export function ChannelSettingsDialog({
     isEmail ? emailValuesOf(channel) : {},
   );
   const [email, setEmail] = useState(emailInitial);
+  // Null until changed (TMS-48).
+  const [target, setTarget] = useState<MailboxTarget | null>(null);
+  const setMailbox = useSetMailbox(channel.uuid);
   const mode = webhookModeOf(channel.type, provider);
   // A new token is known here, so the full callback URL can be shown.
   const webhook = providerWebhookUrl(
@@ -157,6 +165,16 @@ export function ChannelSettingsDialog({
     if (channel.type === "slack") settings.channel_ids = channelIds;
     if (channel.type === "google_chat") settings.space_ids = spaceIds;
     if (isEmail) {
+      if (target) {
+        try {
+          await setMailbox.mutateAsync({
+            project_uuid: target.kind === "project" ? target.uuid : null,
+            department_uuid: target.kind === "department" ? target.uuid : null,
+          });
+        } catch {
+          return; // the hook has told why
+        }
+      }
       Object.assign(settings, emailSettings(email));
       const changed = Object.keys({ ...emailInitial, ...email }).some(
         (k) => (email[k] ?? "") !== (emailInitial[k] ?? ""),
@@ -205,7 +223,7 @@ export function ChannelSettingsDialog({
             {t(`channels.types.${channel.type}`)}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <div className="space-y-1">
             <Label htmlFor="channel-name">{t("channels.name")}</Label>
             <Input
@@ -244,6 +262,14 @@ export function ChannelSettingsDialog({
               onChange={setEmail}
               editing
               hints={channel.credential_hints}
+            />
+          ) : null}
+
+          {isEmail ? (
+            <MailboxTargetField
+              channel={channel.uuid}
+              value={target}
+              onChange={setTarget}
             />
           ) : null}
 
@@ -311,7 +337,14 @@ export function ChannelSettingsDialog({
             </Link>
           </p>
 
-          {mode !== "none" || !setup ? (
+          {channel.type === "portal" ? (
+            <CopyField
+              id="channel-portal"
+              label={t("work.portal.address")}
+              value={`${window.location.origin}${routes.portal.home(slug)}`}
+              hint={t("work.portal.address_hint")}
+            />
+          ) : mode !== "none" || !setup ? (
             <CopyField
               id="channel-webhook"
               label={
@@ -365,6 +398,8 @@ export function ChannelSettingsDialog({
             disabled={
               update.isPending ||
               saving ||
+              setMailbox.isPending ||
+              (target !== null && target.kind !== "inbox" && !target.uuid) ||
               name.trim() === "" ||
               (isEmail && !emailComplete(email, channel.credential_hints))
             }

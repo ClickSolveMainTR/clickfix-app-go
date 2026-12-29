@@ -41,6 +41,7 @@ export const CHANNEL_TYPES = [
   "instagram",
   "messenger",
   "telegram",
+  "portal",
 ] as const;
 
 export const TIMEZONES = [

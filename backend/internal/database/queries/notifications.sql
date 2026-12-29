@@ -235,11 +235,11 @@ INSERT INTO notification_digest_items (user_id, organization_id, event_type, tit
 VALUES (sqlc.arg(user_id), sqlc.narg(organization_id), sqlc.arg(event_type), sqlc.arg(title), sqlc.arg(body), sqlc.narg(action_url));
 
 -- name: ListDigestCandidates :many
--- Users with held digest items; the caller decides who is due.
+-- Users with held digest items; the caller decides who is due. Whoever
+-- switched the digest off meanwhile still gets what was held.
 SELECT p.*
 FROM notification_preferences p
-WHERE p.email_digest <> 'off'
-  AND EXISTS (
+WHERE EXISTS (
       SELECT 1 FROM notification_digest_items i
       WHERE i.user_id = p.user_id AND i.digested_at IS NULL
   );

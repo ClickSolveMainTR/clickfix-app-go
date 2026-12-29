@@ -25,6 +25,9 @@ func TestCentrifugoConfigsDeclareBackendNamespaces(t *testing.T) {
 		realtime.QRLoginChannel("abc"),
 		"user:" + id.String(),
 		remotesupport.Channel(id),
+		realtime.WorkProjectChannel(id, id),
+		realtime.WorkTaskChannel(id, id),
+		realtime.WorkChatChannel(id, id),
 	}
 	for _, name := range []string{"config.json", "config.prod.json"} {
 		path := filepath.Join("..", "..", "..", "deploy", "centrifugo", name)

@@ -13,6 +13,7 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { DeleteDepartmentDialog } from "@/features/departments/components/delete-department-dialog";
 import { DepartmentForm } from "@/features/departments/components/department-form";
+import { DepartmentMembersTab } from "@/features/departments/components/department-members-tab";
 import { DepartmentSharesTab } from "@/features/departments/components/department-shares-tab";
 import {
   useCreateDepartment,
@@ -63,9 +64,10 @@ export function DepartmentCreatePage() {
   );
 }
 
-type Tab = "general" | "shares";
+const TABS = ["general", "members", "shares"] as const;
+type Tab = (typeof TABS)[number];
 
-/** `/departments/{uuid}`: Genel and Paylaşılan bilgi tabs (`?tab=`). */
+/** `/departments/{uuid}`: Genel, Üyeler and Paylaşılan bilgi tabs (`?tab=`). */
 export function DepartmentDetailPage({ uuid }: { uuid: string }) {
   const { t } = useLocale();
   const { can } = usePermission();
@@ -73,7 +75,8 @@ export function DepartmentDetailPage({ uuid }: { uuid: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tab: Tab = searchParams.get("tab") === "shares" ? "shares" : "general";
+  const tab: Tab =
+    TABS.find((value) => value === searchParams.get("tab")) ?? "general";
   const query = useDepartment(uuid);
   const update = useUpdateDepartment(uuid);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -129,7 +132,7 @@ export function DepartmentDetailPage({ uuid }: { uuid: string }) {
           value={tab}
           onValueChange={(next) =>
             router.replace(
-              next === "shares" ? `${pathname}?tab=shares` : pathname,
+              next === "general" ? pathname : `${pathname}?tab=${next}`,
               { scroll: false },
             )
           }
@@ -139,6 +142,9 @@ export function DepartmentDetailPage({ uuid }: { uuid: string }) {
             <TabsTrigger value="general">
               <TeamColorDot color={department.color} />
               {t("departments.tabs.general")}
+            </TabsTrigger>
+            <TabsTrigger value="members">
+              {t("departments.tabs.members")}
             </TabsTrigger>
             <TabsTrigger value="shares">
               {t("departments.tabs.shares")}
@@ -151,6 +157,9 @@ export function DepartmentDetailPage({ uuid }: { uuid: string }) {
               submitLabel={t("departments.actions.save")}
               onSubmit={(input) => update.mutateAsync(input)}
             />
+          </TabsContent>
+          <TabsContent value="members">
+            <DepartmentMembersTab uuid={department.uuid} />
           </TabsContent>
           <TabsContent value="shares">
             <DepartmentSharesTab

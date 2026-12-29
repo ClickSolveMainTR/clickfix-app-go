@@ -26,6 +26,7 @@ type Postgres struct {
 	q              *db.Queries
 	deletionGrace  time.Duration
 	deletionSearch AccountSearchDeleter
+	departure      DepartureGuard
 }
 
 // NewPostgres creates a repository.
@@ -686,6 +687,8 @@ func pgText(v *string) pgtype.Text {
 }
 
 // DeactivateUser marks the user disabled with deactivated_at (rows are kept).
+// trg_users_revoke_disabled_access ends the sessions, delegated access and
+// temporary access of the account in the same transaction.
 func (r *Postgres) DeactivateUser(ctx context.Context, userID int64) (model.User, error) {
 	var row db.User
 	err := r.withTx(ctx, func(q *db.Queries) error {
@@ -695,15 +698,12 @@ func (r *Postgres) DeactivateUser(ctx context.Context, userID int64) (model.User
 		if err := checkDeletionOwnership(ctx, q, userID); err != nil {
 			return err
 		}
+		if err := r.checkDepartures(ctx, q, userID); err != nil {
+			return err
+		}
 		var err error
 		row, err = q.DeactivateUser(ctx, db.DeactivateUserParams{ID: userID, DueAt: pgtype.Timestamptz{Time: time.Now().Add(r.deletionGrace), Valid: true}})
-		if err != nil {
-			return err
-		}
-		if err := q.AccountDeletionRevokeDelegatedSessions(ctx, userID); err != nil {
-			return err
-		}
-		return q.RevokeAllRefreshTokensForUser(ctx, userID)
+		return err
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

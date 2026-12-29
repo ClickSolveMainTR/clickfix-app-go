@@ -134,6 +134,9 @@ type PublicUser struct {
 	Locale        string    `json:"locale"`
 	IsSuperAdmin  bool      `json:"is_super_admin"`
 	EmailVerified bool      `json:"email_verified"`
+	// DeactivatedAt is set when the person closed the account and left; a user
+	// disabled by an admin does not have it.
+	DeactivatedAt *time.Time `json:"deactivated_at,omitempty"`
 }
 
 // PlatformUserDetail is a platform user with assigned roles and login methods.
@@ -256,6 +259,7 @@ func ToPublicUser(u User, isSuperAdmin bool) PublicUser {
 	return PublicUser{
 		UUID: u.UUID, Email: u.Email, Name: u.Name, Surname: u.Surname,
 		Status: u.Status, Locale: u.Locale, IsSuperAdmin: isSuperAdmin, EmailVerified: u.EmailVerified,
+		DeactivatedAt: u.DeactivatedAt,
 	}
 }
 

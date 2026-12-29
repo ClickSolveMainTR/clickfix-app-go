@@ -2,7 +2,6 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, X } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { inboxKeys, useInboxScope } from "../hooks/use-inbox";
 import { shortUntil } from "../lib/format";
@@ -82,7 +82,7 @@ export function ReminderMenu({ conversation }: { conversation: string }) {
                       })
                       .then(() => {
                         refresh();
-                        toast.success(t("inbox.reminders.set"));
+                        appToast.success(t("inbox.reminders.set"));
                       })
                   }
                 >

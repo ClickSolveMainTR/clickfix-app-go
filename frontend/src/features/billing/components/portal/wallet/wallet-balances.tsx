@@ -3,6 +3,7 @@
 import { Sparkles, Video, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCount, formatMinor } from "@/features/billing/lib/money";
 import type { TenantWallet } from "@/features/billing/services/tenant-billing.service";
@@ -71,14 +72,27 @@ function BalanceCard({
 export function WalletBalances({
   wallet,
   isLoading,
+  isError = false,
+  onRetry,
   alertLevel,
 }: {
   wallet: TenantWallet | undefined;
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   /** Effective low balance alert level (saved or the plan default). */
   alertLevel: number | null;
 }) {
   const { t, locale } = useLocale();
+  if (isError && !wallet)
+    return (
+      <ErrorState
+        className="py-10"
+        title={t("common.error_generic")}
+        description={t("wallet.section.load_failed")}
+        onRetry={onRetry}
+      />
+    );
   if (isLoading || !wallet)
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

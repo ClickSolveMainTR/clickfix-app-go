@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiConfig } from "@/config/api";
 import { permissions } from "@/config/permissions";
-import { SettingsPageHeader } from "@/features/settings/components/settings-page-header";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   marketingService,
   type MarketingConfig,
@@ -177,7 +177,7 @@ export function MarketingSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
+      <PageHeader
         title={t("settings.subnav.marketing")}
         description={t("settings.marketing.description")}
       />

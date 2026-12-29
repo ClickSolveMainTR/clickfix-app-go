@@ -50,9 +50,6 @@ UPDATE users SET email='deleted-'||uuid::text||'@deleted.invalid',name='Silinmi≈
  status='disabled',email_verified_at=NULL,last_login_at=NULL,locale='tr',deleted_at=now(),deletion_due_at=NULL WHERE users.id=sqlc.arg(user_id)::bigint;
 -- name: AccountDeletionScrubAudit :exec
 UPDATE activity_events SET payload='{}',ip_address=NULL,user_agent=NULL WHERE actor_user_id=$1;
--- name: AccountDeletionRevokeDelegatedSessions :exec
-WITH grants AS (DELETE FROM mcp_oauth_grants WHERE mcp_oauth_grants.user_id=sqlc.arg(user_id)::bigint)
-UPDATE public_api_keys SET revoked_at=now() WHERE public_api_keys.user_id=sqlc.arg(user_id)::bigint AND revoked_at IS NULL;
 -- name: AccountDeletionPurgeOrganization :exec
 WITH identities AS (DELETE FROM sso_identities WHERE sso_identities.organization_id=sqlc.arg(organization_id)::bigint AND sso_identities.user_id=sqlc.arg(user_id)::bigint),
  keys AS (DELETE FROM public_api_keys WHERE public_api_keys.organization_id=sqlc.arg(organization_id)::bigint AND public_api_keys.user_id=sqlc.arg(user_id)::bigint),

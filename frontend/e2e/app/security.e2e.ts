@@ -1,4 +1,12 @@
-import { API_URL, OWNER_STATE, api, expect, runId, test } from "./fixtures";
+import {
+  API_URL,
+  DEMO_PASSWORD,
+  OWNER_STATE,
+  api,
+  expect,
+  runId,
+  test,
+} from "./fixtures";
 
 test.use({ storageState: OWNER_STATE });
 
@@ -6,6 +14,10 @@ test("settings/security: a SCIM token is generated and shown once", async ({
   page,
   playwright,
 }) => {
+  // Sign-in settings need a recent re-authentication of the owner.
+  await api(page.request, "POST", "/auth/step-up/password", {
+    password: DEMO_PASSWORD,
+  });
   // SCIM rides on the organization's SSO record; a saved (disabled) OIDC config is enough.
   const sso = await api<{ enabled: boolean }>(
     page.request,

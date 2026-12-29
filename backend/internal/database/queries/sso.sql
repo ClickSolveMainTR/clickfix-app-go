@@ -1,11 +1,11 @@
 -- name: SSOConfig :one
 SELECT * FROM organization_sso WHERE organization_id=$1;
 -- name: SSOConfigSave :one
-INSERT INTO organization_sso(organization_id,protocol,enabled,enforced,issuer,client_id,client_secret_enc,authorization_url,token_url,jwks_url,saml_metadata,ip_allowlist)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(organization_id) DO UPDATE SET
+INSERT INTO organization_sso(organization_id,protocol,enabled,enforced,issuer,client_id,client_secret_enc,authorization_url,token_url,jwks_url,saml_metadata,ip_allowlist,provider)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(organization_id) DO UPDATE SET
 protocol=excluded.protocol,enabled=excluded.enabled,enforced=excluded.enforced,issuer=excluded.issuer,client_id=excluded.client_id,
 client_secret_enc=CASE WHEN excluded.client_secret_enc='' THEN organization_sso.client_secret_enc ELSE excluded.client_secret_enc END,
-authorization_url=excluded.authorization_url,token_url=excluded.token_url,jwks_url=excluded.jwks_url,saml_metadata=excluded.saml_metadata,ip_allowlist=excluded.ip_allowlist RETURNING *;
+authorization_url=excluded.authorization_url,token_url=excluded.token_url,jwks_url=excluded.jwks_url,saml_metadata=excluded.saml_metadata,ip_allowlist=excluded.ip_allowlist,provider=excluded.provider RETURNING *;
 -- name: SSOSetSCIMToken :execrows
 -- SCIM provisioning works without SSO sign-in: the first rotation creates the
 -- (disabled) settings row.
@@ -20,7 +20,7 @@ DELETE FROM sso_login_states WHERE organization_id=$1 AND state_hash=$2 AND expi
 -- name: SSOExpireStates :exec
 DELETE FROM sso_login_states WHERE expires_at<now();
 -- name: SSOUser :one
-SELECT u.id,u.uuid,u.status FROM sso_identities i
+SELECT u.id,u.uuid,u.status,u.email FROM sso_identities i
 JOIN users u ON u.id=i.user_id JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=i.user_id
 WHERE i.organization_id=$1 AND i.external_id=$2 AND i.active AND u.status='active' AND u.deleted_at IS NULL;
 -- name: SSOMembership :one
@@ -88,3 +88,39 @@ WHERE g.organization_id=$1 AND ((sqlc.arg(field)::text='displayName' AND t.name=
 SELECT count(*) FROM scim_groups g JOIN teams t ON t.organization_id=g.organization_id AND t.id=g.team_id
 WHERE g.organization_id=$1 AND ((sqlc.arg(field)::text='displayName' AND t.name=sqlc.arg(value)::text)
  OR (sqlc.arg(field)::text='externalId' AND g.external_id=sqlc.arg(value)::text));
+-- name: SSODomains :many
+SELECT * FROM organization_sso_domains WHERE organization_id=$1 ORDER BY domain;
+-- name: SSODomain :one
+SELECT * FROM organization_sso_domains WHERE organization_id=$1 AND uuid=$2;
+-- name: SSODomainCreate :one
+INSERT INTO organization_sso_domains(organization_id,domain,verification_token) VALUES($1,$2,$3) RETURNING *;
+-- name: SSODomainVerify :one
+UPDATE organization_sso_domains SET verified_at=now() WHERE organization_id=$1 AND uuid=$2 AND verified_at IS NULL RETURNING *;
+-- name: SSODomainsSuspend :execrows
+-- A verified domain is approved for the provider configured at that time.
+UPDATE organization_sso_domains SET verified_at=NULL WHERE organization_id=$1 AND verified_at IS NOT NULL;
+-- name: SSODomainDelete :one
+DELETE FROM organization_sso_domains WHERE organization_id=$1 AND uuid=$2 RETURNING *;
+-- name: SSODiscover :one
+-- The organization that signs in accounts of a verified e-mail domain.
+SELECT o.id,o.uuid FROM organization_sso_domains d
+JOIN organizations o ON o.id=d.organization_id JOIN organization_sso c ON c.organization_id=o.id
+WHERE d.domain=$1 AND d.verified_at IS NOT NULL AND c.enabled AND o.status='active' AND o.deleted_at IS NULL;
+-- name: SSOLinkMember :one
+-- First IdP sign-in of an existing member, matched by e-mail in a verified
+-- domain. Any earlier identity of the user (also a deactivated one) or of the
+-- subject wins: nothing is inserted.
+INSERT INTO sso_identities(organization_id,user_id,external_id)
+SELECT m.organization_id,u.id,sqlc.arg(external_id)::text FROM users u
+JOIN organization_members m ON m.user_id=u.id
+JOIN organization_sso_domains d ON d.organization_id=m.organization_id AND d.domain=sqlc.arg(domain)::text AND d.verified_at IS NOT NULL
+WHERE m.organization_id=sqlc.arg(organization_id) AND lower(u.email)=lower(sqlc.arg(email)::text) AND u.status='active' AND u.deleted_at IS NULL
+ON CONFLICT DO NOTHING RETURNING id,uuid,user_id;
+-- name: SSODirectSignIn :one
+-- Whether the organization's IdP may open a full panel session: the account's
+-- own e-mail is in a domain the organization verified and the account has no
+-- platform access.
+SELECT (EXISTS(SELECT 1 FROM organization_sso_domains d WHERE d.organization_id=sqlc.arg(organization_id) AND d.domain=sqlc.arg(domain)::text AND d.verified_at IS NOT NULL)
+ AND NOT EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+  LEFT JOIN role_permissions rp ON rp.role_id=r.id LEFT JOIN permissions p ON p.id=rp.permission_id
+  WHERE ur.user_id=sqlc.arg(user_id) AND r.scope='platform' AND (r.slug='super_admin' OR p.slug LIKE 'platform.%')))::boolean;

@@ -83,7 +83,9 @@ export function TenantSettingsPage() {
         <div className="space-y-6">
           <OrganizationLogoCard profile={profile} />
           <AppForm<SettingsFormValues>
-            key={profile.updated_at}
+            // Re-seed only when the form's own fields change: a logo upload
+            // also bumps updated_at and must not wipe unsaved edits.
+            key={JSON.stringify(defaults)}
             className="space-y-6"
             schema={schema}
             defaultValues={defaults}

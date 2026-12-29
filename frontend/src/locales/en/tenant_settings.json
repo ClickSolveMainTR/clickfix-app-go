@@ -91,5 +91,7 @@
   "auto_replies.text_tr": "Turkish text",
   "auto_replies.text_en": "English text",
   "auto_replies.eta_hint": "An empty text falls back to the default. Texts are sent in the organization's language.",
-  "auto_replies.saved": "Automatic replies saved."
+  "auto_replies.saved": "Automatic replies saved.",
+  "auto_replies.load_failed": "The automatic replies could not be loaded.",
+  "auto_replies.default_hint": "Left empty, the default text shown in grey is sent."
 }

@@ -258,9 +258,9 @@ function OverviewCard({
   if (sub.isError)
     return (
       <ErrorState
-        title={t("common.error_generic")}
+        title={t("billing.portal.overview.load_failed")}
+        description={t("billing.portal.overview.load_failed_hint")}
         onRetry={() => void sub.refetch()}
-        retryLabel={t("common.retry")}
       />
     );
   if (!s)
@@ -439,7 +439,17 @@ function UsageCard() {
   return (
     <EntitySectionCard title={t("billing.portal.usage.title")}>
       {ents.isLoading ? <Skeleton className="h-32 w-full" /> : null}
-      {ents.data ? (
+      {ents.isError || usage.isError ? (
+        // A failed usage request must not read as "nothing used".
+        <ErrorState
+          className="py-8"
+          title={t("billing.portal.usage.load_failed")}
+          onRetry={() => {
+            if (ents.isError) void ents.refetch();
+            if (usage.isError) void usage.refetch();
+          }}
+        />
+      ) : ents.data ? (
         <UsageMeters
           values={ents.data.values}
           usage={usage.data ?? []}
@@ -593,7 +603,7 @@ function InvoicesCard({
         isError={invoices.isError}
         onRetry={() => void invoices.refetch()}
         emptyTitle={t("billing.portal.invoices.empty")}
-        emptyDescription=""
+        emptyDescription={t("billing.portal.invoices.empty_hint")}
         total={invoices.data?.total ?? 0}
         state={listState.tableState}
         pageSizeOptions={[10, 20, 50]}
@@ -624,6 +634,13 @@ function PaymentMethodsCard({ canWrite }: { canWrite: boolean }) {
     <EntitySectionCard title={t("billing.portal.cards.title")}>
       <div className="space-y-4">
         {cards.isLoading ? <Skeleton className="h-16 w-full" /> : null}
+        {cards.isError ? (
+          <ErrorState
+            className="py-8"
+            title={t("billing.portal.cards.load_failed")}
+            onRetry={() => void cards.refetch()}
+          />
+        ) : null}
         {cards.data && cards.data.items.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             {t("billing.portal.cards.empty")}
@@ -690,8 +707,9 @@ function PaymentMethodsCard({ canWrite }: { canWrite: boolean }) {
         isPending={remove.isPending}
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
-          if (removing) remove.mutate(removing);
-          setRemoving(null);
+          // Keep the dialog (and its pending state) until the request ends.
+          if (removing)
+            remove.mutate(removing, { onSettled: () => setRemoving(null) });
         }}
       />
     </EntitySectionCard>

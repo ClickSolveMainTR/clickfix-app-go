@@ -24,7 +24,7 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="mb-2 space-y-3" data-guide="page-header">
+    <div className="space-y-3" data-guide="page-header">
       {breadcrumbs?.length ? <Breadcrumb items={breadcrumbs} /> : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1.5">

@@ -2,6 +2,7 @@ package oncall
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/oncall/repository"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/supportops"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -181,5 +183,67 @@ func TestUrgentConversationEscalationAcknowledgement(t *testing.T) {
 	}
 	if err = s.escalate(ctx, org, alert); err == nil {
 		t.Fatal("acknowledged alert escalated")
+	}
+}
+
+// Silence opens one incident and the next ping resolves it (TMS-60).
+func TestHeartbeatMonitor(t *testing.T) {
+	s, org, other, component := fixture(t)
+	ctx := context.Background()
+	var componentUUID uuid.UUID
+	if err := s.Repo.Pool.QueryRow(ctx, "SELECT uuid FROM status_components WHERE id=$1", component).Scan(&componentUUID); err != nil {
+		t.Fatal(err)
+	}
+	m, secret, err := s.Monitor(ctx, org, uuid.Nil, MonitorInput{Kind: KindHeartbeat, Name: "Yedekleme", IntervalSeconds: 60, Component: componentUUID, Enabled: true})
+	if err != nil || secret == "" || m.Kind != KindHeartbeat {
+		t.Fatalf("create = (%+v, %q, %v)", m, secret, err)
+	}
+	if _, _, err := s.Monitor(ctx, org, m.Uuid, MonitorInput{Kind: KindHTTP, Name: "x", IntervalSeconds: 60, Component: componentUUID}); err == nil {
+		t.Fatal("kind was changed")
+	}
+	run := func(set string) {
+		t.Helper()
+		if _, err := s.Repo.Pool.Exec(ctx, "UPDATE uptime_monitors SET next_check_at=now()"+set+" WHERE organization_id=$1 AND id=$2", org, m.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.check(ctx, org, m.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	incidents := func(state string) (n int) {
+		t.Helper()
+		if err := s.Repo.Pool.QueryRow(ctx, "SELECT count(*) FROM status_incidents WHERE organization_id=$1 AND status=$2", org, state).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	run("")
+	if n := incidents("investigating"); n != 0 {
+		t.Fatalf("incident before the first ping was late: %d", n)
+	}
+	late := ",heartbeat_since=now()-interval '10 minutes'"
+	run(late)
+	run(late)
+	if n := incidents("investigating"); n != 1 {
+		t.Fatalf("incidents of one silence = %d, want 1", n)
+	}
+	if err := s.Ping(ctx, m.Uuid, "wrong"); !errors.Is(err, supportops.ErrDenied) {
+		t.Fatalf("wrong secret = %v", err)
+	}
+	if err := s.Ping(ctx, m.Uuid, secret); err != nil {
+		t.Fatal(err)
+	}
+	run("")
+	if n := incidents("resolved"); n != 1 {
+		t.Fatalf("resolved = %d, want 1", n)
+	}
+	if _, err := s.ReplaceHeartbeatSecret(ctx, other, m.Uuid); err == nil {
+		t.Fatal("another organization replaced the secret")
+	}
+	if _, err := s.ReplaceHeartbeatSecret(ctx, org, m.Uuid); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Ping(ctx, m.Uuid, secret); !errors.Is(err, supportops.ErrDenied) {
+		t.Fatalf("old secret = %v", err)
 	}
 }

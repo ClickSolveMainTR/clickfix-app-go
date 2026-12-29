@@ -7,7 +7,14 @@ import { signIn as signInPasskey } from "next-auth/webauthn";
 import { BrandLogo } from "@/components/brand-logos";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { useQuery } from "@tanstack/react-query";
-import { Fingerprint, KeyRound, Mail, QrCode, ShieldCheck } from "lucide-react";
+import {
+  Building2,
+  Fingerprint,
+  KeyRound,
+  Mail,
+  QrCode,
+  ShieldCheck,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { brand } from "@/config/brand";
@@ -624,6 +631,19 @@ export function LoginForm() {
               {oauthPending === button.id ? button.pendingLabel : button.label}
             </Button>
           ))}
+
+        {ssoNext ? null : (
+          <Button asChild variant="outline" className="w-full">
+            <Link
+              href={`${routes.guest.loginSSO}?${new URLSearchParams({
+                next: safeNextPath(searchParams.get("next"), routes.cms.home),
+              }).toString()}`}
+            >
+              <Building2 aria-hidden />
+              {t("auth.sso.sign_in")}
+            </Link>
+          </Button>
+        )}
 
         {showPassword ? (
           <>

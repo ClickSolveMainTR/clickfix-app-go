@@ -18,6 +18,7 @@ teams
 team_members
 # Departments (CF-215)
 departments
+department_members
 department_knowledge_shares
 conversation_department_transfers
 support_access_grants
@@ -46,6 +47,11 @@ tags
 # Channels
 channel_instances
 channel_email_domains
+
+# Work chat channels (TMS-39)
+work_channels
+work_channel_reads
+work_department_settings
 
 # CRM
 contacts
@@ -231,6 +237,7 @@ retention_policies
 data_subject_requests
 contact_consents
 organization_sso
+organization_sso_domains
 sso_identities
 sso_login_states
 scim_groups
@@ -345,3 +352,115 @@ history_decisions
 # CF-233 remote support
 remote_support_settings
 remote_support_sessions
+
+# TMS-7 work management access
+work_relation_tuples
+work_authz_versions
+work_roles
+
+# TMS-20 work projects
+work_projects
+work_project_departments
+work_project_members
+work_environment_monitors
+work_monitor_events
+work_monitor_outages
+work_outage_settings
+work_uptime_webhooks
+work_git_repositories
+work_project_environments
+work_private_projects
+
+# TMS-44 customer portal
+work_portal_accounts
+work_portal_codes
+work_portal_sessions
+
+# TMS-45 customers of a project and their invitations
+work_project_customers
+
+# TMS-21 statuses, labels and priorities
+work_config_sets
+work_config_items
+
+# TMS-11 work management audit log
+work_audit_events
+work_audit_heads
+work_break_glass
+
+# TMS-22 tasks
+work_tasks
+work_task_labels
+
+# TMS-23 task dependencies
+work_task_dependencies
+work_time_entries
+
+# TMS-32 sprints
+work_sprints
+work_sprint_log
+# TMS-33 milestones
+work_milestones
+
+# TMS-24 comments on tasks
+work_comments
+work_comment_mentions
+work_comment_edits
+work_task_dispatches
+work_task_mentions
+work_task_sources
+work_task_git_links
+work_task_drafts
+
+# TMS-62 requests for access to a project
+work_access_requests
+
+# TMS-26 saved views of the task list
+work_task_views
+
+# TMS-72 AI governance
+work_ai_settings
+
+# TMS-46 requests: conversations of a project
+work_requests
+work_mailboxes
+
+# TMS-82 privacy notices and who has read them
+work_privacy_notices
+work_privacy_reads
+work_privacy_people
+
+# TMS-86 alarms from the audit log
+work_alert_rules
+work_alerts
+work_alert_cursors
+
+# TMS-83 retention and destruction
+work_retention_policies
+work_destruction_reports
+work_departures
+
+# TMS-34 goals
+work_goals
+work_goal_tasks
+work_goal_milestones
+
+# TMS-38 notes and wiki
+work_pages
+work_page_versions
+work_page_drafts
+
+# TMS-88 access reviews
+work_access_review_settings
+work_access_reviews
+work_access_review_people
+
+# TMS-64 reviews of work channels
+work_chat_reviews
+
+# TMS-50 waiting box
+work_waiting_requests
+
+# TMS-51 tasks of requests and where they are opened
+work_request_tasks
+work_request_targets

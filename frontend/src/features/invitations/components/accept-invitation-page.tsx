@@ -157,6 +157,29 @@ export function AcceptInvitationPage({ token }: { token: string }) {
   let body: React.ReactNode;
   if (preview.isLoading || sessionLoading) {
     body = <Loading label={t("common.loading")} />;
+  } else if (
+    // 404/410 mean the link is dead; anything else (5xx, offline) may pass.
+    preview.isError &&
+    !(
+      isApiError(preview.error) &&
+      preview.error.status >= 400 &&
+      preview.error.status < 500
+    )
+  ) {
+    body = (
+      <AuthCard
+        title={t("invitations.accept.load_failed_title")}
+        description={t("invitations.accept.load_failed_body")}
+      >
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => void preview.refetch()}
+        >
+          {t("common.retry")}
+        </Button>
+      </AuthCard>
+    );
   } else if (preview.isError || !preview.data) {
     body = (
       <AuthCard

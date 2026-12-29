@@ -1,4 +1,8 @@
-import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
+import Markdown, {
+  defaultUrlTransform,
+  type Components,
+  type Options,
+} from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { cn } from "@/lib/utils";
@@ -8,6 +12,8 @@ type MarkdownContentProps = {
   markdown: string;
   className?: string;
   componentsOverride?: Components;
+  /** Run after the ones every text gets. */
+  remarkPlugins?: NonNullable<Options["remarkPlugins"]>;
 };
 
 /** http(s), mailto and tel links plus relative paths; everything else is dropped. */
@@ -124,11 +130,12 @@ export function MarkdownContent({
   markdown,
   className,
   componentsOverride,
+  remarkPlugins = [],
 }: MarkdownContentProps) {
   return (
     <div className={cn("text-foreground text-[15px] break-words", className)}>
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, ...remarkPlugins]}
         skipHtml
         urlTransform={safeUrl}
         components={

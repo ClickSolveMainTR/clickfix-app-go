@@ -20,6 +20,7 @@ telefonlar `+90 555 000 xx xx` aralığını kullanır. Gerçek müşteri verisi
 | Anketler | CSAT puanları (çözülen konuşmaların yaklaşık üçte ikisi), NPS anketi ve yanıtları |
 | Mühendislik | "Ürün" projesi, konuşmalara bağlı 4 kayıt |
 | Hesap sağlığı | Ayar açılır; skorlar seed verisinden hesap sağlığı servisiyle hesaplanır |
+| İş Yönetimi | Departman ağacı, projeler, görevler, milestone, hedef, sayfalar ve talepler; yürüyen sprint ve story point, zaman kayıtları, canlı ortama bağlı Uptime Kuma izleyicisi |
 
 Organizasyon, organizasyon usecase'i ile açılır. Bu yüzden sahip üyeliği ve deneme aboneliği (yayınlanmış bir
 deneme planı varsa) normal kayıttaki gibi oluşur. Kurulum sihirbazı tamamlanmış olarak işaretlenir.

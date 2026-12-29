@@ -25,7 +25,11 @@ import (
 	statususecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/statuspage/usecase"
 	surveysmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys"
 	surveysusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/surveys/usecase"
+	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
+	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/realtime"
 )
 
 // Deps are the services consumers need. Fields may be nil in processes that
@@ -45,6 +49,8 @@ type Deps struct {
 	// Notifications turns helpdesk events into user notifications (CF-9).
 	Notifications       *notifusecase.Service
 	NotificationsLookup notifmodule.Lookup
+	// NotificationsTasks resolves work task facts (TMS-18).
+	NotificationsTasks notifmodule.TaskLookup
 	// SLA keeps conversation SLA clocks in step with the inbox (CF-46).
 	SLA *slausecase.Service
 	// AutoReply acknowledges inbound messages and posts out-of-hours
@@ -61,6 +67,16 @@ type Deps struct {
 	ChannelStatus *channelsmodule.StatusNotifier
 	// Categories classifies new conversations (CF-218).
 	Categories *categoriesusecase.Service
+	// WorkLive publishes work management updates to Centrifugo (TMS-17).
+	WorkLive     realtime.Publisher
+	WorkLiveOrgs worklive.Lookup
+	// WorkAutomations runs the automation rules of tasks (TMS-28).
+	WorkAutomations *workusecase.AutomationRunner
+	// WorkOutages opens requests for monitor outages (TMS-59).
+	WorkOutages *workusecase.Outages
+	// WorkSearch keeps the search index of work management in step (TMS-76);
+	// registered only when search is on.
+	WorkSearch *worksearch.Index
 }
 
 // New builds the consumer registry.
@@ -91,7 +107,7 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 		consumers = append(consumers, analyticsmodule.EventConsumer(deps.Analytics))
 	}
 	if deps.Notifications != nil && deps.NotificationsLookup != nil {
-		consumers = append(consumers, notifmodule.EventConsumer(deps.Notifications, deps.NotificationsLookup))
+		consumers = append(consumers, notifmodule.EventConsumer(deps.Notifications, deps.NotificationsLookup, deps.NotificationsTasks))
 	}
 	if deps.SLA != nil {
 		consumers = append(consumers, slamodule.EventConsumer(deps.SLA))
@@ -113,6 +129,22 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 	}
 	if deps.Webhooks != nil {
 		consumers = append(consumers, eventdispatch.WebhookConsumer(deps.Webhooks))
+	}
+	if deps.WorkLive != nil && deps.WorkLiveOrgs != nil {
+		consumers = append(consumers,
+			worklive.EventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
+			worklive.ChannelEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
+			worklive.TaskEventConsumer(deps.WorkLive, deps.WorkLiveOrgs),
+		)
+	}
+	if deps.WorkAutomations != nil {
+		consumers = append(consumers, deps.WorkAutomations.Consumer())
+	}
+	if deps.WorkOutages != nil {
+		consumers = append(consumers, deps.WorkOutages.Consumer())
+	}
+	if deps.WorkSearch.Enabled() {
+		consumers = append(consumers, deps.WorkSearch.Consumer())
 	}
 	return eventdispatch.NewRegistry(consumers...)
 }

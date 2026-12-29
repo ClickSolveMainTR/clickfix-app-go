@@ -48,6 +48,18 @@ export function login() {
   return { token: res.json("data.access_token") };
 }
 
+// loginAs(): one account per virtual user, with the demo password. For the work
+// management scenarios, whose accounts come from work-seed.sql.
+export function loginAs(email) {
+  if (!PASSWORD) fail("DEMO_PASSWORD is required (printed by seed-demo)");
+  const res = http.post(`${API}/auth/login`, JSON.stringify({ email, password: PASSWORD }), {
+    headers: { "Content-Type": "application/json" },
+    tags: { name: "auth.login" },
+  });
+  if (res.status !== 200) fail(`login ${email} failed: ${res.status} ${res.body}`);
+  return { token: res.json("data.access_token") };
+}
+
 export function headers(data) {
   return {
     Authorization: `Bearer ${data.token}`,

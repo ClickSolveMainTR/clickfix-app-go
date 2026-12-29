@@ -4,6 +4,3799 @@
  */
 
 export interface paths {
+    "/v1/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get work management overview for the current organization */
+        get: operations["getWorkOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List work channels
+         * @description `tenant.work.access` (TMS-39). Lists department, team, and project channels the caller is a member of or can view, plus announcement channels of scopes they manage (TMS-42), with unread counts.
+         */
+        get: operations["listWorkChannels"];
+        put?: never;
+        /**
+         * Open work channel
+         * @description `tenant.work.access` (TMS-39). Idempotently creates or returns the channel for a department, team, or project.
+         */
+        post: operations["openWorkChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/available": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List available work channel scopes
+         * @description `tenant.work.access` (TMS-39). Lists departments and teams the caller is a member of and non-archived projects the caller can view that do not have a channel yet, and those they manage that do not have an announcement channel yet (TMS-42).
+         */
+        get: operations["listAvailableWorkChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List channel messages
+         * @description `tenant.work.access` (TMS-39). Lists messages newest first. Replies are counted on their message (TMS-40).
+         */
+        get: operations["listWorkChannelMessages"];
+        put?: never;
+        /**
+         * Post channel message
+         * @description `tenant.work.access` (TMS-39). Posts a message with `client_id` idempotency.
+         */
+        post: operations["postWorkChannelMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete own channel message
+         * @description `tenant.work.access` (TMS-39). Soft-deletes a message authored by the caller.
+         */
+        delete: operations["deleteWorkChannelMessage"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit own channel message
+         * @description `tenant.work.access` (TMS-39). Edits a message authored by the caller.
+         */
+        patch: operations["editWorkChannelMessage"];
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/replies": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the replies of a channel message
+         * @description `tenant.work.access` (TMS-40). Lists non-deleted replies newest first.
+         */
+        get: operations["listWorkChannelReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a file to a chat message
+         * @description `tenant.work.access` (TMS-41). Only the sender of the message, at most 10 files. The checks, limits and quota are those of `POST /v1/tenant/attachments`. `422 FILE_REJECTED` when the security scan finds something: the file is kept in quarantine and cannot be read.
+         */
+        post: operations["createWorkChannelFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+                attachmentUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a chat message
+         * @description `tenant.work.access` (TMS-41). For whoever reads the chat. `404` for a file in quarantine.
+         */
+        post: operations["createWorkChannelFileUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/attachments": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a file to a chat message
+         * @description `tenant.team_chat.use` (TMS-41). Only the sender of the message, at most 10 files. The checks, limits and quota are those of `POST /v1/tenant/attachments`. `422 FILE_REJECTED` when the security scan finds something: the file is kept in quarantine and cannot be read.
+         */
+        post: operations["createTeamChatFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+                attachmentUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a chat message
+         * @description `tenant.team_chat.use` (TMS-41). For whoever reads the chat. `404` for a file in quarantine.
+         */
+        post: operations["createTeamChatFileUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/read": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark work channel as read
+         * @description `tenant.work.access` (TMS-39). Updates the caller's read marker for the channel.
+         */
+        post: operations["markWorkChannelRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Append-only audit log
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-11). Newest first. Every read adds a `work.audit.read` record, so send the `seq` of the first item as `max_seq` to keep the following pages still. The log holds ids only; the actor's name is read from the account. There is no text search: the filters are recorded, and the log cannot be cleaned.
+         */
+        get: operations["getWorkAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit log filter values
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-81). Resources in the log of the organization with their actions.
+         */
+        get: operations["getWorkAuditFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the audit log (CSV)
+         * @description `tenant.work.admin`, `tenant.audit.read` and `tenant.audit.export` (TMS-81). Same filters as the list; a CSV attachment (UTF-8 with BOM) of the newest 10 000 records. The export is recorded as `work.audit.exported`.
+         */
+        get: operations["getWorkAuditExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify the hash chain of the audit log
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-11). Recomputes the whole chain of the organization. The check itself is recorded as `work.audit.verified`.
+         */
+        get: operations["getWorkAuditVerify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alarms about suspicious access
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). A job makes them from the audit log every minute, newest first. An open alarm counts further records of the same person for 24 hours after its last one.
+         */
+        get: operations["getWorkAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alerts/{uuid}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an alarm as reviewed
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). An alarm that was reviewed before is returned as it is. Later records of the same person start a new alarm.
+         */
+        post: operations["acknowledgeWorkAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rules of the alarms
+         * @description `tenant.work.admin` and `tenant.audit.read` (TMS-86). Every rule as it applies to the organization. `broken_chain` checks the audit log once a night; it has no numbers and cannot be changed.
+         */
+        get: operations["getWorkAlertRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/alert-rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a rule
+         * @description `tenant.work.admin`, `tenant.audit.read` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused (TMS-86). `404` for an unknown rule and for `broken_chain`. The change is written to the audit log.
+         */
+        put: operations["setWorkAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/break-glass": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of break-glass access
+         * @description Newest first (TMS-13). `tenant.work.admin` sees everybody's; others with `tenant.work.access` see their own.
+         */
+        get: operations["getWorkBreakGlass"];
+        put?: never;
+        /**
+         * Open break-glass access
+         * @description Makes the caller a temporary manager of the whole organization in work management; private projects stay closed. It ends by itself, cannot be extended, and a manager with an end gives nobody access that lasts longer. Needs `tenant.work.access`, `tenant.work.break_glass` and a recent step-up (`403 STEP_UP_REQUIRED`); support staff and impersonated sessions are refused. `409 WORK_BREAK_GLASS_ACTIVE` while the caller has open access. The other members with `tenant.work.admin` are notified, and every change made while it is open names it in the audit log (`break_glass_uuid`).
+         */
+        post: operations["startWorkBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/break-glass/{uuid}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End break-glass access early
+         * @description The caller's own access, or anybody's with `tenant.work.admin`; `404` otherwise (TMS-13). Access that has already ended is returned as it is.
+         */
+        post: operations["revokeWorkBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-requests": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests for access to a project
+         * @description Newest first (TMS-62). `box=mine` (default) lists the caller's own; `box=to_decide` those of other people on projects where the caller may manage the members. Requests of closed accounts are left out. `project` is null while the caller cannot see the project, whether it exists or not.
+         */
+        get: operations["getWorkAccessRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-requests/{uuid}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the access
+         * @description Whoever may manage the members of the project (`404` for others), but not the person who asked (`403`). Makes them a temporary member from now on (TMS-62); empty fields give what was asked for. Nobody gives a role or a time they do not have (`403`). `400` when it would lower the role or shorten the temporary access the person has. `409`: `WORK_ACCESS_REQUEST_DECIDED`, `WORK_ACCESS_PERMANENT` when the person is a permanent member by now, `PROJECT_ARCHIVED`.
+         */
+        post: operations["approveWorkAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-requests/{uuid}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse the access
+         * @description Decided by the same people as an approval (TMS-62). The person who asked reads the reason. `409 WORK_ACCESS_REQUEST_DECIDED` when it is not pending any more.
+         */
+        post: operations["rejectWorkAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-requests/{uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a request back
+         * @description Only the person who asked; `404` for others (TMS-62). `409 WORK_ACCESS_REQUEST_DECIDED` when it is not pending any more.
+         */
+        post: operations["cancelWorkAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for access to a project
+         * @description `tenant.work.access` (TMS-62). Somebody who cannot see the project gets the same answer whether it is restricted, private, archived or does not exist. Asking again for the role of one's running temporary access renews it. `409`: `WORK_ACCESS_REQUEST_PENDING`; only on a project the caller sees `WORK_ACCESS_ALREADY_HELD` (they have the access for at least as long, or a higher temporary role), `WORK_ACCESS_PERMANENT` (a permanent member cannot get a temporary role) and `PROJECT_ARCHIVED`. Limited per person (`429`). The nearest people who can decide are notified: managers of the project, else of its department, else the owners.
+         */
+        post: operations["createWorkAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channels that can be reviewed
+         * @description `tenant.work.access` and `tenant.work.chat_review`, like every route of chat reviews (TMS-64); closed to support access and to somebody signed in as another person (`403 WORK_CHAT_REVIEW_FORBIDDEN`). Department, team and project channels by title, whether the caller is in them or not. Channels of private projects are left out; direct and group chats can never be reviewed.
+         */
+        get: operations["getWorkChatReviewChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat reviews
+         * @description Newest first (TMS-64). `box=mine` (default) lists the caller's own, `box=to_decide` those of everybody else. `channel` is null once its project is private.
+         */
+        get: operations["getWorkChatReviews"];
+        put?: never;
+        /**
+         * Ask to read a channel
+         * @description A different person with the permission has to approve (TMS-64). The range is at most 90 days; a `to` in the future means now. Everybody else with the permission is notified, the members of the channel are not. `404` for an unknown channel and one of a private project. `409`: `WORK_CHAT_REVIEW_PENDING` when the caller already waits for a decision on the channel, `WORK_CHAT_REVIEW_NO_APPROVER` when nobody else could approve.
+         */
+        post: operations["createWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One chat review
+         * @description Without the messages (TMS-64).
+         */
+        get: operations["getWorkChatReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a chat review
+         * @description Not by the person who asked (`403 WORK_CHAT_REVIEW_FORBIDDEN`), and only after a recent step-up (`403 STEP_UP_REQUIRED`). They can read from now on for `duration_hours`; the one who approves cannot (TMS-64). `409`: `WORK_CHAT_REVIEW_DECIDED` when it is not pending any more, `WORK_CHAT_REVIEW_CLOSED` when the project is private now or the person who asked lost the permission.
+         */
+        post: operations["approveWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a chat review
+         * @description Not by the person who asked, who reads the reason (TMS-64). `409 WORK_CHAT_REVIEW_DECIDED` when it is not pending any more.
+         */
+        post: operations["rejectWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a chat review request back
+         * @description Only the person who asked (TMS-64). `409 WORK_CHAT_REVIEW_DECIDED` when it is not pending any more.
+         */
+        post: operations["cancelWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an open chat review early
+         * @description Anybody with the permission (TMS-64). `409 WORK_CHAT_REVIEW_CLOSED` when it is not open.
+         */
+        post: operations["revokeWorkChatReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the messages of a chat review
+         * @description Only the person who asked, while the review is open (`409 WORK_CHAT_REVIEW_CLOSED`); `404` for everybody else (TMS-64). **Every call is written to the audit log** with the messages it returned; when that fails nothing is returned. Oldest first, replies among the rest. The text of a deleted message no longer exists.
+         */
+        get: operations["getWorkChatReviewMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/chat-reviews/{uuid}/messages/{messageUuid}/attachments/{attachmentUuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a reviewed message
+         * @description Like reading the messages, and also written to the audit log (TMS-64). `404` for a file in quarantine or of a message outside the range.
+         */
+        post: operations["createWorkChatReviewFileUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether access is reviewed every quarter
+         * @description `tenant.work.admin` (TMS-88). Off until an admin turns it on.
+         */
+        get: operations["getWorkAccessReviewSettings"];
+        /**
+         * Turn the quarterly access reviews on or off
+         * @description `tenant.work.admin` (TMS-88). The first reviews are made at the start of the next quarter (1 January, April, July and October, UTC). Turning them off leaves open reviews open.
+         */
+        put: operations["updateWorkAccessReviewSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access reviews the caller may do
+         * @description Newest quarter first (TMS-88). Whoever manages a department reviews its members; `tenant.work.admin` may do every review, and is the one for people without a department. `open` stays open after `due_at`; `missed` was replaced by a newer quarter before everybody was reviewed.
+         */
+        get: operations["getWorkAccessReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One access review
+         * @description `404` when the caller may not do it (TMS-88).
+         */
+        get: operations["getWorkAccessReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People of an access review
+         * @description By name; the members of the department when the review was made, without those who left the organization since (TMS-88).
+         */
+        get: operations["getWorkAccessReviewPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people/{userUuid}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projects a person of the review can view, and why
+         * @description As `/v1/work/members/{userUuid}/access` (TMS-88). A department manager only sees projects they can view themselves; `tenant.work.admin` everything but private projects they cannot view. What is left out is not in `total` either.
+         */
+        get: operations["getWorkAccessReviewPersonAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people/{userUuid}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roles given to a person of the review directly
+         * @description Also roles on teams, on departments without a project and roles that start later (TMS-88), with the same limits as the projects. `can_revoke` says whether the caller may take the role away with the role or project member endpoints.
+         */
+        get: operations["getWorkAccessReviewPersonGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/access-reviews/{uuid}/people/{userUuid}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a person as reviewed
+         * @description Doing it again changes nothing (TMS-88). `403 WORK_ACCESS_REVIEW_FORBIDDEN` for oneself while anybody else could do it, and in a support or impersonated session. `409 WORK_ACCESS_REVIEW_CLOSED` when a newer quarter has begun.
+         */
+        post: operations["reviewWorkAccessReviewPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/members/{userUuid}/access": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projects a member can view, and why
+         * @description By project name (TMS-14). Every reason is listed: a role on the project, its owner department or the organization, given to the person or to a team or department they are in; membership on an `internal` project; being an owner; open break-glass access. Roles outside their time and roles a private project pauses are no reason. Everybody with `tenant.work.access` may ask about themselves, `tenant.work.admin` about anybody (`403` otherwise). A private project the caller cannot view is left out, of `total` too. Unknown people and those of another organization are `404`.
+         */
+        get: operations["getWorkMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List projects
+         * @description `tenant.work.access` (TMS-20). Only projects the caller may see, sorted by name. `q` searches name and key. Archived projects are listed only with `archived=true`.
+         */
+        get: operations["getWorkProjects"];
+        put?: never;
+        /**
+         * Create a project
+         * @description The caller must manage the owner department and becomes the first manager of the project. `name`, `key` and `owner_department_uuid` are required; the key is unique in the organization, archived projects included.
+         */
+        post: operations["postWorkProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/meta": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project list metadata
+         * @description Table contract of the project list.
+         */
+        get: operations["getWorkProjectsMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a project
+         * @description `404` when the caller may not see the project.
+         */
+        get: operations["getWorkProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a project
+         * @description Project managers only. Any subset of the fields; a new owner department must also be managed by the caller. `internal` lets every member of the organization read the project. `private` hides it from everyone who is not a member of it, department managers included; only the organization owner still manages it. `409 PROJECT_ARCHIVED` on an archived project. `409 PROJECT_LAST_MANAGER` when a project without a manager among its members would become private. `409 PROJECT_KEY_LOCKED` for a new key once the project has tasks. A new owner department may bring other statuses, priorities and labels: tasks move as when a set is saved, with `409 WORK_CONFIG_REPLACEMENT_REQUIRED` and `replacements`.
+         */
+        patch: operations["patchWorkProject"];
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/archive": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a project
+         * @description Project managers only. An archived project is read-only and keeps its key. Archiving twice changes nothing.
+         */
+        post: operations["postWorkProjectArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/unarchive": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive a project
+         * @description Project managers only. Opens an archived project again.
+         */
+        post: operations["postWorkProjectUnarchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/members": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List project members
+         * @description Direct members only.
+         */
+        get: operations["getWorkProjectMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/members/{userUuid}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a member or change their role
+         * @description Project managers only. The user must be a member of the organization. Answers `status: member`; `409 PROJECT_LAST_MANAGER` when the last permanent manager would lose the role. With `temporary` the membership has an end (seven days by default, at most 30), without it the membership is permanent; a permanent member is not made temporary (`409 WORK_ACCESS_PERMANENT`). A manager whose own access is temporary gives none that lasts longer (`403`).
+         */
+        put: operations["putWorkProjectMember"];
+        post?: never;
+        /**
+         * Remove a project member
+         * @description Project managers only. `409 PROJECT_LAST_MANAGER` for the last manager.
+         */
+        delete: operations["deleteWorkProjectMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/departments": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the contributing departments
+         * @description Project managers only.
+         */
+        put: operations["putWorkProjectDepartments"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/environments": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an environment
+         * @description Project managers only. `kind` and `name` are required; the name is unique in the project.
+         */
+        post: operations["postWorkProjectEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/environments/{envUuid}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                envUuid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an environment
+         * @description Project managers only.
+         */
+        delete: operations["deleteWorkProjectEnvironment"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an environment
+         * @description Project managers only. Any subset of the fields.
+         */
+        patch: operations["patchWorkProjectEnvironment"];
+        trace?: never;
+    };
+    "/v1/work/portal-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List customer portal accounts
+         * @description By e-mail address. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        get: operations["listWorkPortalAccounts"];
+        put?: never;
+        /**
+         * Open a portal account for a contact
+         * @description A contact has at most one account, and an address belongs to one account of the organization (`409`). Without `email` the contact's address is used. The account keeps its own address: changing the contact's does not move the sign-in. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        post: operations["createWorkPortalAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal-accounts/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portal account
+         * @description Closes its sessions; the contact stays. Answers `status: deleted`. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        delete: operations["deleteWorkPortalAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a portal account's role or status
+         * @description The role applies to open sessions at once; disabling closes them. Needs `tenant.work.access`, `tenant.work.admin` and `tenant.contacts.read`.
+         */
+        patch: operations["updateWorkPortalAccount"];
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/auth/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a portal sign-in code
+         * @description There is no sign-up: only existing accounts get a code. The answer (`status: accepted`) is the same for unknown addresses. The code is valid for 10 minutes, for one sign-in and five tries.
+         */
+        post: operations["requestWorkPortalCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a code for a portal session
+         * @description `400 INVALID_PORTAL_CODE` for wrong, expired, used and exhausted codes and for unknown addresses. The token is valid for 30 days in this organization's portal only; no panel route accepts it.
+         */
+        post: operations["verifyWorkPortalCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the portal session
+         * @description Answers `status: signed_out`.
+         */
+        post: operations["logoutWorkPortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in customer */
+        get: operations["getWorkPortalMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests of a project
+         * @description A request is a conversation that belongs to the project (TMS-46). Only those the caller also sees in the inbox are listed and counted; `404` when they may not see the project. The latest activity comes first. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["listWorkRequests"];
+        put?: never;
+        /**
+         * Open a request for a customer
+         * @description Opens a conversation assigned to the caller that belongs to the project from the start. Nothing is sent to the customer; the first message or note goes through the inbox. Project editors only; `409 PROJECT_ARCHIVED` on an archived project. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        post: operations["createWorkRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the e-mail inboxes of a project
+         * @description Mail to these addresses opens requests of the project (TMS-48). For everybody who sees the project. Needs `tenant.work.access`.
+         */
+        get: operations["listWorkProjectMailboxes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/mailboxes/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get where the mail of an inbox goes
+         * @description `project` and `department` are null when new conversations are just in the inbox. `hidden` tells that they go to a project the caller may not see, which is not named. `404` when the channel is not an e-mail inbox. Needs `tenant.work.access` and `tenant.channels.read`.
+         */
+        get: operations["getWorkMailbox"];
+        /**
+         * Give an inbox to a project or a department
+         * @description From now on a mail that opens a conversation in this inbox opens a request of the project, or goes to the department. With neither it is just in the inbox. Existing conversations stay where they are. A project needs `can_edit_settings`, and so does the one the inbox leaves. `409`: `WORK_MAILBOX_LINKED` when it belongs to a project the caller may not see, `WORK_MAILBOX_CHANGED` when somebody was faster, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.channels.manage`.
+         */
+        put: operations["setWorkMailbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the project of a conversation
+         * @description `project` and `request` are null when it belongs to none. `hidden` tells that it belongs to a project the caller may not see, which is not named. `waiting` is set while it waits for a decision in a project the caller sees (TMS-50). `404` when they do not see the conversation in the inbox. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["getWorkRequest"];
+        /**
+         * Put a conversation in a project
+         * @description Moves it when it belongs to another project; its status starts over there. Nothing changes when it is in the project already. Editors of the project, and of the one it leaves. Nobody new gets to see the conversation. This also approves a mail that waits in the project. `409`: `WORK_REQUEST_LINKED` when it belongs to a project the caller may not see, `WORK_REQUEST_MERGED` when it was merged into another conversation, `WORK_REQUEST_CHANGED` when somebody was faster, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        put: operations["linkWorkRequest"];
+        post?: never;
+        /**
+         * Take a conversation out of its project
+         * @description The conversation stays as it is. Project editors only. `409`: `WORK_REQUEST_CHANGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        delete: operations["unlinkWorkRequest"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the status or category of a request
+         * @description Fields left out stay as they are. A status of another category also changes the state of the conversation, by the rules of the inbox: `400` on `status_uuid` when it may not be resolved yet. Project editors only. `409`: `WORK_REQUEST_CHANGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        patch: operations["updateWorkRequest"];
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/waiting-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the mail that waits in a project
+         * @description Mail to an inbox of the project from an address it did not invite (`uninvited`), or whose sender is not proven (`unverified`), is no request until the team decides (TMS-50). Approve with `PUT /v1/work/requests/{uuid}`, turn down with `DELETE /v1/work/requests/{uuid}/waiting`. The latest `limit` ones come first; only those the caller also sees in the inbox are listed and counted. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["listWorkWaitingRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Turn down a mail that waits
+         * @description It leaves the waiting box of the project. The conversation stays in the inbox as it is and the sender is not told. Project editors only. `404` when it does not wait. `409`: `WORK_REQUEST_CHANGED` when somebody was faster, `WORK_REQUEST_MERGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        delete: operations["rejectWorkRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks of a request
+         * @description Tasks the caller does not see are only counted in `progress` (TMS-51). Finished tasks do not resolve the request. `target` says where the next task is opened unless another project is picked; it is null for who may not change the request. `404` when the conversation is no request the caller sees. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["listWorkRequestTasks"];
+        put?: never;
+        /**
+         * Open a task from a request
+         * @description Creates a task as `POST /v1/work/projects/{uuid}/tasks` does, in any project the caller may edit, and links it to the request. Nothing of the conversation is copied. Editors of the project of the request. `409`: `WORK_REQUEST_CHANGED` when the request was moved meanwhile, `WORK_REQUEST_MERGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        post: operations["openWorkRequestTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/tasks/{task_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a task to a request
+         * @description The task is one the caller sees; it does not change. A request can have several tasks and a task several requests. Nothing changes when it is linked already. Editors of the project of the request. `409`: `WORK_REQUEST_CHANGED`, `WORK_REQUEST_MERGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        put: operations["linkWorkRequestTask"];
+        post?: never;
+        /**
+         * Take a task off a request
+         * @description The task and the request stay. Nothing changes when they are not linked. Editors of the project of the request who see the task. `409`: `WORK_REQUEST_CHANGED`, `WORK_REQUEST_MERGED`, `PROJECT_ARCHIVED`. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        delete: operations["unlinkWorkRequestTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests of a task
+         * @description Only requests whose project and conversation the caller sees are listed; `hidden` counts the others (TMS-51). `404` when they do not see the task. Needs `tenant.work.access` and `tenant.conversations.read`.
+         */
+        get: operations["listWorkTaskRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/request-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List where tasks of requests are opened
+         * @description One rule per request category or department (TMS-51). The category of a request counts before the department of its conversation; without a rule it is the project of the request. For everybody who sees the project. Needs `tenant.work.access`.
+         */
+        get: operations["listWorkRequestTargets"];
+        /**
+         * Set where tasks of requests are opened
+         * @description Sets the rule of one category or one department; without `project_uuid` it is removed. The project is one the caller sees. A rule gives nobody access: who may not open tasks there picks another project. Needs `can_edit_settings` on the project and `tenant.work.access`. `409 PROJECT_ARCHIVED` when the project of the requests is archived.
+         */
+        put: operations["setWorkRequestTarget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/sla-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the SLA policy of a project
+         * @description The policy that counts for the requests of the project (TMS-52). It comes before the policy of the department, brand and company. `options` are the active policies, only for who has `can_edit_settings`. For everybody who sees the project. Needs `tenant.work.access`.
+         */
+        get: operations["getWorkProjectSla"];
+        /**
+         * Set the SLA policy of a project
+         * @description Chooses an active SLA policy of the organization; null takes it away. The open requests are recomputed shortly after. Needs `can_edit_settings` on the project and `tenant.work.access`. `409 PROJECT_ARCHIVED` when the project is archived.
+         */
+        put: operations["setWorkProjectSla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/label-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a category and tags for a request
+         * @description AI reads the subject and the latest messages, never internal notes, and picks from the request categories of the project and the tags the organization has. Nothing is saved: apply the category with `PATCH /v1/work/requests/{uuid}` and a tag with `POST /v1/tenant/conversations/{uuid}/tags`. Project editors only. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes; `WORK_AI_CUSTOMER_DATA_DISABLED` until the organization allows text of customers), `409 PROJECT_ARCHIVED` on an archived project. Needs `tenant.work.access` and `tenant.conversations.read` as well as `tenant.conversations.manage`.
+         */
+        post: operations["suggestWorkRequestLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize a task
+         * @description AI reads the title, the description and the latest 100 comments. For whoever sees the task. Names of the authors are not sent. Nothing is saved. Without a text no AI is called and `reason` is `no_text`. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes).
+         */
+        post: operations["summarizeWorkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize a request
+         * @description AI reads the subject and the latest 40 messages, never internal notes. For whoever sees the project and the conversation. Needs `tenant.work.access` and `tenant.conversations.read`. Names of the authors are not sent. Nothing is saved. Without a text no AI is called and `reason` is `no_text`. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes). `WORK_AI_CUSTOMER_DATA_DISABLED` until the organization allows text of customers.
+         */
+        post: operations["summarizeWorkRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/work/channels/{uuid}/messages/{messageUuid}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize the thread of a channel message
+         * @description AI reads the message and its latest 100 replies. For whoever reads the channel. In the channel of a project the AI setting of the project counts, elsewhere that of the organization. Names of the authors are not sent. Nothing is saved. Without a text no AI is called and `reason` is `no_text`. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes).
+         */
+        post: operations["summarizeWorkChannelThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The projects of the customer */
+        get: operations["listWorkPortalProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/projects/{uuid}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The requests of the customer in a project
+         * @description Their own ones, newest first; with the role `all` also those of their company, never of another one. A project that is not theirs is answered like one that does not exist.
+         */
+        get: operations["listWorkPortalRequests"];
+        put?: never;
+        /**
+         * Open a request
+         * @description A new conversation in the portal's inbox, which opens with the first request (TMS-47). `409 PROJECT_ARCHIVED` in an archived project, `409 PORTAL_PAUSED` while the organization has paused that inbox. The files count against the quota of the organization; together they may be as large as one file of the panel (`413`). `415` for a type that is not accepted, `422 FILE_REJECTED` when the security scan finds something: then nothing is stored.
+         */
+        post: operations["createWorkPortalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/requests/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One request of the customer
+         * @description A request they may not see is answered like one that does not exist.
+         */
+        get: operations["getWorkPortalRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/requests/{uuid}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messages of a request
+         * @description Newest first. Never internal notes, events, replies that were not sent or who of the team replied.
+         */
+        get: operations["listWorkPortalMessages"];
+        put?: never;
+        /**
+         * Answer a request
+         * @description For whoever sees the request: with the role `all` also those of colleagues, under the customer's own name. Needs text or a file. A resolved request opens again. Answers the request as it is now. The files count against the quota of the organization; together they may be as large as one file of the panel (`413`). `415` for a type that is not accepted, `422 FILE_REJECTED` when the security scan finds something: then nothing is stored.
+         */
+        post: operations["createWorkPortalMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/projects/{uuid}/request-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a new request can be about
+         * @description The request categories of the project (TMS-47).
+         */
+        get: operations["listWorkPortalCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/requests/{uuid}/attachments/{attachment_uuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a message
+         * @description For a file of a message the customer sees; any other one is `404`. The link needs no session and lives for `ATTACHMENT_SIGNED_URL_TTL` (5 minutes by default).
+         */
+        post: operations["createWorkPortalAttachmentUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customers of a project
+         * @description Customers and open invitations by e-mail address. Project managers only.
+         */
+        get: operations["listWorkProjectCustomers"];
+        put?: never;
+        /**
+         * Invite a customer to a project
+         * @description Mails a link that is valid for 7 days. An address is on a project once (`409`). Permanent project managers only; at most 30 invitations per hour and organization.
+         */
+        post: operations["inviteWorkProjectCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/customers/{customerUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an invitation or remove a customer
+         * @description The customer's portal account and other projects stay. Answers `status: deleted`. Project managers only.
+         */
+        delete: operations["deleteWorkProjectCustomer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/customers/{customerUuid}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a new invitation link
+         * @description Valid for 7 days again; the old link stops working. `404` once the invitation is accepted. Permanent project managers only.
+         */
+        post: operations["resendWorkProjectInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the invitation of a link
+         * @description Does not use the link up. `404` for unknown, renewed and withdrawn links and for archived projects.
+         */
+        get: operations["getWorkPortalInvitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description Opens the portal account of the invited address when it has none, and gives it the project. It does not sign in: that takes a mailed code. `409` with `INVITATION_EXPIRED`, `INVITATION_USED` or `PORTAL_ACCOUNT_CLOSED`. Answers `status: accepted`.
+         */
+        post: operations["acceptWorkPortalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the custom roles of a department
+         * @description By name. Needs `can_manage_roles` on the department or `tenant.work.admin`.
+         */
+        get: operations["listWorkCustomRoles"];
+        put?: never;
+        /**
+         * Create a custom role
+         * @description Needs `can_manage_roles` on the department for good and every permission of the role there for good, or `tenant.work.admin`. A permission the caller does not have is `400` with code `forbidden` on `permissions.<index>`. `view` is always added. The name is unique in the department (`409`).
+         */
+        post: operations["createWorkCustomRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/roles/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions for custom roles
+         * @description All permissions, and whether the caller may put them into a role of this department.
+         */
+        get: operations["getWorkCustomRoleMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/roles/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a custom role
+         * @description Needs `can_manage_roles` on its department or `tenant.work.admin`.
+         */
+        get: operations["getWorkCustomRole"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a custom role
+         * @description A role that is still given is `409 WORK_ROLE_IN_USE`. Needs the same access as changing it. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkCustomRole"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a custom role
+         * @description Counts at once for everybody who has the role. The caller needs the old permissions (`403`) and the new ones (`400`, code `forbidden`) for good, on the department and wherever the role is given.
+         */
+        patch: operations["updateWorkCustomRole"];
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the work roles given on a scope
+         * @description Roles given directly on an organization, department or team; roles inherited from above are not repeated, expired ones are left out, and temporary ones that have not started are listed. Needs `tenant.work.access` and either `can_manage_roles` on the scope or `tenant.work.admin`; `403` otherwise. Unknown scopes and those of another organization are `404`.
+         */
+        get: operations["listWorkRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/roles/{role}/{subject}/{subjectUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a work role on a scope
+         * @description The role reaches everything below the scope: organization, department, team, sub-team, and the projects of a department. A team or department subject stands for its members. Roles add up; giving a permanent role twice changes nothing. With `temporary` in the body the role has an end: it starts now and lasts seven days by default, at most 30 days. Giving it again sets the new window, and without `temporary` makes it permanent; a permanent role is not made temporary (`409 WORK_ACCESS_PERMANENT`). Needs `tenant.work.access` and either `can_manage_roles` on the scope with everything the role gives, for at least as long as the role lasts, or `tenant.work.admin`; `403` otherwise. Unknown records and those of another organization are `404`. Answers `status: granted`.
+         */
+        put: operations["grantWorkRole"];
+        post?: never;
+        /**
+         * Take a work role on a scope away
+         * @description Removes the role given directly on this scope; roles inherited from above stay. Taking away a role that was not given changes nothing. Needs `tenant.work.access` and either `can_manage_roles` on the scope with everything the role gives, or `tenant.work.admin`; `403` otherwise. Answers `status: revoked`.
+         */
+        delete: operations["revokeWorkRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time totals of a project
+         * @description Finished time by person and by task. Running timers and deleted tasks are not counted.
+         */
+        get: operations["getWorkProjectTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time of a task
+         * @description The newest 200 entries and the totals of all of them.
+         */
+        get: operations["getWorkTaskTime"];
+        put?: never;
+        /**
+         * Add time by hand
+         * @description At most 24 hours, not in the future. `409 WORK_TIME_OVERLAP` when the person has another entry in that time. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["addWorkTimeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a timer on a task
+         * @description A person has one running timer per organization: `409 WORK_TIMER_RUNNING`. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["startWorkTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My running timer
+         * @description `timer` is null when none runs.
+         */
+        get: operations["getWorkTimer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop my running timer
+         * @description Works on an archived project and after access to it ended. `404` when none runs.
+         */
+        post: operations["stopWorkTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/time-entries/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a time entry
+         * @description Who may correct it may delete it. `400 WORK_TIME_REQUIRED` for the last finished entry of a done task in a project that asks for time.
+         */
+        delete: operations["deleteWorkTimeEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct a time entry
+         * @description The person with the right to edit the project, or a manager of it. Setting `ended_at` on a running timer stops it. `409 WORK_TIME_OVERLAP`, `409 PROJECT_ARCHIVED`.
+         */
+        patch: operations["patchWorkTimeEntry"];
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/sprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sprints of a project
+         * @description Open sprints by start date, closed ones after them. `unit` says what the burndown is measured in.
+         */
+        get: operations["listWorkSprints"];
+        put?: never;
+        /**
+         * Create a sprint
+         * @description Needs the right to manage the project.
+         */
+        post: operations["createWorkSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/sprints/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A sprint with its tasks and burndown
+         * @description Burndown days are UTC days from the start up to today, or up to closing.
+         */
+        get: operations["getWorkSprint"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a planned sprint
+         * @description Its tasks go back to the backlog. A started sprint stays: `409 WORK_SPRINT_STATE`.
+         */
+        delete: operations["deleteWorkSprint"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a sprint
+         * @description A closed sprint is not changed: `409 WORK_SPRINT_STATE`. Needs the right to manage the project.
+         */
+        patch: operations["updateWorkSprint"];
+        trace?: never;
+    };
+    "/v1/work/sprints/{uuid}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sprint
+         * @description One sprint of a project is active at a time: `409 WORK_SPRINT_ACTIVE`.
+         */
+        post: operations["startWorkSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/sprints/{uuid}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the active sprint
+         * @description Unfinished tasks move to `next_sprint_uuid`, else to the next planned sprint, or to the backlog with `to_backlog`. Without a planned sprint: `409 WORK_SPRINT_NO_NEXT`. Done and cancelled tasks stay.
+         */
+        post: operations["closeWorkSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/sprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a task into a sprint
+         * @description `sprint_uuid` null takes it out. The sprint is one of the same project that is not closed. Needs the right to edit the project.
+         */
+        put: operations["setWorkTaskSprint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation rules of a project or department
+         * @description For people who manage the scope. A project also lists the rules of its owner department, which count for it.
+         */
+        get: operations["listWorkAutomations"];
+        put?: never;
+        /**
+         * Create an automation rule
+         * @description The rule acts with the rights of the caller. At most 50 per scope.
+         */
+        post: operations["createWorkAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/automations/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace an automation rule
+         * @description The caller becomes its owner.
+         */
+        put: operations["replaceWorkAutomation"];
+        post?: never;
+        /** Delete an automation rule and its runs */
+        delete: operations["deleteWorkAutomation"];
+        options?: never;
+        head?: never;
+        /**
+         * Turn an automation rule on or off
+         * @description The owner stays.
+         */
+        patch: operations["switchWorkAutomation"];
+        trace?: never;
+    };
+    "/v1/work/automations/{uuid}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last 20 times a rule matched */
+        get: operations["listWorkAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Milestones of a project
+         * @description By due date, those without one last. Progress counts the linked tasks; cancelled ones do not count.
+         */
+        get: operations["listWorkMilestones"];
+        put?: never;
+        /**
+         * Create a milestone
+         * @description Needs the right to manage the project.
+         */
+        post: operations["createWorkMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/milestones/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A milestone with its tasks */
+        get: operations["getWorkMilestone"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a milestone
+         * @description Its tasks stay, unlinked. Needs the right to manage the project.
+         */
+        delete: operations["deleteWorkMilestone"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a milestone
+         * @description An empty `due_date` takes the date away. Needs the right to manage the project.
+         */
+        patch: operations["updateWorkMilestone"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/milestone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a task to a milestone
+         * @description `milestone_uuid` null unlinks it. The milestone is one of the same project. Needs the right to edit the project.
+         */
+        put: operations["setWorkTaskMilestone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dated things of the visible projects
+         * @description Task due dates, sprints and milestones between `from` (inclusive) and `to` (exclusive), at most 100 days. Without `project_uuid` every project that is not archived and that the caller may see. Cancelled and deleted tasks are left out.
+         */
+        get: operations["getWorkCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/page-departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments whose wiki the caller reads
+         * @description Those the caller belongs to, directly or by a team, and those a role shows them (TMS-38).
+         */
+        get: operations["listWorkPageDepartments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List notes or the pages of a wiki
+         * @description The pages of one space without their text, by title, as a flat tree (`parent_uuid`). `personal` is the caller's own notes, which nobody else sees; a project wiki is seen by who sees the project, a department wiki by the people of the department and by who has a role there. `404` for a space the caller does not see.
+         */
+        get: operations["listWorkPages"];
+        put?: never;
+        /**
+         * Create a note or a wiki page
+         * @description At most 8 levels and 1000 pages in one space. `403` for who only reads the wiki, `409` in an archived project.
+         */
+        post: operations["createWorkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a page */
+        get: operations["getWorkPage"];
+        put?: never;
+        post?: never;
+        /**
+         * Move a page to the trash
+         * @description With every page below it.
+         */
+        delete: operations["deleteWorkPage"];
+        options?: never;
+        head?: never;
+        /**
+         * Change or move a page
+         * @description A new `title` or `body` needs `version`, the version the caller has seen, and makes a new one; `409 WORK_PAGE_CHANGED` when somebody was faster. `parent_uuid` moves the page with everything below it inside its space (`null`: to the top) and makes no version.
+         */
+        patch: operations["updateWorkPage"];
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a page from the trash
+         * @description With the pages that were deleted with it. It comes back at the top when the page above it is gone.
+         */
+        post: operations["restoreWorkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of a page
+         * @description Every saved text, newest first; the first is the current one.
+         */
+        get: operations["listWorkPageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an old version */
+        get: operations["getWorkPageVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to an old version
+         * @description Saves the old title and text as a new version, so the current one stays in the history. `version` in the body is the version the caller has seen; `409 WORK_PAGE_CHANGED` when it is not the current one.
+         */
+        post: operations["restoreWorkPageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/pages/{uuid}/draft-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the live draft of a page
+         * @description As for the description of a task (TMS-37), for whoever may change the wiki. `enabled` is false for personal notes and where live editing is not set up. Saving is the ordinary `PATCH` of the page.
+         */
+        post: operations["openWorkPageDraftSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List goals
+         * @description The goals the caller sees as a flat tree (`parent_uuid`). Organization and department goals are seen by everyone who uses work management, project goals by who sees the project.
+         */
+        get: operations["listWorkGoals"];
+        put?: never;
+        /**
+         * Create a goal
+         * @description Needs the work manager of the scope. A goal is never wider than the goal above it; at most 5 levels.
+         */
+        post: operations["createWorkGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/goals/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a goal with what is linked to it */
+        get: operations["getWorkGoal"];
+        put?: never;
+        post?: never;
+        /** Delete a goal and the goals below it */
+        delete: operations["deleteWorkGoal"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a goal
+         * @description `name`, `description` and `due_date` only; an empty `due_date` clears it.
+         */
+        patch: operations["patchWorkGoal"];
+        trace?: never;
+    };
+    "/v1/work/goals/{uuid}/tasks/{task_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link a task to a goal */
+        put: operations["putWorkGoalTask"];
+        post?: never;
+        /** Unlink a task from a goal */
+        delete: operations["deleteWorkGoalTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/goals/{uuid}/milestones/{milestone_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link a milestone to a goal */
+        put: operations["putWorkGoalMilestone"];
+        post?: never;
+        /** Unlink a milestone from a goal */
+        delete: operations["deleteWorkGoalMilestone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/estimation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the estimation measure a department gives its projects */
+        get: operations["getWorkDepartmentEstimation"];
+        /**
+         * Set the estimation measure a department gives its projects
+         * @description Needs can_manage on the department or tenant.work.admin. null removes the default.
+         */
+        put: operations["setWorkDepartmentEstimation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personal data held by work management
+         * @description Needs tenant.work.admin. The same for every organization.
+         */
+        get: operations["getWorkPrivacyInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versions of a privacy notice
+         * @description Newest first; the first one is current. Needs tenant.work.admin.
+         */
+        get: operations["listWorkPrivacyNotices"];
+        put?: never;
+        /**
+         * Publish a version of a privacy notice
+         * @description Needs tenant.work.admin. A published version cannot be changed; everybody it is for is asked to read the new one.
+         */
+        post: operations["publishWorkPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retention periods and the next destruction run
+         * @description Needs tenant.work.admin. `due` is what the next run would destroy as things are now.
+         */
+        get: operations["getWorkRetention"];
+        /**
+         * Set the retention periods
+         * @description Needs tenant.work.admin and a recent step-up (`403 STEP_UP_REQUIRED`): what a run destroys does not come back. Null, or a missing field, keeps that type of data forever. A period that starts or gets shorter puts the next run at least seven days off and announces it to the admins again.
+         */
+        put: operations["saveWorkRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/retention/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Destruction reports, newest first
+         * @description Needs tenant.work.admin. One report per run; it names nobody.
+         */
+        get: operations["listWorkDestructionReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notices/{uuid}/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who has read a version
+         * @description Needs tenant.work.admin, and tenant.contacts.read for a notice of customers. Only the current version has unread people.
+         */
+        get: operations["listWorkPrivacyNoticeReads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People a data subject request can be about
+         * @description Members, and people who left the organization and still have data here; those are found by at least two letters of `q`. At most 20. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["listWorkPrivacySubjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data subject requests of employees
+         * @description Newest first. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["listWorkSubjectRequests"];
+        put?: never;
+        /**
+         * Record a data subject request of an employee
+         * @description The worker carries it out. `erase` is for people who have left: `409 SUBJECT_IS_MEMBER`. It also closes the account when no other organization or platform role needs it. Needs tenant.work.admin and tenant.settings.write.
+         */
+        post: operations["createWorkSubjectRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/requests/{uuid}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Archive of an export request
+         * @description Available for 7 days. Every download is audited. Needs tenant.work.admin and tenant.settings.write.
+         */
+        get: operations["downloadWorkSubjectRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's current privacy notice */
+        get: operations["getOwnWorkPrivacyNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/privacy/notices/{uuid}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the caller read the notice
+         * @description Only the first reading counts. It is not consent. `409 PRIVACY_NOTICE_SUPERSEDED` when a newer version was published; load the notice again. `403 PRIVACY_NOTICE_ON_BEHALF` in support and impersonated sessions.
+         */
+        post: operations["readWorkPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/privacy-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's current privacy notice */
+        get: operations["getWorkPortalPrivacyNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/portal/{organization}/privacy-notices/{uuid}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the customer read the notice
+         * @description Only the first reading counts. It is not consent. `409 PRIVACY_NOTICE_SUPERSEDED` when a newer version was published; load the notice again.
+         */
+        post: operations["readWorkPortalPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get what work management may send to AI */
+        get: operations["getWorkAISettings"];
+        /**
+         * Set what work management may send to AI
+         * @description Needs tenant.work.admin. The settings are replaced as a whole.
+         */
+        put: operations["setWorkAISettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell whether AI works on a project
+         * @description `reason` is the code a `reply` call would get (other tasks may use another provider): an `AI_*` code of the organization or a `WORK_AI_*` code. `404` when the caller may not see the project.
+         */
+        get: operations["getWorkProjectAI"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/estimate-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest how big a new task is
+         * @description Needs the right to edit the project. AI picks finished tasks of the project that are like the new one; the value is their median. Projects that ask for story points get story points, the others the time worked. With fewer than 3 finished tasks that have such a value no AI is called and `reason` is `not_enough_history`. Nothing is saved. `403` also when AI may not be used (`AI_*` and `WORK_AI_*` codes), `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["suggestWorkTaskEstimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the statuses, labels and priorities of a project
+         * @description Each set comes from the nearest scope that has its own: the project, its owner department, the organization. `404` when the caller may not see the project.
+         */
+        get: operations["getWorkProjectConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/config/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a set of a project
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default, a request status set at least one `open`, one `pending` and one `resolved` status (TMS-46). At most 100 items; names are unique in the set. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         */
+        put: operations["putWorkProjectConfig"];
+        post?: never;
+        /**
+         * Inherit a set again
+         * @description Removes the project's own set; nothing changes when it has none. Project managers only; `409 PROJECT_ARCHIVED` on an archived project. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         */
+        delete: operations["deleteWorkProjectConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks of a project
+         * @description Newest first unless `sort` says otherwise, subtasks included; deleted tasks are left out. `q` is part of the title or a whole code (`MOB-123`). A task passes a filter when it has one of its values, and has to pass every filter. Whoever sees the project sees its tasks; `404` otherwise.
+         */
+        get: operations["listWorkTasks"];
+        put?: never;
+        /**
+         * Create a task
+         * @description Needs the right to edit the project. The code is the project key and the next number; numbers of deleted tasks are not used again. Without `status_uuid` the task starts in the first `todo` status, without `priority_uuid` it gets the default priority. Statuses, priorities and labels are those of `GET /v1/work/projects/{uuid}/config`. With `parent_uuid` it is a subtask, to any depth, of a task of the same project. The assignee must be able to see the project. When the project has `label_required`, at least one label is needed. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["createWorkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/tasks/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change many tasks of a project
+         * @description Gives up to 100 tasks the same status, priority or assignee (TMS-26). Needs the right to edit the project. Every task is changed on its own by the rules of `PATCH /v1/work/tasks/{uuid}`, so some may stay as they were: they are in `failed`. Send those with `WORK_TASK_BLOCKED` again with `ignore_blockers` to go on. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["bulkUpdateWorkTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/task-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the saved views of a task list
+         * @description The shared views of the project, then the caller's own (TMS-26). For whoever sees the project.
+         */
+        get: operations["listWorkTaskViews"];
+        put?: never;
+        /**
+         * Save a view of a task list
+         * @description Whoever sees the project saves personal views; `shared` ones need `can_edit_settings` on the project and one that is not archived (`409 PROJECT_ARCHIVED`).
+         */
+        post: operations["createWorkTaskView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/task-views/{view_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved view
+         * @description Personal views by their owner, shared ones with `can_edit_settings`.
+         */
+        delete: operations["deleteWorkTaskView"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a saved view
+         * @description Personal views by their owner, shared ones with `can_edit_settings`. `filters` replaces all of them.
+         */
+        patch: operations["updateWorkTaskView"];
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the git repositories of a project
+         * @description TMS-54. Needs `can_edit_settings` on the project.
+         */
+        get: operations["listWorkGitRepositories"];
+        put?: never;
+        /**
+         * Link a GitHub repository to a project
+         * @description The answer carries the webhook secret, shown only here. In the repository add a webhook to `/api/v1/webhooks/work/git/{uuid of the link}` with content type `application/json` and that secret. `503 WORK_GIT_UNAVAILABLE` without an encryption key.
+         */
+        post: operations["linkWorkGitRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/repositories/{repoUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink a repository */
+        delete: operations["unlinkWorkGitRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/work/git/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a GitHub repository webhook
+         * @description No session: the body must be signed with the secret of the link (`X-Hub-Signature-256`). An unknown link and a wrong or missing signature answer `401` alike.
+         */
+        post: operations["receiveWorkGitWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the monitors of the environments of a project
+         * @description TMS-57. Needs `can_view` on the project.
+         */
+        get: operations["listWorkEnvironmentMonitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitor-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the uptime monitors that can be linked
+         * @description Needs `can_edit_settings` on the project, `tenant.schedules.read` and `tenant.conversations.read_all`.
+         */
+        get: operations["listWorkMonitorOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/environments/{envUuid}/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a monitor to an environment
+         * @description Needs `can_edit_settings`. A `clickfix` monitor also needs the permissions of monitor-options. An `uptime_kuma` monitor is named as in Uptime Kuma, once a project.
+         */
+        post: operations["linkWorkEnvironmentMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitors/{monitorUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a monitor from an environment */
+        delete: operations["unlinkWorkEnvironmentMonitor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/outage-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the outage request setting
+         * @description TMS-59. Needs `can_edit_settings`, `tenant.conversations.manage` and `tenant.channels.manage`. `setting` is null while it is off.
+         */
+        get: operations["getWorkOutageSetting"];
+        /**
+         * Open a request on outages
+         * @description A monitor that goes down opens one request in the project for this contact in this inbox. When it is up again a note is added to that request.
+         */
+        put: operations["putWorkOutageSetting"];
+        post?: never;
+        /**
+         * Turn outage requests off
+         * @description TMS-59. Needs `can_edit_settings`, `tenant.conversations.manage` and `tenant.channels.manage`.
+         */
+        delete: operations["deleteWorkOutageSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/uptime-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the Uptime Kuma webhook of a project
+         * @description TMS-58. Needs `can_edit_settings`. `webhook` is null when there is none.
+         */
+        get: operations["getWorkUptimeWebhook"];
+        put?: never;
+        /**
+         * Create or replace the Uptime Kuma webhook
+         * @description The answer carries the secret, shown only here. In Uptime Kuma add a Webhook notification to `/api/v1/webhooks/work/uptime/{uuid}` with content type `application/json` and the additional header `X-Webhook-Secret`. A replaced webhook stops working.
+         */
+        post: operations["createWorkUptimeWebhook"];
+        /** Remove the Uptime Kuma webhook */
+        delete: operations["deleteWorkUptimeWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitor-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest state changes of the monitors of a project
+         * @description Needs `can_view`. At most 50, newest first.
+         */
+        get: operations["listWorkMonitorEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/work/uptime/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a heartbeat notification of Uptime Kuma
+         * @description TMS-58. No session; `X-Webhook-Secret` authenticates. Down and up of a monitor that an environment has are recorded; anything else is accepted and ignored.
+         */
+        post: operations["receiveWorkUptimeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/git-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the branches, commits and pull requests of a task
+         * @description TMS-55. Filled by the webhooks of the repositories linked to the project: codes such as `APP-12` in a branch name, commit message or pull request title, body or head branch.
+         */
+        get: operations["listWorkTaskGitLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/task-refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find tasks by code
+         * @description For the links in descriptions and comments (TMS-36). A code without a task and one of a task the caller does not see are left out alike.
+         */
+        get: operations["listWorkTaskRefs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/message-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find the tasks opened from chat messages
+         * @description TMS-43. Only tasks the caller sees are listed.
+         */
+        get: operations["listWorkMessageTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a task
+         * @description For whoever sees its project or is in a department it is dispatched to; `404` for others.
+         */
+        get: operations["getWorkTask"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a task
+         * @description Its subtasks are deleted with it. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a task
+         * @description Any subset of the fields; `null` clears the assignee, the parent and the dates, and `label_uuids` replaces the labels. `version` is the one that was read: `409 WORK_TASK_CHANGED` when the task was changed meanwhile. A task cannot go below itself or its own subtasks. `409 WORK_TASK_BLOCKED` when the new status is a step forward (`todo`, `in_progress`, `in_review`, `done`) while tasks it waits for are not done or cancelled: `error.details` names each (`field` is its uuid, `message` its code and title), and `ignore_blockers` goes on anyway. Needs the right to edit the project. A department the task is dispatched to may send `status_uuid`, `assignee_uuid`, `story_points` and `ignore_blockers` only (`403` with any other field), and gets no `error.details` when it does not see the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        patch: operations["patchWorkTask"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/dependencies/{task_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a dependency between two tasks
+         * @description `blocked_by`: the task waits for the other one; `blocks`: the other one waits for it. Both are in the same project. Nothing changes when it is there already. `400` with code `cycle` when the tasks would end up waiting for each other, directly or through others. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        put: operations["putWorkTaskDependency"];
+        post?: never;
+        /**
+         * Remove the dependency between two tasks
+         * @description Whichever way it goes; nothing changes when there is none. Needs the right to edit the project; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        delete: operations["deleteWorkTaskDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/dispatches/{department_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dispatch a task to another department
+         * @description The members of the department see this one task, not the rest of its project, and may change its status, assignee and story points and comment on it. This ends for good when the task is done, cancelled or deleted. Nothing changes when the department has the task already. Needs permanent rights to edit the project and to manage its members. `400` with code `owner_department` for the owner department of the project; `409 WORK_TASK_CLOSED` for a closed task, `409 WORK_PROJECT_PRIVATE` in a private project and `409 PROJECT_ARCHIVED` in an archived one.
+         */
+        put: operations["putWorkTaskDispatch"];
+        post?: never;
+        /**
+         * Withdraw a task from a department
+         * @description Nothing changes when the department does not have it. An assignee who can no longer see the task is taken off it. Needs the rights to edit the project and to manage its members; `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        delete: operations["deleteWorkTaskDispatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/dispatched-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks dispatched to my departments
+         * @description Open dispatches to a department the caller is a member of, directly or through a team; newest task first. `parent`, `subtasks` and `open_blockers` are left empty for a project the caller does not see.
+         */
+        get: operations["listWorkDispatchedTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/draft-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the live draft of a description
+         * @description For whoever may edit the task (TMS-37); `403` for who only sees it, `404` for others, `409` in an archived project. The token lives for a minute and is for connecting to `url` (Hocuspocus, a Yjs document named `document`); ask for a new one each time. With `enabled` false live editing is not set up and the description is edited alone. Saving is the ordinary `PATCH` of the task.
+         */
+        post: operations["openWorkTaskDraftSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what happened to a task
+         * @description Newest first (TMS-29). For whoever sees the task; `404` for others. Only the names of the changed fields are told, not their values. A department the task is dispatched to does not see changes of the parent and the dependencies.
+         */
+        get: operations["listWorkTaskActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the comments on a task
+         * @description Newest first. `404` when the caller may not see the task.
+         */
+        get: operations["listWorkTaskComments"];
+        put?: never;
+        /**
+         * Comment on a task
+         * @description Whoever sees the task may comment. `mention_uuids` names the people to tell; the server does not read names out of the text. `400` with code `no_access` when one of them cannot see the task. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["createWorkTaskComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/comments/{comment_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment
+         * @description The author or a manager of the project; `403` for others. Its earlier texts are deleted with it. `409 PROJECT_ARCHIVED` on an archived project. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkTaskComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a comment
+         * @description The author only; `403` for others. The earlier text is kept and shown under `edits`. `mention_uuids` replaces the mentions; only people who were not mentioned before are told. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        patch: operations["patchWorkTaskComment"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/comments/{comment_uuid}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Edit history of a comment
+         * @description Earlier texts, oldest first; the first `previous_body` is the original one. For whoever sees the task.
+         */
+        get: operations["listWorkTaskCommentEdits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the files of a task
+         * @description Newest first, files in quarantine included. `404` when the caller may not see the task.
+         */
+        get: operations["listWorkTaskAttachments"];
+        put?: never;
+        /**
+         * Add a file to a task
+         * @description Needs the right to edit the project. The checks, limits and quota are those of `POST /v1/tenant/attachments`. `422 FILE_REJECTED` when the security scan finds something: the file is kept in quarantine, is listed with `quarantined` and cannot be read. `409 PROJECT_ARCHIVED` on an archived project.
+         */
+        post: operations["createWorkTaskAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/attachments/{attachment_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a file of a task
+         * @description The uploader or a manager of the project; `403` for others. Links to the file stop working. `409 PROJECT_ARCHIVED` on an archived project. Answers `status: deleted`.
+         */
+        delete: operations["deleteWorkTaskAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a short-lived link to a file of a task
+         * @description For whoever sees the task. The link needs no session and lives for `ATTACHMENT_SIGNED_URL_TTL` (5 minutes by default). `409 FILE_QUARANTINED` for a file in quarantine.
+         */
+        post: operations["createWorkTaskAttachmentUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the statuses, labels and priorities of the organization or a department
+         * @description What the projects below inherit. Every user of the module may read it; `can_manage` tells whether the caller may change it. Unknown scopes and those of another organization are `404`.
+         */
+        get: operations["getWorkScopeConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/scopes/{scope}/{uuid}/config/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a set of the organization or a department
+         * @description Replaces the whole set, in the order given. Items with `uuid` are kept and changed, items without it are added, and those left out are removed. `version` is the one that was read, `0` while the set is inherited: the first save gives the scope its own set, which later changes above no longer reach (send the inherited items without `uuid` to start from a copy). `409 WORK_CONFIG_CHANGED` when the set was changed meanwhile. A status set needs at least one `todo` and one `done` status, a priority set exactly one default, a request status set at least one `open`, one `pending` and one `resolved` status (TMS-46). At most 100 items; names are unique in the set. Needs `can_manage` on the scope (a manager there or on a scope above) or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         */
+        put: operations["putWorkScopeConfig"];
+        post?: never;
+        /**
+         * Let a department inherit a set again
+         * @description Removes the department's own set; nothing changes when it has none. The organization keeps its sets: `409 WORK_CONFIG_REQUIRED`. Needs `can_manage` on the scope or `tenant.work.admin`. Tasks move with the set: from an item that no longer counts to the one with the same name (and category), else to the first status of the category or the default priority; a label without a match is taken off. Requests keep an item with the same name, else they have the first status of their state and no category. `409 WORK_CONFIG_REPLACEMENT_REQUIRED` when a status in use has no match: `error.details` names each (`field` is its uuid, `message` its name), and `replacements` answers where its tasks go.
+         */
+        delete: operations["deleteWorkScopeConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/compliance/retention": {
         parameters: {
             query?: never;
@@ -134,10 +3927,62 @@ export interface paths {
         };
         /** getOrganizationSSO */
         get: operations["getOrganizationSSO"];
-        /** Configure SSO and IP allow-list; security.sso entitlement required. 409 when the allow-list excludes the caller; 403 when enforcing without an SSO session */
+        /** Configure SSO and IP allow-list; organization owner with step-up (403 STEP_UP_REQUIRED) and security.sso entitlement required. A provider, endpoint or metadata change resets domain verification. 409 when the allow-list excludes the caller; 403 when enforcing without an SSO session */
         put: operations["putOrganizationSSO"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/security/sso/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** E-mail domains claimed for SSO account matching */
+        get: operations["listOrganizationSSODomains"];
+        put?: never;
+        /** Claim an e-mail domain; organization owner with step-up (403 STEP_UP_REQUIRED) and security.sso entitlement required. 409 when already claimed by this organization */
+        post: operations["addOrganizationSSODomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/security/sso/domains/{uuid}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the domain's TXT record; organization owner with step-up (403 STEP_UP_REQUIRED). verified_at stays null when the record is not found; 409 when another organization verified the domain */
+        post: operations["verifyOrganizationSSODomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/security/sso/domains/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a claimed e-mail domain; organization owner with step-up (403 STEP_UP_REQUIRED) */
+        delete: operations["removeOrganizationSSODomain"];
         options?: never;
         head?: never;
         patch?: never;
@@ -169,8 +4014,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** rotateSCIMToken */
+        /** Rotate the SCIM token; organization owner with step-up (403 STEP_UP_REQUIRED) */
         post: operations["rotateSCIMToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/sso/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find the organization that signs in an e-mail domain; the answer never depends on whether the account exists */
+        post: operations["discoverOrganizationSSO"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1045,10 +4907,10 @@ export interface paths {
         };
         /**
          * Organization search specs
-         * @description Organization specs (conversations, messages, contacts, companies) the
-         *     caller's tenant permissions allow: `tenant.conversations.read` for
-         *     conversations and messages, `tenant.contacts.read` for contacts and
-         *     companies. `enabled` is false when search is off.
+         * @description Organization specs the caller may search: `tenant.conversations.read`
+         *     for conversations and messages, `tenant.contacts.read` for contacts and
+         *     companies, `tenant.work.access` with the work module on for the
+         *     `work_*` specs. `enabled` is false when search is off.
          */
         get: operations["getTenantSearchSpecs"];
         put?: never;
@@ -1070,9 +4932,14 @@ export interface paths {
          * Search the organization's records
          * @description Typo-tolerant search over the organization's conversations, messages
          *     (internal notes included; every agent of the organization reads them),
-         *     contacts and companies. Every query is filtered by the organization of
-         *     `X-Organization`; hits never cross organizations. Message hits link to
-         *     their conversation and carry a `snippet`. Empty list when search is off.
+         *     contacts, companies and the records of work management: projects, tasks,
+         *     requests, wiki pages, personal notes and channel messages. Every query
+         *     is filtered by the organization of `X-Organization`; hits never cross
+         *     organizations. Work management hits are filtered by what the caller may
+         *     see and checked again against the database: a note is found by its owner
+         *     alone, and a request also needs the inbox visibility of its
+         *     conversation. Message hits link to their conversation or channel and
+         *     carry a `snippet`. Empty list when search is off.
          */
         get: operations["getTenantSearch"];
         put?: never;
@@ -2064,7 +5931,7 @@ export interface paths {
         post?: never;
         /**
          * Remove organization member
-         * @description The last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`).
+         * @description The last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`), nor the only permanent manager of a work project that has other members (`409 PROJECT_MANAGER_REQUIRED`).
          */
         delete: operations["deletePlatformOrganizationMember"];
         options?: never;
@@ -2267,7 +6134,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update platform user */
+        /**
+         * Update platform user
+         * @description Setting `status` to `disabled` permanently ends the user's sessions (also
+         *     the ones opened as another user), MCP connections, API keys and temporary
+         *     work management access. Enabling the user again does not restore them.
+         */
         patch: operations["patchPlatformUser"];
         trace?: never;
     };
@@ -2717,6 +6589,8 @@ export interface paths {
          *     cancel deletion before erasure by setting status `active` through support.
          *     Signing in never cancels deletion. Sole organization owners receive
          *     `409 SOLE_ORGANIZATION_OWNER`: transfer ownership or close the organization first.
+         *     The only permanent manager of a work project that has other members receives
+         *     `409 PROJECT_MANAGER_REQUIRED`.
          */
         post: operations["postAuthAccountDeactivate"];
         delete?: never;
@@ -3747,15 +7621,35 @@ export interface paths {
         };
         /**
          * List departments
-         * @description `tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams).
+         * @description `tenant.departments.read` (CF-215). A department is a business unit (technical support, sales ...), optionally under a brand; teams belong to it. Listed in `sort_order`. `q` searches name and description, `brand` filters by brand uuid, `mine=true` lists the caller's departments (through their teams, or as a direct member).
          */
         get: operations["getTenantDepartments"];
         put?: never;
         /**
          * Create a department
-         * @description `tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams.
+         * @description `tenant.departments.write`. `name` is required and unique in the organization. `team_uuids` sets the department's teams. Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`.
          */
         post: operations["postTenantDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/departments/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Department and team tree
+         * @description `tenant.departments.read` + `tenant.teams.read` (TMS-4). Every department and every team as two flat lists. Teams nest without a depth limit: `parent_uuid` names the parent, parents come before their sub-teams, `depth` is 0 at the top level. Teams without a department have `department_uuid: null`.
+         */
+        get: operations["getTenantDepartmentTree"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3793,9 +7687,73 @@ export interface paths {
         head?: never;
         /**
          * Update a department
-         * @description `tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list.
+         * @description `tenant.departments.write`. Any subset of the fields; `brand_uuid` / `sla_policy_uuid` take null to clear, `inherit_hours: true` drops the department's own hours, `team_uuids` replaces the team list. Teams move with their sub-teams; a sub-team listed without its parent becomes a top-level team (TMS-4). Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`.
          */
         patch: operations["patchTenantDepartment"];
+        trace?: never;
+    };
+    "/v1/tenant/departments/{uuid}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the direct members of a department
+         * @description `tenant.departments.read` (TMS-4). People added to the department itself; members of its teams are not listed.
+         */
+        get: operations["getTenantDepartmentMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/departments/{uuid}/members/{userUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a direct member to a department
+         * @description `tenant.departments.write` (TMS-4). The user must be a member of the organization (`404` otherwise). A person can be in several departments; adding twice changes nothing. A direct member sees the department's knowledge like the members of its teams, but is not a lead and gets no conversations through it. When a work management role is given to the members of the department, the caller also needs `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin` (`403` otherwise). Answers `status: member`.
+         */
+        put: operations["putTenantDepartmentMember"];
+        post?: never;
+        /**
+         * Remove a direct member from a department
+         * @description `tenant.departments.write` (TMS-4). Team memberships stay. `404` when the user is not a direct member.
+         */
+        delete: operations["deleteTenantDepartmentMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/members/{userUuid}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments and teams of a member
+         * @description `tenant.departments.read` + `tenant.teams.read` (TMS-4). `departments` are direct memberships only; `teams` are the teams the person is directly in, with the team role.
+         */
+        get: operations["getTenantMemberMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/tenant/departments/{uuid}/shares": {
@@ -3925,7 +7883,7 @@ export interface paths {
         put?: never;
         /**
          * Create a team
-         * @description `tenant.teams.write`. `members` (optional) sets the initial members. Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently.
+         * @description `tenant.teams.write`. `members` (optional) sets the initial members. Creating the team in a department, with `department_uuid` or through `parent_uuid`, needs `tenant.departments.write` or membership of that department (`403` otherwise). When a work management role is given to the members of that place, the caller also needs `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`. Errors: `422 VALIDATION_ERROR` (`name` taken, `working_hours.days.2.end`, `members.0.user_uuid`, `skills.1`), `409 CONFLICT` when the name is taken concurrently.
          */
         post: operations["postTenantTeam"];
         delete?: never;
@@ -3950,14 +7908,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a team
-         * @description `tenant.teams.write`. Answers `status: deleted`.
+         * @description `tenant.teams.write`. Sub-teams stay and move to the top level of their department (TMS-4). Answers `status: deleted`.
          */
         delete: operations["deleteTenantTeam"];
         options?: never;
         head?: never;
         /**
          * Update a team
-         * @description `tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply.
+         * @description `tenant.teams.write`. Same fields as create without `members` (use the member routes). `inherit_hours: true` clears the team's hours and timezone so the organization business hours apply. `parent_uuid` moves the team with its whole branch into the parent's department (TMS-4); a sub-team whose `department_uuid` alone changes becomes a top-level team. Moving into another department, with `department_uuid` or by taking it over from the parent, needs `tenant.departments.write` or membership of that department (`403` otherwise). Moving a team whose members (or those of a team below it) have a work management role, or moving one into a place whose members have one, also needs `can_manage` on the moved team, and for the new place `can_manage` there and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin`. `422` on `parent_uuid`: `not_found`, `cycle`, `department_mismatch`.
          */
         patch: operations["patchTenantTeam"];
         trace?: never;
@@ -3972,7 +7930,7 @@ export interface paths {
         get?: never;
         /**
          * Add a member or change its team role
-         * @description `tenant.teams.write`. The user must be a member of the organization (`404` otherwise).
+         * @description `tenant.teams.write`. The user must be a member of the organization (`404` otherwise). When a work management role is given to the members of the team, a team above it or its department, the caller also needs `can_manage` on the team and on everything those roles are on (a role on the whole organization: only the owner) or `tenant.work.admin` (`403` otherwise).
          */
         put: operations["putTenantTeamMember"];
         post?: never;
@@ -4231,7 +8189,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from the organization
-         * @description `tenant.members.write`. Only owners remove an owner; the last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`).
+         * @description `tenant.members.write`. Only owners remove an owner; the last owner cannot be removed (`409 LAST_ORGANIZATION_OWNER`). `409 PROJECT_MANAGER_REQUIRED` when the person is the only permanent manager of a work project that has other members.
          */
         delete: operations["deleteTenantMember"];
         options?: never;
@@ -4502,7 +8460,8 @@ export interface paths {
          * Leave the organization
          * @description Any member. Removes the caller's membership in the `X-Organization`
          *     organization. The last owner cannot leave
-         *     (`409 LAST_ORGANIZATION_OWNER`).
+         *     (`409 LAST_ORGANIZATION_OWNER`), nor can the only permanent manager of a work
+         *     project that has other members (`409 PROJECT_MANAGER_REQUIRED`).
          */
         post: operations["postTenantLeave"];
         delete?: never;
@@ -4815,6 +8774,7 @@ export interface paths {
          *     only a hint), blocks executables, HTML and other active content, enforces
          *     the per-file limit and the organization storage quota, runs the
          *     virus-scan hook, and generates a JPEG thumbnail for PNG/JPEG/GIF images.
+         *     Files of tasks are not served here; see `/v1/work/tasks/{uuid}/attachments`.
          *     Bytes are private: read them back through the download endpoints.
          *
          *     Errors: `413 FILE_TOO_LARGE`, `413 STORAGE_QUOTA_EXCEEDED`,
@@ -7632,6 +11592,26 @@ export interface paths {
          * @description Explicit participants only. Linked conversation visibility is checked again; realtime invalidations arrive on the member user channel.
          */
         post: operations["c2cPostV1TenantTeamChatUuidMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/team-chat/{uuid}/messages/{messageUuid}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the replies of a message
+         * @description Explicit participants only. Newest first.
+         */
+        get: operations["c2cGetV1TenantTeamChatUuidMessagesReplies"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16095,6 +20075,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/uptime-monitors/{uuid}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the secret of a heartbeat monitor
+         * @description Requires tenant.schedules.manage and tenant.conversations.read_all. The old secret stops working. The new one is shown only here.
+         */
+        post: operations["replaceHeartbeatSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/heartbeat/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Heartbeat of a monitored service
+         * @description The monitored service calls this at least every interval_seconds (one minute of grace). The X-Webhook-Secret header is the permission.
+         */
+        post: operations["receiveHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/uptime-monitors/{uuid}/results": {
         parameters: {
             query?: never;
@@ -18779,15 +22799,20 @@ export interface components {
         UptimeMonitorInput: {
             name: string;
             /** Format: uri */
-            url: string;
+            url?: string;
             interval_seconds: number;
-            expected_status: number;
+            expected_status?: number;
             keyword?: string;
             /** Format: uuid */
             component_uuid: string;
             /** Format: uuid */
             policy_uuid?: string;
             enabled: boolean;
+            /**
+             * @description Default http. Cannot be changed. For heartbeat, url, expected_status and keyword are ignored.
+             * @enum {string}
+             */
+            kind?: "http" | "heartbeat";
         };
         UptimeMonitor: {
             /** Format: uuid */
@@ -18808,6 +22833,12 @@ export interface components {
             last_checked_at: string | null;
             last_up: boolean | null;
             last_status: number;
+            /** @enum {string} */
+            kind: "http" | "heartbeat";
+            /** Format: date-time */
+            last_ping_at?: string | null;
+            /** @description Only in the answer that creates a heartbeat monitor. */
+            heartbeat_secret?: string;
         };
         OncallAlert: {
             /** Format: uuid */
@@ -18946,9 +22977,26 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        OrganizationSSODomain: {
+            /** Format: uuid */
+            uuid: string;
+            domain: string;
+            txt_name: string;
+            txt_value: string;
+            /** Format: date-time */
+            verified_at: string | null;
+        };
         OrganizationSSOConfig: {
             /** @enum {string} */
             protocol: "oidc" | "saml";
+            /**
+             * @description OIDC driver. generic: missing endpoints are read from the issuer discovery document. entra: endpoints are derived from tenant_id
+             * @default generic
+             * @enum {string}
+             */
+            provider: "generic" | "entra";
+            /** @description Microsoft Entra tenant id (GUID); entra only */
+            tenant_id?: string;
             enabled: boolean;
             enforced: boolean;
             issuer?: string;
@@ -18966,6 +23014,8 @@ export interface components {
             expires_in: number;
             /** Format: uuid */
             organization_uuid: string;
+            /** @description The account may be signed in to the panel without another factor: its e-mail domain is verified by the organization and it has no platform access */
+            direct_sign_in: boolean;
         };
         SCIMUser: {
             schemas?: string[];
@@ -21445,6 +25495,8 @@ export interface components {
             conversation_uuid?: string;
         };
         InternalThread: {
+            /** @description The other person of a direct chat; set in the list, empty otherwise. */
+            peer_name?: string;
             /** Format: uuid */
             uuid: string;
             /** @enum {string} */
@@ -21457,12 +25509,23 @@ export interface components {
             unread?: number;
         };
         InternalMessageInput: {
+            /**
+             * Format: uuid
+             * @description Reply in this message's thread.
+             */
+            parent_uuid?: string;
             body: string;
             /** Format: uuid */
             client_id: string;
             mentions?: string[];
         };
         InternalMessage: {
+            files?: components["schemas"]["ChatFile"][];
+            /**
+             * Format: int64
+             * @description Replies in the message's thread; set in the main list.
+             */
+            reply_count?: number;
             /** Format: uuid */
             uuid: string;
             body: string;
@@ -22852,6 +26915,11 @@ export interface components {
             refresh_expires_at: string;
         };
         PublicUser: {
+            /**
+             * Format: date-time
+             * @description Set when the person closed the account and left. Absent for a user an admin disabled.
+             */
+            deactivated_at?: string;
             /** Format: uuid */
             uuid: string;
             /** Format: email */
@@ -23311,6 +27379,11 @@ export interface components {
             name: string;
             surname: string;
             status: string;
+            /**
+             * Format: date-time
+             * @description Set when the person closed the account and left. Absent for a user an admin disabled.
+             */
+            deactivated_at?: string;
         };
         TenantMember: {
             user: components["schemas"]["TenantMemberUser"];
@@ -24771,6 +28844,21 @@ export interface components {
             data: components["schemas"]["AttachmentUsage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkTaskDraftSession: {
+            enabled: boolean;
+            /** @description WebSocket address; empty when not enabled */
+            url: string;
+            document: string;
+            token: string;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        EnvelopeWorkTaskDraftSession: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskDraftSession"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeAttachmentSignedUrl: {
             /** @enum {boolean} */
             success: true;
@@ -25332,8 +29420,13 @@ export interface components {
              */
             status: string;
             records: components["schemas"]["EmailDNSRecord"][];
-            /** @description Current DMARC TXT record (empty when missing) */
+            /** @description DMARC TXT record that applies: the domain's own, else its organization's (empty when missing) */
             dmarc: string;
+            /**
+             * @description Name of the DMARC record to create, relative to the organization's domain
+             * @example _dmarc.destek
+             */
+            dmarc_name: string;
             dmarc_recommended: string;
             /** @description Receiving domain of the routing addresses */
             inbound_domain: string;
@@ -25884,7 +29977,7 @@ export interface components {
             /** @enum {string} */
             kind: "text" | "media" | "template" | "interactive" | "email" | "note" | "event" | "unsupported";
             content: string;
-            /** @description Kind specific: event {event, from, to, actor_name}, template, e-mail subject */
+            /** @description Kind specific: event {event, from, to, actor_name}, template, e-mail subject, e-mail sender_check {status: verified|unverified, method: dkim|spf, reason: unproven|reply_to} */
             attributes: {
                 [key: string]: unknown;
             };
@@ -26182,6 +30275,91 @@ export interface components {
             /** @description Complete team list of the department */
             team_uuids?: string[];
         };
+        DepartmentTree: {
+            departments: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                color: string;
+                /** Format: int32 */
+                sort_order: number;
+                /**
+                 * Format: int64
+                 * @description Direct members only
+                 */
+                member_count: number;
+            }[];
+            teams: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                color: string;
+                /** Format: uuid */
+                department_uuid: string | null;
+                /** Format: uuid */
+                parent_uuid: string | null;
+                /**
+                 * Format: int32
+                 * @description 0 at the top level
+                 */
+                depth: number;
+                /**
+                 * Format: int64
+                 * @description The team's own members, without its sub-teams
+                 */
+                member_count: number;
+            }[];
+        };
+        DepartmentMember: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            name: string;
+            surname: string;
+            status: string;
+            /** Format: date-time */
+            joined_at: string;
+        };
+        DepartmentMemberPage: {
+            items: components["schemas"]["DepartmentMember"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        MemberMemberships: {
+            departments: components["schemas"]["DepartmentRef"][];
+            teams: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                color: string;
+                /** @enum {string} */
+                role: "lead" | "member";
+                /** Format: uuid */
+                department_uuid: string | null;
+                /** Format: uuid */
+                parent_uuid: string | null;
+            }[];
+        };
+        EnvelopeDepartmentTree: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["DepartmentTree"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeDepartmentMemberPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["DepartmentMemberPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeMemberMemberships: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["MemberMemberships"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         DepartmentPage: {
             items: components["schemas"]["Department"][];
             /** Format: int64 */
@@ -26301,6 +30479,8 @@ export interface components {
             members?: components["schemas"]["TeamMember"][];
             /** @description Department of the team (CF-215); null = none */
             department?: components["schemas"]["DepartmentRef"] | null;
+            /** @description Parent team (TMS-4); null = top level */
+            parent?: components["schemas"]["DepartmentRef"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -26468,6 +30648,11 @@ export interface components {
              * @description Department of the team (CF-215); null takes it out, omitted keeps it
              */
             department_uuid?: string | null;
+            /**
+             * Format: uuid
+             * @description Parent team (TMS-4); the team joins the parent's department. null = top level, omitted keeps it
+             */
+            parent_uuid?: string | null;
         };
         SkillsInput: {
             skills: string[];
@@ -32234,6 +36419,3356 @@ export interface components {
             data: components["schemas"]["HistorySettings"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkRoleAssignment: {
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
+            subject: {
+                /** @enum {string} */
+                type: "user" | "team" | "department";
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                /** @description People the subject stands for; 1 for a user. */
+                member_count: number;
+            };
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Null for a permanent role.
+             */
+            starts_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null for a permanent role.
+             */
+            expires_at: string | null;
+        };
+        /** @description Access with an end. An empty object starts now and lasts seven days. */
+        WorkTemporaryAccess: {
+            /**
+             * Format: date-time
+             * @description Now by default; a time in the past is now.
+             */
+            starts_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Seven days after the start by default, at most 30 days after it.
+             */
+            expires_at?: string | null;
+        };
+        WorkConfigItem: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+            /**
+             * @description Null except on statuses: open, pending and resolved on those of requests, the others on those of tasks. The first status of a category is its default.
+             * @enum {string|null}
+             */
+            category: "todo" | "in_progress" | "in_review" | "done" | "cancelled" | "open" | "pending" | "resolved" | null;
+            /** @description The priority of a new task; false on statuses and labels. */
+            is_default: boolean;
+        };
+        WorkConfigSet: {
+            /**
+             * @description The scope the set belongs to; inherited when it is not the one asked for.
+             * @enum {string}
+             */
+            source: "organization" | "department" | "project";
+            /**
+             * Format: int64
+             * @description 0 while the set is inherited.
+             */
+            version: number;
+            /** @description In order; priorities from the most to the least urgent. */
+            items: components["schemas"]["WorkConfigItem"][];
+        };
+        WorkConfig: {
+            statuses: components["schemas"]["WorkConfigSet"];
+            labels: components["schemas"]["WorkConfigSet"];
+            priorities: components["schemas"]["WorkConfigSet"];
+            request_statuses: components["schemas"]["WorkConfigSet"];
+            request_categories: components["schemas"]["WorkConfigSet"];
+            can_manage: boolean;
+        };
+        WorkConfigItemInput: {
+            /** Format: uuid */
+            uuid?: string;
+            name: string;
+            color: string;
+            /**
+             * @description Required on statuses, not allowed on other kinds. open, pending and resolved are for request statuses.
+             * @enum {string}
+             */
+            category?: "todo" | "in_progress" | "in_review" | "done" | "cancelled" | "open" | "pending" | "resolved";
+            /** @description Priorities only. */
+            is_default?: boolean;
+        };
+        WorkConfigSetInput: {
+            /** Format: int64 */
+            version: number;
+            items: components["schemas"]["WorkConfigItemInput"][];
+            replacements?: components["schemas"]["WorkConfigReplacement"][];
+        };
+        WorkConfigResetInput: {
+            replacements?: components["schemas"]["WorkConfigReplacement"][];
+        };
+        /** @description Where the tasks of an item go that will no longer count. */
+        WorkConfigReplacement: {
+            /**
+             * Format: uuid
+             * @description The item the tasks use now.
+             */
+            uuid: string;
+            /** @description Name of an item in the set that will count. */
+            name: string;
+        };
+        WorkTaskPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkTaskRef: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+        };
+        WorkMessageTask: {
+            /** Format: uuid */
+            message_uuid: string;
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+        };
+        EnvelopeWorkMessageTasks: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkMessageTask"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkTaskSource: {
+            /** @enum {string} */
+            kind: "channel" | "chat";
+            /** Format: uuid */
+            thread_uuid: string;
+            /** Format: uuid */
+            message_uuid: string;
+            title: string;
+        };
+        WorkTaskGitLink: {
+            /** @enum {string} */
+            kind: "branch" | "commit" | "pull_request";
+            /** @description Branch name, commit hash or pull request number. */
+            external_id: string;
+            title: string;
+            /** @description https address, or empty. */
+            url: string;
+            /** @enum {string} */
+            state: "" | "open" | "draft" | "merged" | "closed" | "deleted";
+            repository: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        EnvelopeWorkTaskGitLinks: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskGitLink"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkEnvironmentMonitor: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            environment_uuid: string;
+            /** @enum {string} */
+            provider: "clickfix" | "uptime_kuma";
+            name: string;
+            /** Format: uuid */
+            monitor_uuid: string | null;
+            /** @description Last check; null while nothing is known. */
+            up: boolean | null;
+            /** Format: date-time */
+            checked_at: string | null;
+        };
+        WorkEnvironmentMonitorInput: {
+            /** @enum {string} */
+            provider: "clickfix" | "uptime_kuma";
+            /**
+             * Format: uuid
+             * @description For clickfix.
+             */
+            monitor_uuid?: string;
+            /** @description For uptime_kuma. */
+            name?: string;
+        };
+        WorkMonitorOption: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            url: string;
+        };
+        EnvelopeWorkEnvironmentMonitor: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkEnvironmentMonitor"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkEnvironmentMonitorList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkEnvironmentMonitor"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMonitorOptionList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkMonitorOption"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkOutageSetting: {
+            /** Format: uuid */
+            inbox_uuid: string;
+            inbox_name: string;
+            /** Format: uuid */
+            contact_uuid: string;
+            contact_name: string;
+        };
+        WorkOutageSettingInput: {
+            /** Format: uuid */
+            inbox_uuid: string;
+            /** Format: uuid */
+            contact_uuid: string;
+        };
+        EnvelopeWorkOutageSetting: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                setting: components["schemas"]["WorkOutageSetting"] | null;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkUptimeWebhook: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            last_delivery_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkNewUptimeWebhook: components["schemas"]["WorkUptimeWebhook"] & {
+            secret: string;
+        };
+        WorkMonitorEvent: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            monitor_uuid: string;
+            /** Format: uuid */
+            environment_uuid: string;
+            name: string;
+            up: boolean;
+            message: string;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        EnvelopeWorkUptimeWebhook: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                webhook: components["schemas"]["WorkUptimeWebhook"] | null;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkNewUptimeWebhook: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkNewUptimeWebhook"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMonitorEventList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkMonitorEvent"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkUptimeAccepted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                accepted: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkGitRepository: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            provider: "github";
+            /** @description owner/name. */
+            repository: string;
+            /**
+             * Format: date-time
+             * @description Last delivery with a valid signature.
+             */
+            last_delivery_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkLinkedGitRepository: components["schemas"]["WorkGitRepository"] & {
+            webhook_secret: string;
+        };
+        WorkGitRepositoryInput: {
+            /** @description owner/name or the address of the repository. */
+            repository: string;
+        };
+        EnvelopeWorkGitRepositoryList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkGitRepository"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkLinkedGitRepository: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkLinkedGitRepository"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkGitDeleted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                deleted: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkGitAccepted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                accepted: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkTask: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Project key and number: MOB-123. */
+            code: string;
+            title: string;
+            status: components["schemas"]["WorkConfigItem"];
+            priority: components["schemas"]["WorkConfigItem"];
+            labels: components["schemas"]["WorkConfigItem"][];
+            assignee: components["schemas"]["WorkTaskPerson"] | null;
+            parent: components["schemas"]["WorkTaskRef"] | null;
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            due_date: string | null;
+            story_points: number | null;
+            /**
+             * Format: int64
+             * @description Tasks directly below this one.
+             */
+            subtasks: number;
+            /**
+             * Format: int64
+             * @description Tasks it waits for that are not done or cancelled.
+             */
+            open_blockers: number;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkTaskDetail: components["schemas"]["WorkTask"] & {
+            /** @description Markdown. */
+            description: string;
+            /** @description People the description mentions. */
+            mentions: components["schemas"]["WorkTaskPerson"][];
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                key: string;
+                name: string;
+            };
+            /** @description Every field. */
+            can_edit: boolean;
+            /** @description At least the status, the assignee and the story points: also true for a department the task is dispatched to. */
+            can_work: boolean;
+            can_dispatch: boolean;
+            /** @description Departments that have the task now. */
+            dispatches: components["schemas"]["WorkTaskDispatch"][];
+            /** @description The caller does not see the project: `parent`, `subtasks`, `open_blockers`, `blocked_by` and `blocks` are left empty. */
+            via_dispatch: boolean;
+            /** @description The statuses to choose from. Only with `via_dispatch`; others read the configuration of the project. */
+            statuses: components["schemas"]["WorkConfigItem"][];
+            /** @description Tasks this one waits for. */
+            blocked_by: components["schemas"]["WorkTaskLink"][];
+            /** @description Tasks that wait for this one. */
+            blocks: components["schemas"]["WorkTaskLink"][];
+            /** @description The chat message the task was opened from, for who reads that conversation (TMS-43). */
+            source?: components["schemas"]["WorkTaskSource"];
+        };
+        WorkTaskDispatch: {
+            department: components["schemas"]["WorkDepartmentRef"];
+            /** Format: date-time */
+            dispatched_at: string;
+        };
+        WorkDispatchedTask: components["schemas"]["WorkTask"] & {
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                key: string;
+                name: string;
+            };
+        };
+        EnvelopeWorkDispatchedTaskPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkDispatchedTask"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkTaskLink: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            status: components["schemas"]["WorkConfigItem"];
+        };
+        WorkTaskDependencyInput: {
+            /** @enum {string} */
+            type: "blocks" | "blocked_by";
+        };
+        WorkTaskCreate: {
+            /**
+             * Format: uuid
+             * @description Chat message the task is opened from (TMS-43). The caller must read it.
+             */
+            source_message_uuid?: string;
+            title: string;
+            /** @description Markdown. */
+            description?: string;
+            /** @description People the description mentions. They must see the task (`400`, code `no_access`), and those who were not mentioned before are notified. Left out, they stay. */
+            mention_uuids?: string[];
+            /** Format: uuid */
+            status_uuid?: string;
+            /** Format: uuid */
+            priority_uuid?: string;
+            label_uuids?: string[];
+            /** Format: uuid */
+            assignee_uuid?: string | null;
+            /** Format: uuid */
+            parent_uuid?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Not before start_date.
+             */
+            due_date?: string | null;
+            /** @description When the project measures in story points, a task cannot be closed without (`400 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`400 WORK_TIME_REQUIRED`). */
+            story_points?: number | null;
+        };
+        WorkTaskPatch: {
+            /** Format: int64 */
+            version: number;
+            title?: string;
+            /** @description Markdown. */
+            description?: string;
+            /** @description People the description mentions. They must see the task (`400`, code `no_access`), and those who were not mentioned before are notified. Left out, they stay. */
+            mention_uuids?: string[];
+            /** Format: uuid */
+            status_uuid?: string;
+            /** Format: uuid */
+            priority_uuid?: string;
+            label_uuids?: string[];
+            /** Format: uuid */
+            assignee_uuid?: string | null;
+            /** Format: uuid */
+            parent_uuid?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Not before start_date.
+             */
+            due_date?: string | null;
+            /** @description When the project measures in story points, a task cannot be closed without (`400 WORK_STORY_POINTS_REQUIRED`). With time tracking it needs a finished time entry (`400 WORK_TIME_REQUIRED`). */
+            story_points?: number | null;
+            /** @description Answers `409 WORK_TASK_BLOCKED`. */
+            ignore_blockers?: boolean;
+        };
+        EnvelopeWorkTaskRefs: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskRef"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTask"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkPrivacySubject: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            email: string;
+            /** @description Members cannot be erased. */
+            member: boolean;
+            /** @description An erasure also closes the account: no other organization or platform role needs it. */
+            account_will_close: boolean;
+        };
+        WorkSubjectRequestInput: {
+            /** Format: uuid */
+            user_uuid: string;
+            /** @enum {string} */
+            kind: "export" | "erase";
+            /**
+             * Format: date
+             * @description The day the person asked; not in the future.
+             */
+            received_on: string;
+        };
+        WorkSubjectRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            kind: "export" | "erase";
+            /**
+             * @description cancelled: the person was a member again before the erasure ran.
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "completed" | "cancelled";
+            /** Format: date */
+            received_on: string;
+            /**
+             * Format: date
+             * @description 30 days after received_on.
+             */
+            due_on: string;
+            subject: {
+                /** Format: uuid */
+                uuid: string;
+                /** @description Empty when the account was deleted. */
+                name: string;
+                email: string;
+            };
+            requested_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            downloadable: boolean;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        WorkSubjectRequestPage: {
+            items: components["schemas"]["WorkSubjectRequest"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkPrivacySubjects: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkPrivacySubject"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSubjectRequest: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSubjectRequest"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSubjectRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSubjectRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @enum {string} */
+        WorkPrivacyAudience: "employee" | "customer";
+        WorkPrivacyNotice: {
+            /** Format: uuid */
+            uuid: string;
+            audience: components["schemas"]["WorkPrivacyAudience"];
+            version: number;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            /** Format: date-time */
+            published_at: string;
+        };
+        WorkPrivacyNoticeStats: {
+            /** Format: uuid */
+            uuid: string;
+            audience: components["schemas"]["WorkPrivacyAudience"];
+            version: number;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            /** Format: date-time */
+            published_at: string;
+            /** Format: int64 */
+            read_count: number;
+            /**
+             * Format: int64
+             * @description People who still have to read it; 0 for versions that are not current.
+             */
+            unread_count: number;
+        };
+        WorkPrivacyNoticeInput: {
+            audience: components["schemas"]["WorkPrivacyAudience"];
+            title: string;
+            /** @description Markdown. */
+            body: string;
+        };
+        WorkOwnPrivacyNotice: {
+            /** @description Null when the organization has published none. */
+            notice: components["schemas"]["WorkPrivacyNotice"] | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** @description The caller has not read it yet and may confirm it. */
+            must_read: boolean;
+        };
+        WorkPrivacyPerson: {
+            /**
+             * Format: uuid
+             * @description The user, or the contact of a customer.
+             */
+            uuid: string;
+            /** @description Empty when the account was deleted. */
+            name: string;
+            email: string;
+            /** Format: date-time */
+            read_at: string | null;
+        };
+        WorkPrivacyInventoryItem: {
+            table: string;
+            columns: string[];
+            subjects: components["schemas"]["WorkPrivacyAudience"][];
+            /** @enum {string} */
+            purpose: "work" | "time" | "access" | "portal" | "chat" | "security" | "notice";
+            /** @enum {string} */
+            legal_basis: "contract" | "legitimate_interest" | "legal_obligation";
+        };
+        WorkPrivacyInventory: {
+            items: components["schemas"]["WorkPrivacyInventoryItem"][];
+            without_personal_data: string[];
+        };
+        WorkPrivacyNoticePage: {
+            items: components["schemas"]["WorkPrivacyNoticeStats"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPrivacyPersonPage: {
+            items: components["schemas"]["WorkPrivacyPerson"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkPrivacyNotice: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyNotice"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPrivacyNoticePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyNoticePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkOwnPrivacyNotice: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkOwnPrivacyNotice"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPrivacyPersonPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyPersonPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPrivacyInventory: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPrivacyInventory"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @description Null keeps that type of data forever. */
+        WorkRetentionPeriods: {
+            /**
+             * Format: int32
+             * @description Days after a task or its file was deleted.
+             */
+            deleted_task_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a time entry ended.
+             */
+            time_entry_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a decided access request or break-glass access ended, or a closed access review was due.
+             */
+            access_record_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after a channel message was sent.
+             */
+            channel_message_days?: number | null;
+            /**
+             * Format: int32
+             * @description Days after somebody left the organization; their records are then anonymized.
+             */
+            departed_member_days?: number | null;
+        };
+        WorkRetentionCounts: {
+            /** Format: int64 */
+            deleted_tasks: number;
+            /** Format: int64 */
+            task_files: number;
+            /** Format: int64 */
+            time_entries: number;
+            /** Format: int64 */
+            access_records: number;
+            /** Format: int64 */
+            channel_messages: number;
+            /** Format: int64 */
+            departed_members: number;
+        };
+        WorkRetention: {
+            periods: components["schemas"]["WorkRetentionPeriods"];
+            /**
+             * Format: date-time
+             * @description Null while every period is.
+             */
+            next_run_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the admins were told about the next run.
+             */
+            notified_at: string | null;
+            due: components["schemas"]["WorkRetentionCounts"];
+        };
+        WorkDestructionReport: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Null while the run goes on.
+             */
+            finished_at: string | null;
+            periods: components["schemas"]["WorkRetentionPeriods"];
+            destroyed: components["schemas"]["WorkRetentionCounts"];
+        };
+        WorkDestructionReportPage: {
+            items: components["schemas"]["WorkDestructionReport"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkRetention: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRetention"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkDestructionReportPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkDestructionReportPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @enum {string} */
+        WorkAIProvider: "anthropic" | "openai";
+        WorkAISettings: {
+            enabled: boolean;
+            /** @description Text written by customers may be sent. Personal data is masked in any case. */
+            customer_data: boolean;
+            /** @description Approved providers. Nothing is sent while it is empty. */
+            providers: components["schemas"]["WorkAIProvider"][];
+            known_providers: components["schemas"]["WorkAIProvider"][];
+            can_manage: boolean;
+        };
+        WorkAISettingsInput: {
+            enabled: boolean;
+            customer_data: boolean;
+            providers: components["schemas"]["WorkAIProvider"][];
+        };
+        WorkAIAvailability: {
+            available: boolean;
+            /**
+             * @description Only when not available.
+             * @enum {string}
+             */
+            reason?: "AI_NOT_CONFIGURED" | "AI_DISABLED" | "AI_NOT_ENTITLED" | "WORK_AI_DISABLED" | "WORK_AI_PROJECT_DISABLED" | "WORK_AI_PROVIDER_NOT_APPROVED";
+            /** @description Text written by customers may be sent as well. */
+            customer_data: boolean;
+        };
+        EnvelopeWorkAISettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAISettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAIAvailability: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAIAvailability"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkEstimateInput: {
+            title: string;
+            description?: string;
+        };
+        WorkEstimateSuggestion: {
+            /** @enum {string} */
+            kind: "story_points" | "time";
+            /** @description Set for the kind `story_points`. */
+            story_points: number | null;
+            /**
+             * Format: int64
+             * @description Set for the kind `time`: the time worked on the task by everybody together.
+             */
+            seconds: number | null;
+            /** @description The finished tasks the value comes from, the closest first. */
+            similar: components["schemas"]["WorkSimilarTask"][];
+            /**
+             * @description Why there is no value.
+             * @enum {string|null}
+             */
+            reason: "not_enough_history" | "no_similar" | null;
+        };
+        WorkSimilarTask: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            story_points: number | null;
+            /** Format: int64 */
+            seconds: number | null;
+        };
+        EnvelopeWorkEstimateSuggestion: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkEstimateSuggestion"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkRequestTag: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+        };
+        WorkSummaryInput: {
+            /**
+             * @description Language of the summary.
+             * @enum {string}
+             */
+            locale: "tr" | "en";
+        };
+        WorkSummary: {
+            /** @description Plain text; empty when `reason` is set. */
+            summary: string;
+            /** @description What is still to be done or was promised. */
+            open_items: string[];
+            /** @description Some of the text was left out, for its length or because it looks like an attack on the AI. */
+            partial: boolean;
+            /**
+             * @description Why there is no summary.
+             * @enum {string|null}
+             */
+            reason: "no_text" | null;
+        };
+        EnvelopeWorkSummary: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSummary"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkRequestSuggestion: {
+            /** @description Null when none fits or the request has it already. */
+            category: components["schemas"]["WorkConfigItem"] | null;
+            /** @description Tags the conversation does not have, the most fitting first. */
+            tags: components["schemas"]["WorkRequestTag"][];
+            /**
+             * @description Why there is neither a category nor a tag.
+             * @enum {string|null}
+             */
+            reason: "no_text" | "no_match" | null;
+        };
+        EnvelopeWorkRequestSuggestion: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestSuggestion"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @description Mirrors the query of `GET /v1/work/projects/{uuid}/tasks`. Items that are gone since then match nothing. */
+        WorkTaskViewFilters: {
+            q?: string;
+            status?: string[];
+            priority?: string[];
+            label?: string[];
+            /** @description User uuids, `me` (whoever looks) and `none`. */
+            assignee?: string[];
+            /** @description Leaves subtasks out. */
+            root?: boolean;
+            /** @description As in the list, for example `-due_date`. */
+            sort?: string;
+        };
+        WorkTaskView: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /** @description Everybody who sees the project sees it. */
+            shared: boolean;
+            filters: components["schemas"]["WorkTaskViewFilters"];
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkTaskViewCreate: {
+            name: string;
+            /** @default false */
+            shared: boolean;
+            filters: components["schemas"]["WorkTaskViewFilters"];
+        };
+        WorkTaskViewPatch: {
+            name?: string;
+            filters?: components["schemas"]["WorkTaskViewFilters"];
+        };
+        /** @description At least one of `status_uuid`, `priority_uuid` and `assignee_uuid`. */
+        WorkTaskBulkInput: {
+            task_uuids: string[];
+            /** Format: uuid */
+            status_uuid?: string;
+            /** Format: uuid */
+            priority_uuid?: string;
+            /**
+             * Format: uuid
+             * @description Null leaves the tasks without an assignee.
+             */
+            assignee_uuid?: string | null;
+            /** @description Answers `WORK_TASK_BLOCKED`. */
+            ignore_blockers?: boolean;
+        };
+        EnvelopeWorkTaskView: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskView"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskViewList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskView"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskBulkResult: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                /** @description Tasks that changed. Those that already had the values are in neither. */
+                updated: number;
+                failed: {
+                    /** Format: uuid */
+                    uuid: string;
+                    /** @description `WORK_TASK_BLOCKED`, `WORK_STORY_POINTS_REQUIRED`, `WORK_TIME_REQUIRED`, `WORK_TASK_CHANGED`, `NOT_FOUND` or `VALIDATION_ERROR`. */
+                    code: string;
+                    message: string;
+                }[];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkEstimation: {
+            /** @enum {string|null} */
+            measure: "none" | "story_points" | "time_tracking" | null;
+            can_manage: boolean;
+        };
+        WorkEstimationInput: {
+            /** @enum {string|null} */
+            measure: "none" | "story_points" | "time_tracking" | null;
+        };
+        WorkTimeEntry: {
+            /** Format: uuid */
+            uuid: string;
+            user: components["schemas"]["WorkTaskPerson"];
+            /** @description Null when the caller may no longer see the project. */
+            task: components["schemas"]["WorkTaskRef"] | null;
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                key: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Null while the timer runs.
+             */
+            ended_at: string | null;
+            /** Format: int64 */
+            seconds: number | null;
+            note: string;
+            /** @description Typed in, not timed. */
+            manual: boolean;
+            can_edit: boolean;
+        };
+        WorkTimer: {
+            timer: components["schemas"]["WorkTimeEntry"] | null;
+        };
+        WorkUserTime: {
+            user: components["schemas"]["WorkTaskPerson"];
+            /** Format: int64 */
+            seconds: number;
+        };
+        WorkTaskTimeTotal: {
+            task: components["schemas"]["WorkTaskRef"];
+            /** Format: int64 */
+            seconds: number;
+        };
+        WorkTaskTime: {
+            /** Format: int64 */
+            total_seconds: number;
+            by_user: components["schemas"]["WorkUserTime"][];
+            entries: components["schemas"]["WorkTimeEntry"][];
+            can_log: boolean;
+        };
+        WorkProjectTime: {
+            /** Format: int64 */
+            total_seconds: number;
+            by_user: components["schemas"]["WorkUserTime"][];
+            by_task: components["schemas"]["WorkTaskTimeTotal"][];
+        };
+        WorkTimeEntryCreate: {
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            note?: string;
+        };
+        WorkTimeEntryPatch: {
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+            note?: string;
+        };
+        WorkSprint: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            goal: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** @enum {string} */
+            status: "planned" | "active" | "closed";
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            done_tasks: number;
+            /** Format: int64 */
+            points: number;
+            /** Format: int64 */
+            done_points: number;
+        };
+        WorkSprintList: {
+            items: components["schemas"]["WorkSprint"][];
+            /** @enum {string} */
+            unit: "tasks" | "points";
+            can_manage: boolean;
+            can_edit: boolean;
+        };
+        WorkSprintTask: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            status_name: string;
+            status_category: string;
+            story_points: number | null;
+            assignee: components["schemas"]["WorkTaskPerson"] | null;
+        };
+        WorkBurndownDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            total_tasks: number;
+            /** Format: int64 */
+            remaining_tasks: number;
+            /** Format: int64 */
+            total_points: number;
+            /** Format: int64 */
+            remaining_points: number;
+        };
+        WorkSprintDetail: {
+            sprint: components["schemas"]["WorkSprint"];
+            tasks: components["schemas"]["WorkSprintTask"][];
+            burndown: components["schemas"]["WorkBurndownDay"][];
+        };
+        WorkSprintCreate: {
+            name: string;
+            goal?: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+        };
+        WorkSprintPatch: {
+            name?: string;
+            goal?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+        };
+        WorkSprintClose: {
+            /** Format: uuid */
+            next_sprint_uuid?: string;
+            to_backlog?: boolean;
+        };
+        WorkSprintCloseResult: {
+            moved: number;
+            /** Format: uuid */
+            next_sprint_uuid: string | null;
+        };
+        WorkTaskSprint: {
+            /** Format: uuid */
+            sprint_uuid: string | null;
+        };
+        EnvelopeWorkSprint: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprint"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSprintList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprintList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSprintDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprintDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkSprintClose: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkSprintCloseResult"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkCalendarItem: {
+            /** @enum {string} */
+            kind: "task" | "sprint" | "milestone";
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            project_uuid: string;
+            project_name: string;
+            /** @description Set for tasks only. */
+            code: string;
+            title: string;
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Inclusive.
+             */
+            end_date: string;
+            done: boolean;
+        };
+        WorkCalendar: {
+            items: components["schemas"]["WorkCalendarItem"][];
+            /** @description Not every task of the range is here. */
+            truncated: boolean;
+        };
+        EnvelopeWorkCalendar: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCalendar"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkGoalRef: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkGoal: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            parent_uuid: string | null;
+            /** @enum {string} */
+            scope: "organization" | "department" | "project";
+            department: components["schemas"]["WorkGoalRef"] | null;
+            project: components["schemas"]["WorkGoalRef"] | null;
+            name: string;
+            description: string;
+            /** Format: date */
+            due_date: string | null;
+            progress: number;
+            part_count: number;
+            can_manage: boolean;
+        };
+        WorkPageDepartmentList: {
+            items: components["schemas"]["WorkNamedRef"][];
+        };
+        WorkPageNode: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            parent_uuid: string | null;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            deleted_at: string | null;
+            /** @description In the trash: how many pages come back with it. Otherwise 1. */
+            page_count: number;
+        };
+        WorkPageList: {
+            items: components["schemas"]["WorkPageNode"][];
+            can_edit: boolean;
+        };
+        WorkPage: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            parent_uuid: string | null;
+            /** @enum {string} */
+            scope: "personal" | "department" | "project";
+            department: components["schemas"]["WorkNamedRef"] | null;
+            project: components["schemas"]["WorkProjectRef"] | null;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            /** Format: int64 */
+            version: number;
+            updated_by: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            created_at: string;
+            can_edit: boolean;
+        };
+        WorkPageInput: {
+            /** @enum {string} */
+            scope: "personal" | "department" | "project";
+            /** Format: uuid */
+            department_uuid?: string;
+            /** Format: uuid */
+            project_uuid?: string;
+            /** Format: uuid */
+            parent_uuid?: string;
+            title: string;
+            /** @description Markdown. */
+            body?: string;
+        };
+        WorkPagePatch: {
+            /**
+             * Format: int64
+             * @description Required with `title` and `body`.
+             */
+            version?: number;
+            title?: string;
+            /** @description Markdown. */
+            body?: string;
+            /** Format: uuid */
+            parent_uuid?: string | null;
+        };
+        WorkPageDeleted: {
+            deleted: number;
+        };
+        WorkPageVersion: {
+            /** Format: int64 */
+            version: number;
+            title: string;
+            /**
+             * Format: int64
+             * @description The version this one brought back.
+             */
+            restored_from: number | null;
+            saved_by: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkPageVersionPage: {
+            items: components["schemas"]["WorkPageVersion"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPageVersionDetail: {
+            /** Format: int64 */
+            version: number;
+            title: string;
+            /**
+             * Format: int64
+             * @description The version this one brought back.
+             */
+            restored_from: number | null;
+            saved_by: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Markdown. */
+            body: string;
+        };
+        WorkPageVersionRestoreInput: {
+            /** Format: int64 */
+            version: number;
+        };
+        EnvelopeWorkPageDepartmentList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageDepartmentList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageDeleted: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageDeleted"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageVersionPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageVersionPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPageVersionDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPageVersionDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkGoalList: {
+            items: components["schemas"]["WorkGoal"][];
+            can_create_organization: boolean;
+        };
+        WorkGoalTask: {
+            /** Format: uuid */
+            uuid: string;
+            code: string;
+            title: string;
+            done: boolean;
+        };
+        WorkGoalMilestone: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            project_name: string;
+            progress: number;
+        };
+        WorkGoalDetail: {
+            goal: components["schemas"]["WorkGoal"];
+            tasks: components["schemas"]["WorkGoalTask"][];
+            milestones: components["schemas"]["WorkGoalMilestone"][];
+            hidden_count: number;
+        };
+        WorkGoalInput: {
+            name?: string;
+            description?: string;
+            due_date?: string;
+            /** @enum {string} */
+            scope?: "organization" | "department" | "project";
+            /** Format: uuid */
+            department_uuid?: string;
+            /** Format: uuid */
+            project_uuid?: string;
+            /** Format: uuid */
+            parent_uuid?: string;
+        };
+        EnvelopeWorkGoal: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkGoal"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkGoalList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkGoalList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkGoalDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkGoalDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkMilestone: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            description: string;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            done_tasks: number;
+            /** Format: int64 */
+            points: number;
+            /** Format: int64 */
+            done_points: number;
+        };
+        WorkMilestoneList: {
+            items: components["schemas"]["WorkMilestone"][];
+            /** @enum {string} */
+            unit: "tasks" | "points";
+            can_manage: boolean;
+            can_edit: boolean;
+        };
+        WorkMilestoneDetail: {
+            milestone: components["schemas"]["WorkMilestone"];
+            tasks: components["schemas"]["WorkSprintTask"][];
+        };
+        /** @enum {string} */
+        WorkAutomationTrigger: "work.task.created" | "work.task.updated" | "work.task.status_changed" | "work.task.label_added" | "work.task.priority_changed" | "work.task.assignee_changed" | "work.task.dates_changed" | "work.task.external";
+        /** @description Exactly one of `all`, `any` and `field`; an empty `all` always holds. Statuses, priorities and labels go by name. Fields: `title`, `status`, `status_category`, `priority`, `labels`, `added_labels`, `assignee`, `due_in_days`, `story_points`, `is_subtask`, `changed_fields`, `external.source`, `external.name`. */
+        WorkAutomationCondition: {
+            all?: components["schemas"]["WorkAutomationCondition"][];
+            any?: components["schemas"]["WorkAutomationCondition"][];
+            field?: string;
+            /** @enum {string} */
+            operator?: "eq" | "neq" | "contains" | "not_contains" | "in" | "not_in" | "gt" | "gte" | "lt" | "lte" | "exists" | "not_exists";
+            value?: unknown;
+        };
+        WorkAutomationAction: {
+            /** @enum {string} */
+            type: "assign_user" | "set_status" | "set_priority" | "add_label" | "remove_label" | "add_comment" | "notify";
+            /** @description Name of the status, priority or label. */
+            value?: string;
+            /** @description Text of the comment or notification. */
+            content?: string;
+            /**
+             * Format: uuid
+             * @description Who gets the task or the notification.
+             */
+            target_uuid?: string;
+        };
+        WorkAutomationInput: {
+            name: string;
+            trigger: components["schemas"]["WorkAutomationTrigger"];
+            conditions: components["schemas"]["WorkAutomationCondition"];
+            actions: components["schemas"]["WorkAutomationAction"][];
+            enabled: boolean;
+        };
+        WorkAutomationSwitch: {
+            enabled: boolean;
+        };
+        WorkAutomation: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            trigger: components["schemas"]["WorkAutomationTrigger"];
+            conditions: components["schemas"]["WorkAutomationCondition"];
+            actions: components["schemas"]["WorkAutomationAction"][];
+            enabled: boolean;
+            scope: {
+                /** @enum {string} */
+                type: "project" | "department";
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            };
+            owner: components["schemas"]["WorkTaskPerson"];
+            /** @description The members that `actions` and `conditions` name. */
+            people: components["schemas"]["WorkTaskPerson"][];
+            /** @description The owner left or no longer manages the scope; the rule rests until a manager saves it. */
+            paused: boolean;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkAutomationRun: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed" | "skipped";
+            /** @enum {string} */
+            error: "" | "blocked" | "forbidden" | "archived" | "item_missing" | "person_no_access" | "estimate_required" | "label_required" | "invalid" | "internal";
+            /** @description Null when the caller may not see it or it was deleted. */
+            task: components["schemas"]["WorkTaskRef"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        EnvelopeWorkAutomation: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAutomation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAutomationList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAutomation"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAutomationRuns: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAutomationRun"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkMilestoneCreate: {
+            name: string;
+            description?: string;
+            /** @description YYYY-MM-DD, empty for none. */
+            due_date?: string;
+        };
+        WorkMilestonePatch: {
+            name?: string;
+            description?: string;
+            /** @description YYYY-MM-DD, empty takes the date away. */
+            due_date?: string;
+        };
+        WorkTaskMilestone: {
+            /** Format: uuid */
+            milestone_uuid: string | null;
+        };
+        EnvelopeWorkMilestone: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMilestone"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMilestoneList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMilestoneList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMilestoneDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMilestoneDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkStatus: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                status: string;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkTimerStart: {
+            note?: string;
+        };
+        EnvelopeWorkTimeEntry: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTimeEntry"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTimer: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTimer"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskTime: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskTime"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectTime: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectTime"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkEstimation: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkEstimation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkComment: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Markdown. A mention is written as the name of the person; mentions tells who is meant. */
+            body: string;
+            /** @description Null when the account is gone. */
+            author: components["schemas"]["WorkTaskPerson"] | null;
+            mentions: components["schemas"]["WorkTaskPerson"][];
+            /**
+             * Format: date-time
+             * @description When the text was last changed; null when it never was.
+             */
+            edited_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            can_edit: boolean;
+            can_delete: boolean;
+        };
+        WorkTaskActivity: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            action: "created" | "updated" | "deleted" | "dependency_added" | "dependency_removed" | "dispatched" | "dispatch_withdrawn" | "comment_added" | "comment_edited" | "comment_deleted" | "attachment_added" | "attachment_quarantined" | "attachment_deleted";
+            /** @description Of `updated`: `title`, `status`, `assignee` and so on. */
+            changed_fields: string[];
+            /** @description Null for the system and when the account is gone. */
+            actor: components["schemas"]["WorkTaskPerson"] | null;
+            /** @description An automation rule did it with the rights of the actor. */
+            automated: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        EnvelopeWorkTaskActivityPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskActivity"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkCommentEdit: {
+            /** @description The text before this edit. */
+            previous_body: string;
+            /** Format: date-time */
+            edited_at: string;
+        };
+        WorkCommentCreate: {
+            /** @description Markdown. */
+            body: string;
+            /** @description User uuids. */
+            mention_uuids?: string[];
+        };
+        WorkCommentPatch: {
+            /** @description Markdown. */
+            body?: string;
+            /** @description User uuids; left out, the mentions stay. */
+            mention_uuids?: string[];
+        };
+        EnvelopeWorkComment: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkComment"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCommentPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkComment"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCommentEdits: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkCommentEdit"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkTaskAttachment: {
+            /** Format: uuid */
+            uuid: string;
+            filename: string;
+            /** @example image/png */
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            has_thumbnail: boolean;
+            /** @description The file did not pass the security scan and cannot be read. */
+            quarantined: boolean;
+            /** @description Null when the account is gone. */
+            uploader: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: date-time */
+            created_at: string;
+            can_delete: boolean;
+        };
+        EnvelopeWorkTaskAttachment: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskAttachment"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskAttachmentPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkTaskAttachment"][];
+                /** Format: int64 */
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkConfig: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkConfig"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkRoleInput: {
+            temporary?: components["schemas"]["WorkTemporaryAccess"];
+        };
+        /** @enum {string} */
+        WorkRolePermission: "view" | "edit" | "create_projects" | "edit_project_settings" | "manage_members" | "manage_roles";
+        WorkCustomRole: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            department_uuid: string;
+            name: string;
+            description: string;
+            permissions: components["schemas"]["WorkRolePermission"][];
+            /**
+             * Format: int64
+             * @description How many times the role is given now.
+             */
+            assignment_count: number;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkCustomRoleCreateInput: {
+            name: string;
+            description?: string;
+            permissions: components["schemas"]["WorkRolePermission"][];
+        };
+        WorkCustomRoleInput: {
+            name?: string;
+            description?: string;
+            permissions?: components["schemas"]["WorkRolePermission"][];
+        };
+        WorkCustomRoleMeta: {
+            permissions: {
+                key: components["schemas"]["WorkRolePermission"];
+                /** @description Whether the caller may put it into a role of this department. */
+                allowed: boolean;
+            }[];
+        };
+        WorkCustomRolePage: {
+            items: components["schemas"]["WorkCustomRole"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkCustomRole: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WorkCustomRole"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCustomRoleMeta: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WorkCustomRoleMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCustomRolePage: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WorkCustomRolePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkRolePage: {
+            /** @constant */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkRoleAssignment"][];
+                total: number;
+                limit: number;
+                offset: number;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkPortalAccount: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            /**
+             * @description own: the customer's own requests; all: also those of their company.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            /** @enum {string} */
+            status: "active" | "disabled";
+            contact: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            };
+            /** Format: date-time */
+            last_login_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkPortalAccountPage: {
+            items: components["schemas"]["WorkPortalAccount"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPortalAccountInput: {
+            /** Format: uuid */
+            contact_uuid: string;
+            email?: string;
+            /**
+             * @description own: the customer's own requests; all: also those of their company.
+             * @enum {string}
+             */
+            role?: "own" | "all";
+        };
+        WorkPortalAccountPatch: {
+            /**
+             * @description own: the customer's own requests; all: also those of their company.
+             * @enum {string}
+             */
+            role?: "own" | "all";
+            /** @enum {string} */
+            status?: "active" | "disabled";
+        };
+        WorkPortalCodeInput: {
+            email: string;
+        };
+        WorkPortalVerifyInput: {
+            email: string;
+            code: string;
+        };
+        WorkPortalMe: {
+            name: string;
+            email: string;
+            /**
+             * @description own: the customer's own requests; all: also those of their company.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            organization: {
+                slug: string;
+                name: string;
+            };
+        };
+        WorkPortalSession: {
+            /** @description Send as `Authorization: Portal <token>`. Shown once. */
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+            account: components["schemas"]["WorkPortalMe"];
+        };
+        EnvelopeWorkPortalAccount: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalAccount"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalAccountPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalAccountPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalMe: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalMe"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalSession: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalSession"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkNamedRef: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkProjectRef: {
+            /** Format: uuid */
+            uuid: string;
+            key: string;
+            name: string;
+        };
+        WorkRequest: {
+            /**
+             * Format: uuid
+             * @description Also the uuid of the conversation.
+             */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            status: components["schemas"]["WorkConfigItem"];
+            category: components["schemas"]["WorkConfigItem"] | null;
+            /** @enum {string} */
+            conversation_status: "open" | "pending" | "snoozed" | "resolved" | "closed";
+            /** @enum {string} */
+            priority: "low" | "normal" | "high" | "urgent";
+            channel_type: string;
+            contact: components["schemas"]["WorkNamedRef"];
+            company: components["schemas"]["WorkNamedRef"] | null;
+            assignee: components["schemas"]["WorkTaskPerson"] | null;
+            department: components["schemas"]["WorkDepartmentRef"] | null;
+            tasks: components["schemas"]["WorkTaskProgress"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_message_at: string | null;
+        };
+        /** @description How far the tasks of a request are, also those the caller does not see. The others are open. */
+        WorkTaskProgress: {
+            total: number;
+            done: number;
+            cancelled: number;
+        };
+        WorkRequestTask: components["schemas"]["WorkTaskLink"] & {
+            project: components["schemas"]["WorkProjectRef"];
+        };
+        WorkRequestTarget: {
+            /** @description Null when the caller may not open tasks there. */
+            project: components["schemas"]["WorkProjectRef"] | null;
+            /**
+             * @description The rule that counts; `request` is the project of the request itself.
+             * @enum {string}
+             */
+            by: "category" | "department" | "request";
+        };
+        WorkRequestTasks: {
+            items: components["schemas"]["WorkRequestTask"][];
+            progress: components["schemas"]["WorkTaskProgress"];
+            target: components["schemas"]["WorkRequestTarget"] | null;
+        };
+        WorkRequestTaskInput: components["schemas"]["WorkTaskCreate"] & {
+            /** Format: uuid */
+            project_uuid: string;
+        };
+        WorkTaskRequest: {
+            /**
+             * Format: uuid
+             * @description The uuid of the conversation.
+             */
+            uuid: string;
+            number: number;
+            subject: string;
+            status: components["schemas"]["WorkConfigItem"];
+            project: components["schemas"]["WorkProjectRef"];
+        };
+        WorkTaskRequests: {
+            items: components["schemas"]["WorkTaskRequest"][];
+            /** @description How many the caller does not see. */
+            hidden: number;
+        };
+        WorkSlaPolicyRef: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkProjectSlaPolicy: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /** @description False when the policy is switched off, so it does not count. */
+            is_active: boolean;
+        };
+        WorkProjectSla: {
+            policy: components["schemas"]["WorkProjectSlaPolicy"] | null;
+            /** @description False when neither the policy nor the organization has working hours: the time then also runs at night and on holidays. */
+            has_hours: boolean;
+            options: components["schemas"]["WorkSlaPolicyRef"][];
+        };
+        WorkProjectSlaInput: {
+            /** Format: uuid */
+            policy_uuid: string | null;
+        };
+        EnvelopeWorkProjectSla: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectSla"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @description Exactly one of `category` and `department` is set. */
+        WorkRequestRule: {
+            category: components["schemas"]["WorkConfigItem"] | null;
+            department: components["schemas"]["WorkDepartmentRef"] | null;
+            /** @description Null when the caller does not see it. */
+            project: components["schemas"]["WorkProjectRef"] | null;
+            /** @description The project is archived, so the rule does not count. */
+            archived: boolean;
+        };
+        /** @description Exactly one of `category_uuid` and `department_uuid`. */
+        WorkRequestRuleInput: {
+            /** Format: uuid */
+            category_uuid?: string | null;
+            /** Format: uuid */
+            department_uuid?: string | null;
+            /**
+             * Format: uuid
+             * @description Null removes the rule.
+             */
+            project_uuid?: string | null;
+        };
+        EnvelopeWorkRequestTasks: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestTasks"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskRequests: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskRequests"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkRequestRuleList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkRequestRule"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkRequestPage: {
+            items: components["schemas"]["WorkRequest"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkRequestLink: {
+            project: components["schemas"]["WorkProjectRef"] | null;
+            request: components["schemas"]["WorkRequest"] | null;
+            /** @description It belongs to a project the caller may not see. */
+            hidden: boolean;
+            /** @description May change the request, move it and take it out of the project, or decide about it while it waits. */
+            can_edit: boolean;
+            waiting: components["schemas"]["WorkRequestWaiting"] | null;
+        };
+        /** @description The project a conversation waits in. */
+        WorkRequestWaiting: {
+            project: components["schemas"]["WorkProjectRef"];
+            /**
+             * @description `uninvited`: the project did not invite the address. `unverified`: anybody may have written it.
+             * @enum {string}
+             */
+            reason: "uninvited" | "unverified";
+        };
+        WorkWaitingRequest: {
+            /**
+             * Format: uuid
+             * @description The uuid of the conversation.
+             */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            /** @description The start of the latest message. */
+            preview: string;
+            contact: components["schemas"]["WorkNamedRef"];
+            email: string;
+            /**
+             * @description `uninvited`: the project did not invite the address. `unverified`: anybody may have written it.
+             * @enum {string}
+             */
+            reason: "uninvited" | "unverified";
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkWaitingRequestList: {
+            items: components["schemas"]["WorkWaitingRequest"][];
+            total: number;
+        };
+        EnvelopeWorkWaitingRequestList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkWaitingRequestList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkRequestInput: {
+            /** Format: uuid */
+            contact_uuid: string;
+            /** Format: uuid */
+            inbox_uuid: string;
+            subject: string;
+            /** Format: uuid */
+            category_uuid?: string;
+        };
+        WorkMailbox: {
+            project: components["schemas"]["WorkProjectRef"] | null;
+            department: components["schemas"]["WorkDepartmentRef"] | null;
+            /** @description It goes to a project the caller may not see. */
+            hidden: boolean;
+        };
+        /** @description At most one of the two; none is just the inbox. */
+        WorkMailboxInput: {
+            /** Format: uuid */
+            project_uuid?: string | null;
+            /** Format: uuid */
+            department_uuid?: string | null;
+        };
+        WorkProjectMailbox: {
+            /**
+             * Format: uuid
+             * @description Of the channel.
+             */
+            uuid: string;
+            name: string;
+            /** @description The address customers write to. */
+            address: string;
+            /** @enum {string} */
+            status: "active" | "paused" | "error" | "disconnected";
+        };
+        EnvelopeWorkMailbox: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMailbox"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectMailboxList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkProjectMailbox"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkRequestLinkInput: {
+            /** Format: uuid */
+            project_uuid: string;
+            /** Format: uuid */
+            category_uuid?: string;
+        };
+        WorkRequestPatch: {
+            /** Format: uuid */
+            status_uuid?: string;
+            /**
+             * Format: uuid
+             * @description Null: no category.
+             */
+            category_uuid?: string | null;
+        };
+        WorkPortalProject: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /**
+             * @description own: the customer's own requests; all: also those of their company.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            /** @description Its requests can be answered, but it takes no new ones. */
+            archived: boolean;
+        };
+        WorkPortalProjectList: {
+            items: components["schemas"]["WorkPortalProject"][];
+        };
+        WorkPortalLabel: {
+            name: string;
+            color: string;
+        };
+        WorkPortalRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            project: components["schemas"]["WorkNamedRef"];
+            status: {
+                name: string;
+                color: string;
+                /** @enum {string} */
+                category: "open" | "pending" | "resolved";
+            };
+            category: components["schemas"]["WorkPortalLabel"] | null;
+            contact_name: string;
+            /** @description The customer opened it themselves. */
+            own: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkPortalRequestPage: {
+            items: components["schemas"]["WorkPortalRequest"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkPortalMessage: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            sender: "customer" | "support";
+            /** @description Of a customer; replies name nobody. */
+            sender_name: string | null;
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            attachments: components["schemas"]["WorkPortalAttachment"][];
+        };
+        WorkPortalAttachment: {
+            /** Format: uuid */
+            uuid: string;
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            has_thumbnail: boolean;
+        };
+        WorkPortalCategory: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+        };
+        WorkPortalCategoryList: {
+            items: components["schemas"]["WorkPortalCategory"][];
+        };
+        EnvelopeWorkPortalCategoryList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalCategoryList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkPortalMessagePage: {
+            items: components["schemas"]["WorkPortalMessage"][];
+            has_more: boolean;
+        };
+        EnvelopeWorkRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkRequestLink: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkRequestLink"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalProjectList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalProjectList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalRequest: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalRequest"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalMessagePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalMessagePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkProjectCustomer: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            /** @description Empty until the invitation is accepted. */
+            name: string;
+            /**
+             * @description In this project: own reaches the customer's own requests, all also those of their company.
+             * @enum {string}
+             */
+            role: "own" | "all";
+            /**
+             * @description pending and expired are invitations; disabled is a closed portal account.
+             * @enum {string}
+             */
+            status: "pending" | "expired" | "active" | "disabled";
+            /**
+             * Format: date-time
+             * @description End of the invitation link.
+             */
+            expires_at: string;
+            /** Format: date-time */
+            accepted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkProjectCustomerPage: {
+            items: components["schemas"]["WorkProjectCustomer"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkProjectCustomerInput: {
+            email: string;
+            /**
+             * @description In this project: own reaches the customer's own requests, all also those of their company.
+             * @enum {string}
+             */
+            role?: "own" | "all";
+        };
+        WorkPortalInvitation: {
+            organization: {
+                slug: string;
+                name: string;
+            };
+            project: string;
+            email_masked: string;
+            /** @enum {string} */
+            status: "pending" | "expired" | "accepted";
+            /** Format: date-time */
+            expires_at: string;
+            /** @description The address already has a portal account; no name is needed. */
+            has_account: boolean;
+        };
+        WorkPortalInvitationAccept: {
+            /** @description Required when the address has no portal account yet. */
+            name?: string;
+        };
+        EnvelopeWorkProjectCustomer: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectCustomer"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectCustomerPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectCustomerPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPortalInvitation: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPortalInvitation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkOverview: {
+            /** Format: uuid */
+            organization_uuid: string;
+            organization_slug: string;
+            module: string;
+            enabled: boolean;
+            /** @description The caller may open a project in some department. */
+            can_create_projects: boolean;
+            /** @description The caller manages the roles of some scope. */
+            can_manage_roles: boolean;
+        };
+        WorkAccessRef: {
+            /** @enum {string} */
+            type: "user" | "team" | "department" | "organization" | "project";
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkAccessReason: {
+            /** @enum {string} */
+            kind: "role" | "internal" | "owner" | "break_glass";
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
+            /** @description Where the role is given; null when kind is not role. */
+            scope: components["schemas"]["WorkAccessRef"] | null;
+            /** @description Who the role is given to: the person, or a team or department they are in; null when kind is not role. */
+            subject: components["schemas"]["WorkAccessRef"] | null;
+            /**
+             * Format: date-time
+             * @description Null for access without an end.
+             */
+            expires_at: string | null;
+        };
+        WorkProjectAccess: {
+            project: components["schemas"]["WorkProject"];
+            /** @enum {string} */
+            level: "view" | "edit" | "manage";
+            reasons: components["schemas"]["WorkAccessReason"][];
+        };
+        WorkMemberAccess: {
+            items: components["schemas"]["WorkProjectAccess"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+            /** @description Without `tenant.work.access` the person cannot open the module, whatever their roles are. */
+            has_module_access: boolean;
+        };
+        EnvelopeWorkMemberAccess: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMemberAccess"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkAccessReviewSettingsInput: {
+            enabled: boolean;
+        };
+        WorkAccessReviewSettings: {
+            enabled: boolean;
+            /**
+             * Format: date-time
+             * @description Start of the next quarter; null while they are off.
+             */
+            next_run_at: string | null;
+        };
+        WorkAccessReview: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Null for the people who are in no department. */
+            department: components["schemas"]["WorkAccessRef"] | null;
+            /**
+             * Format: date
+             * @description First day of the quarter.
+             */
+            period: string;
+            /** @enum {string} */
+            status: "open" | "completed" | "missed";
+            /** Format: int64 */
+            people_count: number;
+            /** Format: int64 */
+            reviewed_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            due_at: string;
+        };
+        WorkAccessReviewPerson: {
+            user: components["schemas"]["WorkAlertPerson"];
+            /** Format: date-time */
+            reviewed_at: string | null;
+            reviewed_by: components["schemas"]["WorkAlertPerson"] | null;
+            /** @description Whether the caller may mark the person now. */
+            can_review: boolean;
+        };
+        WorkAccessGrant: {
+            scope: components["schemas"]["WorkAccessRef"];
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager" | "custom";
+            /** @description Set when role is custom. */
+            custom_role: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            starts_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null for access without an end.
+             */
+            expires_at: string | null;
+            can_revoke: boolean;
+        };
+        WorkAccessGrantList: {
+            items: components["schemas"]["WorkAccessGrant"][];
+        };
+        WorkAccessReviewPage: {
+            items: components["schemas"]["WorkAccessReview"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAccessReviewPersonPage: {
+            items: components["schemas"]["WorkAccessReviewPerson"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkAccessReviewSettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReviewSettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessReview: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReview"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessReviewPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReviewPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessReviewPersonPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessReviewPersonPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessGrantList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessGrantList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkDepartmentRef: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            color: string;
+        };
+        WorkAuditActor: {
+            /** @enum {string} */
+            type: "user" | "agent" | "customer" | "system";
+            /**
+             * Format: uuid
+             * @description User or portal account; null for agents, the system and deleted portal accounts
+             */
+            uuid: string | null;
+            email: string;
+            name: string;
+            surname: string;
+        };
+        WorkAuditEvent: {
+            /** Format: uuid */
+            uuid: string;
+            /**
+             * Format: int64
+             * @description Number in the organization's chain, without gaps
+             */
+            seq: number;
+            actor: components["schemas"]["WorkAuditActor"];
+            /** Format: uuid */
+            impersonator_uuid: string | null;
+            via_support: boolean;
+            /** @enum {string} */
+            client: "web" | "mobile" | "worker";
+            request_id: string;
+            action: string;
+            resource: string;
+            /** Format: uuid */
+            resource_uuid: string | null;
+            payload: {
+                [key: string]: unknown;
+            };
+            /** @description SHA-256 (hex) */
+            hash: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkAuditPage: {
+            items: components["schemas"]["WorkAuditEvent"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAuditVerification: {
+            valid: boolean;
+            /** Format: int64 */
+            checked: number;
+            /** Format: int64 */
+            head_seq: number;
+            /**
+             * Format: int64
+             * @description First number where the chain does not hold
+             */
+            broken_seq: number | null;
+        };
+        WorkAccessRequestInput: {
+            /** @enum {string} */
+            role: "viewer" | "editor";
+            /** @description Shown to who decides; not written to the audit log */
+            reason: string;
+            /**
+             * @description Counted from the approval
+             * @default 7
+             */
+            duration_days: number;
+        };
+        WorkAccessApproval: {
+            /**
+             * @description The role asked for or a lower one
+             * @enum {string}
+             */
+            role?: "viewer" | "editor";
+            duration_days?: number;
+        };
+        WorkAccessRejection: {
+            /** @description Shown to the person who asked; not written to the audit log */
+            reason: string;
+        };
+        WorkAccessRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            project_uuid: string;
+            /** @description Null while the caller cannot see the project, whether it exists or not */
+            project: {
+                key: string;
+                name: string;
+            } | null;
+            user: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            };
+            /** @enum {string} */
+            role: "viewer" | "editor";
+            duration_days: number;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "cancelled";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description Why it was rejected */
+            decision_reason: string | null;
+            /**
+             * @description What was given; may be lower than role
+             * @enum {string|null}
+             */
+            granted_role: "viewer" | "editor" | null;
+            /**
+             * Format: date-time
+             * @description End of the access that was given
+             */
+            expires_at: string | null;
+        };
+        WorkAccessRequestPage: {
+            items: components["schemas"]["WorkAccessRequest"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkAccessRequest: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessRequest"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAccessRequestPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAccessRequestPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkChatReviewInput: {
+            /** Format: uuid */
+            channel_uuid: string;
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Messages before this moment; in the future it means now
+             */
+            to: string;
+            reason: string;
+            /**
+             * @description How long the access lasts from the approval
+             * @default 24
+             */
+            duration_hours: number;
+        };
+        WorkChatReviewRejection: {
+            reason: string;
+        };
+        WorkChatReviewChannel: {
+            /** Format: uuid */
+            uuid: string;
+            title: string;
+            /** @enum {string} */
+            scope: "department" | "team" | "project";
+        };
+        WorkChatReview: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            channel_uuid: string;
+            /** @description Null once its project is private */
+            channel: components["schemas"]["WorkChatReviewChannel"] | null;
+            user: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            };
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            duration_hours: number;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "cancelled";
+            /** @description Whether the person who asked can read the channel now */
+            open: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description Null while pending, and after that account was deleted */
+            decided_by: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            } | null;
+            /** @description Why it was rejected */
+            decision_reason: string | null;
+            /**
+             * Format: date-time
+             * @description End of the access
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was ended early
+             */
+            revoked_at: string | null;
+        };
+        WorkChatReviewMessage: {
+            /** Format: uuid */
+            uuid: string;
+            /**
+             * Format: uuid
+             * @description The message this one answers; it may be outside the range
+             */
+            parent_uuid: string | null;
+            sender: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+            };
+            /** @description Empty for a deleted message */
+            body: string;
+            is_ai: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            /** Format: date-time */
+            deleted_at: string | null;
+            files: components["schemas"]["ChatFile"][];
+        };
+        WorkChatReviewChannelPage: {
+            items: components["schemas"]["WorkChatReviewChannel"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkChatReviewPage: {
+            items: components["schemas"]["WorkChatReview"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkChatReviewMessagePage: {
+            items: components["schemas"]["WorkChatReviewMessage"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkChatReview: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReview"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChatReviewPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReviewPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChatReviewChannelPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReviewChannelPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChatReviewMessagePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChatReviewMessagePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkAlertPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkAlert: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete" | "broken_chain";
+            /** @description Who did it; null for broken_chain */
+            actor: components["schemas"]["WorkAuditActor"] | null;
+            /**
+             * Format: int64
+             * @description How much was counted; deleting a task counts the tasks below it too
+             */
+            event_count: number;
+            /**
+             * Format: int64
+             * @description First counted record of the audit log
+             */
+            first_seq: number | null;
+            /** Format: int64 */
+            last_seq: number | null;
+            /** Format: date-time */
+            first_at: string | null;
+            /** Format: date-time */
+            last_at: string | null;
+            /**
+             * Format: int64
+             * @description First number where the chain does not hold; only for broken_chain
+             */
+            broken_seq: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            acknowledged_by: components["schemas"]["WorkAlertPerson"] | null;
+        };
+        WorkAlertPage: {
+            items: components["schemas"]["WorkAlert"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkAlertRule: {
+            /** @enum {string} */
+            rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete" | "broken_chain";
+            enabled: boolean;
+            /** @description An alarm is raised for this many actions of one person */
+            threshold: number | null;
+            /** @description Within this many minutes */
+            window_minutes: number | null;
+            default_threshold: number | null;
+            default_window_minutes: number | null;
+        };
+        WorkAlertRuleItems: {
+            items: components["schemas"]["WorkAlertRule"][];
+        };
+        WorkAlertRuleInput: {
+            enabled: boolean;
+            threshold: number;
+            window_minutes: number;
+        };
+        EnvelopeWorkAlertPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlert: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlert"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlertRuleItems: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertRuleItems"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAlertRule: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAlertRule"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkBreakGlassInput: {
+            /** @description Shown to the admins; not written to the audit log */
+            reason: string;
+            /** @default 60 */
+            duration_minutes: number;
+        };
+        WorkBreakGlassPerson: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            surname: string;
+        };
+        WorkBreakGlass: {
+            /** Format: uuid */
+            uuid: string;
+            user: components["schemas"]["WorkBreakGlassPerson"];
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "expired" | "revoked";
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            revoked_at: string | null;
+            revoked_by: components["schemas"]["WorkBreakGlassPerson"] | null;
+        };
+        WorkBreakGlassPage: {
+            items: components["schemas"]["WorkBreakGlass"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkBreakGlass: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkBreakGlass"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkBreakGlassPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkBreakGlassPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAuditPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAuditPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkAuditVerification: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkAuditVerification"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkProject: {
+            /** Format: uuid */
+            uuid: string;
+            key: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            privacy: "internal" | "restricted" | "private";
+            owner_department: components["schemas"]["WorkDepartmentRef"];
+            /** @description Every new task needs at least one label. */
+            label_required: boolean;
+            /**
+             * @description Own setting, null follows the owner department.
+             * @enum {string|null}
+             */
+            estimation_measure: "none" | "story_points" | "time_tracking" | null;
+            /** @enum {string} */
+            effective_estimation_measure: "none" | "story_points" | "time_tracking";
+            /** @description Own setting, null follows the privacy: closed when private. */
+            ai_enabled: boolean | null;
+            /** @description The project allows AI. The settings of the organization still count. */
+            effective_ai_enabled: boolean;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            archived_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkProjectDetail: {
+            /** Format: uuid */
+            uuid: string;
+            key: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            privacy: "internal" | "restricted" | "private";
+            owner_department: components["schemas"]["WorkDepartmentRef"];
+            /** @description Every new task needs at least one label. */
+            label_required: boolean;
+            /**
+             * @description Own setting, null follows the owner department.
+             * @enum {string|null}
+             */
+            estimation_measure: "none" | "story_points" | "time_tracking" | null;
+            /** @enum {string} */
+            effective_estimation_measure: "none" | "story_points" | "time_tracking";
+            /** @description Own setting, null follows the privacy: closed when private. */
+            ai_enabled: boolean | null;
+            /** @description The project allows AI. The settings of the organization still count. */
+            effective_ai_enabled: boolean;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            archived_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            departments: components["schemas"]["WorkDepartmentRef"][];
+            environments: components["schemas"]["WorkProjectEnvironment"][];
+            can_edit: boolean;
+            can_manage: boolean;
+            /** @description Name, description, environments and contributing departments. */
+            can_edit_settings: boolean;
+            /** @description Members, up to the caller's own role. */
+            can_manage_members: boolean;
+            /** @description The key can no longer change. */
+            has_tasks: boolean;
+        };
+        WorkProjectMember: {
+            /** Format: uuid */
+            uuid: string;
+            email: string;
+            name: string;
+            surname: string;
+            status: string;
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager";
+            /** Format: date-time */
+            joined_at: string;
+            /**
+             * Format: date-time
+             * @description Null for a permanent member.
+             */
+            starts_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null for a permanent member.
+             */
+            expires_at: string | null;
+        };
+        WorkProjectEnvironment: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            kind: "prod" | "stage" | "dev";
+            name: string;
+            url: string;
+        };
+        WorkProjectPage: {
+            items: components["schemas"]["WorkProject"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkProjectMemberPage: {
+            items: components["schemas"]["WorkProjectMember"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkProjectInput: {
+            key?: string;
+            name?: string;
+            description?: string;
+            /** @enum {string} */
+            privacy?: "internal" | "restricted" | "private";
+            /** Format: uuid */
+            owner_department_uuid?: string;
+            /** @description Every new task needs at least one label. Older tasks without one may still change. */
+            label_required?: boolean;
+            /**
+             * @description Needs can_manage. null follows the owner department.
+             * @enum {string|null}
+             */
+            estimation_measure?: "none" | "story_points" | "time_tracking" | null;
+            /** @description Needs can_manage. null follows the privacy. Making a project private resets `true` unless it is sent along. */
+            ai_enabled?: boolean | null;
+            /** @description Only with a new owner department whose statuses do not match. */
+            replacements?: components["schemas"]["WorkConfigReplacement"][];
+        };
+        WorkProjectMemberInput: {
+            /** @enum {string} */
+            role: "viewer" | "editor" | "manager";
+            temporary?: components["schemas"]["WorkTemporaryAccess"];
+        };
+        WorkProjectDepartmentsInput: {
+            department_uuids: string[];
+        };
+        WorkProjectEnvironmentInput: {
+            /** @enum {string} */
+            kind?: "prod" | "stage" | "dev";
+            name?: string;
+            url?: string;
+        };
+        EnvelopeWorkProjectPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectDetail: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectMemberPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectMemberPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectEnvironment: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectEnvironment"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkOverview: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkOverview"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkChannel: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            scope: "department" | "team" | "project";
+            /** Format: uuid */
+            scope_uuid: string;
+            scope_name: string;
+            title: string;
+            /** Format: int64 */
+            unread: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Written by the managers of the scope only (TMS-42). */
+            announcement: boolean;
+            /** @description Whether the caller may write in the channel. */
+            can_post: boolean;
+        };
+        WorkChannelPage: {
+            items: components["schemas"]["WorkChannel"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkChannelOpenInput: {
+            /** @enum {string} */
+            scope: "department" | "team" | "project";
+            /** Format: uuid */
+            uuid: string;
+            /** @description Open the announcement channel of the scope; needs can_manage on it (TMS-42). */
+            announcement?: boolean;
+        };
+        WorkChannelMessage: {
+            /** Format: uuid */
+            uuid: string;
+            body: string;
+            /** Format: uuid */
+            sender_uuid: string;
+            /** Format: uuid */
+            client_id: string;
+            is_ai: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            /**
+             * Format: int64
+             * @description Replies in the message's thread; set in the main list (TMS-40).
+             */
+            reply_count?: number;
+            /** @description A deleted message kept in the main list because it has replies. */
+            deleted?: boolean;
+            files?: components["schemas"]["ChatFile"][];
+        };
+        ChatFile: {
+            /** Format: uuid */
+            uuid: string;
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** @description Failed the security scan and cannot be downloaded. */
+            quarantined: boolean;
+        };
+        EnvelopeChatFile: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["ChatFile"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkChannelMessagePage: {
+            items: components["schemas"]["WorkChannelMessage"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        WorkChannelMessagePostInput: {
+            body: string;
+            /** Format: uuid */
+            client_id: string;
+            /**
+             * Format: uuid
+             * @description Reply in this message's thread (TMS-40).
+             */
+            parent_uuid?: string | null;
+        };
+        WorkChannelMessageEditInput: {
+            body: string;
+        };
+        EnvelopeWorkChannel: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChannel"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChannelPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChannelPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChannelMessage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChannelMessage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChannelMessagePage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChannelMessagePage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChannelRead: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                read: boolean;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkChannelDeleted: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                status: string;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkChannelAvailableScope: {
+            /** @enum {string} */
+            scope: "department" | "team" | "project";
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /** @description The missing channel is the announcement channel (TMS-42). */
+            announcement: boolean;
+        };
+        WorkChannelAvailableList: {
+            items: components["schemas"]["WorkChannelAvailableScope"][];
+        };
+        EnvelopeWorkChannelAvailableList: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkChannelAvailableList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
     };
     responses: {
         /** @description Validation or malformed request */
@@ -32341,6 +39876,20 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Leave out records with a higher `seq` */
+        WorkAuditMaxSeq: number;
+        /** @description User uuids, comma separated */
+        WorkAuditActor: string;
+        /** @description Resource slugs, comma separated (`work.tasks`) */
+        WorkAuditResource: string;
+        /** @description Action slugs, comma separated (`work.tasks.created`) */
+        WorkAuditAction: string;
+        /** @description RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day) */
+        WorkAuditFrom: string;
+        /** @description RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included) */
+        WorkAuditTo: string;
+        /** @description Leave out the records about reading, verifying and exporting the log */
+        WorkAuditHideReads: boolean;
         /** @description Organization slug (the help center address). */
         HelpOrganizationSlug: string;
         HelpArticleSlug: string;
@@ -32392,6 +39941,8408 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getWorkOverview: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOverview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkChannels: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    openWorkChannel: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChannelOpenInput"];
+            };
+        };
+        responses: {
+            /** @description Existing channel returned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannel"];
+                };
+            };
+            /** @description Channel created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listAvailableWorkChannels: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelAvailableList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkChannelMessages: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postWorkChannelMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChannelMessagePostInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelMessage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    deleteWorkChannelMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    editWorkChannelMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChannelMessageEditInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelMessage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listWorkChannelReplies: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelMessagePage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkChannelFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeChatFile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkChannelFileUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+                attachmentUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createTeamChatFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeChatFile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createTeamChatFileUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+                attachmentUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markWorkChannelRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChannelRead"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAudit: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Leave out records with a higher `seq` */
+                max_seq?: components["parameters"]["WorkAuditMaxSeq"];
+                /** @description User uuids, comma separated */
+                actor?: components["parameters"]["WorkAuditActor"];
+                /** @description Resource slugs, comma separated (`work.tasks`) */
+                resource?: components["parameters"]["WorkAuditResource"];
+                /** @description Action slugs, comma separated (`work.tasks.created`) */
+                action?: components["parameters"]["WorkAuditAction"];
+                /** @description RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day) */
+                from?: components["parameters"]["WorkAuditFrom"];
+                /** @description RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included) */
+                to?: components["parameters"]["WorkAuditTo"];
+                /** @description Leave out the records about reading, verifying and exporting the log */
+                hide_reads?: components["parameters"]["WorkAuditHideReads"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAuditPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAuditFacets: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAuditFacetItems"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAuditExport: {
+        parameters: {
+            query?: {
+                /** @description Leave out records with a higher `seq` */
+                max_seq?: components["parameters"]["WorkAuditMaxSeq"];
+                /** @description User uuids, comma separated */
+                actor?: components["parameters"]["WorkAuditActor"];
+                /** @description Resource slugs, comma separated (`work.tasks`) */
+                resource?: components["parameters"]["WorkAuditResource"];
+                /** @description Action slugs, comma separated (`work.tasks.created`) */
+                action?: components["parameters"]["WorkAuditAction"];
+                /** @description RFC 3339 instant or `YYYY-MM-DD` (start of the UTC day) */
+                from?: components["parameters"]["WorkAuditFrom"];
+                /** @description RFC 3339 instant, not included, or `YYYY-MM-DD` (the whole UTC day is included) */
+                to?: components["parameters"]["WorkAuditTo"];
+                /** @description Leave out the records about reading, verifying and exporting the log */
+                hide_reads?: components["parameters"]["WorkAuditHideReads"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAuditVerify: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAuditVerification"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAlerts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "open" | "acknowledged";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acknowledgeWorkAlert: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlert"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAlertRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertRuleItems"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkAlertRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                rule: "audit_export" | "audit_read" | "mass_grant" | "mass_delete";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAlertRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkBreakGlass: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkBreakGlassPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startWorkBreakGlass: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkBreakGlassInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkBreakGlass"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeWorkBreakGlass: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkBreakGlass"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                box?: "mine" | "to_decide";
+                status?: "pending" | "approved" | "rejected" | "cancelled";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveWorkAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessApproval"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectWorkAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessRejection"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelWorkAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWorkChatReviewChannels: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                q?: components["parameters"]["Q"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReviewChannelPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkChatReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                box?: "mine" | "to_decide";
+                status?: "pending" | "approved" | "rejected" | "cancelled";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReviewPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChatReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChatReviewRejection"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeWorkChatReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkChatReviewMessages: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkChatReviewMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkChatReviewFileUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+                attachmentUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkAccessReviewSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkAccessReviewSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessReviewSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "open" | "completed" | "missed";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviewPeople: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReviewPersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviewPersonAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the project name or key. */
+                q?: string;
+                /** @description Only archived projects; otherwise only active ones. */
+                archived?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMemberAccess"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkAccessReviewPersonGrants: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessGrantList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reviewWorkAccessReviewPerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAccessReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkMemberAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the project name or key. */
+                q?: string;
+                /** @description Only archived projects; otherwise only active ones. */
+                archived?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMemberAccess"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjects: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                q?: components["parameters"]["Q"];
+                archived?: boolean;
+                /** @description Owner department */
+                department?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postWorkProject: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkProjectsMeta: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeResourceMeta"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProject: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchWorkProject: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    postWorkProjectArchive: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postWorkProjectUnarchive: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjectMembers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectMemberPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkProjectMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectMemberInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkProjectMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkProjectDepartments: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectDepartmentsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    postWorkProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectEnvironmentInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectEnvironment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                envUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                envUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectEnvironmentInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectEnvironment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPortalAccounts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the address or the contact's name. */
+                q?: string;
+                /** @description Only the account of this contact. */
+                contact?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalAccountPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalAccountInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkPortalAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkPortalAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalAccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestWorkPortalCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    verifyWorkPortalCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    logoutWorkPortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkPortalMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalMe"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the subject or of the name of the contact, or the number. */
+                q?: string;
+                /** @description Uuids of request statuses, separated by commas; at most 50. */
+                status?: string;
+                /** @description Uuids of request categories, separated by commas; at most 50. */
+                category?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkProjectMailboxes: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectMailboxList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the channel. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMailbox"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the channel. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMailboxInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMailbox"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkWaitingRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkWaitingRequestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rejectWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkRequestTasks: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestTasks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    openWorkRequestTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestTaskInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    linkWorkRequestTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+                /** @description The uuid of the task. */
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestTasks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkRequestTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+                /** @description The uuid of the task. */
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestTasks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskRequests: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the task. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskRequests"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkRequestTargets: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestRuleList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkRequestTarget: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRequestRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestRuleList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkProjectSla: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectSla"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkProjectSla: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the project. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectSlaInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectSla"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    suggestWorkRequestLabels: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRequestSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    summarizeWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSummaryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    summarizeWorkRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description The uuid of the conversation. */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSummaryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    summarizeWorkChannelThread: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSummaryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listWorkPortalProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalProjectList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPortalRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    subject: string;
+                    /** Format: uuid */
+                    category_uuid?: string;
+                    content: string;
+                    /**
+                     * Format: uuid
+                     * @description New for each message. Sent again with the same one, a message is stored once.
+                     */
+                    key: string;
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Files too large (`FILE_TOO_LARGE`) or organization quota exceeded (`STORAGE_QUOTA_EXCEEDED`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File type not allowed (`UNSUPPORTED_FILE_TYPE`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A file failed the security scan (`FILE_REJECTED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Scanner unavailable (`SCAN_UNAVAILABLE`); nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWorkPortalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPortalMessages: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    content?: string;
+                    /**
+                     * Format: uuid
+                     * @description New for each message. Sent again with the same one, a message is stored once.
+                     */
+                    key: string;
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Files too large (`FILE_TOO_LARGE`) or organization quota exceeded (`STORAGE_QUOTA_EXCEEDED`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File type not allowed (`UNSUPPORTED_FILE_TYPE`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A file failed the security scan (`FILE_REJECTED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Scanner unavailable (`SCAN_UNAVAILABLE`); nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listWorkPortalCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalCategoryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkPortalAttachmentUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+                attachment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    variant?: "original" | "thumb";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkProjectCustomers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectCustomerPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    inviteWorkProjectCustomer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectCustomerInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectCustomer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteWorkProjectCustomer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                customerUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    resendWorkProjectInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                customerUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectCustomer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWorkPortalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPortalInvitation"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    acceptWorkPortalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPortalInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWorkCustomRoles: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRolePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCustomRoleCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRole"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkCustomRoleMeta: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRoleMeta"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRole"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkCustomRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCustomRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCustomRole"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkRoles: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRolePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    grantWorkRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+                /** @description `viewer`, `editor`, `manager`, or the uuid of a custom role. A custom role is given only on its department and the teams in it (`404` elsewhere). */
+                role: string;
+                subject: "user" | "team" | "department";
+                subjectUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeWorkRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department" | "team";
+                uuid: string;
+                /** @description `viewer`, `editor`, `manager`, or the uuid of a custom role. A custom role is given only on its department and the teams in it (`404` elsewhere). */
+                role: string;
+                subject: "user" | "team" | "department";
+                subjectUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjectTime: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectTime"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkTaskTime: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskTime"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addWorkTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTimeEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    startWorkTimer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkTimerStart"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkTimer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimer"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    stopWorkTimer: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkTimeEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTimeEntryPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkSprints: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprintList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSprintCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprint"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprintDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSprintPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprint"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    startWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprint"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    closeWorkSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkSprintClose"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSprintClose"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setWorkTaskSprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskSprint"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkAutomations: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "project" | "department";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomationList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "project" | "department";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAutomationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    replaceWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAutomationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    switchWorkAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAutomationSwitch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkAutomationRuns: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAutomationRuns"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkMilestones: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestoneList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMilestoneCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestone"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestoneDetail"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMilestonePatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMilestone"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkTaskMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskMilestone"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkCalendar: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                project_uuid?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCalendar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPageDepartments: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageDepartmentList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPages: {
+        parameters: {
+            query: {
+                scope: "personal" | "department" | "project";
+                /** @description With `scope=department`. */
+                department_uuid?: string;
+                /** @description With `scope=project`. */
+                project_uuid?: string;
+                /** @description The trash instead, for who may change the wiki: one item for each deletion, with `page_count` pages. */
+                deleted?: boolean;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPageInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPagePatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreWorkPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkPageVersions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPageVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPageVersionDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreWorkPageVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPageVersionRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    openWorkPageDraftSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDraftSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkGoals: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGoalList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkGoal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkGoalInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGoal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkGoal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGoalDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkGoal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkGoal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkGoalInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGoal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkGoalTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkGoalTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkGoalMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                milestone_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkGoalMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                milestone_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkDepartmentEstimation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEstimation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkDepartmentEstimation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEstimationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEstimation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkPrivacyInventory: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyInventory"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacyNotices: {
+        parameters: {
+            query: {
+                audience: components["schemas"]["WorkPrivacyAudience"];
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyNoticePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    publishWorkPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPrivacyNoticeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRetention"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveWorkRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkRetentionPeriods"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkRetention"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkDestructionReports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDestructionReportPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacyNoticeReads: {
+        parameters: {
+            query: {
+                status: "read" | "unread";
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacyPersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkPrivacySubjects: {
+        parameters: {
+            query?: {
+                /** @description Name or e-mail address. */
+                q?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPrivacySubjects"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkSubjectRequests: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSubjectRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkSubjectRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSubjectRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkSubjectRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    downloadWorkSubjectRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ZIP archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getOwnWorkPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    readWorkPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPortalPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    readWorkPortalPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug (the portal address). */
+                organization: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOwnPrivacyNotice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkAISettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAISettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkAISettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAISettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAISettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjectAI: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkAIAvailability"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    suggestWorkTaskEstimate: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEstimateInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEstimateSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The AI guard rejected the input or output (`AI_GUARD_REJECTED`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description The AI provider did not return a usable answer (`AI_PROVIDER_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWorkProjectConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkProjectConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigSetInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkProjectConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigResetInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTasks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Part of the title or a whole code. */
+                q?: string;
+                /** @description Status uuids, separated by commas (at most 50). */
+                status?: string;
+                /** @description Priority uuids, separated by commas (at most 50). */
+                priority?: string;
+                /** @description Label uuids, separated by commas (at most 50). */
+                label?: string;
+                /** @description Separated by commas (at most 50): user uuids, `me`, and `none` for tasks without an assignee. */
+                assignee?: string;
+                /** @description Uuid of the task they are directly below, or `none` to leave subtasks out. */
+                parent?: string;
+                /** @description One of `code`, `title`, `status`, `priority`, `assignee`, `start_date`, `due_date`, `story_points`, `updated_at`; with `-` in front descending. Tasks without a value come last either way. `status` goes by category, `priority` by the order of the list. */
+                sort?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    bulkUpdateWorkTasks: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskBulkInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskBulkResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskViews: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskViewList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTaskView: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskViewCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskView: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                view_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkTaskView: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                view_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskViewPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkGitRepositories: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitRepositoryList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkGitRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkGitRepositoryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkLinkedGitRepository"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkGitRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                repoUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    receiveWorkGitWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Hub-Signature-256": string;
+                "X-GitHub-Event": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkEnvironmentMonitors: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEnvironmentMonitorList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkMonitorOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMonitorOptionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkEnvironmentMonitor: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                envUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEnvironmentMonitorInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEnvironmentMonitor"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkEnvironmentMonitor: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                monitorUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkOutageSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOutageSetting"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkOutageSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOutageSettingInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOutageSetting"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    deleteWorkOutageSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkUptimeWebhook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkNewUptimeWebhook"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkMonitorEvents: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMonitorEventList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveWorkUptimeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Webhook-Secret": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkUptimeAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTaskGitLinks: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskGitLinks"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTaskRefs: {
+        parameters: {
+            query: {
+                /** @description 1-50 codes, separated by commas: `MOB-12,MOB-15`. */
+                codes: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskRefs"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    listWorkMessageTasks: {
+        parameters: {
+            query: {
+                /** @description 1-50 message uuids, separated by commas. */
+                messages: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMessageTasks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    getWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkTaskDependency: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                /** @description The other task, of the same project. */
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskDependencyInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskDependency: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                /** @description The other task, of the same project. */
+                task_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putWorkTaskDispatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                department_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskDispatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                department_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkDispatchedTasks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDispatchedTaskPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    openWorkTaskDraftSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskDraftSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskActivity: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskActivityPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTaskComments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCommentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTaskComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkTaskComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                comment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchWorkTaskComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                comment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskCommentEdits: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                comment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCommentEdits"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTaskAttachments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskAttachmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTaskAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskAttachment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description File too large (`FILE_TOO_LARGE`) or organization quota exceeded (`STORAGE_QUOTA_EXCEEDED`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File type not allowed (`UNSUPPORTED_FILE_TYPE`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description File failed the security scan (`FILE_REJECTED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Scanner unavailable (`SCAN_UNAVAILABLE`); nothing is stored */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteWorkTaskAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                attachment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createWorkTaskAttachmentUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                attachment_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    variant?: "original" | "thumb";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeAttachmentSignedUrl"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkScopeConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department";
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkScopeConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department";
+                uuid: string;
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigSetInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkScopeConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                scope: "organization" | "department";
+                uuid: string;
+                kind: "status" | "label" | "priority" | "request_status" | "request_category";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkConfigResetInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     getRetentionPolicy: {
         parameters: {
             query?: never;
@@ -32879,6 +48830,184 @@ export interface operations {
             };
         };
     };
+    listOrganizationSSODomains: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["OrganizationSSODomain"][];
+                        };
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    addOrganizationSSODomain: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OrganizationSSODomain"];
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    verifyOrganizationSSODomain: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: components["schemas"]["OrganizationSSODomain"];
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    removeOrganizationSSODomain: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            deleted: boolean;
+                        };
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     getSecurityClientIP: {
         parameters: {
             query?: never;
@@ -32954,6 +49083,55 @@ export interface operations {
                 };
             };
             /** @description Validation, authentication, authorization or resource error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    discoverOrganizationSSO: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            /** Format: uuid */
+                            organization_uuid: string;
+                        };
+                        meta: {
+                            request_id?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid address, 404 when no organization signs in this domain, or rate limited */
             "4XX": {
                 headers: {
                     [name: string]: unknown;
@@ -35211,7 +51389,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
-                spec?: "conversations" | "messages" | "contacts" | "companies";
+                spec?: "conversations" | "messages" | "contacts" | "companies" | "work_projects" | "work_tasks" | "work_requests" | "work_pages" | "work_notes" | "work_messages";
                 limit?: number;
             };
             header: {
@@ -39512,6 +55690,34 @@ export interface operations {
             422: components["responses"]["ValidationError"];
         };
     };
+    getTenantDepartmentTree: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tree */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDepartmentTree"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
     getTenantDepartment: {
         parameters: {
             query?: never;
@@ -39614,6 +55820,140 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    getTenantDepartmentMembers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDepartmentMemberPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    putTenantDepartmentMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member of the department */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTenantDepartmentMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTenantMemberMemberships: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Memberships */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMemberMemberships"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getTenantDepartmentShares: {
@@ -48600,6 +64940,44 @@ export interface operations {
                         /** @constant */
                         success: true;
                         data: components["schemas"]["InternalMessage"];
+                        meta: {
+                            request_id?: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    c2cGetV1TenantTeamChatUuidMessagesReplies: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+                messageUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["InternalMessage"][];
                         meta: {
                             request_id?: string;
                         };
@@ -68946,6 +85324,73 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    replaceHeartbeatSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Organization": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            heartbeat_secret: string;
+                        };
+                        meta: components["schemas"]["ResponseMeta"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveHeartbeat: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Webhook-Secret": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            accepted: boolean;
+                        };
+                        meta: components["schemas"]["ResponseMeta"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
     listUptimeResults: {

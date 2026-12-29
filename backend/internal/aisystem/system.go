@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	airepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/repository"
 	aiusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aicore/usecase"
 	memusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aimemory/usecase"
@@ -60,6 +61,14 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 	anthropic := ai.NewAnthropic(os.Getenv("ANTHROPIC_API_KEY"))
 	// One embedding model for every vector (CF-214); empty = ai.DefaultEmbeddingModel.
 	openai := ai.NewOpenAI(os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENAI_BASE_URL"), ai.EmbeddingModel(strings.TrimSpace(os.Getenv("AI_EMBEDDING_MODEL"))))
+	// One usage record per model request, failed ones included (CF-272):
+	// the ai_call_usage log line and, with a database, an ai_usage row.
+	usage := &airepo.UsageSink{Next: ai.LogUsage{}}
+	if pool != nil {
+		usage.Q = db.New(pool)
+	}
+	anthropic.Usage = usage
+	openai.Usage = usage
 	routes := map[string]ai.Route{}
 	for _, task := range []string{"triage", "reply", "complex"} {
 		prefix := "AI_" + strings.ToUpper(task)
@@ -83,7 +92,7 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 		fallbackIn := price(prefix + "_FALLBACK_INPUT_PRICE_MICROS")
 		fallbackOut := price(prefix + "_FALLBACK_OUTPUT_PRICE_MICROS")
 		if route.InputPrice > 0 && route.OutputPrice > 0 && route.ProviderName == ai.ProviderAnthropic && fallbackModel != "" && openai.Key != "" && fallbackIn > 0 && fallbackOut > 0 {
-			route.Provider = &ai.Failover{Primary: anthropic, Secondary: openai, SecondaryModel: fallbackModel}
+			route.Provider = &ai.Failover{Primary: anthropic, Secondary: openai, SecondaryModel: fallbackModel, SecondaryName: ai.ProviderOpenAI}
 			route.InputPrice = max(route.InputPrice, fallbackIn)
 			route.OutputPrice = max(route.OutputPrice, fallbackOut)
 			// Fallback rates are effective upper bounds for either provider.

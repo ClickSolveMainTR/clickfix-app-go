@@ -12,6 +12,7 @@ import { ConversationToTopic } from "@/features/forum/components/conversation-to
 import { ConversationFormPanel } from "@/features/request-forms/components/conversation-form-panel";
 import { SidebarAppsPanel } from "@/features/sidebar-apps/components/sidebar-apps-panel";
 import { SlaPanel } from "@/features/sla/components/sla-panel";
+import { ConversationProjectPanel } from "@/features/work/components/conversation-project-panel";
 import { datetime } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -151,6 +152,7 @@ export function ContextPanel({
         channelType={c.channel_type}
       />
       <ConversationDepartmentPanel conversationUuid={c.uuid} />
+      <ConversationProjectPanel key={c.uuid} conversation={c} />
       <SlaPanel conversation={c} />
       <ConversationLinksPanel conversation={c} onOpen={onOpen} />
       <ConversationIssuesPanel conversationUuid={c.uuid} />

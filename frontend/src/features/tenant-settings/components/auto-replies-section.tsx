@@ -19,11 +19,34 @@ import {
   type AutoReplySettings,
 } from "@/features/tenant-settings/services/auto-replies.service";
 import { useTenant } from "@/features/tenant/components/tenant-provider";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 const KINDS = ["ack", "offline", "handoff"] as const;
 const LOCALES = ["tr", "en"] as const;
+
+/**
+ * Texts the server sends when a field is left empty, shown as placeholders.
+ * Keep in step with `backend/internal/modules/autoreply/model.go`.
+ */
+const DEFAULT_TEXTS: Record<
+  (typeof KINDS)[number],
+  Record<(typeof LOCALES)[number], string>
+> = {
+  ack: {
+    tr: "Mesajınızı aldık, en kısa sürede dönüş yapacağız. {eta}",
+    en: "We have received your message and will get back to you shortly. {eta}",
+  },
+  offline: {
+    tr: "Şu anda çalışma saatlerimizin dışındayız. Mesajınızı aldık; çalışma saatlerimiz başladığında size döneceğiz.",
+    en: "We are currently outside our working hours. We have your message and will reply when we are back.",
+  },
+  handoff: {
+    tr: "Sorunuzu ekibimize ilettim; bir temsilci en kısa sürede size dönecek. Bu sırada sipariş ya da talep numarası ve tarih gibi ayrıntıları paylaşırsanız daha hızlı yardımcı olabiliriz.",
+    en: "I have passed your question to our team; a representative will get back to you shortly. Meanwhile, sharing details such as your order or request number and the date will help us assist you faster.",
+  },
+};
 
 type Values = {
   ack: { enabled: boolean; tr: string; en: string };
@@ -97,9 +120,14 @@ export function AutoRepliesSection({ disabled }: { disabled?: boolean }) {
         description={t("tenant_settings.auto_replies.description")}
       >
         {query.isError ? (
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {t("common.retry")}
-          </Button>
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p className="text-destructive text-sm">
+              {t("tenant_settings.auto_replies.load_failed")}
+            </p>
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
         ) : (
           <>
             <Loading label={t("common.loading")} />
@@ -137,6 +165,7 @@ export function AutoRepliesSection({ disabled }: { disabled?: boolean }) {
                     key={loc}
                     name={`${kind}.${loc}`}
                     label={t(`tenant_settings.auto_replies.text_${loc}`)}
+                    placeholder={DEFAULT_TEXTS[kind][loc]}
                     disabled={disabled}
                     rows={3}
                   />
@@ -145,10 +174,30 @@ export function AutoRepliesSection({ disabled }: { disabled?: boolean }) {
             </div>
           ))}
           <p className="text-muted-foreground text-xs">
-            {t("tenant_settings.auto_replies.eta_hint")}
+            {t("tenant_settings.auto_replies.eta_hint")}{" "}
+            {t("tenant_settings.auto_replies.default_hint")}
           </p>
           {disabled ? null : (
             <FormActions>
+              <UnsavedGuard dirty={form.formState.isDirty} />
+              {form.formState.isDirty ? (
+                <>
+                  <span
+                    className="text-muted-foreground me-auto text-sm"
+                    role="status"
+                  >
+                    {t("tenant_settings.save_bar.dirty")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={form.formState.isSubmitting}
+                    onClick={() => form.reset(defaults)}
+                  >
+                    {t("tenant_settings.save_bar.discard")}
+                  </Button>
+                </>
+              ) : null}
               <Button
                 type="submit"
                 disabled={
@@ -163,4 +212,10 @@ export function AutoRepliesSection({ disabled }: { disabled?: boolean }) {
       )}
     </AppForm>
   );
+}
+
+/** Warns before leaving the page with unsaved auto-reply edits. */
+function UnsavedGuard({ dirty }: { dirty: boolean }) {
+  useUnsavedChangesGuard(dirty);
+  return null;
 }

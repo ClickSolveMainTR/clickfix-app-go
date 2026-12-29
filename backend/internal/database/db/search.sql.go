@@ -12,6 +12,112 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const listWorkPageBranch = `-- name: ListWorkPageBranch :many
+WITH RECURSIVE branch AS (
+    SELECT w.organization_id, w.id, w.uuid FROM work_pages w
+    WHERE w.organization_id = $1 AND w.uuid = $2
+    UNION
+    SELECT c.organization_id, c.id, c.uuid FROM work_pages c
+    JOIN branch b ON c.organization_id = b.organization_id AND c.parent_id = b.id
+)
+SELECT uuid FROM branch
+`
+
+type ListWorkPageBranchParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+// The page and everything below it, the trash included (TMS-77).
+func (q *Queries) ListWorkPageBranch(ctx context.Context, arg ListWorkPageBranchParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listWorkPageBranch, arg.OrganizationID, arg.Uuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var uuid uuid.UUID
+		if err := rows.Scan(&uuid); err != nil {
+			return nil, err
+		}
+		items = append(items, uuid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkSearchHits = `-- name: ListWorkSearchHits :many
+SELECT 'work_projects'::text AS spec, p.uuid, p.id::bigint AS project_id, 0::bigint AS department_id, 0::bigint AS owner_user_id,
+       '00000000-0000-0000-0000-000000000000'::uuid AS channel_uuid
+FROM work_projects p
+WHERE p.organization_id = $1 AND p.uuid = ANY($2::uuid[])
+UNION ALL
+SELECT 'work_tasks', t.uuid, t.project_id, 0, 0, '00000000-0000-0000-0000-000000000000'::uuid
+FROM work_tasks t
+WHERE t.organization_id = $1 AND t.uuid = ANY($2::uuid[]) AND t.deleted_at IS NULL
+UNION ALL
+SELECT 'work_requests', c.uuid, r.project_id, 0, 0, '00000000-0000-0000-0000-000000000000'::uuid
+FROM work_requests r
+JOIN conversations c ON c.organization_id = r.organization_id AND c.id = r.conversation_id AND c.deleted_at IS NULL AND c.merged_into_id IS NULL
+WHERE r.organization_id = $1 AND c.uuid = ANY($2::uuid[])
+UNION ALL
+SELECT CASE WHEN w.owner_user_id IS NULL THEN 'work_pages' ELSE 'work_notes' END, w.uuid,
+       COALESCE(w.project_id, 0), COALESCE(w.department_id, 0), COALESCE(w.owner_user_id, 0), '00000000-0000-0000-0000-000000000000'::uuid
+FROM work_pages w
+WHERE w.organization_id = $1 AND w.uuid = ANY($2::uuid[]) AND w.deleted_at IS NULL
+UNION ALL
+SELECT 'work_messages', m.uuid, 0, 0, 0, t.uuid
+FROM internal_messages m
+JOIN internal_threads t ON t.organization_id = m.organization_id AND t.id = m.thread_id AND t.kind = 'channel'
+WHERE m.organization_id = $1 AND m.uuid = ANY($2::uuid[]) AND m.deleted_at IS NULL
+`
+
+type ListWorkSearchHitsParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	Uuids          []uuid.UUID `json:"uuids"`
+}
+
+type ListWorkSearchHitsRow struct {
+	Spec         string    `json:"spec"`
+	Uuid         uuid.UUID `json:"uuid"`
+	ProjectID    int64     `json:"project_id"`
+	DepartmentID int64     `json:"department_id"`
+	OwnerUserID  int64     `json:"owner_user_id"`
+	ChannelUuid  uuid.UUID `json:"channel_uuid"`
+}
+
+// Where the records of the hits stand now (TMS-77), for the last check before
+// they are shown. A record that is gone has no row.
+func (q *Queries) ListWorkSearchHits(ctx context.Context, arg ListWorkSearchHitsParams) ([]ListWorkSearchHitsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkSearchHits, arg.OrganizationID, arg.Uuids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkSearchHitsRow{}
+	for rows.Next() {
+		var i ListWorkSearchHitsRow
+		if err := rows.Scan(
+			&i.Spec,
+			&i.Uuid,
+			&i.ProjectID,
+			&i.DepartmentID,
+			&i.OwnerUserID,
+			&i.ChannelUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchCompanyDocs = `-- name: SearchCompanyDocs :many
 SELECT co.id, co.uuid, co.organization_id, co.name, co.domain
 FROM companies co
@@ -279,6 +385,351 @@ func (q *Queries) SearchMessageDocs(ctx context.Context, arg SearchMessageDocsPa
 			&i.ConversationSubject,
 			&i.ContactName,
 			&i.SenderUserName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWorkMessageDocs = `-- name: SearchWorkMessageDocs :many
+SELECT m.id, m.uuid, m.organization_id, t.uuid AS channel_uuid,
+       left(m.body, $1::int)::text AS body,
+       COALESCE(d.name, tm.name, p.name, t.title)::text AS channel_name
+FROM internal_messages m
+JOIN internal_threads t ON t.organization_id = m.organization_id AND t.id = m.thread_id AND t.kind = 'channel'
+JOIN work_channels c ON c.organization_id = t.organization_id AND c.thread_id = t.id
+LEFT JOIN departments d ON d.organization_id = c.organization_id AND d.id = c.department_id
+LEFT JOIN teams tm ON tm.organization_id = c.organization_id AND tm.id = c.team_id
+LEFT JOIN work_projects p ON p.organization_id = c.organization_id AND p.id = c.project_id
+WHERE m.deleted_at IS NULL
+  AND m.id > $2::bigint
+  AND ($3::uuid IS NULL OR m.uuid = $3::uuid)
+ORDER BY m.id
+LIMIT $4
+`
+
+type SearchWorkMessageDocsParams struct {
+	MaxContent int32       `json:"max_content"`
+	AfterID    int64       `json:"after_id"`
+	Uuid       pgtype.UUID `json:"uuid"`
+	RowLimit   int32       `json:"row_limit"`
+}
+
+type SearchWorkMessageDocsRow struct {
+	ID             int64     `json:"id"`
+	Uuid           uuid.UUID `json:"uuid"`
+	OrganizationID int64     `json:"organization_id"`
+	ChannelUuid    uuid.UUID `json:"channel_uuid"`
+	Body           string    `json:"body"`
+	ChannelName    string    `json:"channel_name"`
+}
+
+// Messages of work management channels (TMS-77); direct and group chats are
+// not part of it.
+func (q *Queries) SearchWorkMessageDocs(ctx context.Context, arg SearchWorkMessageDocsParams) ([]SearchWorkMessageDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkMessageDocs,
+		arg.MaxContent,
+		arg.AfterID,
+		arg.Uuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkMessageDocsRow{}
+	for rows.Next() {
+		var i SearchWorkMessageDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.ChannelUuid,
+			&i.Body,
+			&i.ChannelName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWorkPageDocs = `-- name: SearchWorkPageDocs :many
+SELECT w.id, w.uuid, w.organization_id, w.owner_user_id, w.department_id, w.project_id, w.title,
+       left(w.body, $1::int)::text AS body,
+       COALESCE(d.name, p.name, '')::text AS space_name,
+       d.uuid AS department_uuid, p.uuid AS project_uuid
+FROM work_pages w
+LEFT JOIN departments d ON d.organization_id = w.organization_id AND d.id = w.department_id
+LEFT JOIN work_projects p ON p.organization_id = w.organization_id AND p.id = w.project_id
+WHERE w.deleted_at IS NULL
+  AND (w.owner_user_id IS NOT NULL) = $2::boolean
+  AND w.id > $3::bigint
+  AND ($4::uuid[] IS NULL OR w.uuid = ANY($4::uuid[]))
+  AND ($5::uuid IS NULL OR p.uuid = $5::uuid)
+ORDER BY w.id
+LIMIT $6
+`
+
+type SearchWorkPageDocsParams struct {
+	MaxContent  int32       `json:"max_content"`
+	Personal    bool        `json:"personal"`
+	AfterID     int64       `json:"after_id"`
+	Uuids       []uuid.UUID `json:"uuids"`
+	ProjectUuid pgtype.UUID `json:"project_uuid"`
+	RowLimit    int32       `json:"row_limit"`
+}
+
+type SearchWorkPageDocsRow struct {
+	ID             int64       `json:"id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	OrganizationID int64       `json:"organization_id"`
+	OwnerUserID    pgtype.Int8 `json:"owner_user_id"`
+	DepartmentID   pgtype.Int8 `json:"department_id"`
+	ProjectID      pgtype.Int8 `json:"project_id"`
+	Title          string      `json:"title"`
+	Body           string      `json:"body"`
+	SpaceName      string      `json:"space_name"`
+	DepartmentUuid pgtype.UUID `json:"department_uuid"`
+	ProjectUuid    pgtype.UUID `json:"project_uuid"`
+}
+
+// Personal notes (personal) or wiki pages (TMS-77). The trash is left out.
+// With uuids only those pages, with project_uuid only the wiki of that project.
+func (q *Queries) SearchWorkPageDocs(ctx context.Context, arg SearchWorkPageDocsParams) ([]SearchWorkPageDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkPageDocs,
+		arg.MaxContent,
+		arg.Personal,
+		arg.AfterID,
+		arg.Uuids,
+		arg.ProjectUuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkPageDocsRow{}
+	for rows.Next() {
+		var i SearchWorkPageDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.OwnerUserID,
+			&i.DepartmentID,
+			&i.ProjectID,
+			&i.Title,
+			&i.Body,
+			&i.SpaceName,
+			&i.DepartmentUuid,
+			&i.ProjectUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWorkProjectDocs = `-- name: SearchWorkProjectDocs :many
+SELECT p.id, p.uuid, p.organization_id, p.key, p.name, left(p.description, $1::int)::text AS description
+FROM work_projects p
+WHERE p.id > $2::bigint
+  AND ($3::uuid IS NULL OR p.uuid = $3::uuid)
+ORDER BY p.id
+LIMIT $4
+`
+
+type SearchWorkProjectDocsParams struct {
+	MaxContent int32       `json:"max_content"`
+	AfterID    int64       `json:"after_id"`
+	Uuid       pgtype.UUID `json:"uuid"`
+	RowLimit   int32       `json:"row_limit"`
+}
+
+type SearchWorkProjectDocsRow struct {
+	ID             int64     `json:"id"`
+	Uuid           uuid.UUID `json:"uuid"`
+	OrganizationID int64     `json:"organization_id"`
+	Key            string    `json:"key"`
+	Name           string    `json:"name"`
+	Description    string    `json:"description"`
+}
+
+// Archived projects can still be read, so they are indexed (TMS-76).
+func (q *Queries) SearchWorkProjectDocs(ctx context.Context, arg SearchWorkProjectDocsParams) ([]SearchWorkProjectDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkProjectDocs,
+		arg.MaxContent,
+		arg.AfterID,
+		arg.Uuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkProjectDocsRow{}
+	for rows.Next() {
+		var i SearchWorkProjectDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.Key,
+			&i.Name,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWorkRequestDocs = `-- name: SearchWorkRequestDocs :many
+SELECT c.id, c.uuid, r.organization_id, r.project_id, c.number, c.subject,
+       ct.name AS contact_name, p.name AS project_name
+FROM work_requests r
+JOIN conversations c ON c.organization_id = r.organization_id AND c.id = r.conversation_id AND c.deleted_at IS NULL AND c.merged_into_id IS NULL
+JOIN contacts ct ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
+JOIN work_projects p ON p.organization_id = r.organization_id AND p.id = r.project_id
+WHERE c.id > $1::bigint
+  AND ($2::uuid IS NULL OR c.uuid = $2::uuid)
+  AND ($3::uuid IS NULL OR p.uuid = $3::uuid)
+ORDER BY c.id
+LIMIT $4
+`
+
+type SearchWorkRequestDocsParams struct {
+	AfterID     int64       `json:"after_id"`
+	Uuid        pgtype.UUID `json:"uuid"`
+	ProjectUuid pgtype.UUID `json:"project_uuid"`
+	RowLimit    int32       `json:"row_limit"`
+}
+
+type SearchWorkRequestDocsRow struct {
+	ID             int64     `json:"id"`
+	Uuid           uuid.UUID `json:"uuid"`
+	OrganizationID int64     `json:"organization_id"`
+	ProjectID      int64     `json:"project_id"`
+	Number         int64     `json:"number"`
+	Subject        string    `json:"subject"`
+	ContactName    string    `json:"contact_name"`
+	ProjectName    string    `json:"project_name"`
+}
+
+// Requests of projects (TMS-77). With project_uuid only those of that project.
+func (q *Queries) SearchWorkRequestDocs(ctx context.Context, arg SearchWorkRequestDocsParams) ([]SearchWorkRequestDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkRequestDocs,
+		arg.AfterID,
+		arg.Uuid,
+		arg.ProjectUuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkRequestDocsRow{}
+	for rows.Next() {
+		var i SearchWorkRequestDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.ProjectID,
+			&i.Number,
+			&i.Subject,
+			&i.ContactName,
+			&i.ProjectName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWorkTaskDocs = `-- name: SearchWorkTaskDocs :many
+SELECT t.id, t.uuid, t.organization_id, t.project_id, t.number, t.title,
+       left(t.description, $1::int)::text AS description,
+       p.key AS project_key, p.name AS project_name
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+WHERE t.deleted_at IS NULL
+  AND t.id > $2::bigint
+  AND ($3::uuid IS NULL OR t.uuid = $3::uuid)
+  AND ($4::uuid IS NULL OR p.uuid = $4::uuid)
+ORDER BY t.id
+LIMIT $5
+`
+
+type SearchWorkTaskDocsParams struct {
+	MaxContent  int32       `json:"max_content"`
+	AfterID     int64       `json:"after_id"`
+	Uuid        pgtype.UUID `json:"uuid"`
+	ProjectUuid pgtype.UUID `json:"project_uuid"`
+	RowLimit    int32       `json:"row_limit"`
+}
+
+type SearchWorkTaskDocsRow struct {
+	ID             int64     `json:"id"`
+	Uuid           uuid.UUID `json:"uuid"`
+	OrganizationID int64     `json:"organization_id"`
+	ProjectID      int64     `json:"project_id"`
+	Number         int64     `json:"number"`
+	Title          string    `json:"title"`
+	Description    string    `json:"description"`
+	ProjectKey     string    `json:"project_key"`
+	ProjectName    string    `json:"project_name"`
+}
+
+// With project_uuid only the tasks of that project (TMS-76). People, statuses
+// and labels are left out: the index would have to follow their every change.
+func (q *Queries) SearchWorkTaskDocs(ctx context.Context, arg SearchWorkTaskDocsParams) ([]SearchWorkTaskDocsRow, error) {
+	rows, err := q.db.Query(ctx, searchWorkTaskDocs,
+		arg.MaxContent,
+		arg.AfterID,
+		arg.Uuid,
+		arg.ProjectUuid,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWorkTaskDocsRow{}
+	for rows.Next() {
+		var i SearchWorkTaskDocsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.ProjectID,
+			&i.Number,
+			&i.Title,
+			&i.Description,
+			&i.ProjectKey,
+			&i.ProjectName,
 		); err != nil {
 			return nil, err
 		}

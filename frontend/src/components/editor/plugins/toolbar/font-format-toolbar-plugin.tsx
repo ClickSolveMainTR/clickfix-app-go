@@ -31,7 +31,12 @@ const FORMATS = [
   },
 ] as const;
 
-export function FontFormatToolbarPlugin() {
+export function FontFormatToolbarPlugin({
+  formats = FORMATS.map(({ format }) => format),
+}: {
+  /** The buttons to show; all of them by default. */
+  formats?: readonly (typeof FORMATS)[number]["format"][];
+}) {
   const { t } = useLocale();
   const { activeEditor } = useToolbarContext();
   const [activeFormats, setActiveFormats] = useState<string[]>([]);
@@ -66,21 +71,23 @@ export function FontFormatToolbarPlugin() {
       variant="outline"
       size="sm"
     >
-      {FORMATS.map(({ format, icon: Icon, labelKey }) => (
-        <ToggleGroupItem
-          key={format}
-          value={format}
-          aria-label={t(labelKey)}
-          onClick={() => {
-            activeEditor.dispatchCommand(
-              FORMAT_TEXT_COMMAND,
-              format as TextFormatType,
-            );
-          }}
-        >
-          <Icon className="size-4" />
-        </ToggleGroupItem>
-      ))}
+      {FORMATS.filter(({ format }) => formats.includes(format)).map(
+        ({ format, icon: Icon, labelKey }) => (
+          <ToggleGroupItem
+            key={format}
+            value={format}
+            aria-label={t(labelKey)}
+            onClick={() => {
+              activeEditor.dispatchCommand(
+                FORMAT_TEXT_COMMAND,
+                format as TextFormatType,
+              );
+            }}
+          >
+            <Icon className="size-4" />
+          </ToggleGroupItem>
+        ),
+      )}
     </ToggleGroup>
   );
 }

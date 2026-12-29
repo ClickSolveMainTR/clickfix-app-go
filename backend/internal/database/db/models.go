@@ -237,6 +237,21 @@ type AiEvaluationWatch struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type AiModelPrice struct {
+	ID                     int64              `json:"id"`
+	Uuid                   uuid.UUID          `json:"uuid"`
+	Provider               string             `json:"provider"`
+	Model                  string             `json:"model"`
+	InputPriceMicros       int64              `json:"input_price_micros"`
+	OutputPriceMicros      int64              `json:"output_price_micros"`
+	CacheReadPriceMicros   pgtype.Int8        `json:"cache_read_price_micros"`
+	CacheCreatePriceMicros pgtype.Int8        `json:"cache_create_price_micros"`
+	ValidFrom              pgtype.Timestamptz `json:"valid_from"`
+	ValidTo                pgtype.Timestamptz `json:"valid_to"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+}
+
 type AiPolicy struct {
 	OrganizationID    int64              `json:"organization_id"`
 	Enabled           bool               `json:"enabled"`
@@ -329,6 +344,25 @@ type AiToolCall struct {
 	Status         string             `json:"status"`
 	ErrorCode      string             `json:"error_code"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type AiUsage struct {
+	ID                int64              `json:"id"`
+	OrganizationID    pgtype.Int8        `json:"organization_id"`
+	TraceID           string             `json:"trace_id"`
+	Purpose           string             `json:"purpose"`
+	Provider          string             `json:"provider"`
+	Model             string             `json:"model"`
+	Stream            bool               `json:"stream"`
+	InputTokens       int64              `json:"input_tokens"`
+	OutputTokens      int64              `json:"output_tokens"`
+	CacheReadTokens   int64              `json:"cache_read_tokens"`
+	CacheCreateTokens int64              `json:"cache_create_tokens"`
+	FinalUsage        bool               `json:"final_usage"`
+	StopReason        string             `json:"stop_reason"`
+	LatencyMs         int64              `json:"latency_ms"`
+	ErrorKind         string             `json:"error_kind"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
 type AnalyticsConversation struct {
@@ -596,7 +630,7 @@ type AutomationExecution struct {
 	OrganizationID   int64              `json:"organization_id"`
 	RuleID           int64              `json:"rule_id"`
 	EventID          uuid.UUID          `json:"event_id"`
-	ConversationUuid uuid.UUID          `json:"conversation_uuid"`
+	ConversationUuid pgtype.UUID        `json:"conversation_uuid"`
 	Status           string             `json:"status"`
 	Matched          bool               `json:"matched"`
 	Error            string             `json:"error"`
@@ -604,25 +638,28 @@ type AutomationExecution struct {
 	LeaseUntil       pgtype.Timestamptz `json:"lease_until"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	FinishedAt       pgtype.Timestamptz `json:"finished_at"`
+	WorkTaskID       pgtype.Int8        `json:"work_task_id"`
 }
 
 type AutomationRule struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	OrganizationID  int64              `json:"organization_id"`
-	CreatedBy       int64              `json:"created_by"`
-	Name            string             `json:"name"`
-	TriggerEvent    string             `json:"trigger_event"`
-	Conditions      []byte             `json:"conditions"`
-	Actions         []byte             `json:"actions"`
-	Position        int32              `json:"position"`
-	Enabled         bool               `json:"enabled"`
-	StopOnMatch     bool               `json:"stop_on_match"`
-	ScheduleMinutes int32              `json:"schedule_minutes"`
-	NextRunAt       pgtype.Timestamptz `json:"next_run_at"`
-	ScanLeaseUntil  pgtype.Timestamptz `json:"scan_lease_until"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	OrganizationID   int64              `json:"organization_id"`
+	CreatedBy        int64              `json:"created_by"`
+	Name             string             `json:"name"`
+	TriggerEvent     string             `json:"trigger_event"`
+	Conditions       []byte             `json:"conditions"`
+	Actions          []byte             `json:"actions"`
+	Position         int32              `json:"position"`
+	Enabled          bool               `json:"enabled"`
+	StopOnMatch      bool               `json:"stop_on_match"`
+	ScheduleMinutes  int32              `json:"schedule_minutes"`
+	NextRunAt        pgtype.Timestamptz `json:"next_run_at"`
+	ScanLeaseUntil   pgtype.Timestamptz `json:"scan_lease_until"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	WorkDepartmentID pgtype.Int8        `json:"work_department_id"`
+	WorkProjectID    pgtype.Int8        `json:"work_project_id"`
 }
 
 type BillingAddon struct {
@@ -2165,7 +2202,7 @@ type DataSubjectRequest struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
 	OrganizationID int64              `json:"organization_id"`
-	ContactID      int64              `json:"contact_id"`
+	ContactID      pgtype.Int8        `json:"contact_id"`
 	RequestedBy    pgtype.Int8        `json:"requested_by"`
 	Kind           string             `json:"kind"`
 	Status         string             `json:"status"`
@@ -2175,6 +2212,8 @@ type DataSubjectRequest struct {
 	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	UserID         pgtype.Int8        `json:"user_id"`
+	ReceivedOn     pgtype.Date        `json:"received_on"`
 }
 
 type Department struct {
@@ -2205,6 +2244,13 @@ type DepartmentKnowledgeShare struct {
 	ResourceKind   string             `json:"resource_kind"`
 	ResourceID     int64              `json:"resource_id"`
 	SharedBy       pgtype.Int8        `json:"shared_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type DepartmentMember struct {
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   int64              `json:"department_id"`
+	UserID         int64              `json:"user_id"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
@@ -2926,6 +2972,9 @@ type InternalMessage struct {
 	ClientID       uuid.UUID          `json:"client_id"`
 	IsAi           bool               `json:"is_ai"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 type InternalThread struct {
@@ -3642,6 +3691,18 @@ type OrganizationSso struct {
 	ScimTokenHash    string             `json:"scim_token_hash"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	Provider         string             `json:"provider"`
+}
+
+type OrganizationSsoDomain struct {
+	ID                int64              `json:"id"`
+	Uuid              uuid.UUID          `json:"uuid"`
+	OrganizationID    int64              `json:"organization_id"`
+	Domain            string             `json:"domain"`
+	VerificationToken string             `json:"verification_token"`
+	VerifiedAt        pgtype.Timestamptz `json:"verified_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
 type OtpCode struct {
@@ -4453,6 +4514,7 @@ type Team struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
 }
 
 type TeamMember struct {
@@ -4464,24 +4526,28 @@ type TeamMember struct {
 }
 
 type UptimeMonitor struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	OrganizationID  int64              `json:"organization_id"`
-	Name            string             `json:"name"`
-	Url             string             `json:"url"`
-	IntervalSeconds int32              `json:"interval_seconds"`
-	ExpectedStatus  int32              `json:"expected_status"`
-	Keyword         string             `json:"keyword"`
-	ComponentID     int64              `json:"component_id"`
-	PolicyID        pgtype.Int8        `json:"policy_id"`
-	IncidentID      pgtype.Int8        `json:"incident_id"`
-	Enabled         bool               `json:"enabled"`
-	NextCheckAt     pgtype.Timestamptz `json:"next_check_at"`
-	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
-	LastUp          pgtype.Bool        `json:"last_up"`
-	LastStatus      int32              `json:"last_status"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID                  int64              `json:"id"`
+	Uuid                uuid.UUID          `json:"uuid"`
+	OrganizationID      int64              `json:"organization_id"`
+	Name                string             `json:"name"`
+	Url                 string             `json:"url"`
+	IntervalSeconds     int32              `json:"interval_seconds"`
+	ExpectedStatus      int32              `json:"expected_status"`
+	Keyword             string             `json:"keyword"`
+	ComponentID         int64              `json:"component_id"`
+	PolicyID            pgtype.Int8        `json:"policy_id"`
+	IncidentID          pgtype.Int8        `json:"incident_id"`
+	Enabled             bool               `json:"enabled"`
+	NextCheckAt         pgtype.Timestamptz `json:"next_check_at"`
+	LastCheckedAt       pgtype.Timestamptz `json:"last_checked_at"`
+	LastUp              pgtype.Bool        `json:"last_up"`
+	LastStatus          int32              `json:"last_status"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	Kind                string             `json:"kind"`
+	HeartbeatSecretHash []byte             `json:"heartbeat_secret_hash"`
+	HeartbeatSince      pgtype.Timestamptz `json:"heartbeat_since"`
+	LastPingAt          pgtype.Timestamptz `json:"last_ping_at"`
 }
 
 type UptimeResult struct {
@@ -4784,6 +4850,772 @@ type WidgetVersion struct {
 	RollbackOf        pgtype.Int4        `json:"rollback_of"`
 	CreatedBy         pgtype.Int8        `json:"created_by"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkAccessRequest struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectUuid    uuid.UUID          `json:"project_uuid"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	UserID         int64              `json:"user_id"`
+	Role           string             `json:"role"`
+	DurationDays   int32              `json:"duration_days"`
+	Reason         string             `json:"reason"`
+	Status         string             `json:"status"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy      pgtype.Int8        `json:"decided_by"`
+	DecisionReason pgtype.Text        `json:"decision_reason"`
+	GrantedRole    pgtype.Text        `json:"granted_role"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+}
+
+type WorkAccessReview struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	Period         pgtype.Date        `json:"period"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DueAt          pgtype.Timestamptz `json:"due_at"`
+}
+
+type WorkAccessReviewPerson struct {
+	OrganizationID int64              `json:"organization_id"`
+	ReviewID       int64              `json:"review_id"`
+	UserID         int64              `json:"user_id"`
+	ReviewedAt     pgtype.Timestamptz `json:"reviewed_at"`
+	ReviewedBy     pgtype.Int8        `json:"reviewed_by"`
+}
+
+type WorkAccessReviewSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	NextRunAt      pgtype.Timestamptz `json:"next_run_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkAiSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	CustomerData   bool               `json:"customer_data"`
+	Providers      []string           `json:"providers"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkAlert struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	Rule           string             `json:"rule"`
+	ActorType      pgtype.Text        `json:"actor_type"`
+	ActorID        pgtype.Int8        `json:"actor_id"`
+	FirstSeq       pgtype.Int8        `json:"first_seq"`
+	LastSeq        pgtype.Int8        `json:"last_seq"`
+	FirstAt        pgtype.Timestamptz `json:"first_at"`
+	LastAt         pgtype.Timestamptz `json:"last_at"`
+	EventCount     int64              `json:"event_count"`
+	BrokenSeq      pgtype.Int8        `json:"broken_seq"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	AcknowledgedAt pgtype.Timestamptz `json:"acknowledged_at"`
+	AcknowledgedBy pgtype.Int8        `json:"acknowledged_by"`
+}
+
+type WorkAlertCursor struct {
+	OrganizationID int64 `json:"organization_id"`
+	Seq            int64 `json:"seq"`
+}
+
+type WorkAlertRule struct {
+	OrganizationID int64              `json:"organization_id"`
+	Rule           string             `json:"rule"`
+	Enabled        bool               `json:"enabled"`
+	Threshold      int32              `json:"threshold"`
+	WindowMinutes  int32              `json:"window_minutes"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkAuditEvent struct {
+	ID                   int64              `json:"id"`
+	Uuid                 uuid.UUID          `json:"uuid"`
+	OrganizationID       int64              `json:"organization_id"`
+	Seq                  int64              `json:"seq"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	ActorType            string             `json:"actor_type"`
+	ActorID              pgtype.Int8        `json:"actor_id"`
+	ImpersonatorUserUuid pgtype.UUID        `json:"impersonator_user_uuid"`
+	ViaSupport           bool               `json:"via_support"`
+	Client               string             `json:"client"`
+	RequestID            string             `json:"request_id"`
+	Action               string             `json:"action"`
+	Resource             string             `json:"resource"`
+	ResourceUuid         pgtype.UUID        `json:"resource_uuid"`
+	Payload              []byte             `json:"payload"`
+	PrevHash             []byte             `json:"prev_hash"`
+	Hash                 []byte             `json:"hash"`
+}
+
+type WorkAuditHead struct {
+	OrganizationID int64  `json:"organization_id"`
+	Seq            int64  `json:"seq"`
+	Hash           []byte `json:"hash"`
+}
+
+type WorkAuthzVersion struct {
+	OrganizationID int64 `json:"organization_id"`
+	Version        int64 `json:"version"`
+}
+
+type WorkBreakGlass struct {
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	OrganizationID   int64              `json:"organization_id"`
+	UserID           int64              `json:"user_id"`
+	Reason           string             `json:"reason"`
+	StartsAt         pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+	RevokedBy        pgtype.Int8        `json:"revoked_by"`
+	ExpiryRecordedAt pgtype.Timestamptz `json:"expiry_recorded_at"`
+}
+
+type WorkChannel struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	ThreadID       int64              `json:"thread_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	TeamID         pgtype.Int8        `json:"team_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	Announcement   bool               `json:"announcement"`
+}
+
+type WorkChannelRead struct {
+	OrganizationID int64              `json:"organization_id"`
+	ThreadID       int64              `json:"thread_id"`
+	UserID         int64              `json:"user_id"`
+	LastReadAt     pgtype.Timestamptz `json:"last_read_at"`
+}
+
+type WorkChatReview struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ThreadID       int64              `json:"thread_id"`
+	RequestedBy    int64              `json:"requested_by"`
+	Reason         string             `json:"reason"`
+	RangeFrom      pgtype.Timestamptz `json:"range_from"`
+	RangeTo        pgtype.Timestamptz `json:"range_to"`
+	DurationHours  int32              `json:"duration_hours"`
+	Status         string             `json:"status"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy      pgtype.Int8        `json:"decided_by"`
+	DecisionReason pgtype.Text        `json:"decision_reason"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt      pgtype.Timestamptz `json:"revoked_at"`
+	RevokedBy      pgtype.Int8        `json:"revoked_by"`
+}
+
+type WorkComment struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	AuthorUserID   pgtype.Int8        `json:"author_user_id"`
+	Body           string             `json:"body"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+}
+
+type WorkCommentEdit struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	CommentID      int64              `json:"comment_id"`
+	PreviousBody   string             `json:"previous_body"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkCommentMention struct {
+	OrganizationID int64 `json:"organization_id"`
+	CommentID      int64 `json:"comment_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type WorkConfigItem struct {
+	ID             int64       `json:"id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	OrganizationID int64       `json:"organization_id"`
+	SetID          int64       `json:"set_id"`
+	Kind           string      `json:"kind"`
+	Name           string      `json:"name"`
+	Color          string      `json:"color"`
+	Category       pgtype.Text `json:"category"`
+	IsDefault      bool        `json:"is_default"`
+	SortOrder      int32       `json:"sort_order"`
+}
+
+type WorkConfigSet struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	Kind           string             `json:"kind"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	Version        int64              `json:"version"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkDepartmentSetting struct {
+	OrganizationID    int64              `json:"organization_id"`
+	DepartmentID      int64              `json:"department_id"`
+	EstimationMeasure string             `json:"estimation_measure"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkDeparture struct {
+	OrganizationID int64              `json:"organization_id"`
+	UserID         int64              `json:"user_id"`
+	LeftAt         pgtype.Timestamptz `json:"left_at"`
+	AnonymizedAt   pgtype.Timestamptz `json:"anonymized_at"`
+}
+
+type WorkDestructionReport struct {
+	ID                 int64              `json:"id"`
+	Uuid               uuid.UUID          `json:"uuid"`
+	OrganizationID     int64              `json:"organization_id"`
+	StartedAt          pgtype.Timestamptz `json:"started_at"`
+	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	DeletedTaskDays    pgtype.Int4        `json:"deleted_task_days"`
+	TimeEntryDays      pgtype.Int4        `json:"time_entry_days"`
+	AccessRecordDays   pgtype.Int4        `json:"access_record_days"`
+	ChannelMessageDays pgtype.Int4        `json:"channel_message_days"`
+	DepartedMemberDays pgtype.Int4        `json:"departed_member_days"`
+	DeletedTasks       int64              `json:"deleted_tasks"`
+	TaskFiles          int64              `json:"task_files"`
+	TimeEntries        int64              `json:"time_entries"`
+	AccessRecords      int64              `json:"access_records"`
+	ChannelMessages    int64              `json:"channel_messages"`
+	DepartedMembers    int64              `json:"departed_members"`
+}
+
+type WorkEnvironmentMonitor struct {
+	ID              int64              `json:"id"`
+	Uuid            uuid.UUID          `json:"uuid"`
+	OrganizationID  int64              `json:"organization_id"`
+	ProjectID       int64              `json:"project_id"`
+	EnvironmentID   int64              `json:"environment_id"`
+	Provider        string             `json:"provider"`
+	UptimeMonitorID pgtype.Int8        `json:"uptime_monitor_id"`
+	ExternalName    string             `json:"external_name"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	LastUp          pgtype.Bool        `json:"last_up"`
+	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
+}
+
+type WorkGitRepository struct {
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	OrganizationID   int64              `json:"organization_id"`
+	ProjectID        int64              `json:"project_id"`
+	Provider         string             `json:"provider"`
+	Repository       string             `json:"repository"`
+	WebhookSecretEnc string             `json:"webhook_secret_enc"`
+	LastDeliveryAt   pgtype.Timestamptz `json:"last_delivery_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkGoal struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkGoalMilestone struct {
+	OrganizationID int64 `json:"organization_id"`
+	GoalID         int64 `json:"goal_id"`
+	MilestoneID    int64 `json:"milestone_id"`
+}
+
+type WorkGoalTask struct {
+	OrganizationID int64 `json:"organization_id"`
+	GoalID         int64 `json:"goal_id"`
+	TaskID         int64 `json:"task_id"`
+}
+
+type WorkMailbox struct {
+	ChannelInstanceID int64              `json:"channel_instance_id"`
+	OrganizationID    int64              `json:"organization_id"`
+	ProjectID         pgtype.Int8        `json:"project_id"`
+	DepartmentID      pgtype.Int8        `json:"department_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkMilestone struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkMonitorEvent struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	MonitorID      int64              `json:"monitor_id"`
+	Up             bool               `json:"up"`
+	Message        string             `json:"message"`
+	OccurredAt     pgtype.Timestamptz `json:"occurred_at"`
+}
+
+type WorkMonitorOutage struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	MonitorID      int64              `json:"monitor_id"`
+	ConversationID int64              `json:"conversation_id"`
+	OpenedAt       pgtype.Timestamptz `json:"opened_at"`
+	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
+}
+
+type WorkOutageSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	InboxID        int64              `json:"inbox_id"`
+	ContactID      int64              `json:"contact_id"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkPage struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	OwnerUserID    pgtype.Int8        `json:"owner_user_id"`
+	DepartmentID   pgtype.Int8        `json:"department_id"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
+	Title          string             `json:"title"`
+	Body           string             `json:"body"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	DeletedWith    pgtype.Int8        `json:"deleted_with"`
+}
+
+type WorkPageDraft struct {
+	OrganizationID int64              `json:"organization_id"`
+	PageID         int64              `json:"page_id"`
+	State          []byte             `json:"state"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkPageVersion struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	PageID         int64              `json:"page_id"`
+	Version        int64              `json:"version"`
+	Title          string             `json:"title"`
+	Body           string             `json:"body"`
+	RestoredFrom   pgtype.Int8        `json:"restored_from"`
+	SavedBy        pgtype.Int8        `json:"saved_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkPortalAccount struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ContactID      int64              `json:"contact_id"`
+	Email          string             `json:"email"`
+	Role           string             `json:"role"`
+	Status         string             `json:"status"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	LastLoginAt    pgtype.Timestamptz `json:"last_login_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkPortalCode struct {
+	AccountID      int64              `json:"account_id"`
+	OrganizationID int64              `json:"organization_id"`
+	CodeHash       string             `json:"code_hash"`
+	AttemptCount   int32              `json:"attempt_count"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkPortalSession struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	AccountID      int64              `json:"account_id"`
+	TokenHash      string             `json:"token_hash"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkPortalVisibleMessage struct {
+	OrganizationID int64       `json:"organization_id"`
+	AccountID      pgtype.Int8 `json:"account_id"`
+	ConversationID int64       `json:"conversation_id"`
+	MessageID      int64       `json:"message_id"`
+}
+
+type WorkPortalVisibleRequest struct {
+	OrganizationID int64       `json:"organization_id"`
+	AccountID      pgtype.Int8 `json:"account_id"`
+	ProjectID      int64       `json:"project_id"`
+	ConversationID int64       `json:"conversation_id"`
+}
+
+type WorkPrivacyNotice struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	Audience       string             `json:"audience"`
+	Version        int32              `json:"version"`
+	Title          string             `json:"title"`
+	Body           string             `json:"body"`
+	PublishedBy    pgtype.Int8        `json:"published_by"`
+	PublishedAt    pgtype.Timestamptz `json:"published_at"`
+}
+
+type WorkPrivacyPerson struct {
+	OrganizationID int64              `json:"organization_id"`
+	NoticeID       int64              `json:"notice_id"`
+	UserID         pgtype.Int8        `json:"user_id"`
+	ContactID      pgtype.Int8        `json:"contact_id"`
+	ReadAt         pgtype.Timestamptz `json:"read_at"`
+}
+
+type WorkPrivacyRead struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	NoticeID       int64              `json:"notice_id"`
+	UserID         pgtype.Int8        `json:"user_id"`
+	ContactID      pgtype.Int8        `json:"contact_id"`
+	ReadAt         pgtype.Timestamptz `json:"read_at"`
+}
+
+type WorkPrivateProject struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+}
+
+type WorkProject struct {
+	ID                int64              `json:"id"`
+	Uuid              uuid.UUID          `json:"uuid"`
+	OrganizationID    int64              `json:"organization_id"`
+	OwnerDepartmentID int64              `json:"owner_department_id"`
+	Key               string             `json:"key"`
+	Name              string             `json:"name"`
+	Description       string             `json:"description"`
+	Privacy           string             `json:"privacy"`
+	Version           int64              `json:"version"`
+	CreatedBy         pgtype.Int8        `json:"created_by"`
+	ArchivedAt        pgtype.Timestamptz `json:"archived_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	LabelRequired     bool               `json:"label_required"`
+	EstimationMeasure pgtype.Text        `json:"estimation_measure"`
+	AiEnabled         pgtype.Bool        `json:"ai_enabled"`
+	SlaPolicyID       pgtype.Int8        `json:"sla_policy_id"`
+}
+
+type WorkProjectCustomer struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Email          string             `json:"email"`
+	Role           string             `json:"role"`
+	TokenHash      string             `json:"token_hash"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	AccountID      pgtype.Int8        `json:"account_id"`
+	AcceptedAt     pgtype.Timestamptz `json:"accepted_at"`
+	InvitedBy      pgtype.Int8        `json:"invited_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkProjectDepartment struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	DepartmentID   int64              `json:"department_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkProjectEnvironment struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Kind           string             `json:"kind"`
+	Name           string             `json:"name"`
+	Url            string             `json:"url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkProjectMember struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	UserID         int64              `json:"user_id"`
+	Role           string             `json:"role"`
+	AddedBy        pgtype.Int8        `json:"added_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+}
+
+type WorkRelationTuple struct {
+	ID              int64              `json:"id"`
+	OrganizationID  int64              `json:"organization_id"`
+	ObjectType      string             `json:"object_type"`
+	ObjectID        int64              `json:"object_id"`
+	Relation        string             `json:"relation"`
+	SubjectType     string             `json:"subject_type"`
+	SubjectID       int64              `json:"subject_id"`
+	SubjectRelation string             `json:"subject_relation"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	StartsAt        pgtype.Timestamptz `json:"starts_at"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	RoleID          pgtype.Int8        `json:"role_id"`
+}
+
+type WorkRequest struct {
+	ConversationID int64              `json:"conversation_id"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	StatusID       pgtype.Int8        `json:"status_id"`
+	CategoryID     pgtype.Int8        `json:"category_id"`
+	StatusKind     string             `json:"status_kind"`
+	CategoryKind   string             `json:"category_kind"`
+	LinkedBy       pgtype.Int8        `json:"linked_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkRequestTarget struct {
+	ID              int64       `json:"id"`
+	OrganizationID  int64       `json:"organization_id"`
+	ProjectID       int64       `json:"project_id"`
+	CategoryID      pgtype.Int8 `json:"category_id"`
+	CategoryKind    string      `json:"category_kind"`
+	DepartmentID    pgtype.Int8 `json:"department_id"`
+	TargetProjectID int64       `json:"target_project_id"`
+}
+
+type WorkRequestTask struct {
+	OrganizationID int64              `json:"organization_id"`
+	ConversationID int64              `json:"conversation_id"`
+	TaskID         int64              `json:"task_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkRetentionPolicy struct {
+	OrganizationID     int64              `json:"organization_id"`
+	DeletedTaskDays    pgtype.Int4        `json:"deleted_task_days"`
+	TimeEntryDays      pgtype.Int4        `json:"time_entry_days"`
+	AccessRecordDays   pgtype.Int4        `json:"access_record_days"`
+	ChannelMessageDays pgtype.Int4        `json:"channel_message_days"`
+	DepartedMemberDays pgtype.Int4        `json:"departed_member_days"`
+	NextRunAt          pgtype.Timestamptz `json:"next_run_at"`
+	NotifiedAt         pgtype.Timestamptz `json:"notified_at"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkRole struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	DepartmentID   int64              `json:"department_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	Permissions    []string           `json:"permissions"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkSprint struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Name           string             `json:"name"`
+	Goal           string             `json:"goal"`
+	StartDate      pgtype.Date        `json:"start_date"`
+	EndDate        pgtype.Date        `json:"end_date"`
+	Status         string             `json:"status"`
+	ClosedAt       pgtype.Timestamptz `json:"closed_at"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkSprintLog struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	SprintID       int64              `json:"sprint_id"`
+	TaskID         int64              `json:"task_id"`
+	InScope        bool               `json:"in_scope"`
+	Done           bool               `json:"done"`
+	Points         int32              `json:"points"`
+	At             pgtype.Timestamptz `json:"at"`
+}
+
+type WorkTask struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Number         int64              `json:"number"`
+	ParentID       pgtype.Int8        `json:"parent_id"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	StatusID       int64              `json:"status_id"`
+	PriorityID     int64              `json:"priority_id"`
+	StatusKind     string             `json:"status_kind"`
+	PriorityKind   string             `json:"priority_kind"`
+	AssigneeUserID pgtype.Int8        `json:"assignee_user_id"`
+	StartDate      pgtype.Date        `json:"start_date"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	Version        int64              `json:"version"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	StoryPoints    pgtype.Int2        `json:"story_points"`
+	SprintID       pgtype.Int8        `json:"sprint_id"`
+	PurgedAt       pgtype.Timestamptz `json:"purged_at"`
+	MilestoneID    pgtype.Int8        `json:"milestone_id"`
+}
+
+type WorkTaskDependency struct {
+	OrganizationID int64 `json:"organization_id"`
+	ProjectID      int64 `json:"project_id"`
+	BlockedID      int64 `json:"blocked_id"`
+	BlockerID      int64 `json:"blocker_id"`
+}
+
+type WorkTaskDispatch struct {
+	ID             int64              `json:"id"`
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	DepartmentID   int64              `json:"department_id"`
+	DispatchedBy   pgtype.Int8        `json:"dispatched_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EndedAt        pgtype.Timestamptz `json:"ended_at"`
+	EndReason      pgtype.Text        `json:"end_reason"`
+	EndedBy        pgtype.Int8        `json:"ended_by"`
+}
+
+type WorkTaskDraft struct {
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	State          []byte             `json:"state"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkTaskGitLink struct {
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	RepositoryID   int64              `json:"repository_id"`
+	Kind           string             `json:"kind"`
+	ExternalID     string             `json:"external_id"`
+	Title          string             `json:"title"`
+	Url            string             `json:"url"`
+	State          string             `json:"state"`
+	SourceAt       pgtype.Timestamptz `json:"source_at"`
+}
+
+type WorkTaskLabel struct {
+	OrganizationID int64  `json:"organization_id"`
+	TaskID         int64  `json:"task_id"`
+	LabelID        int64  `json:"label_id"`
+	LabelKind      string `json:"label_kind"`
+}
+
+type WorkTaskMention struct {
+	OrganizationID int64 `json:"organization_id"`
+	TaskID         int64 `json:"task_id"`
+	UserID         int64 `json:"user_id"`
+}
+
+type WorkTaskSource struct {
+	OrganizationID int64 `json:"organization_id"`
+	TaskID         int64 `json:"task_id"`
+	MessageID      int64 `json:"message_id"`
+}
+
+type WorkTaskView struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	OwnerUserID    pgtype.Int8        `json:"owner_user_id"`
+	Name           string             `json:"name"`
+	Filters        []byte             `json:"filters"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkTimeEntry struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	TaskID         int64              `json:"task_id"`
+	UserID         int64              `json:"user_id"`
+	StartedAt      pgtype.Timestamptz `json:"started_at"`
+	EndedAt        pgtype.Timestamptz `json:"ended_at"`
+	Note           string             `json:"note"`
+	Manual         bool               `json:"manual"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkUptimeWebhook struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	SecretHash     []byte             `json:"secret_hash"`
+	LastDeliveryAt pgtype.Timestamptz `json:"last_delivery_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkWaitingRequest struct {
+	ConversationID int64              `json:"conversation_id"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Reason         string             `json:"reason"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
 type Workflow struct {

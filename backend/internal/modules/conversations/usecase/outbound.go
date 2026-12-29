@@ -249,6 +249,14 @@ type DeliverAttempt struct {
 	MaxRetry int
 }
 
+// Two systems that answer each other never stop by themselves, and not every
+// autoresponder says that it is one. So automatic e-mail to one contact ends
+// here; people can still write (TMS-49).
+const (
+	maxAutoMails   = 10
+	autoMailWindow = time.Hour
+)
+
 // ErrRetry asks the queue to retry a delivery later.
 var ErrRetry = errors.New("conversations: delivery will be retried")
 
@@ -325,7 +333,23 @@ func (s *Service) Deliver(ctx context.Context, orgID, messageID int64, attempt D
 			return s.queueSend(ctx, orgID, m.ID, wait)
 		}
 	}
+	automatic := m.SenderType == model.SenderBot
+	if automatic && inst.Type == channels.TypeEmail {
+		n, err := q.CountAutomaticMessagesToContact(ctx, db.CountAutomaticMessagesToContactParams{
+			OrganizationID: orgID, ChannelInstanceID: inst.ID, ContactID: conv.ContactID, Since: pgTime(s.now().Add(-autoMailWindow)),
+		})
+		if err != nil {
+			if err := s.release(ctx, m, ""); err != nil {
+				return err
+			}
+			return fmt.Errorf("%w: %w", ErrRetry, err)
+		}
+		if n >= maxAutoMails {
+			return s.fail(ctx, m, conv, "auto_reply_loop", errors.New("too many automatic e-mails to this address within an hour"))
+		}
+	}
 	out := channels.OutboundMessage{
+		Automatic:   automatic,
 		MessageUUID: m.Uuid, ConversationUUID: conv.Uuid, To: to, Kind: m.Kind, Text: m.Content,
 		ThreadID: conv.ExternalThreadID.String, Subject: conv.Subject,
 	}
@@ -466,6 +490,14 @@ func (s *Service) recipient(ctx context.Context, orgID int64, conv db.Conversati
 	contact, err := s.store.Q().GetContactByID(ctx, db.GetContactByIDParams{OrganizationID: orgID, ID: conv.ContactID})
 	if err != nil {
 		return channels.Recipient{}, err
+	}
+	if inst.Type == channels.TypePortal {
+		// The customer reads it with their portal account (TMS-47).
+		id, err := s.store.Q().WorkPortalAccountOfContact(ctx, db.WorkPortalAccountOfContactParams{OrganizationID: orgID, ContactID: contact.ID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = ErrNoRecipient
+		}
+		return channels.Recipient{ExternalID: id.String(), Name: contact.Name}, err
 	}
 	ids, err := s.store.Q().ListContactIdentities(ctx, db.ListContactIdentitiesParams{OrganizationID: orgID, ContactID: conv.ContactID})
 	if err != nil {

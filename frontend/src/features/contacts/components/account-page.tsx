@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Building2,
   Pencil,
   CheckCircle2,
@@ -16,10 +15,12 @@ import {
   Zap,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { routes } from "@/config/routes";
+import { isApiError } from "@/lib/api";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatMinor } from "@/features/billing/lib/money";
 import {
@@ -29,6 +30,7 @@ import {
 import { LinkedAppointmentsCard } from "@/features/calendar";
 import { ChannelGlyph } from "@/features/inbox/components/channel-glyph";
 import { shortAgo } from "@/features/inbox/lib/format";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 import {
@@ -74,69 +76,92 @@ export function AccountPage({ uuid }: { uuid: string }) {
   }
   if (overview.isLoading) {
     return (
-      <div className="mx-auto grid w-full max-w-6xl gap-4">
+      <div className="grid gap-4">
         <Skeleton className="h-20 rounded-xl" />
         <Skeleton className="h-96 rounded-xl" />
       </div>
     );
   }
   if (!overview.data) {
+    const notFound =
+      isApiError(overview.error) && overview.error.status === 404;
     return (
-      <p className="text-muted-foreground p-8 text-sm">
-        {t("contacts.account.not_found")}
-      </p>
+      <div
+        role={notFound ? undefined : "alert"}
+        className="flex flex-col items-start gap-3 p-8"
+      >
+        <p className="text-muted-foreground text-sm">
+          {notFound
+            ? t("contacts.account.not_found")
+            : t("contacts.account.load_failed")}
+        </p>
+        {notFound ? (
+          <Button size="sm" variant="outline" asChild>
+            <Link href={routes.cms.companies.root}>
+              {t("contacts.companies.title")}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void overview.refetch()}
+          >
+            {t("common.retry")}
+          </Button>
+        )}
+      </div>
     );
   }
   const { company, stats } = overview.data;
   const revenue = company.revenue;
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      <Link
-        href="/companies"
-        className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="size-4" />
-        {t("contacts.companies.title")}
-      </Link>
-      <header className="flex flex-wrap items-center gap-3">
-        <span className="bg-muted flex size-11 items-center justify-center rounded-xl">
-          <Building2 className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold">{company.name}</h1>
-          <p className="text-muted-foreground truncate text-sm">
-            {[company.domain, company.tier].filter(Boolean).join(" · ") || "—"}
-          </p>
-          {company.external_id && (
-            <p className="text-muted-foreground truncate text-xs">
-              {t("contacts.external_id.company")}:{" "}
-              <span className="text-foreground font-mono">
-                {company.external_id}
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        icon={<Building2 className="size-6" />}
+        title={company.name}
+        description={
+          [
+            company.domain,
+            company.tier,
+            company.external_id
+              ? `${t("contacts.external_id.company")}: ${company.external_id}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "—"
+        }
+        breadcrumbs={[
+          { label: t("layout.breadcrumb_home"), href: routes.cms.home },
+          {
+            label: t("contacts.companies.title"),
+            href: routes.cms.companies.root,
+          },
+          { label: company.name },
+        ]}
+        actions={
+          <>
+            <CompanyVerifiedBadge verifiedAt={company.verified_at} />
+            <CompanyHealthBadge health={company.health} />
+            <span className="text-muted-foreground text-sm">
+              {t("contacts.account.owner")}:{" "}
+              <span className="text-foreground font-medium">
+                {company.account_owner?.name ?? t("contacts.account.no_owner")}
               </span>
-            </p>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <CompanyVerifiedBadge verifiedAt={company.verified_at} />
-          <CompanyHealthBadge health={company.health} />
-          <span className="text-muted-foreground text-sm">
-            {t("contacts.account.owner")}:{" "}
-            <span className="text-foreground font-medium">
-              {company.account_owner?.name ?? t("contacts.account.no_owner")}
             </span>
-          </span>
-          {scope.canWrite && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setEditing(true)}
-            >
-              <Pencil className="size-4" />
-              {t("contacts.account.edit")}
-            </Button>
-          )}
-        </div>
-      </header>
+            {scope.canWrite && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil className="size-4" />
+                {t("contacts.account.edit")}
+              </Button>
+            )}
+          </>
+        }
+      />
       {editing && (
         <CompanyDialog company={company} onClose={() => setEditing(false)} />
       )}
@@ -219,6 +244,7 @@ function Stat({
 
 function Timeline({ uuid }: { uuid: string }) {
   const { t } = useLocale();
+  const { confirmDelete } = useDialogs();
   const scope = useContactsScope();
   const [filter, setFilter] = useState<Filter>("all");
   const [note, setNote] = useState("");
@@ -257,6 +283,7 @@ function Timeline({ uuid }: { uuid: string }) {
             value={note}
             maxLength={10000}
             placeholder={t("contacts.account.note_placeholder")}
+            aria-label={t("contacts.account.note_placeholder")}
             onChange={(e) => setNote(e.target.value)}
           />
           <Button
@@ -270,7 +297,24 @@ function Timeline({ uuid }: { uuid: string }) {
         </form>
       )}
       {timeline.isLoading && <Skeleton className="h-40 rounded-lg" />}
-      {!timeline.isLoading && items.length === 0 && (
+      {timeline.isError && items.length === 0 && (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-2 py-10 text-center"
+        >
+          <p className="text-muted-foreground text-sm">
+            {t("contacts.account.timeline_failed")}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void timeline.refetch()}
+          >
+            {t("common.retry")}
+          </Button>
+        </div>
+      )}
+      {!timeline.isLoading && !timeline.isError && items.length === 0 && (
         <p className="text-muted-foreground py-10 text-center text-sm">
           {t("contacts.account.timeline_empty")}
         </p>
@@ -281,7 +325,13 @@ function Timeline({ uuid }: { uuid: string }) {
             key={`${it.kind}-${it.ref ?? ""}-${it.occurred_at}-${i}`}
             item={it}
             canDelete={scope.canWrite}
-            onDeleteNote={(ref) => notes.remove.mutate(ref)}
+            onDeleteNote={async (ref) => {
+              const ok = await confirmDelete({
+                title: t("contacts.profile.delete_note_confirm"),
+                description: t("contacts.profile.delete_note_confirm_body"),
+              });
+              if (ok) notes.remove.mutate(ref);
+            }}
           />
         ))}
       </ol>
@@ -424,8 +474,8 @@ function TimelineRow({
           {item.kind === "note" && canDelete && item.ref && (
             <button
               type="button"
-              aria-label={t("contacts.delete")}
-              className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+              aria-label={t("contacts.profile.delete_note")}
+              className="text-muted-foreground hover:text-destructive focus-visible:ring-ring rounded opacity-0 transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
               onClick={() => onDeleteNote(item.ref as string)}
             >
               <Trash2 className="size-3.5" />

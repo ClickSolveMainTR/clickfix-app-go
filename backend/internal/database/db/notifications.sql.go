@@ -389,14 +389,14 @@ func (q *Queries) InsertNotificationHistory(ctx context.Context, arg InsertNotif
 const listDigestCandidates = `-- name: ListDigestCandidates :many
 SELECT p.id, p.uuid, p.user_id, p.email_enabled, p.inapp_enabled, p.realtime_enabled, p.push_enabled, p.created_at, p.updated_at, p.event_channels, p.quiet_hours_enabled, p.quiet_hours_start, p.quiet_hours_end, p.timezone, p.email_digest, p.digest_hour, p.last_digest_at
 FROM notification_preferences p
-WHERE p.email_digest <> 'off'
-  AND EXISTS (
+WHERE EXISTS (
       SELECT 1 FROM notification_digest_items i
       WHERE i.user_id = p.user_id AND i.digested_at IS NULL
   )
 `
 
-// Users with held digest items; the caller decides who is due.
+// Users with held digest items; the caller decides who is due. Whoever
+// switched the digest off meanwhile still gets what was held.
 func (q *Queries) ListDigestCandidates(ctx context.Context) ([]NotificationPreference, error) {
 	rows, err := q.db.Query(ctx, listDigestCandidates)
 	if err != nil {

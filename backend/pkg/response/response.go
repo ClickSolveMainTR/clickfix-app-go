@@ -37,6 +37,7 @@ const (
 	CodeAlreadyMember             = "ALREADY_MEMBER"
 	CodeAccountExists             = "ACCOUNT_EXISTS"
 	CodeLastOrganizationOwner     = "LAST_ORGANIZATION_OWNER"
+	CodeProjectManagerRequired    = "PROJECT_MANAGER_REQUIRED"
 	CodeRealtimeDisabled          = "REALTIME_DISABLED"
 	CodeStepUpRequired            = "STEP_UP_REQUIRED"
 	CodeMFARequired               = "MFA_REQUIRED"

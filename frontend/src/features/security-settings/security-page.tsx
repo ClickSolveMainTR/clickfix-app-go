@@ -7,12 +7,14 @@ import {
   Copy,
   ExternalLink,
   FileUp,
+  Globe,
   KeyRound,
   Lock,
   Network,
   Plus,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   TriangleAlert,
   Users,
   X,
@@ -49,8 +51,11 @@ import {
   useClientIP,
   useRotateSCIM,
   useSSOConfig,
+  useSSODomainActions,
+  useSSODomains,
   useSaveSSOConfig,
   type SSOConfig,
+  type SSODomain,
 } from "@/features/security-settings/security";
 import { useTenant } from "@/features/tenant/components/tenant-provider";
 import { startOrganizationSSO } from "@/lib/auth/organization-sso";
@@ -105,11 +110,15 @@ const httpsURL = (t: Translate) =>
       }
     }, t("security.validation.https"));
 
+const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 function createSSOSchema(t: Translate) {
   return z
     .object({
       enabled: z.boolean(),
       protocol: z.enum(["oidc", "saml"]),
+      provider: z.enum(["generic", "entra"]),
+      tenant_id: z.string().trim(),
       issuer: z.string(),
       client_id: z.string(),
       client_secret: z.string(),
@@ -130,13 +139,19 @@ function createSSOSchema(t: Translate) {
         }
         return;
       }
+      if (v.provider === "entra" && !GUID.test(v.tenant_id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["tenant_id"],
+          message: t("security.validation.tenant_id"),
+        });
+      }
       const url = httpsURL(t);
-      for (const key of [
-        "issuer",
-        "authorization_url",
-        "token_url",
-        "jwks_url",
-      ] as const) {
+      for (const key of v.provider === "entra"
+        ? []
+        : (["issuer", "authorization_url", "token_url", "jwks_url"] as const)) {
+        // Empty endpoints are read from the issuer's discovery document.
+        if (key !== "issuer" && !v[key].trim()) continue;
         const r = url.safeParse(v[key]);
         if (!r.success) {
           ctx.addIssue({
@@ -191,12 +206,29 @@ function SAMLMetadataUpload({ onLoad }: { onLoad: (xml: string) => void }) {
   );
 }
 
+const ENDPOINTS = ["authorization_url", "token_url", "jwks_url"] as const;
+
+/**
+ * Endpoints the admin did not touch belong to the saved issuer: after an
+ * issuer or provider change they are sent empty so the API finds new ones.
+ */
+function withFreshEndpoints(v: SSOValues, config: SSOConfig): SSOValues {
+  if (v.issuer === config.issuer && v.provider === config.provider) return v;
+  const out = { ...v };
+  for (const key of ENDPOINTS) {
+    if (out[key] === config[key]) out[key] = "";
+  }
+  return out;
+}
+
 function SSOCard({ config, org }: { config: SSOConfig; org: string }) {
   const { t } = useLocale();
   const save = useSaveSSOConfig("security.toast.sso_saved");
   const schema = useMemo(() => createSSOSchema(t), [t]);
   const urls = spUrls(org);
   const [testing, setTesting] = useState(false);
+  // Entra endpoints follow from the tenant id; they are not generic input.
+  const manual = config.provider === "entra" ? null : config;
   return (
     <EntitySectionCard
       title={t("security.sso.title")}
@@ -209,18 +241,20 @@ function SSOCard({ config, org }: { config: SSOConfig; org: string }) {
         defaultValues={{
           enabled: config.enabled,
           protocol: config.protocol,
-          issuer: config.issuer ?? "",
+          provider: config.provider ?? "generic",
+          tenant_id: config.tenant_id ?? "",
+          issuer: manual?.issuer ?? "",
           client_id: config.client_id ?? "",
           client_secret: "",
-          authorization_url: config.authorization_url ?? "",
-          token_url: config.token_url ?? "",
-          jwks_url: config.jwks_url ?? "",
+          authorization_url: manual?.authorization_url ?? "",
+          token_url: manual?.token_url ?? "",
+          jwks_url: manual?.jwks_url ?? "",
           saml_metadata: config.saml_metadata ?? "",
         }}
         onSubmit={async (v) => {
           await save.mutateAsync({
             ...config,
-            ...v,
+            ...withFreshEndpoints(v, config),
             // Enforcement needs SSO on; turning SSO off lifts it.
             enforced: v.enabled && config.enforced,
             ip_allowlist: config.ip_allowlist ?? [],
@@ -229,6 +263,7 @@ function SSOCard({ config, org }: { config: SSOConfig; org: string }) {
       >
         {(form) => {
           const protocol = form.watch("protocol");
+          const entra = form.watch("provider") === "entra";
           const dirty = form.formState.isDirty;
           return (
             <>
@@ -247,12 +282,35 @@ function SSOCard({ config, org }: { config: SSOConfig; org: string }) {
               />
               {protocol === "oidc" ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  <AppInput
-                    name="issuer"
-                    label={t("security.sso.issuer")}
-                    placeholder="https://login.example.com"
+                  <AppRadioGroup
+                    name="provider"
+                    label={t("security.sso.provider")}
                     className="md:col-span-2"
+                    options={[
+                      { value: "entra", label: "Microsoft Entra ID" },
+                      {
+                        value: "generic",
+                        label: t("security.sso.provider_generic"),
+                      },
+                    ]}
                   />
+                  {entra ? (
+                    <AppInput
+                      name="tenant_id"
+                      label={t("security.sso.tenant_id")}
+                      description={t("security.sso.tenant_id_hint")}
+                      placeholder="00000000-0000-0000-0000-000000000000"
+                      autoComplete="off"
+                      className="md:col-span-2"
+                    />
+                  ) : (
+                    <AppInput
+                      name="issuer"
+                      label={t("security.sso.issuer")}
+                      placeholder="https://login.example.com"
+                      className="md:col-span-2"
+                    />
+                  )}
                   <AppInput
                     name="client_id"
                     label={t("security.sso.client_id")}
@@ -264,19 +322,26 @@ function SSOCard({ config, org }: { config: SSOConfig; org: string }) {
                     description={t("security.sso.client_secret_hint")}
                     autoComplete="new-password"
                   />
-                  <AppInput
-                    name="authorization_url"
-                    label={t("security.sso.authorization_url")}
-                  />
-                  <AppInput
-                    name="token_url"
-                    label={t("security.sso.token_url")}
-                  />
-                  <AppInput
-                    name="jwks_url"
-                    label={t("security.sso.jwks_url")}
-                    className="md:col-span-2"
-                  />
+                  {entra ? null : (
+                    <>
+                      <p className="text-muted-foreground text-xs md:col-span-2">
+                        {t("security.sso.endpoints_hint")}
+                      </p>
+                      <AppInput
+                        name="authorization_url"
+                        label={t("security.sso.authorization_url")}
+                      />
+                      <AppInput
+                        name="token_url"
+                        label={t("security.sso.token_url")}
+                      />
+                      <AppInput
+                        name="jwks_url"
+                        label={t("security.sso.jwks_url")}
+                        className="md:col-span-2"
+                      />
+                    </>
+                  )}
                   <div className="md:col-span-2">
                     <CopyField
                       label={t("security.sso.redirect_uri")}
@@ -359,6 +424,149 @@ function SSOCard({ config, org }: { config: SSOConfig; org: string }) {
           );
         }}
       </AppForm>
+    </EntitySectionCard>
+  );
+}
+
+function DomainRow({
+  item,
+  onRemove,
+}: {
+  item: SSODomain;
+  onRemove: () => void;
+}) {
+  const { t } = useLocale();
+  const { verify } = useSSODomainActions();
+  const verified = Boolean(item.verified_at);
+  return (
+    <li className="space-y-3 px-3 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {item.domain}
+        </span>
+        <Badge variant={verified ? "success" : "warning"}>
+          {t(
+            verified ? "security.domains.verified" : "security.domains.pending",
+          )}
+        </Badge>
+        {verified ? null : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={verify.isPending}
+            onClick={() => verify.mutate(item.uuid)}
+          >
+            <RefreshCw className="size-4" />
+            {t("security.domains.verify")}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("security.domains.remove", { domain: item.domain })}
+          onClick={onRemove}
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
+      {verified ? null : (
+        <div className="space-y-3">
+          <p className="text-muted-foreground text-xs">
+            {t("security.domains.txt_hint")}
+          </p>
+          <div className="grid gap-4 md:grid-cols-2">
+            <CopyField
+              label={t("security.domains.txt_name")}
+              value={item.txt_name}
+            />
+            <CopyField
+              label={t("security.domains.txt_value")}
+              value={item.txt_value}
+            />
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function DomainsCard() {
+  const { t } = useLocale();
+  const query = useSSODomains();
+  const { add, remove } = useSSODomainActions();
+  const [draft, setDraft] = useState("");
+  const [removing, setRemoving] = useState<SSODomain | null>(null);
+  const items = query.data?.items ?? [];
+  return (
+    <EntitySectionCard
+      title={t("security.domains.title")}
+      description={t("security.domains.description")}
+    >
+      <div className="space-y-4">
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate(draft.trim(), { onSuccess: () => setDraft("") });
+          }}
+        >
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="example.com"
+            aria-label={t("security.domains.input")}
+            className="flex-1"
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!draft.trim() || add.isPending}
+          >
+            <Plus className="size-4" />
+            {t("security.domains.add")}
+          </Button>
+        </form>
+        {query.isLoading ? (
+          <Skeleton className="h-16" />
+        ) : query.isError ? (
+          <ErrorState
+            title={t("security.load_failed")}
+            onRetry={() => void query.refetch()}
+          />
+        ) : items.length ? (
+          <ul className="divide-y rounded-lg border">
+            {items.map((item) => (
+              <DomainRow
+                key={item.uuid}
+                item={item}
+                onRemove={() => setRemoving(item)}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground flex items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-sm">
+            <Globe className="size-4" />
+            {t("security.domains.empty")}
+          </p>
+        )}
+      </div>
+      <ConfirmDialog
+        open={removing !== null}
+        title={t("security.domains.remove_title", {
+          domain: removing?.domain ?? "",
+        })}
+        description={t("security.domains.remove_description")}
+        confirmLabel={t("security.domains.remove_confirm")}
+        variant="destructive"
+        isPending={remove.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() =>
+          removing &&
+          remove.mutate(removing.uuid, { onSettled: () => setRemoving(null) })
+        }
+      />
     </EntitySectionCard>
   );
 }
@@ -709,7 +917,8 @@ function TestResult() {
  */
 export function SecurityPage() {
   const { t } = useLocale();
-  const { organization } = useTenant();
+  const { organization, roles } = useTenant();
+  const isOwner = roles.includes("owner");
   const query = useSSOConfig();
   const org = organization?.uuid ?? "";
   return (
@@ -767,13 +976,22 @@ export function SecurityPage() {
                 </Badge>
               ) : null}
             </div>
-            <SSOCard config={query.data} org={org} />
-            <EnforceCard config={query.data} />
-            <AllowlistCard
-              key={(query.data.ip_allowlist ?? []).join(",")}
-              config={query.data}
-            />
-            <SCIMCard org={org} />
+            {isOwner ? null : (
+              <Alert>
+                <Lock className="size-4" />
+                <AlertDescription>{t("security.owner_only")}</AlertDescription>
+              </Alert>
+            )}
+            <fieldset disabled={!isOwner} className="min-w-0 space-y-6">
+              <SSOCard config={query.data} org={org} />
+              <DomainsCard />
+              <EnforceCard config={query.data} />
+              <AllowlistCard
+                key={(query.data.ip_allowlist ?? []).join(",")}
+                config={query.data}
+              />
+              <SCIMCard org={org} />
+            </fieldset>
             <p className="text-muted-foreground flex items-center gap-2 text-xs">
               <Users className="size-3.5" />
               {t("security.plan_note")}

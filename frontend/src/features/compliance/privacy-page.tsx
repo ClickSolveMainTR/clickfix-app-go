@@ -38,13 +38,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { ErasureConfirmDialog } from "@/features/compliance/erasure-confirm-dialog";
 import {
   KIND_LABEL_KEYS,
   STATUS_LABEL_KEYS,
@@ -160,76 +159,20 @@ export function ErasureDialog({
 }) {
   const { t } = useLocale();
   const create = useCreateDataSubjectRequest();
-  const [typed, setTyped] = useState("");
-  const [ack, setAck] = useState(false);
-  const ready = typed.trim() === contact.label.trim() && ack;
-  const close = (next: boolean) => {
-    if (create.isPending) return;
-    if (!next) {
-      setTyped("");
-      setAck(false);
-    }
-    onOpenChange(next);
-  };
   return (
-    <AppDialog
+    <ErasureConfirmDialog
+      name={contact.label}
+      scope={t("privacy.erase.scope")}
+      pending={create.isPending}
       open={open}
-      onOpenChange={close}
-      title={t("privacy.erase.title")}
-      description={t("privacy.erase.description")}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            onClick={() => close(false)}
-            disabled={create.isPending}
-          >
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={!ready || create.isPending}
-            onClick={() =>
-              create.mutate(
-                { contact: contact.uuid, kind: "erase" },
-                { onSuccess: () => close(false) },
-              )
-            }
-          >
-            <UserX className="size-4" />
-            {t("privacy.erase.confirm")}
-          </Button>
-        </>
+      onOpenChange={onOpenChange}
+      onConfirm={(close) =>
+        create.mutate(
+          { contact: contact.uuid, kind: "erase" },
+          { onSuccess: close },
+        )
       }
-    >
-      <div className="space-y-4">
-        <Alert variant="destructive">
-          <TriangleAlert className="size-4" />
-          <AlertTitle>{t("privacy.erase.irreversible")}</AlertTitle>
-          <AlertDescription>{t("privacy.erase.scope")}</AlertDescription>
-        </Alert>
-        <div className="space-y-2">
-          <Label htmlFor="erase-confirm">
-            {t("privacy.erase.type_label", { value: contact.label })}
-          </Label>
-          <Input
-            id="erase-confirm"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
-        <label className="flex items-start gap-2 text-sm">
-          <Checkbox
-            checked={ack}
-            onCheckedChange={(v) => setAck(v === true)}
-            className="mt-0.5"
-          />
-          <span>{t("privacy.erase.ack")}</span>
-        </label>
-      </div>
-    </AppDialog>
+    />
   );
 }
 

@@ -51,7 +51,7 @@ SELECT
         WHERE ka.organization_id = sqlc.arg(organization_id) AND ka.deleted_at IS NULL)::bigint AS articles,
     (SELECT COUNT(*) FROM sla_policies sp
         WHERE sp.organization_id = sqlc.arg(organization_id) AND sp.is_active)::bigint AS sla_policies,
-    ((SELECT COUNT(*) FROM automation_rules ar WHERE ar.organization_id = sqlc.arg(organization_id))
+    ((SELECT COUNT(*) FROM automation_rules ar WHERE ar.organization_id = sqlc.arg(organization_id) AND ar.trigger_event NOT LIKE 'work.%')
         + (SELECT COUNT(*) FROM workflows w WHERE w.organization_id = sqlc.arg(organization_id)))::bigint AS automations;
 
 -- name: CountOwnedOrganizations :one

@@ -42,6 +42,7 @@
   "picker.empty": "No users found",
   "roles_empty": "No roles available yet.",
   "status.active": "Active",
+  "status.departed": "Departed",
   "status.disabled": "Disabled",
   "status.pending": "Pending",
   "verified.yes": "Verified",

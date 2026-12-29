@@ -15,10 +15,18 @@ import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 import {
+  CreateTaskButton,
+  TaskFromMessageDialog,
+  TaskPreviews,
+  useChatTasks,
+} from "@/features/work/components/chat-tasks";
+import {
   useAskAi,
   useMarkThreadRead,
+  useSendReply,
   useSendThreadMessage,
   useThreadMessages,
+  useThreadReplies,
 } from "../hooks/use-team-chat";
 import {
   insertMention,
@@ -26,6 +34,10 @@ import {
   serializeMentions,
   type Mention,
 } from "../lib/mentions";
+import { openSignedFile } from "../lib/open-link";
+import { teamChatService } from "../services/team-chat.service";
+import { FilePicker, MessageFiles } from "./message-files";
+import { RepliesPanel, RepliesToggle } from "./message-replies";
 
 /**
  * One team chat thread: messages (live over the user's realtime channel),
@@ -55,7 +67,12 @@ export function ThreadPane({
   );
   const items = messages.items;
   const newest = items[items.length - 1]?.uuid;
-  useMarkThreadRead(uuid, newest);
+  // A new reply must mark the thread read too, so it is part of the marker.
+  const replyCount = items.reduce((n, m) => n + (m.reply_count ?? 0), 0);
+  useMarkThreadRead(uuid, newest && `${newest}:${replyCount}`);
+  const [openThread, setOpenThread] = useState<string | null>(null);
+  const tasks = useChatTasks(items);
+  const [taskFrom, setTaskFrom] = useState<(typeof items)[number] | null>(null);
 
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -146,12 +163,50 @@ export function ThreadPane({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  <TaskPreviews tasks={tasks.of(m)} />
+                  {tasks.enabled ? (
+                    <CreateTaskButton onClick={() => setTaskFrom(m)} />
+                  ) : null}
+                  <MessageFiles
+                    files={m.files}
+                    onOpen={(file) =>
+                      void openSignedFile(() =>
+                        teamChatService.fileUrl(uuid, m.uuid, file),
+                      ).catch((e: unknown) =>
+                        appToast.error(
+                          isApiError(e) ? e.message : t("team_chat.failed"),
+                        ),
+                      )
+                    }
+                  />
+                  <RepliesToggle
+                    count={m.reply_count ?? 0}
+                    open={openThread === m.uuid}
+                    onToggle={() =>
+                      setOpenThread(openThread === m.uuid ? null : m.uuid)
+                    }
+                  />
+                  {openThread === m.uuid ? (
+                    <Replies
+                      uuid={uuid}
+                      messageUuid={m.uuid}
+                      names={names}
+                      closed={closed}
+                    />
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      {taskFrom ? (
+        <TaskFromMessageDialog
+          message={taskFrom}
+          onClose={() => setTaskFrom(null)}
+        />
+      ) : null}
 
       {closed ? (
         <p className="text-muted-foreground border-t px-3 py-3 text-center text-xs">
@@ -161,6 +216,47 @@ export function ThreadPane({
         <ThreadComposer uuid={uuid} />
       )}
     </>
+  );
+}
+
+function Replies({
+  uuid,
+  messageUuid,
+  names,
+  closed,
+}: {
+  uuid: string;
+  messageUuid: string;
+  names: Map<string, string>;
+  closed: boolean;
+}) {
+  const { t, locale } = useLocale();
+  const { user } = useAuth();
+  const replies = useThreadReplies(uuid, messageUuid);
+  const send = useSendReply(uuid, messageUuid);
+  return (
+    <RepliesPanel
+      items={replies.items.map((r) => ({
+        uuid: r.uuid,
+        body: r.body,
+        name: (r.sender_uuid && names.get(r.sender_uuid)) ?? "—",
+        time: shortUntil(r.created_at, locale),
+        mine: r.sender_uuid === user?.uuid,
+      }))}
+      loading={replies.isLoading}
+      failed={replies.isError}
+      closed={closed}
+      sending={send.isPending}
+      onSend={(body) =>
+        send.mutateAsync(body).then(
+          () => true,
+          (e: unknown) => {
+            appToast.error(isApiError(e) ? e.message : t("team_chat.failed"));
+            return false;
+          },
+        )
+      }
+    />
   );
 }
 
@@ -174,11 +270,14 @@ function ThreadComposer({ uuid }: { uuid: string }) {
   // Caret to restore once a mention pick has rewritten the text.
   const pendingCaret = useRef<number | null>(null);
   const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const busy = send.isPending || ask.isPending;
   const ok = Boolean(text.trim()) && !busy;
+  // A file may go without a text: its name then stands for the message.
+  const canSend = Boolean(text.trim() || file) && !busy;
 
   // Same source as mobile's picker in spirit: teammates of the organization.
   // The backend only accepts members of the thread, so mentioning someone
@@ -212,10 +311,21 @@ function ThreadComposer({ uuid }: { uuid: string }) {
     setMentionQuery(null);
   };
   const submit = () => {
-    if (!ok) return;
+    if (!canSend) return;
     send.mutate(
-      { body: text.trim(), mentions: serializeMentions(text, mentions) },
-      { onSuccess: clear, onError: fail },
+      {
+        body: text.trim() || file!.name,
+        mentions: serializeMentions(text, mentions),
+        file,
+      },
+      {
+        onSuccess: ({ uploadError }) => {
+          clear();
+          setFile(null);
+          if (uploadError) fail(uploadError);
+        },
+        onError: fail,
+      },
     );
   };
   // Same as mobile: what is typed goes to the AI as the question; the answer
@@ -311,6 +421,7 @@ function ThreadComposer({ uuid }: { uuid: string }) {
           <Sparkles className="size-4" />
         )}
       </Button>
+      <FilePicker file={file} onPick={setFile} disabled={busy} />
       <Textarea
         ref={area}
         value={text}
@@ -332,7 +443,7 @@ function ThreadComposer({ uuid }: { uuid: string }) {
         type="button"
         size="icon"
         className="shrink-0 rounded-full"
-        disabled={!ok}
+        disabled={!canSend}
         onClick={submit}
         aria-label={t("team_chat.send")}
         title={t("team_chat.send")}

@@ -55,6 +55,13 @@
       "allow_presence_for_client": false
     },
     {
+      "name": "work",
+      "allow_subscribe_for_client": false,
+      "allow_publish_for_client": false,
+      "allow_history_for_client": false,
+      "allow_presence_for_client": false
+    },
+    {
       "name": "conversation",
       "allow_subscribe_for_client": false,
       "allow_publish_for_client": false,

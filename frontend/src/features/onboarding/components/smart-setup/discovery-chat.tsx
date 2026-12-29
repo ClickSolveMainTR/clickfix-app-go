@@ -181,14 +181,26 @@ function Chip({
  * question at a time (typing indicator, then the bubble), the owner
  * answers with chips or a field, and every answer stays in the thread.
  */
+/** Loose check for a public address: a host with a dot and a TLD. */
+const WEBSITE_PATTERN =
+  /^(https?:\/\/)?([a-z0-9\u00a1-\uffff-]+\.)+[a-z\u00a1-\uffff]{2,}(:\d+)?([/?#]\S*)?$/i;
+
+export function isPlausibleWebsite(value: string): boolean {
+  const v = value.trim();
+  return v === "" || WEBSITE_PATTERN.test(v);
+}
+
 export function DiscoveryChat({
   companyName,
   onDone,
   busy,
+  websiteRejected = false,
 }: {
   companyName: string;
   onDone: (result: DiscoveryResult) => void;
   busy: boolean;
+  /** The server refused the address: reopen the field so it can be fixed. */
+  websiteRejected?: boolean;
 }) {
   const { t, locale } = useLocale();
   const reduced = usePrefersReducedMotion();
@@ -202,8 +214,26 @@ export function DiscoveryChat({
     request_types: [],
   });
   const [custom, setCustom] = useState("");
+  const [websiteInvalid, setWebsiteInvalid] = useState(false);
+  const [editingWebsite, setEditingWebsite] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  // Move keyboard focus to the new answer controls once they mount, so a
+  // keyboard user does not fall back to <body> after every answer.
+  const focusNext = useRef(false);
   const question = QUESTIONS[step];
+  const showWebsiteField = question === "website" || editingWebsite;
+
+  // Reopen the address field when the server refuses it (adjusting state
+  // during render, React's pattern for reacting to a prop change). The
+  // field's autoFocus puts the cursor back in it.
+  const [seenRejection, setSeenRejection] = useState(websiteRejected);
+  if (websiteRejected !== seenRejection) {
+    setSeenRejection(websiteRejected);
+    if (websiteRejected && step > 0) {
+      setEditingWebsite(true);
+      setWebsiteInvalid(true);
+    }
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({
@@ -214,6 +244,7 @@ export function DiscoveryChat({
 
   const next = () => {
     if (step >= QUESTIONS.length - 1) return;
+    focusNext.current = true;
     if (reduced) {
       setStep((s) => s + 1);
       return;
@@ -277,7 +308,25 @@ export function DiscoveryChat({
 
   const submitWebsite = (event: FormEvent) => {
     event.preventDefault();
+    if (!isPlausibleWebsite(website)) {
+      setWebsiteInvalid(true);
+      return;
+    }
+    setWebsiteInvalid(false);
+    if (editingWebsite) {
+      focusNext.current = true;
+      setEditingWebsite(false);
+      return;
+    }
     next();
+  };
+
+  const focusFirstControl = (node: HTMLDivElement | null) => {
+    if (!node || !focusNext.current) return;
+    focusNext.current = false;
+    node
+      .querySelector<HTMLElement>("input, button:not([disabled])")
+      ?.focus({ preventScroll: true });
   };
 
   const addCustom = (event: FormEvent) => {
@@ -290,7 +339,10 @@ export function DiscoveryChat({
   };
 
   return (
-    <div className="flex flex-col gap-4" aria-live="polite">
+    <div className="flex flex-col gap-4">
+      <p className="sr-only" role="status">
+        {typing || busy ? "" : t(`onboarding.setup.chat.q_${question}`)}
+      </p>
       <Bubble from="bot">
         {t("onboarding.setup.chat.hello", { name: companyName })}
       </Bubble>
@@ -300,6 +352,20 @@ export function DiscoveryChat({
           {index < step || (busy && key === "tone") ? (
             <Bubble from="user">{answered(key)}</Bubble>
           ) : null}
+          {key === "website" && index < step && !busy && !editingWebsite ? (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="text-muted-foreground h-auto self-end px-0 text-xs"
+              onClick={() => {
+                focusNext.current = true;
+                setEditingWebsite(true);
+              }}
+            >
+              {t("onboarding.setup.chat.edit_website")}
+            </Button>
+          ) : null}
         </div>
       ))}
       {typing ? <Typing /> : null}
@@ -307,15 +373,20 @@ export function DiscoveryChat({
       <AnimatePresence mode="wait" initial={false}>
         {!typing && !busy ? (
           <motion.div
-            key={question}
+            key={editingWebsite ? "website-edit" : question}
+            ref={focusFirstControl}
             initial={reduced ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: BRAND_EASE }}
             className="flex flex-wrap gap-2 pl-10"
           >
-            {question === "website" ? (
-              <form onSubmit={submitWebsite} className="flex w-full gap-2">
+            {showWebsiteField ? (
+              <form
+                onSubmit={submitWebsite}
+                noValidate
+                className="flex w-full flex-wrap gap-2"
+              >
                 <div className="relative flex-1">
                   <Globe
                     className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -326,22 +397,40 @@ export function DiscoveryChat({
                     inputMode="url"
                     autoComplete="url"
                     aria-label={t("onboarding.setup.chat.website_label")}
-                    placeholder="ornek.com.tr"
+                    aria-invalid={websiteInvalid || undefined}
+                    aria-describedby={
+                      websiteInvalid ? "setup-website-error" : undefined
+                    }
+                    placeholder={t("onboarding.setup.chat.website_placeholder")}
                     className="pl-9"
                     value={website}
                     maxLength={300}
-                    onChange={(e) => setWebsite(e.target.value)}
+                    onChange={(e) => {
+                      setWebsite(e.target.value);
+                      if (websiteInvalid) setWebsiteInvalid(false);
+                    }}
                   />
                 </div>
                 <Button type="submit">
-                  {website.trim()
-                    ? t("onboarding.setup.chat.continue")
-                    : t("onboarding.setup.chat.skip")}
+                  {editingWebsite
+                    ? t("onboarding.setup.chat.save_website")
+                    : website.trim()
+                      ? t("onboarding.setup.chat.continue")
+                      : t("onboarding.setup.chat.skip")}
                   <ArrowRight />
                 </Button>
+                {websiteInvalid ? (
+                  <p
+                    id="setup-website-error"
+                    role="alert"
+                    className="text-destructive w-full text-xs"
+                  >
+                    {t("onboarding.setup.chat.website_invalid")}
+                  </p>
+                ) : null}
               </form>
             ) : null}
-            {question === "industry"
+            {!editingWebsite && question === "industry"
               ? INDUSTRIES.map((v) => (
                   <Chip
                     key={v}
@@ -355,7 +444,7 @@ export function DiscoveryChat({
                   </Chip>
                 ))
               : null}
-            {question === "team_size"
+            {!editingWebsite && question === "team_size"
               ? TEAM_SIZES.map((v) => (
                   <Chip
                     key={v}
@@ -369,7 +458,7 @@ export function DiscoveryChat({
                   </Chip>
                 ))
               : null}
-            {question === "channels" ? (
+            {!editingWebsite && question === "channels" ? (
               <>
                 {CHANNELS.map((v) => (
                   <Chip
@@ -394,7 +483,7 @@ export function DiscoveryChat({
                 </Button>
               </>
             ) : null}
-            {question === "support_hours"
+            {!editingWebsite && question === "support_hours"
               ? HOURS.map((v) => (
                   <Chip
                     key={v}
@@ -408,7 +497,7 @@ export function DiscoveryChat({
                   </Chip>
                 ))
               : null}
-            {question === "languages" ? (
+            {!editingWebsite && question === "languages" ? (
               <>
                 {LANGUAGES.map((v) => (
                   <Chip
@@ -430,7 +519,7 @@ export function DiscoveryChat({
                 </Button>
               </>
             ) : null}
-            {question === "request_types" ? (
+            {!editingWebsite && question === "request_types" ? (
               <>
                 {hints.map((h) => {
                   const label = t(`onboarding.setup.requests.${h}`);
@@ -490,7 +579,7 @@ export function DiscoveryChat({
                 </form>
               </>
             ) : null}
-            {question === "tone"
+            {!editingWebsite && question === "tone"
               ? TONES.map((v) => (
                   <Chip key={v} onClick={() => finish(v)}>
                     {t(`onboarding.setup.tones.${v}`)}

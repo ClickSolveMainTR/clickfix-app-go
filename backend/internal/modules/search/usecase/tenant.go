@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/access"
@@ -18,15 +19,34 @@ func (s *Service) WithConversationAccess(q access.Queries) *Service {
 	return s
 }
 
+// WorkAccess is the rule of the Labeled specs, the records of work management
+// (TMS-77). *work/usecase.SearchAccess satisfies it.
+type WorkAccess interface {
+	// Enabled reports whether the organization has the module on.
+	Enabled(ctx context.Context, org int64) (bool, error)
+	// Labels filter the query of the person.
+	Labels(ctx context.Context, org, user int64) ([]string, error)
+	// Visible drops the hits of those specs the person may not see now.
+	Visible(ctx context.Context, scope orgctx.Scope, user int64, hits []searchengine.Hit) ([]searchengine.Hit, error)
+}
+
+// WithWorkAccess adds the Labeled specs to the organization search. Without it
+// they are left out: nothing would check their hits.
+func (s *Service) WithWorkAccess(w WorkAccess) *Service {
+	s.work = w
+	return s
+}
+
 // TenantSpecs returns the organization specs the member's tenant
 // permissions allow (CF-45).
-func (s *Service) TenantSpecs(scope orgctx.Scope) []searchengine.Spec {
+func (s *Service) TenantSpecs(ctx context.Context, scope orgctx.Scope) []searchengine.Spec {
 	if s == nil || s.reg == nil {
 		return nil
 	}
+	labeled := s.labeledOn(ctx, scope.ID)
 	out := make([]searchengine.Spec, 0, 4)
 	for _, spec := range s.reg.Specs() {
-		if !spec.Tenant {
+		if !spec.Tenant || spec.Labeled && !labeled {
 			continue
 		}
 		if spec.Permission == "" || scope.Has(spec.Permission) {
@@ -36,8 +56,20 @@ func (s *Service) TenantSpecs(scope orgctx.Scope) []searchengine.Spec {
 	return out
 }
 
-// restrictedOverfetch widens the index query of a member without read_all:
-// hidden conversation hits are dropped after the query.
+// labeledOn reports whether the organization searches the Labeled specs.
+func (s *Service) labeledOn(ctx context.Context, org int64) bool {
+	if s.work == nil {
+		return false
+	}
+	on, err := s.work.Enabled(ctx, org)
+	if err != nil {
+		s.log.Warn("tenant_search_module_failed", "organization", org, "error", err)
+	}
+	return on && err == nil
+}
+
+// restrictedOverfetch widens the index query when hits are dropped after it:
+// conversations of a member without read_all and records of work management.
 const restrictedOverfetch = 3
 
 // TenantSearch queries the organization's indexes. The organization filter
@@ -55,7 +87,9 @@ func (s *Service) TenantSearch(ctx context.Context, scope orgctx.Scope, userID i
 	if q == "" {
 		return nil
 	}
-	specs := TenantSpecIDs(s.TenantSpecs(scope), spec)
+	allowed := s.TenantSpecs(ctx, scope)
+	specs := TenantSpecIDs(allowed, spec)
+	filters, specs, labeled := s.labelFilters(ctx, scope.ID, userID, allowed, specs)
 	if len(specs) == 0 {
 		return nil
 	}
@@ -67,11 +101,11 @@ func (s *Service) TenantSearch(ctx context.Context, scope orgctx.Scope, userID i
 	}
 	restricted := !scope.CanSeeAll(access.Resource)
 	fetch := limit
-	if restricted {
+	if restricted || labeled {
 		fetch = limit * restrictedOverfetch
 	}
 	hits, err := s.client.Query(ctx, searchengine.Query{
-		Specs: specs, Q: q, Limit: fetch, Filter: searchengine.OrgFilter(scope.ID), Snippet: true,
+		Specs: specs, Q: q, Limit: fetch, Filter: searchengine.OrgFilter(scope.ID), Filters: filters, Snippet: true,
 	})
 	if err != nil {
 		s.log.Warn("tenant_search_query_failed", "organization", scope.ID, "error", err)
@@ -80,10 +114,42 @@ func (s *Service) TenantSearch(ctx context.Context, scope orgctx.Scope, userID i
 	if restricted {
 		hits = s.visibleHits(ctx, scope, userID, hits)
 	}
+	if labeled {
+		checked, err := s.work.Visible(ctx, scope, userID, slices.Clone(hits))
+		if err != nil {
+			s.log.Warn("tenant_search_work_visibility_failed", "organization", scope.ID, "error", err)
+			checked = slices.DeleteFunc(hits, func(h searchengine.Hit) bool { _, ok := filters[h.Spec]; return ok })
+		}
+		hits = checked
+	}
 	if len(hits) > limit {
 		hits = hits[:limit]
 	}
 	return hits
+}
+
+// labelFilters returns the filter of every Labeled spec that is asked. When the
+// labels of the person cannot be read those specs are left out of the query.
+func (s *Service) labelFilters(ctx context.Context, org, user int64, allowed []searchengine.Spec, specs []string) (map[string]string, []string, bool) {
+	labeled := map[string]bool{}
+	for _, spec := range allowed {
+		labeled[spec.ID] = spec.Labeled
+	}
+	if !slices.ContainsFunc(specs, func(id string) bool { return labeled[id] }) {
+		return nil, specs, false
+	}
+	labels, err := s.work.Labels(ctx, org, user)
+	if err != nil {
+		s.log.Warn("tenant_search_labels_failed", "organization", org, "error", err)
+		return nil, slices.DeleteFunc(specs, func(id string) bool { return labeled[id] }), false
+	}
+	filter, filters := searchengine.LabelFilter(org, labels), map[string]string{}
+	for _, id := range specs {
+		if labeled[id] {
+			filters[id] = filter
+		}
+	}
+	return filters, specs, true
 }
 
 // visibleHits drops conversation and message hits of conversations the

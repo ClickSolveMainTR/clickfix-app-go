@@ -469,13 +469,24 @@ export const inboxService = {
 
   /** Opens an attachment through a short-lived signed URL (links cannot send X-Organization). */
   async openAttachment(uuid: string) {
-    const res = await unwrap<{ url: string }>(
-      await apiClient.POST("/v1/tenant/attachments/{uuid}/signed-url", {
-        params: { header: header(), path: { uuid } },
-        body: {},
-      }),
-    );
-    window.open(`${apiConfig.baseUrl}${res.url}`, "_blank", "noopener");
+    // Open the tab inside the click, before the await: a window.open after
+    // it counts as a popup and Safari/Firefox block it.
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const res = await unwrap<{ url: string }>(
+        await apiClient.POST("/v1/tenant/attachments/{uuid}/signed-url", {
+          params: { header: header(), path: { uuid } },
+          body: {},
+        }),
+      );
+      const url = `${apiConfig.baseUrl}${res.url}`;
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank", "noopener");
+    } catch (err) {
+      tab?.close();
+      throw err;
+    }
   },
 
   /** Widget screenshots, recordings and masked technical context (CF-125). */

@@ -23,6 +23,8 @@ type TenantMemberUser struct {
 	Name    string    `json:"name"`
 	Surname string    `json:"surname"`
 	Status  string    `json:"status"`
+	// DeactivatedAt is set when the person closed the account and left.
+	DeactivatedAt *time.Time `json:"deactivated_at,omitempty"`
 }
 
 // TenantMember is a member as the tenant shell sees it.

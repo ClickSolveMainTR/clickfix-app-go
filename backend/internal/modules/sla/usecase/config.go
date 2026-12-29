@@ -25,7 +25,7 @@ var countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
 // Channel types a policy may name.
 var channelTypes = []string{
 	channels.TypeWidget, channels.TypeEmail, channels.TypeWhatsApp, channels.TypeInstagram,
-	channels.TypeMessenger, channels.TypeTelegram, channels.TypeTest,
+	channels.TypeMessenger, channels.TypeTelegram, channels.TypePortal, channels.TypeTest,
 }
 
 // ---------------------------------------------------------------------------

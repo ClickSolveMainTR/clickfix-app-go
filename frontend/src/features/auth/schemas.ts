@@ -71,7 +71,7 @@ export function createResetPasswordSchema(t: Translate) {
   return z
     .object({
       email: z.email(t("auth.validation.email")),
-      code: z.string().min(1, t("auth.validation.code_required")),
+      code: z.string().trim().min(1, t("auth.validation.code_required")),
       password: passwordPolicySchema(t),
       confirm_password: z
         .string()
@@ -90,7 +90,7 @@ export type ResetPasswordFormValues = z.infer<
 export function createVerifyEmailSchema(t: Translate) {
   return z.object({
     email: z.email(t("auth.validation.email")),
-    code: z.string().min(1, t("auth.validation.code_required")),
+    code: z.string().trim().min(1, t("auth.validation.code_required")),
   });
 }
 

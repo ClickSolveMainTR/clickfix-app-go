@@ -84,7 +84,10 @@ export function VerifyEmailForm() {
             name="code"
             label={t("auth.fields.code")}
             autoComplete="one-time-code"
-            placeholder={t("auth.placeholders.code")}
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="000000"
+            className="[&_input]:text-center [&_input]:font-mono [&_input]:text-lg [&_input]:tracking-[0.4em]"
           />
 
           <Field>

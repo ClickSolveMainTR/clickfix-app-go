@@ -98,5 +98,6 @@
   "pay.card_unavailable": "Kartla ödeme şu an kullanılamıyor. Havale/EFT ile ödeyip dekontunuzu yükleyebilirsiniz.",
   "pay.card_failed": "Ödeme sayfası açılamadı. Lütfen tekrar deneyin.",
   "pay.not_ready": "Ödeme altyapısı henüz hazır değil; platform ekibimiz sizinle iletişime geçecek.",
-  "pay.invoice_stays_open": "Faturanız açık kalır; ödeme hazır olduğunda Faturalar bölümünden ödeyebilirsiniz."
+  "pay.invoice_stays_open": "Faturanız açık kalır; ödeme hazır olduğunda Faturalar bölümünden ödeyebilirsiniz.",
+  "section.load_failed": "Kredi bilgileri yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin."
 }

@@ -209,6 +209,12 @@ import (
 	widgetmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget"
 	widgethandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/handler"
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
+	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
+	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
+	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
+	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
@@ -338,12 +344,18 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	uc.SetNotifier(notifSvc)
 	uc.SetLogger(log)
 
-	searchReg := searchengine.NewRegistry(searchadapters.All(deps.Queries)...)
+	workAccess, err := workauthz.New(deps.DB, deps.Queries, deps.Redis, cfg.App.Env)
+	if err != nil {
+		return nil, err
+	}
+	workSearch := worksearch.New(deps.Queries, workAccess)
+	searchReg := searchengine.NewRegistry(append(searchadapters.All(deps.Queries), workSearch.Adapters()...)...)
 	searchClient := searchengine.NewClient(cfg.Search, log)
 	repo.SetDeletionSearch(searchClient)
 	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, deps.Queue, log)
 	s.searchClient = searchClient
 	s.searchIndexer = searchIndexer
+	workSearch.Indexer = searchIndexer
 	uc.SetSearchIndexer(searchIndexer)
 
 	rtIssuer, err := realtime.NewTokenIssuer(cfg.Centrifugo)
@@ -581,6 +593,60 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		ok, _ := appointmentsLimiter.Allow(r.Context(), action, publicClientIP(r), limit, window)
 		return ok
 	}), tokens, loader, tenantResolver)
+	// Work management module (TMS-1).
+	workSvc := workusecase.New(entitlementService)
+	orgSvc.SetDepartureGuard(workSvc)
+	repo.SetDepartureGuard(workSvc)
+	workmodule.RegisterAuditRoutes(mux, workSvc, workhandler.NewAudit(workusecase.NewAudit(deps.DB, deps.Queries)), tokens, loader, tenantResolver)
+	workAccessUC := workusecase.NewAccess(deps.DB, deps.Queries, workAccess)
+	workmodule.RegisterRoutes(mux, workSvc, workAccessUC, tokens, loader, tenantResolver)
+	workmodule.RegisterAccessRoutes(mux, workSvc, workhandler.NewAccess(workAccessUC), tokens, loader, tenantResolver)
+	workmodule.RegisterAccessReviewRoutes(mux, workSvc, workhandler.NewAccessReviews(workusecase.NewAccessReviews(workAccessUC), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterRoleRoutes(mux, workSvc, workhandler.NewRoles(workusecase.NewRoles(deps.DB, deps.Queries, workAccess), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterBreakGlassRoutes(mux, workSvc, workhandler.NewBreakGlass(workusecase.NewBreakGlass(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
+	workmodule.RegisterAlertRoutes(mux, workSvc, workhandler.NewAlerts(workusecase.NewAlerts(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
+	workProjects := workusecase.NewProjects(deps.DB, deps.Queries, workAccess, workAccess)
+	workmodule.RegisterProjectRoutes(mux, workSvc, workhandler.NewProjects(workProjects, activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterGitRoutes(mux, workSvc, workhandler.NewGit(workusecase.NewGit(workProjects, workSvc, secretBox), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterUptimeRoutes(mux, workSvc, workhandler.NewUptime(workusecase.NewUptime(workProjects, workSvc), activityRec), tokens, loader, tenantResolver)
+	workOutages := workusecase.NewOutages(workProjects, workSvc)
+	workOutages.SetInbox(inboxCore.Conversations)
+	workmodule.RegisterOutageRoutes(mux, workSvc, workhandler.NewOutages(workOutages), tokens, loader, tenantResolver)
+	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess).WithFiles(attachmentsSvc)
+	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterChatReviewRoutes(mux, workSvc, workhandler.NewChatReviews(workusecase.NewChatReviews(deps.DB, deps.Queries, attachmentsSvc), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
+	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects).WithFiles(attachmentsSvc), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterDraftRoutes(mux, workSvc, workhandler.NewDrafts(workusecase.NewDrafts(workusecase.NewTasks(workProjects), workSvc, tenantResolver, cfg.Collab), cfg.Collab.Secret), tokens, loader, tenantResolver)
+	workAutomations := workusecase.NewAutomations(workusecase.NewTasks(workProjects))
+	workmodule.RegisterAutomationRoutes(mux, workSvc, workhandler.NewAutomations(workAutomations, activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterTimeRoutes(mux, workSvc, workhandler.NewTime(workusecase.NewTime(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterCalendarRoutes(mux, workSvc, workhandler.NewCalendar(workusecase.NewCalendar(workProjects)), tokens, loader, tenantResolver)
+	workmodule.RegisterGoalRoutes(mux, workSvc, workhandler.NewGoals(workusecase.NewGoals(workusecase.NewTasks(workProjects))), tokens, loader, tenantResolver)
+	workmodule.RegisterPageRoutes(mux, workSvc, workhandler.NewPages(workusecase.NewPages(workProjects).WithNoteIndex(searchIndexer)), tokens, loader, tenantResolver)
+	workmodule.RegisterMilestoneRoutes(mux, workSvc, workhandler.NewMilestones(workusecase.NewMilestones(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
+	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
+		workAlerts := workusecase.NewAlertScan(deps.DB, deps.Queries, activityRec)
+		s.worker.Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log))
+		s.worker.Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log))
+		s.worker.Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workusecase.NewAccessReviewRun(deps.DB, deps.Queries, workSvc, activityRec).Run, log))
+		s.worker.Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log))
+		s.worker.Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workusecase.NewRetentionRun(deps.DB, deps.Queries, deps.Storage, activityRec).Run, log))
+	}
+	workLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
+	workmodule.RegisterAccessRequestRoutes(mux, workSvc, workhandler.NewAccessRequests(workusecase.NewAccessRequests(workProjects, workLimiter), activityRec), tokens, loader, tenantResolver)
+	workPortal := workhandler.NewPortal(workusecase.NewPortal(deps.DB, deps.Queries, notifSvc, log), activityRec, workLimiter)
+	workmodule.RegisterPortalRoutes(mux, workSvc, workPortal, tokens, loader, tenantResolver)
+	workmodule.RegisterPrivacyRoutes(mux, workSvc, workhandler.NewPrivacy(workusecase.NewPrivacy(deps.DB, deps.Queries), activityRec), workPortal, tokens, loader, tenantResolver)
+	workmodule.RegisterRetentionRoutes(mux, workSvc, workhandler.NewRetention(workusecase.NewRetention(deps.DB, deps.Queries), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
+	workCustomers := workusecase.NewCustomers(workProjects, notifSvc, workLimiter, cfg.Auth.FrontendURL, log)
+	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
+	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries).WithInbox(inboxCore.Conversations, attachmentsSvc), activityRec)
+	workmodule.RegisterRequestRoutes(mux, workSvc, workRequests, workPortal, tokens, loader, tenantResolver)
+	workmodule.RegisterMailboxRoutes(mux, workSvc, workhandler.NewMailboxes(workusecase.NewMailboxes(workProjects, inboxCore.Channels), activityRec), tokens, loader, tenantResolver)
+	inboxCore.Conversations.WithOpenedHook(workusecase.NewMailboxRouter(workSvc))
 	// Public web widget API (CF-55).
 	widgetLimiter := ratelimit.New(deps.Redis, cfg.App.Env)
 	widgetService := widgetusecase.New(widgetusecase.Deps{
@@ -622,6 +688,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	}
 	channelsmodule.RegisterRoutes(mux, channelsHandler, tokens, loader, tenantResolver)
 	aiCore := aisystem.New(deps.DB, billingRepository, entitlementService, cfg.Search)
+	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workusecase.NewAI(workProjects, aiCore.AI), activityRec), tokens, loader, tenantResolver)
 	categoriesSvc := categoriesusecase.New(deps.DB, deps.Queries, categoriesusecase.Options{Departments: departmentDirectory, Embedder: aiCore.RAG.Embedder, AI: aiCore.AI})
 	aiCore.KB.Fields = customFieldsSvc
 	// CF-221: contact page AI summary runs through the AI engine.
@@ -679,7 +746,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		},
 	}
 	onboardingmodule.RegisterSetupRoutes(mux, onboardingmodule.NewSetupHandler(setupSvc, activityRec), tokens, loader, tenantResolver)
-	operationsRouter := supportops.Router{Mux: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Activity: activityRec}
+	operationsRouter := supportops.Router{Mux: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Activity: activityRec, StepUp: middleware.RequireStepUp(stepUpSvc)}
 	transcriptSvc := &transcription.Service{Repo: &transcriptrepo.Store{Queries: deps.Queries, Pool: deps.DB}, Speech: aiCore.Speech, AI: aiCore.AI, Files: attachmentsSvc, Video: videoSvc, Jobs: deps.Queue, Summarize: os.Getenv("AI_TRANSCRIBE_SUMMARY") == "true"}
 	inboxCore.RecordingCompleted = transcriptSvc.Sweep
 	videoSvc.RecordingCompleted = transcriptSvc.Sweep
@@ -707,8 +774,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		return ok
 	})
 	reportsmodule.RegisterRoutes(operationsRouter, reportsSvc)
-	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec}
+	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	compliancemodule.RegisterRoutes(operationsRouter, complianceSvc)
+	workmodule.RegisterSubjectRequestRoutes(mux, workSvc, workhandler.NewSubjectRequests(complianceSvc, activityRec), tokens, loader, tenantResolver)
 	compliancemodule.RegisterMetaRoutes(mux, complianceSvc, cfg.Channels.Meta.AppSecret, cfg.Channels.Meta.InstagramAppSecret)
 	ssomodule.RegisterRoutes(operationsRouter, ssoSvc)
 	if s.worker != nil {
@@ -723,7 +791,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	schedules.RegisterRoutes(operationsRouter, &schedules.Service{Repo: billingRepository})
 	workforce.RegisterRoutes(operationsRouter, &workforce.Service{Repo: billingRepository})
 	coaching.RegisterRoutes(operationsRouter, &coaching.Service{Repo: billingRepository})
-	teamchat.RegisterRoutes(operationsRouter, &teamchat.Service{Repo: billingRepository, AI: aiCore.AI})
+	teamchat.RegisterRoutes(operationsRouter, &teamchat.Service{Repo: billingRepository, AI: aiCore.AI, Files: attachmentsSvc})
 	quality.RegisterRoutes(operationsRouter, &quality.Service{Repo: billingRepository, AI: aiCore.AI})
 	revenue.RegisterRoutes(operationsRouter, billingRepository)
 	enterprise.RegisterRoutes(operationsRouter, &enterprise.Service{Repo: billingRepository, Billing: billingService})
@@ -839,7 +907,20 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 			Presence: http.HandlerFunc(presenceH.SetStatus),
 			Counts:   convH.WithViewer(http.HandlerFunc(convH.Counts)),
 		})
-	rtAuthz := presencemodule.Authorizer{Next: inbox.Authorizer{Next: uc, Resolver: tenantResolver, Queries: deps.Queries}, Resolver: tenantResolver, Queries: deps.Queries}
+	rtAuthz := worklive.Authorizer{
+		Next: presencemodule.Authorizer{
+			Next:     inbox.Authorizer{Next: uc, Resolver: tenantResolver, Queries: deps.Queries},
+			Resolver: tenantResolver,
+			Queries:  deps.Queries,
+		},
+		Resolver: tenantResolver,
+		Queries:  deps.Queries,
+		Work:     workSvc,
+		Checker:  workAccess,
+		Projects: worklive.DBProjectResolver{Queries: deps.Queries},
+		Tasks:    workusecase.TaskFacts{Queries: deps.Queries, Checker: workAccess},
+		Channels: worklive.DBChannelResolver{Queries: deps.Queries},
+	}
 	rtHandler := realtime.NewHandler(rtIssuer, remotesupport.Authorizer{Next: rtAuthz, Resolver: tenantResolver, Queries: deps.Queries}).
 		WithConnInfo(func(ctx context.Context, userID int64) map[string]any {
 			u, err := deps.Queries.GetUserByID(ctx, userID)
@@ -982,7 +1063,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	oauthprovidermodule.RegisterRoutes(mux, oauthproviderhandler.New(oauthProvSvc, activityRec), tokens, loader)
 	activitymodule.RegisterRoutes(mux, activityhandler.New(activityusecase.New(deps.Queries)), tokens, loader)
 	logsmodule.RegisterRoutes(mux, logshandler.New(logsSvc), tokens, loader)
-	searchSvc := searchusecase.New(searchClient, searchReg, log).WithConversationAccess(deps.Queries)
+	searchSvc := searchusecase.New(searchClient, searchReg, log).WithConversationAccess(deps.Queries).
+		WithWorkAccess(workusecase.NewSearchAccess(workSvc, workProjects, workChannels, workAccess))
 	searchmodule.RegisterRoutes(mux, searchhandler.New(searchSvc), tokens, loader, tenantResolver)
 	storagemodule.RegisterRoutes(
 		mux,
@@ -1009,6 +1091,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		ChannelStatus:       &channelsmodule.StatusNotifier{Channels: inboxCore.Channels},
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: deps.Queries},
+		NotificationsTasks:  workusecase.TaskFacts{Queries: deps.Queries, Checker: workAccess},
 		SLA:                 slaSvc,
 		Analytics:           analyticsSvc,
 		Surveys:             surveysSvc,
@@ -1019,6 +1102,11 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		Agents:              agentSvc,
 		LiveActivities:      mobileSvc,
 		Categories:          categoriesSvc,
+		WorkLive:            deps.Realtime,
+		WorkLiveOrgs:        deps.Queries,
+		WorkAutomations:     workusecase.NewAutomationRunner(workAutomations, workSvc, notifSvc),
+		WorkOutages:         workOutages,
+		WorkSearch:          workSearch,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: event consumers: %w", err)

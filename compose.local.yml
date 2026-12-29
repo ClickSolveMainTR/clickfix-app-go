@@ -151,6 +151,22 @@ services:
     networks:
       - app
 
+  # Virus scanner for uploads (TMS-25), off by default; needs about 1-2 GB of
+  # memory and downloads its signatures on the first start:
+  #   docker compose -f compose.local.yml --profile virus-scan up -d clamav
+  # and CLAMD_ADDR=127.0.0.1:3310 in .env. clamd has no login: local port only.
+  clamav:
+    image: clamav/clamav:1.4
+    container_name: ${NAME_PREFIX:-app}-clamav
+    profiles: ["virus-scan"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CLAMD_PORT:-3310}:3310"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    networks:
+      - app
+
   # LiveKit SFU for video rooms (CF-139). Dev keys below match the backend
   # defaults in .env.example; the API on the host receives webhooks through
   # host.docker.internal. Recording needs the `video-recording` profile:
@@ -205,6 +221,8 @@ services:
       - app
 
 volumes:
+  clamav_data:
+    name: ${CLAMAV_VOLUME_NAME:-${NAME_PREFIX:-app}-clamav}
   postgres_data:
     name: ${POSTGRES_VOLUME_NAME:-${NAME_PREFIX:-app}-postgres}
   redis_data:

@@ -18,8 +18,12 @@
 // set up forwarding. Our Message-ID carries the thread root, so a client
 // that drops References still threads by In-Reply-To.
 //
+// Sender check (TMS-49): From is proven with DKIM or SPF, see sender.go. Mail
+// that fails is kept and marked.
+//
 // Loop protection: automatic replies (Auto-Submitted, Precedence, list
-// mail) are dropped, our own messages carry X-ClickFix-Instance and are
+// mail, an empty return path) are dropped, automatic messages of ours say that
+// they are, our own messages carry X-ClickFix-Instance and are
 // never read back, and outbound mail asks Exchange not to auto-answer.
 // Delivery: Resend email.delivered / email.bounced / email.complained
 // events (tagged with the instance) and RFC 3464 bounce mails move the
@@ -42,6 +46,7 @@ import (
 	"net/http"
 	"net/mail"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -111,6 +116,8 @@ type Adapter struct {
 	smtpSend func(ctx context.Context, c SMTPConfig, from string, rcpt []string, msg []byte) error
 	smtpTest func(ctx context.Context, c SMTPConfig) error
 	imapTest func(ctx context.Context, c IMAPConfig) error
+	// lookupTXT reads the DKIM keys of senders.
+	lookupTXT func(ctx context.Context, name string) ([]string, error)
 }
 
 var (
@@ -131,7 +138,7 @@ func New(cfg Config) *Adapter {
 		cfg.MaxAttachmentBytes = 20 << 20
 	}
 	cfg.InboundDomain = strings.ToLower(strings.TrimSpace(cfg.InboundDomain))
-	a := &Adapter{cfg: cfg, now: time.Now}
+	a := &Adapter{cfg: cfg, now: time.Now, lookupTXT: lookupTXT}
 	a.resend = &Resend{BaseURL: cfg.BaseURL, APIKey: cfg.ResendAPIKey, HTTP: cfg.HTTPClient}
 	a.smtpSend = func(ctx context.Context, c SMTPConfig, from string, rcpt []string, msg []byte) error {
 		return SendSMTP(ctx, c, from, rcpt, msg, nil)
@@ -377,7 +384,7 @@ func (a *Adapter) ParseWebhook(ctx context.Context, _ *http.Request, body []byte
 		if err != nil {
 			return channels.WebhookResult{}, err
 		}
-		return a.ParseRaw(raw, inst, ev.Data.EmailID)
+		return a.ParseRaw(ctx, raw, inst, ev.Data.EmailID)
 	case "email.delivered":
 		return channels.WebhookResult{Statuses: []channels.StatusUpdate{{ExternalID: ev.Data.EmailID, Status: channels.StatusDelivered, At: at}}}, nil
 	case "email.bounced", "email.complained", "email.failed":
@@ -398,11 +405,12 @@ const (
 	maxHTMLBytes     = 256 << 10
 	maxFullTextBytes = 64 << 10
 	maxInboundFiles  = 20
+	maxReferences    = 50
 )
 
 // ParseRaw normalizes one raw inbound message for an instance. fallbackID
 // identifies a message without a Message-ID header.
-func (a *Adapter) ParseRaw(raw []byte, inst channels.Instance, fallbackID string) (channels.WebhookResult, error) {
+func (a *Adapter) ParseRaw(ctx context.Context, raw []byte, inst channels.Instance, fallbackID string) (channels.WebhookResult, error) {
 	p, err := Parse(raw)
 	if err != nil {
 		return channels.WebhookResult{}, err
@@ -431,7 +439,8 @@ func (a *Adapter) ParseRaw(raw []byte, inst channels.Instance, fallbackID string
 		id = "resend:" + fallbackID
 	}
 	text := VisibleReply(p.Text)
-	attrs := map[string]any{"from": from, "to": p.To, "message_id": p.MessageID}
+	check := a.checkSender(ctx, raw, p, from, inst)
+	attrs := map[string]any{"from": from, "to": p.To, "message_id": p.MessageID, AttrSenderCheck: check}
 	if len(p.Cc) > 0 {
 		attrs["cc"] = p.Cc
 	}
@@ -478,12 +487,16 @@ func (a *Adapter) ParseRaw(raw []byte, inst channels.Instance, fallbackID string
 	if len(p.InReplyTo) > 0 {
 		replyTo = p.InReplyTo[0]
 	}
+	refs := append(slices.Clone(p.InReplyTo), p.References...)
+	if len(refs) > maxReferences {
+		refs = refs[:maxReferences]
+	}
 	return channels.WebhookResult{Messages: []channels.InboundMessage{{
 		ExternalID: id,
-		From:       channels.Sender{ExternalID: from.Address, Name: from.Name, Email: from.Address},
+		From:       channels.Sender{ExternalID: from.Address, Name: from.Name, Email: from.Address, Verified: check.Status == SenderVerified},
 		Kind:       "email", Text: text, Attachments: files,
 		ThreadID: ThreadRoot(p), Subject: p.Subject, ReplyToExternalID: replyTo,
-		Attributes: attrs, At: at,
+		References: refs, ReferenceUUIDs: ownUUIDs(refs), Attributes: attrs, At: at,
 	}}}, nil
 }
 
@@ -516,7 +529,24 @@ func OwnMessageID(msg uuid.UUID, root, domain string) string {
 	return "<cf." + msg.String() + enc + "@" + domain + ">"
 }
 
-var ownIDRE = regexp.MustCompile(`^<cf\.[0-9a-f-]{36}\.([A-Za-z0-9_-]+)@[^>]+>$`)
+var (
+	ownIDRE   = regexp.MustCompile(`^<cf\.[0-9a-f-]{36}\.([A-Za-z0-9_-]+)@[^>]+>$`)
+	ownUUIDRE = regexp.MustCompile(`^<cf\.([0-9a-f-]{36})[.@]`)
+)
+
+// ownUUIDs returns the messages of ours among Message-IDs. A conversation the
+// team started has no thread root, so only this leads an answer back to it.
+func ownUUIDs(ids []string) []uuid.UUID {
+	var out []uuid.UUID
+	for _, id := range ids {
+		if m := ownUUIDRE.FindStringSubmatch(id); m != nil {
+			if u, err := uuid.Parse(m[1]); err == nil {
+				out = append(out, u)
+			}
+		}
+	}
+	return out
+}
 
 func rootFromOwnID(id string) string {
 	m := ownIDRE.FindStringSubmatch(id)
@@ -553,6 +583,10 @@ func (a *Adapter) Send(ctx context.Context, inst channels.Instance, msg channels
 		"Message-ID":               messageID,
 		HeaderInstance:             inst.UUID.String(),
 		"X-Auto-Response-Suppress": "OOF, AutoReply",
+	}
+	if msg.Automatic {
+		// RFC 3834: other systems, another ClickFix too, do not answer it.
+		headers["Auto-Submitted"] = "auto-replied"
 	}
 	refs := []string{}
 	if root != "" {

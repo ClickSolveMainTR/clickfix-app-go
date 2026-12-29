@@ -68,6 +68,10 @@ type Claims struct {
 	GivenName      string
 	FamilyName     string
 	Audience       string
+	// ObjectID and DomainOwnerVerified (oid, xms_edov) are sent by Microsoft
+	// Entra ID; the latter is an optional claim about Email.
+	ObjectID            string
+	DomainOwnerVerified bool
 }
 
 // Verifier validates id_tokens. Safe for concurrent use.
@@ -99,12 +103,14 @@ func (v *Verifier) SetClock(now func() time.Time) { v.now = now }
 
 type rawClaims struct {
 	jwt.RegisteredClaims
-	Email          string `json:"email"`
-	EmailVerified  any    `json:"email_verified"`
-	IsPrivateEmail any    `json:"is_private_email"`
-	Nonce          string `json:"nonce"`
-	GivenName      string `json:"given_name"`
-	FamilyName     string `json:"family_name"`
+	Email               string `json:"email"`
+	EmailVerified       any    `json:"email_verified"`
+	IsPrivateEmail      any    `json:"is_private_email"`
+	Nonce               string `json:"nonce"`
+	GivenName           string `json:"given_name"`
+	FamilyName          string `json:"family_name"`
+	ObjectID            string `json:"oid"`
+	DomainOwnerVerified any    `json:"xms_edov"`
 }
 
 // Verify checks raw against provider keys. audiences must contain the token's
@@ -147,14 +153,16 @@ func (v *Verifier) Verify(ctx context.Context, provider, raw string, audiences [
 		return Claims{}, fmt.Errorf("%w: nonce", ErrInvalidToken)
 	}
 	return Claims{
-		Provider:       provider,
-		Subject:        claims.Subject,
-		Email:          strings.ToLower(strings.TrimSpace(claims.Email)),
-		EmailVerified:  truthy(claims.EmailVerified),
-		IsPrivateEmail: truthy(claims.IsPrivateEmail),
-		GivenName:      strings.TrimSpace(claims.GivenName),
-		FamilyName:     strings.TrimSpace(claims.FamilyName),
-		Audience:       aud,
+		Provider:            provider,
+		Subject:             claims.Subject,
+		Email:               strings.ToLower(strings.TrimSpace(claims.Email)),
+		EmailVerified:       truthy(claims.EmailVerified),
+		IsPrivateEmail:      truthy(claims.IsPrivateEmail),
+		GivenName:           strings.TrimSpace(claims.GivenName),
+		FamilyName:          strings.TrimSpace(claims.FamilyName),
+		Audience:            aud,
+		ObjectID:            strings.TrimSpace(claims.ObjectID),
+		DomainOwnerVerified: truthy(claims.DomainOwnerVerified) || claims.DomainOwnerVerified == "1" || claims.DomainOwnerVerified == float64(1),
 	}, nil
 }
 

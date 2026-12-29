@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/card";
 import { permissions } from "@/config/permissions";
 import { SettingsForbidden } from "@/features/settings/components/settings-forbidden";
-import { SettingsPageHeader } from "@/features/settings/components/settings-page-header";
+import { PageHeader } from "@/components/layout/page-header";
 import { useSystemInfo } from "@/features/settings/hooks/use-system-info";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
@@ -90,7 +90,7 @@ export function EnvironmentPage() {
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
+      <PageHeader
         title={t("settings.subnav.system_environment")}
         description={t("settings.system.env_description")}
       />

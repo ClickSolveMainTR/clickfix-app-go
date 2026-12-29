@@ -48,10 +48,18 @@ x-backend-environment: &backend-environment
   ATTACHMENT_MAX_FILE_BYTES: ${ATTACHMENT_MAX_FILE_BYTES:-26214400}
   ATTACHMENT_ORG_QUOTA_BYTES: ${ATTACHMENT_ORG_QUOTA_BYTES:-5368709120}
   ATTACHMENT_SIGNED_URL_TTL: ${ATTACHMENT_SIGNED_URL_TTL:-5m}
+  # Virus scan of uploads (TMS-25) through the clamav service below. Uploads
+  # are refused while clamd is unreachable; set CLAMD_ADDR to an empty value in
+  # Dokploy to turn scanning off.
+  CLAMD_ADDR: ${CLAMD_ADDR-clamav.${APP_NETWORK_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-app}:3310}
   CENTRIFUGO_API_URL: http://centrifugo.${APP_NETWORK_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-app}:8000
   CENTRIFUGO_API_KEY: ${CENTRIFUGO_API_KEY:?CENTRIFUGO_API_KEY is required}
   CENTRIFUGO_TOKEN_HMAC_SECRET: ${CENTRIFUGO_TOKEN_HMAC_SECRET:?CENTRIFUGO_TOKEN_HMAC_SECRET is required}
   CENTRIFUGO_WS_URL: ${CENTRIFUGO_WS_URL:?CENTRIFUGO_WS_URL is required}
+  # Live editing of texts (TMS-37) through the collab service below. Empty = off:
+  # people edit alone, as before.
+  COLLAB_SECRET: ${COLLAB_SECRET:-}
+  COLLAB_WS_URL: ${COLLAB_WS_URL:-}
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
   JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
   AUTH_ADAPTER_SECRET: ${AUTH_ADAPTER_SECRET:?AUTH_ADAPTER_SECRET is required}
@@ -266,6 +274,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - app
+
+  # clamd for the attachment scanner (TMS-25). App network only. The first
+  # start downloads the signature database, so it can take a few minutes to
+  # turn healthy; about 1.1 GB of memory once loaded.
+  clamav:
+    image: clamav/clamav:1.4
+    container_name: ${NAME_PREFIX:?NAME_PREFIX is required}-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav_data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
     networks:
       - app
 
@@ -631,6 +657,45 @@ services:
       - app
       - dokploy-network
 
+  # Live editing of texts (TMS-37): Hocuspocus, from the frontend image. Browsers
+  # dial COLLAB_WS_URL (Dokploy domain on service collab, port 1234, HTTPS on).
+  # Rights and storage are asked from the API over the app network. Exactly one
+  # instance: people on two of them would not see each other. Without
+  # COLLAB_SECRET it stays idle.
+  collab:
+    <<: *frontend-image
+    container_name: ${NAME_PREFIX:?NAME_PREFIX is required}-collab
+    command: ["node", "collab.mjs"]
+    environment:
+      API_URL: http://backend.${APP_NETWORK_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-app}:8080/v1
+      COLLAB_SECRET: ${COLLAB_SECRET:-}
+      COLLAB_PORT: "1234"
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "1234"
+    healthcheck:
+      # Idle (no secret) counts as healthy: live editing is optional.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "if(process.env.COLLAB_SECRET)fetch('http://127.0.0.1:1234/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    mem_limit: 512m
+    # Open texts are stored on the way out.
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - app
+      - dokploy-network
+
 volumes:
   postgres_data:
     name: ${POSTGRES_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-postgres}
@@ -640,6 +705,8 @@ volumes:
     name: ${SEAWEEDFS_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-seaweedfs}
   meili_data:
     name: ${MEILI_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-meilisearch}
+  clamav_data:
+    name: ${CLAMAV_VOLUME_NAME:-${NAME_PREFIX:?NAME_PREFIX is required}-prod-clamav}
 
 networks:
   # Created by Compose for this app only.

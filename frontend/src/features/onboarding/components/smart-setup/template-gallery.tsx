@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 
+import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND_EASE, usePrefersReducedMotion } from "@/lib/motion";
 import { useLocale } from "@/providers/locale-provider";
@@ -43,17 +45,31 @@ const COUNTED = ["team", "macro", "canned_reply", "kb_article"] as const;
 export function TemplateGallery({
   templates,
   loading,
+  error = false,
+  onRetry,
   pendingKey,
   onPick,
 }: {
   templates: SetupTemplate[] | undefined;
   loading: boolean;
+  error?: boolean;
+  onRetry?: () => void;
   pendingKey: string | null;
   onPick: (template: SetupTemplate) => void;
 }) {
   const { t, locale } = useLocale();
   const reduced = usePrefersReducedMotion();
   const lang = locale === "en" ? "en" : "tr";
+
+  if (error && !templates) {
+    return (
+      <ErrorState
+        title={t("onboarding.setup.load_failed")}
+        description={t("onboarding.setup.load_failed_hint")}
+        onRetry={onRetry}
+      />
+    );
+  }
 
   if (loading || !templates) {
     return (
@@ -63,6 +79,10 @@ export function TemplateGallery({
         ))}
       </div>
     );
+  }
+
+  if (templates.length === 0) {
+    return <EmptyState title={t("onboarding.setup.gallery.empty")} />;
   }
 
   return (

@@ -14,6 +14,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/auth/usecase"
 	githubusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/github/usecase"
 	oauthproviderusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/oauthprovider/usecase"
+	workmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/password"
@@ -603,6 +604,8 @@ func writeUsecaseError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, repository.ErrSoleOwner):
 		response.Error(w, r, http.StatusConflict, "SOLE_ORGANIZATION_OWNER", err.Error())
+	case errors.Is(err, workmodel.ErrManagerRequired):
+		response.Conflict(w, r, response.CodeProjectManagerRequired, err.Error())
 	case errors.Is(err, usecase.ErrAccountDeactivated):
 		response.Error(w, r, http.StatusForbidden, response.CodeAccountDeactivated, "This account has been deleted")
 	case errors.Is(err, usecase.ErrInvalidEmailCode):

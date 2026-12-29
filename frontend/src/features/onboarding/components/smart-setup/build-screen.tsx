@@ -101,6 +101,7 @@ export function BuildScreen({
   const reduced = usePrefersReducedMotion();
   const applying = run.status === "queued" || run.status === "running";
   const undone = run.status === "undone";
+  const runFailed = run.status === "failed";
   const brand = run.plan.branding.primary_color || "var(--setup-accent)";
 
   const items = run.items.filter((i) => i.selected);
@@ -145,8 +146,8 @@ export function BuildScreen({
   );
 
   return (
-    <div className="relative flex flex-col gap-8" aria-live="polite">
-      {finished && !undone && failed < total ? (
+    <div className="relative flex flex-col gap-8">
+      {finished && !undone && !runFailed && failed < total ? (
         <Confetti colors={confettiColors} />
       ) : null}
       <header className="flex flex-col items-center gap-4 text-center">
@@ -166,6 +167,8 @@ export function BuildScreen({
             <Loader2 className="relative size-7 animate-spin" aria-hidden />
           ) : undone ? (
             <Undo2 className="size-7" aria-hidden />
+          ) : runFailed ? (
+            <AlertTriangle className="size-7" aria-hidden />
           ) : (
             <PartyPopper className="size-7" aria-hidden />
           )}
@@ -178,9 +181,11 @@ export function BuildScreen({
                 })
               : undone
                 ? t("onboarding.setup.build.title_undone")
-                : failed > 0
-                  ? t("onboarding.setup.build.title_partial")
-                  : t("onboarding.setup.build.title_done")}
+                : runFailed
+                  ? t("onboarding.setup.build.title_failed")
+                  : failed > 0
+                    ? t("onboarding.setup.build.title_partial")
+                    : t("onboarding.setup.build.title_done")}
           </h1>
           <p className="text-muted-foreground text-sm">
             {t("onboarding.setup.build.progress", {
@@ -189,6 +194,15 @@ export function BuildScreen({
             })}
           </p>
         </div>
+        <p className="sr-only" role="status">
+          {finished
+            ? undone
+              ? t("onboarding.setup.build.title_undone")
+              : runFailed
+                ? t("onboarding.setup.build.title_failed")
+                : t("onboarding.setup.build.title_done")
+            : ""}
+        </p>
         <div
           className="bg-muted h-2 w-full max-w-md overflow-hidden rounded-full"
           role="progressbar"
@@ -214,6 +228,16 @@ export function BuildScreen({
           transition={{ duration: 0.4, ease: BRAND_EASE, delay: 0.2 }}
           className="flex flex-col items-center gap-3 text-center"
         >
+          {runFailed ? (
+            <p role="alert" className="text-destructive max-w-md text-sm">
+              {t("onboarding.setup.build.failed_hint")}
+              {run.error ? (
+                <span className="text-muted-foreground mt-1 block text-xs">
+                  {run.error}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
           {!undone ? (
             <p className="text-muted-foreground text-sm">
               {t("onboarding.setup.build.summary", {

@@ -139,6 +139,7 @@ var eyebrows = map[string]map[string]string{
 
 var actionLabels = map[string]map[string]string{
 	"organizations.invitation": {"tr": "Daveti kabul et", "en": "Accept invitation"},
+	"work.portal_invitation":   {"tr": "Hesabımı aç", "en": "Set up my account"},
 }
 
 func eyebrow(event, lang string) string {

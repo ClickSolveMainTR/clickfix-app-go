@@ -89,6 +89,16 @@ type AgentOptions struct {
 	// chunk UUIDs (CF-262). A UUID costs about 25 tokens each way, which the
 	// customer waits for.
 	ShortSources bool
+	// Providers, when not nil, are the only providers that may see the input,
+	// a fallback included (TMS-72). It does not cover the embedding of
+	// Retrieve; callers that restrict providers must not retrieve.
+	Providers []string
+	// ForceMask sends the masked input even when the organization turned
+	// mask_pii off.
+	ForceMask bool
+	// OmitContent keeps the input, the answer and tool calls out of ai_runs,
+	// whose readers may not be allowed to see where they come from.
+	OmitContent bool
 }
 
 // maxStableData holds the agent persona (up to 3000 bytes) together with the
@@ -129,6 +139,14 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 	if !policy.Enabled {
 		return out, model.ErrDisabled
 	}
+	if options.Providers != nil {
+		if in.Retrieve {
+			return out, model.ErrInvalid
+		}
+		if route, ok = route.Restrict(options.Providers); !ok {
+			return out, ai.ErrProviderNotApproved
+		}
+	}
 	masker := ai.NewMasker()
 	masked := masker.Mask(in.Input)
 	recordedTask := in.Task
@@ -136,6 +154,9 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		recordedTask = "copilot"
 	}
 	insert := db.AIInsertRunParams{RecordingUuid: pgtype.UUID{Bytes: options.RecordingUUID, Valid: options.RecordingUUID != uuid.Nil}, ConversationID: pgtype.Int8{Int64: options.ConversationID, Valid: options.ConversationID > 0}, OrganizationID: org, Uuid: out.UUID, ActorID: pgtype.Int8{Int64: actor, Valid: actor > 0}, Task: recordedTask, Provider: route.ProviderName, Model: route.Model, Status: "running", Input: masked, RetrievedChunks: []byte(`[]`)}
+	if options.OmitContent {
+		insert.Input = ""
+	}
 	if err = ai.Guard(in.Input); err != nil {
 		if blockErr := s.Repo.Block(ctx, insert); blockErr != nil {
 			return out, blockErr
@@ -249,20 +270,16 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		}
 		return out, err
 	}
-	if !reservedPolicy.MaskPii {
+	if !reservedPolicy.MaskPii && !options.ForceMask {
 		req.Turns[0].Text = ai.ConversationData(unmaskedInput)
 	}
 	started := time.Now()
-	var result ai.Result
-	if len(options.Tools) > 0 {
-		result, err = ai.Chat(ctx, route.Provider, req, 3, options.Runner)
-		if err != nil && result.InputTokens+result.OutputTokens > 0 {
-			err = fmt.Errorf("agent tool loop failed after provider execution: %v", err)
-		}
-	} else if in.Stream {
-		result, err = route.Provider.Stream(ctx, req, nil)
-	} else {
-		result, err = route.Provider.Generate(ctx, req)
+	// req.Tools is options.Tools: Invoke runs the tool loop (3 rounds) for
+	// them, else one streamed or generated answer.
+	result, err := ai.Invoke(ctx, ai.Call{Provider: route.Provider, Req: req, Organization: org, Purpose: recordedTask,
+		Rounds: 3, Runner: options.Runner, Stream: in.Stream})
+	if len(options.Tools) > 0 && err != nil && result.InputTokens+result.OutputTokens > 0 {
+		err = fmt.Errorf("agent tool loop failed after provider execution: %v", err)
 	}
 	// error is our own error text or the provider's error type and message;
 	// neither carries request or response content.
@@ -281,19 +298,10 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 	if err == nil && options.ShortSources {
 		result.Text = resolveSources(result.Text, out.Citations)
 	}
-	if err == nil && len(options.Schema) > 0 {
-		err = ai.ValidateJSON(options.Schema, []byte(result.Text))
-	}
 	// Provider output never carries executable tools on the public run endpoint. Product
 	// agents can use platform/ai.Chat with their own scoped and approval-aware ToolRunner.
-	if providerErr == nil && len(result.Calls) == 0 && result.Text == "" {
-		err = ai.ErrInvalidOutput
-	}
-	if err == nil && len(result.Calls) > 0 && len(options.Tools) == 0 {
-		err = ai.ErrInjection
-	}
 	if err == nil {
-		err = ai.Guard(result.Text)
+		err = ai.CheckAnswer(result, ai.AnswerRules{Schema: options.Schema, ToolCalls: len(options.Tools) > 0})
 	}
 	if result.InputTokens < 0 || result.OutputTokens < 0 || result.InputTokens+result.OutputTokens > insert.ReservedTokens || (providerErr == nil && result.InputTokens+result.OutputTokens == 0) {
 		err = ai.ErrInvalidOutput
@@ -334,12 +342,10 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 		c.Input = repository.JSON(map[string]any{"masked_arguments": ai.NewMasker().Mask(string(c.Input))})
 		calls = append(calls, c)
 	}
-	if result.Model == "" {
-		result.Model = route.Model
+	if options.OmitContent {
+		safeText, calls = "", []ai.ToolCall{}
 	}
-	if result.Provider == "" {
-		result.Provider = route.ProviderName
-	}
+	route.Label(&result)
 	finish := db.AIFinishRunParams{Model: result.Model, Provider: result.Provider, OrganizationID: org, Uuid: out.UUID, Status: status, Output: safeText, ToolCalls: repository.JSON(calls), InputTokens: result.InputTokens, OutputTokens: result.OutputTokens, CostMicros: cost, ReservedCostMicros: reservedCost, ChargedCredits: charged, LatencyMs: time.Since(started).Milliseconds(), ErrorCode: code}
 	// Finalization must survive HTTP cancellation; failure leaves a visible running
 	// reservation, which is safer than granting a free/duplicate provider request.

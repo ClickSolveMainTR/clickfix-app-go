@@ -23,7 +23,10 @@ import {
   Zap,
 } from "lucide-react";
 
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isApiError } from "@/lib/api";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { routes } from "@/config/routes";
@@ -186,6 +189,20 @@ export function InboxPage() {
       idParam,
       saved,
     ],
+  );
+
+  // Anything beyond the view and status tabs narrows the list.
+  const listFiltered = Boolean(
+    debouncedQ ||
+    unread ||
+    contact ||
+    company ||
+    prParam ||
+    chParam ||
+    tgParam ||
+    brParam ||
+    idParam ||
+    savedView,
   );
 
   const setParams = useCallback(
@@ -579,13 +596,19 @@ export function InboxPage() {
                 type="button"
                 key={v}
                 onClick={() => setParams({ view: v, c: null })}
+                aria-pressed={view === v}
                 className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  "focus-visible:ring-ring flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2",
                   view === v
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
-                title={`${t(`inbox.views.${v}`)} (${i + 1})`}
+                title={
+                  // Only views 1-4 have a number-key shortcut.
+                  i < 4
+                    ? `${t(`inbox.views.${v}`)} (${i + 1})`
+                    : t(`inbox.views.${v}`)
+                }
               >
                 {t(`inbox.views.${v}`)}
                 {viewCount(v) != null && viewCount(v)! > 0 && (
@@ -597,9 +620,13 @@ export function InboxPage() {
             ))}
           </div>
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-            <input
+            <Search
+              aria-hidden
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+            />
+            <Input
               ref={searchRef}
+              type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
@@ -610,16 +637,16 @@ export function InboxPage() {
               }}
               placeholder={t("inbox.list.search")}
               aria-label={t("inbox.list.search")}
-              className="bg-muted/50 focus:bg-background focus:ring-ring/40 h-8 w-full rounded-md border pr-7 pl-8 text-sm outline-none focus:ring-2"
+              className="bg-muted/50 focus-visible:bg-background h-8 pr-7 pl-8 text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {q && (
               <button
                 type="button"
-                className="absolute top-1/2 right-2 -translate-y-1/2"
+                className="focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded-sm outline-none focus-visible:ring-2"
                 onClick={() => setQ("")}
                 aria-label={t("inbox.list.clear_search")}
               >
-                <X className="text-muted-foreground size-3.5" />
+                <X className="text-muted-foreground size-3.5" aria-hidden />
               </button>
             )}
           </div>
@@ -637,8 +664,9 @@ export function InboxPage() {
                 onClick={() => setParams({ contact: null, company: null })}
                 aria-label={t("inbox.list.clear_filter")}
                 title={t("inbox.list.clear_filter")}
+                className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
               >
-                <X className="size-3.5" />
+                <X className="size-3.5" aria-hidden />
               </button>
             </div>
           )}
@@ -666,7 +694,7 @@ export function InboxPage() {
               onClick={() => setUnread((u) => !u)}
               aria-pressed={unread}
               className={cn(
-                "rounded-md px-2 py-1 text-xs font-medium",
+                "focus-visible:ring-ring rounded-md px-2 py-1 text-xs font-medium outline-none focus-visible:ring-2",
                 unread
                   ? "bg-signal-soft text-signal-text"
                   : "text-muted-foreground hover:text-foreground",
@@ -699,6 +727,23 @@ export function InboxPage() {
             selected={selected}
             onToggle={toggleSelected}
             onReadState={setReadState}
+            error={list.isError}
+            onRetry={() => void list.refetch()}
+            filtered={listFiltered}
+            onClearFilters={() => {
+              setQ("");
+              setUnread(false);
+              setParams({
+                contact: null,
+                company: null,
+                pr: null,
+                ch: null,
+                tg: null,
+                br: null,
+                id: null,
+                sv: null,
+              });
+            }}
           />
         </div>
         <div className="text-muted-foreground flex items-center justify-between border-t px-3 py-1.5 text-[11px]">
@@ -708,9 +753,9 @@ export function InboxPage() {
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="hover:text-foreground flex items-center gap-1"
+            className="hover:text-foreground focus-visible:ring-ring flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2"
           >
-            <Keyboard className="size-3.5" />
+            <Keyboard className="size-3.5" aria-hidden />
             {t("inbox.shortcuts.hint")}
           </button>
         </div>
@@ -755,7 +800,7 @@ export function InboxPage() {
               hasOlder={Boolean(messages.hasNextPage)}
               loadingOlder={messages.isFetchingNextPage}
               onLoadOlder={() => void messages.fetchNextPage()}
-              onRetry={(m) => retry.mutate(m)}
+              onRetry={(m) => retry.mutateAsync(m)}
               onSplit={scope.canManage ? setSplitting : undefined}
               onEdit={scope.canReply ? setEditing : undefined}
             />
@@ -790,9 +835,42 @@ export function InboxPage() {
             </div>
           </>
         ) : activeUuid && detail.isError ? (
-          <EmptyPane title={t("inbox.conversation.not_found")} hint="" />
+          isApiError(detail.error) && detail.error.isNotFound ? (
+            <EmptyPane
+              title={t("inbox.conversation.not_found")}
+              hint={t("inbox.conversation.not_found_hint")}
+            />
+          ) : (
+            <div
+              role="alert"
+              className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"
+            >
+              <p className="text-sm font-medium">
+                {t("inbox.conversation.load_failed")}
+              </p>
+              <p className="text-muted-foreground max-w-xs text-xs">
+                {t("inbox.conversation.load_failed_hint")}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void detail.refetch()}
+              >
+                {t("common.retry")}
+              </Button>
+            </div>
+          )
         ) : activeUuid ? (
-          <div className="flex-1" aria-busy />
+          <div
+            className="flex flex-1 flex-col gap-4 p-4"
+            aria-busy
+            aria-label={t("inbox.conversation.loading")}
+          >
+            <Skeleton className="h-10 w-1/2" />
+            <Skeleton className="h-16 w-3/4" />
+            <Skeleton className="ml-auto h-16 w-2/3" />
+            <Skeleton className="h-16 w-3/5" />
+          </div>
         ) : (
           <EmptyPane
             title={t("inbox.conversation.pick_title")}

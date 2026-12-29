@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 )
 
 const (
@@ -21,6 +22,9 @@ var (
 	ErrInvalidOutput = errors.New("ai: invalid output")
 	ErrUnavailable   = errors.New("ai: provider unavailable")
 	ErrTooManyRounds = errors.New("ai: too many tool rounds")
+	// ErrProviderNotApproved: the caller's list of approved providers does not
+	// have the one that would answer (TMS-72).
+	ErrProviderNotApproved = errors.New("ai: provider not approved")
 )
 
 type Tool struct {
@@ -119,6 +123,19 @@ type Route struct {
 	OutputPrice      int64
 	CacheReadPrice   int64
 	CacheCreatePrice int64
+}
+
+// Restrict returns the route with approved providers only (TMS-72). It is false
+// when the route's own provider is not approved. A fallback that is not
+// approved is dropped; one without a name counts as not approved.
+func (r Route) Restrict(approved []string) (Route, bool) {
+	if !slices.Contains(approved, r.ProviderName) {
+		return r, false
+	}
+	if f, ok := r.Provider.(*Failover); ok && !slices.Contains(approved, f.SecondaryName) {
+		r.Provider = f.Primary
+	}
+	return r, true
 }
 
 func (r Route) Cost(input, output int64) int64 {

@@ -37,11 +37,11 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 	rt.Tenant("GET /v1/tenant/security/sso", "tenant.settings.write", func(r *http.Request) (any, error) {
 		v, e := s.Repo.Q.SSOConfig(r.Context(), orgctx.Must(r.Context()).ID)
 		if errors.Is(e, pgx.ErrNoRows) {
-			return usecase.Config{Protocol: "oidc", IPAllowlist: []string{}}, nil
+			return usecase.Config{Protocol: "oidc", Provider: usecase.ProviderGeneric, IPAllowlist: []string{}}, nil
 		}
 		return usecase.View(v), e
 	})
-	rt.Tenant("PUT /v1/tenant/security/sso", "tenant.settings.write", func(r *http.Request) (any, error) {
+	rt.TenantOwner("PUT /v1/tenant/security/sso", "tenant.settings.write", func(r *http.Request) (any, error) {
 		in, e := supportops.Read[usecase.Config](r)
 		if e != nil {
 			return nil, e
@@ -55,13 +55,9 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 	})
 	// The address the allow-list is checked against (after trusted proxies).
 	rt.Tenant("GET /v1/tenant/security/client-ip", "tenant.settings.write", func(r *http.Request) (any, error) {
-		host, _, e := net.SplitHostPort(s.ClientIP(r))
-		if e != nil {
-			host = s.ClientIP(r)
-		}
-		return map[string]string{"ip": host}, nil
+		return map[string]string{"ip": hostOnly(s.ClientIP(r))}, nil
 	})
-	rt.Tenant("POST /v1/tenant/security/scim-token", "tenant.settings.write", func(r *http.Request) (any, error) {
+	rt.TenantOwner("POST /v1/tenant/security/scim-token", "tenant.settings.write", func(r *http.Request) (any, error) {
 		org := orgctx.Must(r.Context()).ID
 		if e := entitlement.Require(r.Context(), s.Entitlements, org, "security.sso"); e != nil {
 			return nil, e
@@ -71,6 +67,48 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 			return nil, mapError(e)
 		}
 		return map[string]string{"token": token, "base_url": strings.TrimRight(s.BaseURL, "/") + "/v1/scim/" + orgctx.Must(r.Context()).UUID.String() + "/v2"}, nil
+	})
+	rt.Tenant("GET /v1/tenant/security/sso/domains", "tenant.settings.write", func(r *http.Request) (any, error) {
+		items, e := s.Domains(r.Context(), orgctx.Must(r.Context()).ID)
+		return map[string]any{"items": items}, e
+	})
+	rt.TenantOwner("POST /v1/tenant/security/sso/domains", "tenant.settings.write", func(r *http.Request) (any, error) {
+		in, e := supportops.Read[struct {
+			Domain string `json:"domain"`
+		}](r)
+		if e != nil {
+			return nil, e
+		}
+		v, e := s.AddDomain(r.Context(), orgctx.Must(r.Context()).ID, in.Domain)
+		return v, mapError(e)
+	})
+	rt.TenantOwner("POST /v1/tenant/security/sso/domains/{uuid}/verify", "tenant.settings.write", func(r *http.Request) (any, error) {
+		v, e := s.VerifyDomain(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r))
+		return v, mapError(e)
+	})
+	rt.TenantOwner("DELETE /v1/tenant/security/sso/domains/{uuid}", "tenant.settings.write", func(r *http.Request) (any, error) {
+		return map[string]bool{"deleted": true}, s.RemoveDomain(r.Context(), orgctx.Must(r.Context()).ID, supportops.ID(r))
+	})
+	rt.Mux.HandleFunc("POST /v1/public/sso/discover", func(w http.ResponseWriter, r *http.Request) {
+		if s.Limit != nil {
+			if ok, _ := s.Limit(r.Context(), "sso_discover", hostOnly(s.ClientIP(r))); !ok {
+				response.Error(w, r, 429, "RATE_LIMITED", "Too many SSO requests")
+				return
+			}
+		}
+		var in struct {
+			Email string `json:"email"`
+		}
+		if !supportops.Decode(w, r, &in) {
+			return
+		}
+		id, e := s.Discover(r.Context(), in.Email)
+		if e != nil {
+			supportops.Fail(w, r, mapError(e))
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		response.JSON(w, r, 200, map[string]uuid.UUID{"organization_uuid": id})
 	})
 	rt.Mux.HandleFunc("GET /v1/public/sso/{organization}/start", func(w http.ResponseWriter, r *http.Request) {
 		if s.Limit != nil {
@@ -134,6 +172,14 @@ func RegisterRoutes(rt supportops.Router, s *usecase.Service) {
 		_, _ = w.Write(b)
 	})
 	registerSCIM(rt.Mux, s)
+}
+
+// hostOnly drops the port, which differs per connection.
+func hostOnly(addr string) string {
+	if host, _, e := net.SplitHostPort(addr); e == nil {
+		return host
+	}
+	return addr
 }
 
 const listSchema = "urn:ietf:params:scim:api:messages:2.0:ListResponse"

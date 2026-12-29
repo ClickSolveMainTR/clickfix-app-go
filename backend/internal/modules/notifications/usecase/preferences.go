@@ -91,16 +91,67 @@ var eventCatalog = []model.EventType{
 	{Key: "bulk.failed", Group: "jobs", Priority: model.PriorityNormal, Defaults: on(true, false, true)},
 	{Key: EventReportReady, Group: "jobs", Priority: model.PriorityLow, Defaults: on(true, true, false)},
 	{Key: EventVideoBalanceLow, Group: "billing", Priority: model.PriorityHigh, Defaults: on(true, true, false)},
+	{
+		Key: EventWorkTaskAssigned, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{
+		Key: EventWorkTaskMentioned, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{
+		Key: EventWorkAnnouncement, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{
+		Key: EventWorkTaskStatusChanged, Group: "work", Priority: model.PriorityNormal,
+		Defaults: on(true, false, true),
+	},
+	{
+		// The person waits until somebody decides.
+		Key: events.WorkAccessRequestCreated, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{Key: events.WorkAccessRequestApproved, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{Key: events.WorkAccessRequestRejected, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{
+		// The person waits until somebody decides.
+		Key: events.WorkChatReviewCreated, Group: "work", Priority: model.PriorityHigh, Locked: []string{model.PrefChannelInapp},
+		Defaults: on(true, true, true),
+	},
+	{Key: events.WorkChatReviewApproved, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{Key: events.WorkChatReviewRejected, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{
+		// Suspicious access, or a changed audit log.
+		Key: events.WorkAlertRaised, Group: "work", Priority: model.PriorityCritical,
+		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
+	},
+	{
+		// The only chance to stop it; the data does not come back.
+		Key: events.WorkRetentionScheduled, Group: "work", Priority: model.PriorityHigh,
+		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
+	},
+	{Key: events.WorkAccessReviewCreated, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	{Key: events.WorkRetentionCompleted, Group: "work", Priority: model.PriorityNormal, Defaults: on(true, true, false)},
+	{
+		// Somebody made themselves a manager; the others must hear of it.
+		Key: events.WorkBreakGlassStarted, Group: "work", Priority: model.PriorityCritical,
+		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
+	},
 }
 
 // Catalog keys of events that have no constant in platform/events.
 const (
-	EventCallMissed        = "calls.missed"
-	EventReminderDue       = "conversation.reminder_due"
-	EventTeamchatMentioned = "teamchat.mentioned"
-	EventOncallPage        = "oncall.page"
-	EventReportReady       = "reports.ready"
-	EventVideoBalanceLow   = "video.balance_low"
+	EventCallMissed            = "calls.missed"
+	EventReminderDue           = "conversation.reminder_due"
+	EventTeamchatMentioned     = "teamchat.mentioned"
+	EventOncallPage            = "oncall.page"
+	EventReportReady           = "reports.ready"
+	EventVideoBalanceLow       = "video.balance_low"
+	EventWorkTaskAssigned      = "work.task.assigned"
+	EventWorkTaskMentioned     = "work.task.mentioned"
+	EventWorkAnnouncement      = "work.announcement.posted"
+	EventWorkTaskStatusChanged = "work.task.status_changed"
 )
 
 // on is a defaults row: in-app, e-mail, push.
@@ -318,6 +369,8 @@ func QuietUntil(q model.QuietHours, now time.Time) (time.Time, bool) {
 // digestDue reports whether a user's held e-mails should be sent now.
 func digestDue(p model.Preferences, last *time.Time, now time.Time) bool {
 	switch p.EmailDigest {
+	case model.DigestOff:
+		return true // switched off with e-mails still held: send them now
 	case model.DigestHourly:
 		return last == nil || now.Sub(*last) >= time.Hour
 	case model.DigestDaily:
@@ -358,7 +411,7 @@ func (s *Service) ProcessDigests(ctx context.Context) (int, error) {
 		if !digestDue(p, last, now) {
 			continue
 		}
-		if err := s.sendDigest(ctx, q, row.UserID); err != nil {
+		if err := s.sendDigest(ctx, q, row.UserID, p); err != nil {
 			s.log.Error("notification_digest_failed", "user_id", row.UserID, "error", err)
 			continue
 		}
@@ -375,23 +428,36 @@ type digestStore interface {
 	InsertNotificationDigestItem(ctx context.Context, arg db.InsertNotificationDigestItemParams) error
 }
 
-func (s *Service) sendDigest(ctx context.Context, q digestStore, userID int64) error {
+func (s *Service) sendDigest(ctx context.Context, q digestStore, userID int64, p model.Preferences) error {
 	items, err := q.ListPendingDigestItems(ctx, userID)
 	if err != nil || len(items) == 0 {
 		return err
 	}
 	var b strings.Builder
 	ids := make([]int64, 0, len(items))
+	held := 0
 	for _, it := range items {
 		ids = append(ids, it.ID)
+		// Switched off since it was held: drop it.
+		if !EventChannelOn(p, it.EventType, model.PrefChannelEmail) {
+			continue
+		}
+		held++
 		fmt.Fprintf(&b, "- %s", it.Title)
 		if it.Body != "" {
 			fmt.Fprintf(&b, ": %s", truncate(strings.ReplaceAll(it.Body, "\n", " "), 160))
 		}
 		if it.ActionUrl.Valid && it.ActionUrl.String != "" {
-			fmt.Fprintf(&b, "\n  %s", it.ActionUrl.String)
+			link := it.ActionUrl.String
+			if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") {
+				link = s.appURL + link
+			}
+			fmt.Fprintf(&b, "\n  %s", link)
 		}
 		b.WriteString("\n")
+	}
+	if held == 0 {
+		return q.MarkDigestItemsSent(ctx, db.MarkDigestItemsSentParams{UserID: userID, Ids: ids})
 	}
 	name := ""
 	if u, err := s.q.GetUserByID(ctx, userID); err == nil {
@@ -402,7 +468,7 @@ func (s *Service) sendDigest(ctx context.Context, q digestStore, userID int64) e
 		UserID:       &uid,
 		Channels:     []string{model.ChannelEmail},
 		TemplateCode: "notifications.digest",
-		TemplateVars: map[string]string{"name": name, "count": strconv.Itoa(len(items)), "items": b.String()},
+		TemplateVars: map[string]string{"name": name, "count": strconv.Itoa(held), "items": b.String()},
 		SourceEvent:  "notifications.digest",
 		Title:        "ClickFix",
 	}); err != nil {

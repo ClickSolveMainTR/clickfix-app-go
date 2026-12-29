@@ -163,6 +163,58 @@ var catalog = map[string]pair{
 		tr: Text{"Abonelik iptal edildi", "Aboneliğiniz iptal edildi."},
 		en: Text{"Subscription canceled", "Your subscription was canceled."},
 	},
+	"work.task.assigned": {
+		tr: Text{"Görev size atandı", "Size bir görev atandı."},
+		en: Text{"Task assigned", "A task was assigned to you."},
+	},
+	"work.task.mentioned": {
+		tr: Text{"Sizden bahsedildi", "Bir görevde sizden bahsedildi."},
+		en: Text{"You were mentioned", "You were mentioned on a task."},
+	},
+	"work.task.status_changed": {
+		tr: Text{"Görev durumu güncellendi", "Atandığınız bir görevin durumu değişti."},
+		en: Text{"Task status updated", "A task assigned to you changed status."},
+	},
+	"work.access_request.created": {
+		tr: Text{"Proje erişim talebi", "Bir üye proje erişimi istiyor."},
+		en: Text{"Project access request", "A member asks for access to a project."},
+	},
+	"work.access_request.approved": {
+		tr: Text{"Erişim talebiniz onaylandı", "Projeye süreli erişiminiz açıldı."},
+		en: Text{"Your access request was approved", "You have temporary access to the project."},
+	},
+	"work.access_request.rejected": {
+		tr: Text{"Erişim talebiniz reddedildi", "Bir projeye erişim talebiniz reddedildi."},
+		en: Text{"Your access request was rejected", "Your request for access to a project was rejected."},
+	},
+	"work.chat_review.created": {
+		tr: Text{"Sohbet incelemesi talebi", "Bir sohbet incelemesi talebi kararınızı bekliyor."},
+		en: Text{"Chat review request", "A chat review request waits for your decision."},
+	},
+	"work.chat_review.approved": {
+		tr: Text{"Sohbet incelemeniz onaylandı", "Kanalı süreli olarak okuyabilirsiniz."},
+		en: Text{"Your chat review was approved", "You can read the channel for a limited time."},
+	},
+	"work.chat_review.rejected": {
+		tr: Text{"Sohbet incelemeniz reddedildi", "Bir sohbet incelemesi talebiniz reddedildi."},
+		en: Text{"Your chat review was rejected", "Your request for a chat review was rejected."},
+	},
+	"work.alert.raised": {
+		tr: Text{"Şüpheli erişim alarmı", "İş Yönetimi'nde incelenmesi gereken bir alarm var."},
+		en: Text{"Suspicious access alarm", "There is an alarm to review in work management."},
+	},
+	"work.retention.scheduled": {
+		tr: Text{"Veri imhası yaklaşıyor", "Saklama süresi dolan veriler kalıcı olarak silinecek."},
+		en: Text{"Data will be destroyed soon", "Data past its retention period will be deleted for good."},
+	},
+	"work.retention.completed": {
+		tr: Text{"Veri imhası tamamlandı", "İmha tutanağı hazır."},
+		en: Text{"Data was destroyed", "The destruction report is ready."},
+	},
+	"work.break_glass.started": {
+		tr: Text{"Acil durum erişimi açıldı", "Bir üye kendini süreli olarak yönetici yaptı."},
+		en: Text{"Break-glass access opened", "A member made themselves a temporary manager."},
+	},
 }
 
 var fallback = pair{

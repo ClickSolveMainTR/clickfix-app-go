@@ -5,6 +5,7 @@
 package usecase
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,7 +20,9 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	convusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/departments/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
 	"github.com/google/uuid"
@@ -77,9 +80,11 @@ type Classifier interface {
 	ClassifyDepartment(ctx context.Context, org, conversationID int64, transcript, locale string, candidates []model.Candidate) (model.Prediction, error)
 }
 
-// SLA recomputes a conversation's clocks after its department changed.
+// SLA recomputes a conversation's clocks after its department changed, and
+// those of every open conversation after the SLA or hours of a department did.
 type SLA interface {
 	Sync(ctx context.Context, orgID, conversationID int64, at time.Time) error
+	Resync(orgID int64)
 }
 
 // Service is the departments use case.
@@ -132,7 +137,8 @@ func (v Viewer) CanShare(department int64) bool {
 }
 
 // ViewerFor builds the department viewer of a member: read_all (or write)
-// sees every department, everyone else their teams' departments.
+// sees every department, everyone else their teams' departments and the ones
+// they are a direct member of.
 func (s *Service) ViewerFor(ctx context.Context, scope orgctx.Scope, userID int64) (Viewer, error) {
 	return ViewerOf(ctx, s.q, scope, userID)
 }
@@ -346,32 +352,70 @@ func (s *Service) Update(ctx context.Context, org int64, id uuid.UUID, in model.
 	if err != nil {
 		return model.Department{}, mapDBError(err)
 	}
+	if s.SLA != nil && (next.SlaPolicyID != cur.SlaPolicyID || next.Timezone != cur.Timezone || !bytes.Equal(next.WorkingHours, cur.WorkingHours)) {
+		s.SLA.Resync(org)
+	}
 	return s.Get(ctx, org, id)
 }
 
 // setTeams makes ids the complete team list of the department (nil keeps it).
+// Teams move with their sub-teams (TMS-4): a sub-team listed without its
+// parent, or left out while its parent stays, becomes a top-level team; the
+// sub-teams of an added team come along even when they are not listed.
 func (s *Service) setTeams(ctx context.Context, q *db.Queries, org, department int64, ids *[]uuid.UUID) error {
 	if ids == nil {
 		return nil
 	}
-	current, err := q.ListDepartmentTeams(ctx, db.ListDepartmentTeamsParams{OrganizationID: org, DepartmentIds: []int64{department}})
+	if err := q.LockTeamTree(ctx, org); err != nil {
+		return err
+	}
+	tree, err := q.ListTeamTree(ctx, org)
 	if err != nil {
 		return err
 	}
-	for _, t := range current {
-		if !slices.Contains(*ids, t.Uuid) {
-			if _, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: org, Uuid: t.Uuid}); err != nil {
+	for i, id := range *ids {
+		if !slices.ContainsFunc(tree, func(t db.ListTeamTreeRow) bool { return t.Uuid == id }) {
+			return &ValidationError{Details: []FieldError{{Field: fmt.Sprintf("team_uuids[%d]", i), Code: "not_found", Message: "team not found"}}}
+		}
+	}
+	own := pgtype.Int8{Int64: department, Valid: true}
+	// Department of the teams moved so far; parents come before sub-teams, so
+	// a sub-team finds out that its branch already moved.
+	moved := map[int64]pgtype.Int8{}
+	for _, t := range tree {
+		cur := t.DepartmentID
+		if d, ok := moved[t.ParentID.Int64]; ok && t.ParentID.Valid {
+			cur, moved[t.ID] = d, d
+		}
+		want := cur
+		if slices.Contains(*ids, t.Uuid) {
+			want = own
+		} else if t.DepartmentID == own {
+			want = pgtype.Int8{}
+		}
+		if want == cur {
+			continue
+		}
+		// Work management access (TMS-8): the team's own, and the department's
+		// that its members would get.
+		if err := authz.MayMoveTeam(ctx, q, org, t.ID); err != nil {
+			return err
+		}
+		if want == own {
+			if err := authz.MayAddMembers(ctx, q, org, authz.Object{Type: authz.TypeDepartment, ID: department}); err != nil {
 				return err
 			}
 		}
-	}
-	for i, id := range *ids {
-		n, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: org, Uuid: id, DepartmentID: pgtype.Int8{Int64: department, Valid: true}})
-		if err != nil {
+		if _, err := q.SetTeamDepartment(ctx, db.SetTeamDepartmentParams{OrganizationID: org, Uuid: t.Uuid, DepartmentID: want}); err != nil {
 			return err
 		}
-		if n == 0 {
-			return &ValidationError{Details: []FieldError{{Field: fmt.Sprintf("team_uuids[%d]", i), Code: "not_found", Message: "team not found"}}}
+		moved[t.ID] = want
+		changed := []string{"department"}
+		if t.ParentID.Valid {
+			changed = append(changed, "parent")
+		}
+		if err := enqueue(ctx, q, events.WorkTeamUpdated, org, "team", t.ID, t.Uuid, changed...); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -526,6 +570,13 @@ func (s *Service) Delete(ctx context.Context, org int64, id uuid.UUID, moveTo de
 		target = pgtype.Int8{Int64: t.ID, Valid: true}
 	}
 	return s.withTx(ctx, func(q *db.Queries) error {
+		if err := q.LockTeamTree(ctx, org); err != nil {
+			return err
+		}
+		tree, err := q.ListTeamTree(ctx, org)
+		if err != nil {
+			return err
+		}
 		usage, err := q.DepartmentUsage(ctx, db.DepartmentUsageParams{OrganizationID: org, DepartmentID: pgtype.Int8{Int64: cur.ID, Valid: true}})
 		if err != nil {
 			return err
@@ -549,6 +600,9 @@ func (s *Service) Delete(ctx context.Context, org int64, id uuid.UUID, moveTo de
 				return err
 			}
 		}
+		if err := q.DropWorkDepartmentPageTrash(ctx, db.DropWorkDepartmentPageTrashParams{OrganizationID: org, DepartmentID: cur.ID}); err != nil {
+			return err
+		}
 		n, err := q.DeleteDepartment(ctx, db.DeleteDepartmentParams{OrganizationID: org, ID: cur.ID})
 		if err != nil {
 			return mapDBError(err)
@@ -556,7 +610,16 @@ func (s *Service) Delete(ctx context.Context, org int64, id uuid.UUID, moveTo de
 		if n == 0 {
 			return model.ErrNotFound
 		}
-		return nil
+		// Top-level teams only: the event covers their sub-teams.
+		for _, t := range tree {
+			if t.ParentID.Valid || !t.DepartmentID.Valid || t.DepartmentID.Int64 != cur.ID {
+				continue
+			}
+			if err := enqueue(ctx, q, events.WorkTeamUpdated, org, "team", t.ID, t.Uuid, "department"); err != nil {
+				return err
+			}
+		}
+		return enqueue(ctx, q, events.WorkDepartmentDeleted, org, "department", cur.ID, id)
 	})
 }
 

@@ -109,21 +109,21 @@ func (q *Queries) AutomationConversationUUID(ctx context.Context, arg Automation
 }
 
 const automationExecutionExists = `-- name: AutomationExecutionExists :one
-SELECT EXISTS(SELECT 1 FROM automation_executions WHERE organization_id=$1 AND event_id=$2 AND conversation_uuid=$3 AND rule_id=$4)
+SELECT EXISTS(SELECT 1 FROM automation_executions WHERE organization_id=$1 AND event_id=$2 AND conversation_uuid=$3::uuid AND rule_id=$4)
 `
 
 type AutomationExecutionExistsParams struct {
-	OrganizationID   int64     `json:"organization_id"`
-	EventID          uuid.UUID `json:"event_id"`
-	ConversationUuid uuid.UUID `json:"conversation_uuid"`
-	RuleID           int64     `json:"rule_id"`
+	OrganizationID int64     `json:"organization_id"`
+	EventID        uuid.UUID `json:"event_id"`
+	Column3        uuid.UUID `json:"column_3"`
+	RuleID         int64     `json:"rule_id"`
 }
 
 func (q *Queries) AutomationExecutionExists(ctx context.Context, arg AutomationExecutionExistsParams) (bool, error) {
 	row := q.db.QueryRow(ctx, automationExecutionExists,
 		arg.OrganizationID,
 		arg.EventID,
-		arg.ConversationUuid,
+		arg.Column3,
 		arg.RuleID,
 	)
 	var exists bool
@@ -148,7 +148,7 @@ func (q *Queries) CheckpointAutomationExecution(ctx context.Context, arg Checkpo
 
 const claimAutomationExecution = `-- name: ClaimAutomationExecution :one
 INSERT INTO automation_executions(organization_id,rule_id,event_id,conversation_uuid,matched,status)
-VALUES($1,$2,$3,$4,$5,'running') ON CONFLICT(organization_id,rule_id,event_id,conversation_uuid) DO UPDATE SET status='running',lease_until=NOW()+interval '2 minutes' WHERE automation_executions.status='failed' OR (automation_executions.status='running' AND automation_executions.lease_until<NOW()) RETURNING id, uuid, organization_id, rule_id, event_id, conversation_uuid, status, matched, error, action_index, lease_until, created_at, finished_at
+VALUES($1,$2,$3,$4::uuid,$5,'running') ON CONFLICT(organization_id,rule_id,event_id,conversation_uuid) DO UPDATE SET status='running',lease_until=NOW()+interval '2 minutes' WHERE automation_executions.status='failed' OR (automation_executions.status='running' AND automation_executions.lease_until<NOW()) RETURNING id, uuid, organization_id, rule_id, event_id, conversation_uuid, status, matched, error, action_index, lease_until, created_at, finished_at, work_task_id
 `
 
 type ClaimAutomationExecutionParams struct {
@@ -182,6 +182,7 @@ func (q *Queries) ClaimAutomationExecution(ctx context.Context, arg ClaimAutomat
 		&i.LeaseUntil,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.WorkTaskID,
 	)
 	return i, err
 }
@@ -253,7 +254,7 @@ func (q *Queries) ClaimOutboundDeliveries(ctx context.Context) ([]OutboundWebhoo
 
 const claimScheduledAutomationRules = `-- name: ClaimScheduledAutomationRules :many
 WITH due AS(SELECT id FROM automation_rules WHERE enabled AND schedule_minutes>0 AND next_run_at<=NOW() AND scan_lease_until<=NOW() ORDER BY next_run_at LIMIT 100 FOR UPDATE SKIP LOCKED)
-UPDATE automation_rules r SET scan_lease_until=NOW()+interval '15 minutes' FROM due WHERE r.id=due.id RETURNING r.id, r.uuid, r.organization_id, r.created_by, r.name, r.trigger_event, r.conditions, r.actions, r.position, r.enabled, r.stop_on_match, r.schedule_minutes, r.next_run_at, r.scan_lease_until, r.created_at, r.updated_at
+UPDATE automation_rules r SET scan_lease_until=NOW()+interval '15 minutes' FROM due WHERE r.id=due.id RETURNING r.id, r.uuid, r.organization_id, r.created_by, r.name, r.trigger_event, r.conditions, r.actions, r.position, r.enabled, r.stop_on_match, r.schedule_minutes, r.next_run_at, r.scan_lease_until, r.created_at, r.updated_at, r.work_department_id, r.work_project_id
 `
 
 func (q *Queries) ClaimScheduledAutomationRules(ctx context.Context) ([]AutomationRule, error) {
@@ -282,6 +283,8 @@ func (q *Queries) ClaimScheduledAutomationRules(ctx context.Context) ([]Automati
 			&i.ScanLeaseUntil,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WorkDepartmentID,
+			&i.WorkProjectID,
 		); err != nil {
 			return nil, err
 		}
@@ -309,7 +312,7 @@ func (q *Queries) CompleteScheduledAutomationRule(ctx context.Context, arg Compl
 }
 
 const countAutomationExecutions = `-- name: CountAutomationExecutions :one
-SELECT count(*) FROM automation_executions WHERE organization_id=$1
+SELECT count(*) FROM automation_executions WHERE organization_id=$1 AND conversation_uuid IS NOT NULL
 `
 
 func (q *Queries) CountAutomationExecutions(ctx context.Context, organizationID int64) (int64, error) {
@@ -320,7 +323,7 @@ func (q *Queries) CountAutomationExecutions(ctx context.Context, organizationID 
 }
 
 const countAutomationRules = `-- name: CountAutomationRules :one
-SELECT count(*) FROM automation_rules WHERE organization_id=$1
+SELECT count(*) FROM automation_rules WHERE organization_id=$1 AND trigger_event NOT LIKE 'work.%'
 `
 
 func (q *Queries) CountAutomationRules(ctx context.Context, organizationID int64) (int64, error) {
@@ -401,7 +404,7 @@ func (q *Queries) CountOutboundWebhooks(ctx context.Context, organizationID int6
 
 const createAutomationRule = `-- name: CreateAutomationRule :one
 INSERT INTO automation_rules(organization_id,created_by,name,trigger_event,conditions,actions,position,enabled,stop_on_match,schedule_minutes)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at, work_department_id, work_project_id
 `
 
 type CreateAutomationRuleParams struct {
@@ -448,6 +451,8 @@ func (q *Queries) CreateAutomationRule(ctx context.Context, arg CreateAutomation
 		&i.ScanLeaseUntil,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WorkDepartmentID,
+		&i.WorkProjectID,
 	)
 	return i, err
 }
@@ -537,7 +542,7 @@ func (q *Queries) CreateOutboundWebhook(ctx context.Context, arg CreateOutboundW
 }
 
 const deleteAutomationRule = `-- name: DeleteAutomationRule :execrows
-DELETE FROM automation_rules WHERE organization_id=$1 AND uuid=$2
+DELETE FROM automation_rules WHERE organization_id=$1 AND uuid=$2 AND trigger_event NOT LIKE 'work.%'
 `
 
 type DeleteAutomationRuleParams struct {
@@ -694,7 +699,7 @@ func (q *Queries) FinishOutboundDelivery(ctx context.Context, arg FinishOutbound
 }
 
 const getAutomationExecution = `-- name: GetAutomationExecution :one
-SELECT id, uuid, organization_id, rule_id, event_id, conversation_uuid, status, matched, error, action_index, lease_until, created_at, finished_at FROM automation_executions WHERE organization_id=$1 AND rule_id=$2 AND event_id=$3 AND conversation_uuid=$4
+SELECT id, uuid, organization_id, rule_id, event_id, conversation_uuid, status, matched, error, action_index, lease_until, created_at, finished_at, work_task_id FROM automation_executions WHERE organization_id=$1 AND rule_id=$2 AND event_id=$3 AND conversation_uuid=$4::uuid
 `
 
 type GetAutomationExecutionParams struct {
@@ -726,12 +731,13 @@ func (q *Queries) GetAutomationExecution(ctx context.Context, arg GetAutomationE
 		&i.LeaseUntil,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.WorkTaskID,
 	)
 	return i, err
 }
 
 const getAutomationRule = `-- name: GetAutomationRule :one
-SELECT id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at FROM automation_rules WHERE organization_id=$1 AND uuid=$2
+SELECT id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at, work_department_id, work_project_id FROM automation_rules WHERE organization_id=$1 AND uuid=$2 AND trigger_event NOT LIKE 'work.%'
 `
 
 type GetAutomationRuleParams struct {
@@ -759,6 +765,8 @@ func (q *Queries) GetAutomationRule(ctx context.Context, arg GetAutomationRulePa
 		&i.ScanLeaseUntil,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WorkDepartmentID,
+		&i.WorkProjectID,
 	)
 	return i, err
 }
@@ -886,7 +894,7 @@ func (q *Queries) ListAutomationConversations(ctx context.Context, arg ListAutom
 }
 
 const listAutomationExecutions = `-- name: ListAutomationExecutions :many
-SELECT id, uuid, organization_id, rule_id, event_id, conversation_uuid, status, matched, error, action_index, lease_until, created_at, finished_at FROM automation_executions WHERE organization_id=$1 ORDER BY id DESC LIMIT $2 OFFSET $3
+SELECT id, uuid, organization_id, rule_id, event_id, conversation_uuid, status, matched, error, action_index, lease_until, created_at, finished_at, work_task_id FROM automation_executions WHERE organization_id=$1 AND conversation_uuid IS NOT NULL ORDER BY id DESC LIMIT $2 OFFSET $3
 `
 
 type ListAutomationExecutionsParams struct {
@@ -918,6 +926,7 @@ func (q *Queries) ListAutomationExecutions(ctx context.Context, arg ListAutomati
 			&i.LeaseUntil,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.WorkTaskID,
 		); err != nil {
 			return nil, err
 		}
@@ -930,7 +939,7 @@ func (q *Queries) ListAutomationExecutions(ctx context.Context, arg ListAutomati
 }
 
 const listAutomationRules = `-- name: ListAutomationRules :many
-SELECT id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at FROM automation_rules WHERE organization_id=$1 ORDER BY position,id LIMIT $2 OFFSET $3
+SELECT id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at, work_department_id, work_project_id FROM automation_rules WHERE organization_id=$1 AND trigger_event NOT LIKE 'work.%' ORDER BY position,id LIMIT $2 OFFSET $3
 `
 
 type ListAutomationRulesParams struct {
@@ -965,6 +974,8 @@ func (q *Queries) ListAutomationRules(ctx context.Context, arg ListAutomationRul
 			&i.ScanLeaseUntil,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WorkDepartmentID,
+			&i.WorkProjectID,
 		); err != nil {
 			return nil, err
 		}
@@ -1253,7 +1264,7 @@ func (q *Queries) ListOutboundWebhooks(ctx context.Context, arg ListOutboundWebh
 }
 
 const matchAutomationRules = `-- name: MatchAutomationRules :many
-SELECT id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at FROM automation_rules WHERE organization_id=$1 AND trigger_event=$2 AND enabled AND schedule_minutes=0 ORDER BY position,id
+SELECT id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at, work_department_id, work_project_id FROM automation_rules WHERE organization_id=$1 AND trigger_event=$2 AND enabled AND schedule_minutes=0 ORDER BY position,id
 `
 
 type MatchAutomationRulesParams struct {
@@ -1287,6 +1298,8 @@ func (q *Queries) MatchAutomationRules(ctx context.Context, arg MatchAutomationR
 			&i.ScanLeaseUntil,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WorkDepartmentID,
+			&i.WorkProjectID,
 		); err != nil {
 			return nil, err
 		}
@@ -1299,7 +1312,7 @@ func (q *Queries) MatchAutomationRules(ctx context.Context, arg MatchAutomationR
 }
 
 const pendingAutomationExecutions = `-- name: PendingAutomationExecutions :many
-SELECT conversation_uuid FROM automation_executions WHERE organization_id=$1 AND rule_id=$2 AND event_id=$3 AND status IN ('failed','running') ORDER BY id
+SELECT conversation_uuid::uuid AS conversation_uuid FROM automation_executions WHERE organization_id=$1 AND rule_id=$2 AND event_id=$3 AND status IN ('failed','running') ORDER BY id
 `
 
 type PendingAutomationExecutionsParams struct {
@@ -1386,7 +1399,7 @@ func (q *Queries) TouchIntegrationKey(ctx context.Context, arg TouchIntegrationK
 }
 
 const updateAutomationRule = `-- name: UpdateAutomationRule :one
-UPDATE automation_rules SET created_by=$11,name=$3,trigger_event=$4,conditions=$5,actions=$6,position=$7,enabled=$8,stop_on_match=$9,schedule_minutes=$10,next_run_at=NOW() WHERE organization_id=$1 AND uuid=$2 RETURNING id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at
+UPDATE automation_rules SET created_by=$11,name=$3,trigger_event=$4,conditions=$5,actions=$6,position=$7,enabled=$8,stop_on_match=$9,schedule_minutes=$10,next_run_at=NOW() WHERE organization_id=$1 AND uuid=$2 AND trigger_event NOT LIKE 'work.%' RETURNING id, uuid, organization_id, created_by, name, trigger_event, conditions, actions, position, enabled, stop_on_match, schedule_minutes, next_run_at, scan_lease_until, created_at, updated_at, work_department_id, work_project_id
 `
 
 type UpdateAutomationRuleParams struct {
@@ -1435,6 +1448,8 @@ func (q *Queries) UpdateAutomationRule(ctx context.Context, arg UpdateAutomation
 		&i.ScanLeaseUntil,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WorkDepartmentID,
+		&i.WorkProjectID,
 	)
 	return i, err
 }

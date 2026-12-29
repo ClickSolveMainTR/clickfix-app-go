@@ -79,7 +79,7 @@ func TestIMAPPollThreadDedupeAndHealth(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := []byte("From: customer@example.test\r\nTo: support@company.test\r\nMessage-ID: <root@company.test>\r\nSubject: Support\r\n\r\nFirst question")
-	result, err := adapter.ParseRaw(root, inst, "")
+	result, err := adapter.ParseRaw(ctx, root, inst, "")
 	if err != nil {
 		t.Fatal(err)
 	}

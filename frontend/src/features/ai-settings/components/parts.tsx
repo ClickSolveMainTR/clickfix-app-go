@@ -8,6 +8,7 @@ import { Loading } from "@/components/common/loading";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 /**
@@ -34,16 +35,22 @@ export function TagInput({
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState("");
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+  /** Adds the value; returns false (and says why) for a duplicate. */
   const add = (raw: string) => {
     const next = raw.trim().slice(0, maxLength);
-    if (!next || value.includes(next) || value.length >= max) return;
+    if (!next || value.length >= max) return true;
+    if (value.some((v) => v.toLocaleLowerCase() === next.toLocaleLowerCase())) {
+      setDuplicate(next);
+      return false;
+    }
     onChange([...value, next]);
+    return true;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" || event.key === ",") {
       event.preventDefault();
-      add(draft);
-      setDraft("");
+      if (add(draft)) setDraft("");
     } else if (event.key === "Backspace" && draft === "" && value.length) {
       onChange(value.slice(0, -1));
     }
@@ -79,18 +86,46 @@ export function TagInput({
           value.length >= max ? t("ai_settings.tags.full") : placeholder
         }
         maxLength={maxLength}
-        onChange={(event) => setDraft(event.target.value)}
+        aria-invalid={duplicate ? true : undefined}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setDuplicate(null);
+        }}
         onKeyDown={onKeyDown}
         onBlur={() => {
-          add(draft);
-          setDraft("");
+          if (add(draft)) setDraft("");
         }}
       />
-      <p className="text-muted-foreground text-xs">
-        {t("ai_settings.tags.hint", { count: value.length, max })}
+      <p className="text-muted-foreground text-xs" aria-live="polite">
+        {duplicate ? (
+          <span className="text-destructive">
+            {t("ai_settings.tags.duplicate", { value: duplicate })}
+          </span>
+        ) : (
+          t("ai_settings.tags.hint", { count: value.length, max })
+        )}
       </p>
     </div>
   );
+}
+
+/**
+ * Asks before a dialog with unsaved edits closes; resolves true when it may
+ * close (nothing changed, or the user chose to discard).
+ */
+export function useConfirmDiscard() {
+  const { t } = useLocale();
+  const { confirm } = useDialogs();
+  return (dirty: boolean) =>
+    dirty
+      ? confirm({
+          title: t("ai_settings.unsaved.title"),
+          description: t("ai_settings.unsaved.close_description"),
+          confirmLabel: t("ai_settings.unsaved.close_confirm"),
+          cancelLabel: t("ai_settings.unsaved.keep_editing"),
+          variant: "destructive",
+        })
+      : Promise.resolve(true);
 }
 
 /** Label + hint + control block used across the AI settings forms. */
@@ -98,12 +133,15 @@ export function SettingRow({
   label,
   hint,
   htmlFor,
+  error,
   children,
   className,
 }: {
   label: string;
   hint?: ReactNode;
   htmlFor?: string;
+  /** Field error shown under the control (id `${htmlFor}-error`). */
+  error?: string | null;
   children: ReactNode;
   className?: string;
 }) {
@@ -114,6 +152,14 @@ export function SettingRow({
       </label>
       {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
       {children}
+      {error ? (
+        <p
+          id={htmlFor ? `${htmlFor}-error` : undefined}
+          className="text-destructive text-xs"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -48,7 +48,7 @@ export function CustomerHealthSettingsPage() {
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("contacts.health.settings.title")}
         description={t("contacts.health.settings.description")}
@@ -84,7 +84,7 @@ function SettingsForm({
   const total = SIGNALS.reduce((n, k) => n + (form.weights[k] ?? 0), 0);
 
   return (
-    <Card>
+    <Card className="w-full max-w-3xl">
       <CardContent className="grid gap-5 p-5">
         <div className="flex items-center justify-between gap-4">
           <div>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
@@ -22,13 +23,15 @@ type CreateInput struct {
 	ContactExternalID string    `json:"contact_external_id"`
 	Inbox             uuid.UUID `json:"inbox_uuid"`
 	Subject           string    `json:"subject"`
+	// After runs in the same transaction once the conversation exists (TMS-46).
+	After func(ctx context.Context, tx *repository.Tx, conv db.Conversation) error `json:"-"`
 }
 
 // Create opens an API-sourced conversation assigned to its creator. Messages use Post and its visibility checks.
 func (s *Service) Create(ctx context.Context, org int64, actor Actor, in CreateInput) (db.Conversation, error) {
 	var out db.Conversation
 	ext := strings.TrimSpace(in.ContactExternalID)
-	if (in.Contact == uuid.Nil) == (ext == "") || in.Inbox == uuid.Nil || strings.TrimSpace(in.Subject) == "" || len(in.Subject) > 500 {
+	if (in.Contact == uuid.Nil) == (ext == "") || in.Inbox == uuid.Nil || strings.TrimSpace(in.Subject) == "" || utf8.RuneCountInString(in.Subject) > 500 {
 		return out, ErrInvalid
 	}
 	err := s.store.InTx(ctx, func(ctx context.Context, tx *repository.Tx) error {
@@ -56,7 +59,10 @@ func (s *Service) Create(ctx context.Context, org int64, actor Actor, in CreateI
 		if err != nil {
 			return err
 		}
-		return s.emit(ctx, tx, events.ConversationsCreated, org, actor.ID, out, map[string]any{"source": "api"})
+		if err := s.emit(ctx, tx, events.ConversationsCreated, org, actor.ID, out, map[string]any{"source": "api"}); err != nil || in.After == nil {
+			return err
+		}
+		return in.After(ctx, tx, out)
 	})
 	return out, err
 }

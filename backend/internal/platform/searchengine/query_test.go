@@ -102,3 +102,21 @@ func TestRegistryKeepsOrder(t *testing.T) {
 		t.Fatal("unknown spec must fail")
 	}
 }
+
+func TestLabeledSpecs(t *testing.T) {
+	if got, want := LabelFilter(7, []string{"team:3#member", "user:5"}), `organization_id = 7 AND labels IN ["team:3#member", "user:5"]`; got != want {
+		t.Fatalf("LabelFilter = %s", got)
+	}
+	if got := LabelFilter(7, nil); got != "organization_id = 7 AND labels IN []" {
+		t.Fatalf("LabelFilter without labels = %s", got)
+	}
+	if got := filterableAttributes(Spec{ID: "x", Tenant: true, Labeled: true}); !slices.Contains(got, "labels") {
+		t.Fatalf("labeled spec filterable = %v", got)
+	}
+	if got := filterableAttributes(Spec{ID: "x", Tenant: true}); slices.Contains(got, "labels") {
+		t.Fatalf("tenant spec filterable = %v", got)
+	}
+	if slices.Contains(displayedAttributes, "labels") {
+		t.Fatal("labels must not be returned with hits")
+	}
+}

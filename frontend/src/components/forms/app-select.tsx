@@ -2,7 +2,10 @@
 
 import { get, Controller, useFormContext } from "react-hook-form";
 
-import { FormFieldShell } from "@/components/forms/form-field";
+import {
+  FormFieldShell,
+  fieldDescribedBy,
+} from "@/components/forms/form-field";
 import {
   Select,
   SelectContent,
@@ -58,6 +61,7 @@ export function AppSelect({
             <SelectTrigger
               id={name}
               aria-invalid={Boolean(error)}
+              aria-describedby={fieldDescribedBy(name, { description, error })}
               className="w-full"
               disabled={disabled}
             >

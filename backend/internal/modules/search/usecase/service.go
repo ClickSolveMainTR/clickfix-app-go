@@ -18,6 +18,8 @@ type Service struct {
 	// convAccess applies the inbox team visibility rule to tenant hits
 	// (CF-44, WithConversationAccess).
 	convAccess access.Queries
+	// work says who finds what in work management (TMS-77, WithWorkAccess).
+	work WorkAccess
 }
 
 // New creates a search service.

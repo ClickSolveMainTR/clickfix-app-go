@@ -27,6 +27,8 @@ export type UseServerListStateOptions = {
   initialPageSize?: number;
   initialSort?: string;
   searchDebounceMs?: number;
+  /** Column filters the list opens with. */
+  initialColumnFilters?: ColumnFiltersState;
 };
 
 function sortingToSortParam(sorting: SortingState): string | undefined {
@@ -56,6 +58,7 @@ export function useServerListState(options: UseServerListStateOptions = {}) {
     initialPageSize = 20,
     initialSort = "-created_at",
     searchDebounceMs = 300,
+    initialColumnFilters = [],
   } = options;
 
   const [pagination, setPagination] = useState<PaginationState>({
@@ -65,7 +68,8 @@ export function useServerListState(options: UseServerListStateOptions = {}) {
   const [sorting, setSorting] = useState<SortingState>(() =>
     sortParamToSorting(initialSort),
   );
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [columnFilters, setColumnFilters] =
+    useState<ColumnFiltersState>(initialColumnFilters);
   const [globalFilter, setGlobalFilter] = useState("");
   const debouncedSearch = useDebounce(globalFilter, searchDebounceMs);
 

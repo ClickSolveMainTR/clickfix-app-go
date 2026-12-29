@@ -24,6 +24,9 @@ var (
 	ErrForbidden = errors.New("not allowed for this department")
 	// ErrConversationNotFound is an unknown conversation.
 	ErrConversationNotFound = errors.New("conversation not found")
+	// ErrMemberNotFound is a user who is not a member of the organization or
+	// of the department.
+	ErrMemberNotFound = errors.New("member not found")
 	// ErrResourceNotFound is an unknown knowledge item.
 	ErrResourceNotFound = errors.New("knowledge item not found")
 	// ErrInvalid is a request the department use case rejects.

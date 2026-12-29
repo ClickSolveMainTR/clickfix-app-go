@@ -9,6 +9,7 @@ import {
   AppMultiCombobox,
   type MultiComboboxOption,
 } from "@/components/forms";
+import { RolesLoadNotice } from "@/components/forms/roles-load-notice";
 import { Button } from "@/components/ui/button";
 import { useCreateInvitation } from "@/features/invitations/hooks/use-invitations";
 import {
@@ -31,11 +32,18 @@ export function InviteDrawer({
   onOpenChange,
   scope,
   roleOptions,
+  rolesStatus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   scope: InvitationScope;
   roleOptions: MultiComboboxOption[];
+  /** Load state of `roleOptions`; shows a notice under the picker. */
+  rolesStatus?: {
+    isLoading?: boolean;
+    isError?: boolean;
+    onRetry?: () => void;
+  };
 }) {
   const { t } = useLocale();
   const create = useCreateInvitation(scope);
@@ -89,6 +97,7 @@ export function InviteDrawer({
             placeholder={t("invitations.fields.roles_placeholder")}
             emptyText={t("invitations.fields.roles_empty")}
           />
+          <RolesLoadNotice {...rolesStatus} />
           <p className="text-muted-foreground text-sm">
             {t("invitations.create.expiry_hint")}
           </p>

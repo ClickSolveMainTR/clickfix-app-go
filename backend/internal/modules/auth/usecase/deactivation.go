@@ -82,6 +82,7 @@ func (u *AuthUseCase) DeactivateAccount(ctx context.Context, userUUID uuid.UUID,
 	if otpID != 0 {
 		_ = u.repo.ConsumeOTP(ctx, otpID)
 	}
+	// Again after the commit: a refresh that was running may have issued a token.
 	if err := u.repo.RevokeAllRefresh(ctx, user.ID); err != nil {
 		return err
 	}

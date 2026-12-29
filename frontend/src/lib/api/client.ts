@@ -52,6 +52,12 @@ function enqueueRefresh() {
   return refreshPromise;
 }
 
+/**
+ * Copies of the requests as they were sent: sending uses up the body, so the
+ * same request cannot be sent again after a step-up or a refresh.
+ */
+const retries = new WeakMap<Request, Request>();
+
 const bffMiddleware: Middleware = {
   async onRequest({ request }) {
     const headers = new Headers(request.headers);
@@ -59,17 +65,22 @@ const bffMiddleware: Middleware = {
       headers.set("Accept", "application/json");
     }
     // Tenant routes are scoped by the workspace's active organization.
+    const { pathname } = new URL(request.url);
     if (
       !headers.has(ORGANIZATION_HEADER) &&
-      new URL(request.url).pathname.includes("/v1/tenant/")
+      (pathname.includes("/v1/tenant/") ||
+        pathname.endsWith("/v1/work") ||
+        pathname.includes("/v1/work/"))
     ) {
       const slug = getActiveOrganizationSlug();
       if (slug) headers.set(ORGANIZATION_HEADER, slug);
     }
-    return new Request(request, {
+    const sent = new Request(request, {
       headers,
       credentials: "include",
     });
+    retries.set(sent, sent.clone());
+    return sent;
   },
 
   async onResponse({ request, response }) {
@@ -82,7 +93,7 @@ const bffMiddleware: Middleware = {
         const ok = await runStepUpEnsure();
         if (ok) {
           return fetch(
-            new Request(request, {
+            new Request(retries.get(request) ?? request, {
               headers: request.headers,
               credentials: "include",
             }),
@@ -111,7 +122,7 @@ const bffMiddleware: Middleware = {
     }
 
     return fetch(
-      new Request(request, {
+      new Request(retries.get(request) ?? request, {
         headers: request.headers,
         credentials: "include",
       }),

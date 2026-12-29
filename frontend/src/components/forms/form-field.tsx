@@ -21,6 +21,28 @@ type FormFieldShellProps = {
   className?: string;
 };
 
+/** Ids that tie a field's hint and error to its control. */
+export function fieldMessageIds(name: string) {
+  return {
+    description: `${name}-description`,
+    error: `${name}-error`,
+  };
+}
+
+/**
+ * `aria-describedby` for an App* control: the error while there is one,
+ * otherwise the hint, so screen readers read what the user sees.
+ */
+export function fieldDescribedBy(
+  name: string,
+  { description, error }: { description?: string; error?: string },
+): string | undefined {
+  const ids = fieldMessageIds(name);
+  if (error) return ids.error;
+  if (description) return ids.description;
+  return undefined;
+}
+
 /** Shared label / description / error chrome for App* fields */
 export function FormFieldShell({
   name,
@@ -32,6 +54,7 @@ export function FormFieldShell({
   orientation = "vertical",
   className,
 }: FormFieldShellProps) {
+  const ids = fieldMessageIds(name);
   return (
     <Field
       data-invalid={Boolean(error) || undefined}
@@ -50,9 +73,9 @@ export function FormFieldShell({
       ) : null}
       {children}
       {description && !error ? (
-        <FieldDescription>{description}</FieldDescription>
+        <FieldDescription id={ids.description}>{description}</FieldDescription>
       ) : null}
-      {error ? <FieldError>{error}</FieldError> : null}
+      {error ? <FieldError id={ids.error}>{error}</FieldError> : null}
     </Field>
   );
 }

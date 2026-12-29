@@ -165,10 +165,13 @@ func (s *Service) receiveMessage(ctx context.Context, inst channels.Instance, m 
 				return err
 			}
 		}
-		return s.emit(ctx, tx, events.MessagesReceived, inst.OrganizationID, 0, app.Conversation, map[string]any{
+		if err := s.emit(ctx, tx, events.MessagesReceived, inst.OrganizationID, 0, app.Conversation, map[string]any{
 			"message_uuid": app.Message.Uuid.String(), "kind": kind, "channel_type": inst.Type,
 			"contact_uuid": rc.Contact.Uuid.String(), "attachments": len(m.Attachments),
-		})
+		}); err != nil || !created || s.opened == nil {
+			return err
+		}
+		return s.opened.ConversationOpened(ctx, tx.Q, inst, app.Conversation, m)
 	})
 	if err != nil {
 		return false, err
@@ -193,7 +196,8 @@ func (s *Service) receiveMessage(ctx context.Context, inst channels.Instance, m 
 }
 
 // conversationFor picks the conversation an inbound message joins: the
-// e-mail thread when the channel threads, else the contact's latest
+// e-mail thread when the channel threads (else the one of a message it
+// answers), else the contact's latest
 // conversation on this inbox unless it is closed or was resolved longer
 // than the reopen window ago; otherwise a new conversation.
 func (s *Service) conversationFor(ctx context.Context, tx *repository.Tx, inst channels.Instance, contact db.Contact, m channels.InboundMessage, at time.Time) (db.Conversation, bool, error) {
@@ -211,6 +215,13 @@ func (s *Service) conversationFor(ctx context.Context, tx *repository.Tx, inst c
 			OrganizationID: inst.OrganizationID, ChannelInstanceID: pgInt8(inst.ID),
 			ExternalThreadID: pgtype.Text{String: m.ThreadID, Valid: true},
 		})
+		if errors.Is(err, pgx.ErrNoRows) && len(m.References) > 0 {
+			// Some mailers name only the message they answer, and a conversation
+			// the team started has no thread id yet (TMS-49).
+			c, err = tx.Q.FindConversationByReferences(ctx, db.FindConversationByReferencesParams{
+				OrganizationID: inst.OrganizationID, ChannelInstanceID: inst.ID, ExternalIds: m.References, Uuids: m.ReferenceUUIDs,
+			})
+		}
 		if err == nil {
 			// A reply on a merged conversation's thread joins the target (CF-98).
 			if c, err = followMerged(ctx, tx, c); err != nil {

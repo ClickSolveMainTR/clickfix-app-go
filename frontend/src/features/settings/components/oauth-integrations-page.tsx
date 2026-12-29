@@ -9,7 +9,7 @@ import { permissions } from "@/config/permissions";
 import { GitHubIntegrationSettingsPage } from "@/features/integrations/github";
 import { OAuthProviderSettingsPage } from "@/features/integrations/oauth/components/oauth-provider-settings-page";
 import { SettingsForbidden } from "@/features/settings/components/settings-forbidden";
-import { SettingsPageHeader } from "@/features/settings/components/settings-page-header";
+import { PageHeader } from "@/components/layout/page-header";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 
@@ -62,7 +62,7 @@ export function OAuthIntegrationsPage({ initialTab }: { initialTab?: string }) {
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
+      <PageHeader
         title={t("settings.subnav.oauth_providers")}
         description={t("integrations.description")}
       />

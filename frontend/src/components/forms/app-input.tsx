@@ -4,7 +4,10 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { get, useFormContext } from "react-hook-form";
 
-import { FormFieldShell } from "@/components/forms/form-field";
+import {
+  FormFieldShell,
+  fieldDescribedBy,
+} from "@/components/forms/form-field";
 import {
   InputGroup,
   InputGroupAddon,
@@ -68,6 +71,7 @@ export function AppInput({
           <InputGroupInput
             id={name}
             aria-invalid={Boolean(error)}
+            aria-describedby={fieldDescribedBy(name, { description, error })}
             {...register(name)}
             {...props}
           />
@@ -88,6 +92,7 @@ export function AppInput({
           id={name}
           className={cn(error && "border-destructive")}
           aria-invalid={Boolean(error)}
+          aria-describedby={fieldDescribedBy(name, { description, error })}
           {...register(name)}
           {...props}
         />

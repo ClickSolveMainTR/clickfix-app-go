@@ -40,6 +40,9 @@ type Service struct {
 	Store    storage.Driver
 	Jobs     Enqueuer
 	Activity *activity.Recorder
+	// DeletionGrace is how long an account closed by an erasure can still be
+	// opened again.
+	DeletionGrace time.Duration
 }
 type Payload struct {
 	OrganizationID int64     `json:"organization_id"`
@@ -166,16 +169,26 @@ func (s *Service) ProcessTask(ctx context.Context, t *asynq.Task) error {
 }
 func (s *Service) Process(ctx context.Context, org int64, id uuid.UUID) error {
 	ctx = orgctx.WithOrganizationID(ctx, org)
-	return s.Repo.Transaction(ctx, func(q *db.Queries) error {
+	// An erasure locks the organization, which the recorder's own connection
+	// would wait for: requests of employees are recorded after the commit.
+	record := func() {}
+	err := s.Repo.Transaction(ctx, func(q *db.Queries) error {
 		r, err := q.ComplianceLockRequest(ctx, db.ComplianceLockRequestParams{OrganizationID: org, Uuid: id})
 		if err != nil {
 			return err
 		}
-		if r.Status == "completed" {
+		if r.Status == "completed" || r.Status == statusCancelled {
 			return nil
 		}
+		if r.UserID.Valid {
+			action, err := s.processEmployee(reqid.With(ctx, r.RequestID), q, r)
+			record = func() {
+				s.Activity.Record(ctx, nil, EmployeeRequestResource+"."+action, EmployeeRequestResource, &r.Uuid, map[string]any{"kind": r.Kind}, nil)
+			}
+			return err
+		}
 		// Lock the contact to serialize export and erasure of the same subject.
-		c, err := q.ComplianceSubjectByID(ctx, db.ComplianceSubjectByIDParams{OrganizationID: org, ID: r.ContactID})
+		c, err := q.ComplianceSubjectByID(ctx, db.ComplianceSubjectByIDParams{OrganizationID: org, ID: r.ContactID.Int64})
 		if err != nil {
 			return err
 		}
@@ -195,6 +208,10 @@ func (s *Service) Process(ctx context.Context, org int64, id uuid.UUID) error {
 		s.Activity.Record(ctx, nil, "compliance.completed", "compliance", &r.Uuid, map[string]any{"kind": r.Kind}, nil)
 		return nil
 	})
+	if err == nil {
+		record()
+	}
+	return err
 }
 func (s *Service) export(ctx context.Context, q *db.Queries, r db.DataSubjectRequest, c db.Contact) (string, error) {
 	f, err := os.CreateTemp("", "clickfix-subject-*.zip")
@@ -233,10 +250,22 @@ func (s *Service) export(ctx context.Context, q *db.Queries, r db.DataSubjectReq
 	if err != nil {
 		return "", err
 	}
+	portal, err := q.ListWorkPortalAccountsForExport(ctx, db.ListWorkPortalAccountsForExportParams{OrganizationID: r.OrganizationID, ContactID: c.ID})
+	if err != nil {
+		return "", err
+	}
+	projects, err := q.ListWorkProjectCustomersForExport(ctx, db.ListWorkProjectCustomersForExportParams{OrganizationID: r.OrganizationID, ContactID: c.ID, Email: c.Email.String})
+	if err != nil {
+		return "", err
+	}
+	notices, err := q.ListWorkPrivacyReadsForExport(ctx, db.ListWorkPrivacyReadsForExportParams{OrganizationID: r.OrganizationID, ContactID: c.ID})
+	if err != nil {
+		return "", err
+	}
 	for _, entry := range []struct {
 		name string
 		data any
-	}{{"contact.json", c}, {"conversations.json", convs}, {"ai_runs.json", ai}, {"consents.json", consents}, {"notes.json", notes}} {
+	}{{"contact.json", c}, {"conversations.json", convs}, {"ai_runs.json", ai}, {"consents.json", consents}, {"notes.json", notes}, {"portal_account.json", portal}, {"portal_projects.json", projects}, {"privacy_reads.json", notices}} {
 		if err = z.JSON(entry.name, entry.data); err != nil {
 			return "", err
 		}
@@ -264,7 +293,12 @@ func (s *Service) export(ctx context.Context, q *db.Queries, r db.DataSubjectReq
 	if err = z.JSON("attachments.json", manifest); err != nil {
 		return "", err
 	}
-	if err = z.Close(); err != nil {
+	return s.storeArchive(ctx, z, f, r.Uuid)
+}
+
+// storeArchive finishes the archive in f and uploads it.
+func (s *Service) storeArchive(ctx context.Context, z *ioengine.Archive, f *os.File, id uuid.UUID) (string, error) {
+	if err := z.Close(); err != nil {
 		return "", err
 	}
 	size, err := f.Seek(0, io.SeekCurrent)
@@ -274,7 +308,7 @@ func (s *Service) export(ctx context.Context, q *db.Queries, r db.DataSubjectReq
 	if _, err = f.Seek(0, io.SeekStart); err != nil {
 		return "", err
 	}
-	key := storage.ExportObjectKey(r.Uuid.String(), "zip")
+	key := storage.ExportObjectKey(id.String(), "zip")
 	if err = s.Store.Upload(ctx, storage.File{Body: f, Size: size, ContentType: "application/zip", Filename: "data-subject.zip"}, key); err != nil {
 		return "", err
 	}
@@ -392,6 +426,11 @@ func (s *Service) erase(ctx context.Context, q *db.Queries, org int64, c db.Cont
 	}
 	if _, err = q.DeleteContactAISummaries(ctx, db.DeleteContactAISummariesParams{OrganizationID: org, ContactID: c.ID}); err != nil {
 		return err
+	}
+	if c.Email.Valid {
+		if err = q.DeleteOpenWorkPortalInvitations(ctx, db.DeleteOpenWorkPortalInvitationsParams{OrganizationID: org, Email: c.Email.String}); err != nil {
+			return err
+		}
 	}
 	return q.ComplianceEraseContact(ctx, db.ComplianceEraseContactParams{OrganizationID: org, ID: c.ID})
 }

@@ -264,7 +264,7 @@ func (s *Service) RemoveTenantMember(ctx context.Context, scope orgctx.Scope, us
 		if err != nil {
 			return mapRepoNotFound(err, ErrMemberNotFound)
 		}
-		return s.repo.DeleteOrganizationMember(ctx, q, scope.ID, member.UserID)
+		return s.endMembership(ctx, q, scope.ID, member.UserID)
 	})
 	if err != nil {
 		return mapRepoNotFound(err, ErrMemberNotFound)
@@ -297,6 +297,7 @@ func (s *Service) enrichMembers(ctx context.Context, orgID int64, rows []db.List
 			ID: row.ID,
 			User: orgmodel.TenantMemberUser{
 				UUID: row.UserUuid, Email: row.Email, Name: row.Name, Surname: row.Surname, Status: row.Status,
+				DeactivatedAt: timePtr(row.DeactivatedAt),
 			},
 			Roles:       rolesBy[row.ID],
 			Skills:      row.Skills,
@@ -334,7 +335,7 @@ func (s *Service) LeaveOrganization(ctx context.Context, scope orgctx.Scope, use
 				return err
 			}
 		}
-		return s.repo.DeleteOrganizationMember(ctx, q, scope.ID, userID)
+		return s.endMembership(ctx, q, scope.ID, userID)
 	})
 	if err != nil {
 		return err

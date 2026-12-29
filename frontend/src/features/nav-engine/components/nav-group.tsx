@@ -25,6 +25,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavAdornmentTree } from "@/features/nav-engine/components/nav-adornment-tree";
+import { NavVisibilityTree } from "@/features/nav-engine/components/nav-visibility-tree";
 import { NavCollapsedIndicator } from "@/features/nav-engine/components/nav-badges";
 import {
   NavDropdownItem,
@@ -59,16 +60,22 @@ export function NavGroup({
   if (!items.length) return null;
 
   return (
-    <NavAdornmentTree items={items}>
-      {(resolved) => (
-        <NavGroupView
-          group={group}
-          catalogId={catalogId}
-          homeHref={homeHref}
-          resolved={resolved}
-        />
-      )}
-    </NavAdornmentTree>
+    <NavVisibilityTree items={items}>
+      {(visibleItems) =>
+        visibleItems.length ? (
+          <NavAdornmentTree items={visibleItems}>
+            {(resolved) => (
+              <NavGroupView
+                group={group}
+                catalogId={catalogId}
+                homeHref={homeHref}
+                resolved={resolved}
+              />
+            )}
+          </NavAdornmentTree>
+        ) : null
+      }
+    </NavVisibilityTree>
   );
 }
 

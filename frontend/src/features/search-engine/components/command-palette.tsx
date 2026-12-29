@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import type { AppLayoutVariant } from "@/components/layout/app-layout";
+import { useShellNav } from "@/components/layout/use-shell-nav";
 import {
   CommandDialog,
   CommandEmpty,
@@ -14,6 +15,8 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { NavVisibilityTree } from "@/features/nav-engine";
+import { isNavEntryVisible } from "@/features/nav-engine/lib/access";
 import {
   paletteItemIcon,
   useCommandPaletteData,
@@ -29,13 +32,50 @@ import { pushRecentItem } from "@/features/search-engine/lib/recent";
 import { useCommandPalette } from "@/features/search-engine/providers/command-palette-provider";
 import type { PaletteItem } from "@/features/search-engine/types";
 import { useLocale } from "@/providers/locale-provider";
+import { usePermission } from "@/providers/permission-provider";
 import { cn } from "@/lib/utils";
 
 export function CommandPalette({ variant }: { variant: AppLayoutVariant }) {
+  const { paletteCatalogs } = useShellNav(variant);
+  const { can, canAny } = usePermission();
+  const access = useMemo(() => ({ can, canAny }), [can, canAny]);
+  const conditionalItems = useMemo(
+    () =>
+      paletteCatalogs
+        .flatMap((c) => c.groups)
+        .filter((g) => isNavEntryVisible(g, access))
+        .flatMap((g) => g.items)
+        .filter((item) => item.Visible && isNavEntryVisible(item, access)),
+    [access, paletteCatalogs],
+  );
+
+  return (
+    <NavVisibilityTree items={conditionalItems}>
+      {(visibleItems) => (
+        <CommandPaletteContent
+          variant={variant}
+          visibleKey={visibleItems.map((i) => i.id).join(",")}
+        />
+      )}
+    </NavVisibilityTree>
+  );
+}
+
+function CommandPaletteContent({
+  variant,
+  visibleKey,
+}: {
+  variant: AppLayoutVariant;
+  visibleKey: string;
+}) {
   const { t } = useLocale();
   const router = useRouter();
   const { open, setOpen } = useCommandPalette();
-  const data = useCommandPaletteData(variant);
+  const visibleIds = useMemo(
+    () => new Set(visibleKey ? visibleKey.split(",") : []),
+    [visibleKey],
+  );
+  const data = useCommandPaletteData(variant, visibleIds);
   const inputRef = useRef<HTMLInputElement>(null);
   const sources = usePaletteActionStore((st) => st.sources);
   const actions = useMemo(() => {

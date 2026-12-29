@@ -21,7 +21,7 @@ export const INBOX_SHORTCUTS = [
   { keys: ["?"], labelKey: "inbox.shortcuts.help" },
 ] as const;
 
-/** True when the key event comes from a text field (shortcuts stay off). */
+/** True when the key event belongs to a text field, menu or select (shortcuts stay off). */
 export function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
   if (!el) return false;
@@ -31,6 +31,8 @@ export function isTyping(e: KeyboardEvent): boolean {
     tag === "TEXTAREA" ||
     tag === "SELECT" ||
     el.isContentEditable ||
-    el.closest("[role=dialog],[role=menu],[cmdk-root]") != null
+    el.closest(
+      "[role=dialog],[role=menu],[cmdk-root],[role=combobox],[data-radix-select-viewport]",
+    ) != null
   );
 }

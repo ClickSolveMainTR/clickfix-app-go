@@ -1,7 +1,10 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/providers/locale-provider";
 
 type ErrorStateProps = {
   title: string;
@@ -20,6 +23,7 @@ export function ErrorState({
   action,
   className,
 }: ErrorStateProps) {
+  const { t } = useLocale();
   return (
     <div
       role="alert"
@@ -36,7 +40,7 @@ export function ErrorState({
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           {onRetry ? (
             <Button type="button" variant="outline" onClick={onRetry}>
-              {retryLabel}
+              {retryLabel ?? t("common.retry")}
             </Button>
           ) : null}
           {action}

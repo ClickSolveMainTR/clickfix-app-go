@@ -32,5 +32,16 @@
   "theme_dark": "Dark",
   "theme_system": "System",
   "no_results": "No results found",
-  "copy": "Copy"
+  "copy": "Copy",
+  "not_found_title": "Page not found",
+  "not_found_description": "The page you are looking for may have been moved or removed. Check the address or go back to the home page.",
+  "go_home": "Go to home page",
+  "error_boundary_description": "Something unexpected went wrong while loading this screen. Try again; if it keeps happening, reload the page.",
+  "breadcrumb": "Breadcrumb",
+  "toggle_sidebar": "Toggle sidebar",
+  "opens_in_new_tab": "(opens in a new tab)",
+  "completed": "completed",
+  "skipped": "skipped",
+  "roles_loading": "Loading roles…",
+  "roles_failed": "The roles could not be loaded."
 }

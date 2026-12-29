@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptrace"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -33,6 +34,9 @@ type HTTPProvider struct {
 	Key            string
 	Client         *http.Client
 	EmbeddingModel string
+	// Usage receives one CallRecord per model request (Generate attempt or
+	// Stream), failed ones included; nil records nothing (CF-272).
+	Usage UsageSink
 }
 
 const requestTimeout = 90 * time.Second
@@ -122,12 +126,13 @@ func (p *HTTPProvider) middleware(req *http.Request, next func(*http.Request) (*
 			}
 			return resp, nil
 		}
-		detail := rejectionDetail(io.LimitReader(resp.Body, 4096))
+		detail := rejectionDetail(io.LimitReader(resp.Body, 4096), p.Key)
 		_ = resp.Body.Close()
 		retryable := resp.StatusCode == 429 || resp.StatusCode == 529 || resp.StatusCode == 503
 		if !retryable || attempt == attempts-1 {
-			slog.Warn("ai_provider_rejected", "provider", p.Kind, "path", req.URL.Path, "status", resp.StatusCode, "detail", detail)
-			return nil, &Rejected{Status: resp.StatusCode, Detail: detail}
+			rejected := &Rejected{Status: resp.StatusCode, Detail: detail, RetryAfter: retryAfter(resp.Header, time.Now())}
+			slog.Warn("ai_provider_rejected", "provider", p.Kind, "path", req.URL.Path, "status", resp.StatusCode, "detail", detail, "error_kind", rejected.Kind())
+			return nil, rejected
 		}
 		timer := time.NewTimer(time.Duration(1<<attempt) * 250 * time.Millisecond)
 		select {
@@ -212,11 +217,12 @@ func (p *HTTPProvider) generateOnce(ctx context.Context, req Request) (out Resul
 		slog.InfoContext(ctx, "ai_model_attempt", "model", req.Model, "provider", p.Kind, "run_uuid", req.TraceID,
 			"total_ms", time.Since(started).Milliseconds(), "stop_reason", out.StopReason,
 			"stop_details_present", len(out.StopDetails) > 0 && string(out.StopDetails) != "null", "cache_read_input_tokens", out.CacheReadTokens,
-			"cache_creation_input_tokens", out.CacheCreateTokens, "failed", err != nil)
+			"cache_creation_input_tokens", out.CacheCreateTokens, "failed", err != nil, "error_kind", KindOf(err))
 	}()
 	if p.Key == "" {
 		return Result{}, ErrNotConfigured
 	}
+	defer func() { p.record(ctx, req, out, err, false, started) }()
 	ctx = withCall(ctx, call{model: req.Model})
 	if p.Kind == ProviderAnthropic {
 		out, err = p.anthropicGenerate(ctx, req)
@@ -237,7 +243,7 @@ func (p *HTTPProvider) Stream(ctx context.Context, req Request, emit Delta) (res
 	defer func() {
 		slog.InfoContext(ctx, "ai_model_stream", "model", req.Model, "provider", p.Kind, "run_uuid", req.TraceID,
 			"total_ms", time.Since(started).Milliseconds(), "first_token_ms", firstToken.Milliseconds(),
-			"cache_read_input_tokens", result.CacheReadTokens, "cache_creation_input_tokens", result.CacheCreateTokens, "failed", streamErr != nil)
+			"cache_read_input_tokens", result.CacheReadTokens, "cache_creation_input_tokens", result.CacheCreateTokens, "failed", streamErr != nil, "error_kind", KindOf(streamErr))
 	}()
 	ctx = context.WithValue(ctx, runTraceKey{}, req.TraceID)
 	if err := validateRequest(req); err != nil {
@@ -246,6 +252,7 @@ func (p *HTTPProvider) Stream(ctx context.Context, req Request, emit Delta) (res
 	if p.Key == "" {
 		return Result{}, ErrNotConfigured
 	}
+	defer func() { p.record(ctx, req, result, streamErr, true, started) }()
 	ctx = withCall(ctx, call{model: req.Model})
 	var body io.ReadCloser
 	var err error
@@ -449,9 +456,24 @@ func ValidateSchema(schema map[string]any) error {
 	return nil
 }
 
+// secretPattern matches API keys a provider may echo in an error message
+// ("Incorrect API key provided: sk-...", Google "AIza..." keys, bearer
+// tokens) (CF-272).
+var secretPattern = regexp.MustCompile(`(?i)\b(sk-[a-z0-9_\-*]{6,}|AIza[0-9a-z_\-]{10,}|bearer\s+[a-z0-9_\-.=]{8,})`)
+
+// redactSecrets removes the configured key and anything shaped like a key
+// from provider error text before it is logged or stored.
+func redactSecrets(text, key string) string {
+	if len(key) >= 8 {
+		text = strings.ReplaceAll(text, key, "[redacted]")
+	}
+	return secretPattern.ReplaceAllString(text, "[redacted]")
+}
+
 // rejectionDetail extracts "type: message" from a provider error body. Provider
-// error messages describe the request shape, not its content.
-func rejectionDetail(r io.Reader) string {
+// error messages describe the request shape, not its content; keys they echo
+// are redacted.
+func rejectionDetail(r io.Reader, key string) string {
 	var e struct {
 		Error struct {
 			Type    string `json:"type"`
@@ -461,7 +483,7 @@ func rejectionDetail(r io.Reader) string {
 	if json.NewDecoder(r).Decode(&e) != nil || e.Error.Message == "" {
 		return ""
 	}
-	detail := e.Error.Type + ": " + e.Error.Message
+	detail := redactSecrets(e.Error.Type+": "+e.Error.Message, key)
 	if len(detail) > 300 {
 		detail = detail[:300]
 	}

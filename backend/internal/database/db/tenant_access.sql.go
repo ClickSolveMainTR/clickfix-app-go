@@ -161,7 +161,7 @@ func (q *Queries) DeleteTenantRole(ctx context.Context, arg DeleteTenantRolePara
 
 const getTenantMemberByUserUUID = `-- name: GetTenantMemberByUserUUID :one
 SELECT om.id, om.user_id, om.created_at, om.updated_at, om.skills,
-       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.last_login_at
+       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.deactivated_at, u.last_login_at
 FROM organization_members om
 INNER JOIN users u ON u.id = om.user_id AND u.deleted_at IS NULL
 WHERE om.organization_id = $1
@@ -174,17 +174,18 @@ type GetTenantMemberByUserUUIDParams struct {
 }
 
 type GetTenantMemberByUserUUIDRow struct {
-	ID          int64              `json:"id"`
-	UserID      int64              `json:"user_id"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Skills      []string           `json:"skills"`
-	UserUuid    uuid.UUID          `json:"user_uuid"`
-	Email       string             `json:"email"`
-	Name        string             `json:"name"`
-	Surname     string             `json:"surname"`
-	Status      string             `json:"status"`
-	LastLoginAt pgtype.Timestamptz `json:"last_login_at"`
+	ID            int64              `json:"id"`
+	UserID        int64              `json:"user_id"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	Skills        []string           `json:"skills"`
+	UserUuid      uuid.UUID          `json:"user_uuid"`
+	Email         string             `json:"email"`
+	Name          string             `json:"name"`
+	Surname       string             `json:"surname"`
+	Status        string             `json:"status"`
+	DeactivatedAt pgtype.Timestamptz `json:"deactivated_at"`
+	LastLoginAt   pgtype.Timestamptz `json:"last_login_at"`
 }
 
 func (q *Queries) GetTenantMemberByUserUUID(ctx context.Context, arg GetTenantMemberByUserUUIDParams) (GetTenantMemberByUserUUIDRow, error) {
@@ -201,6 +202,7 @@ func (q *Queries) GetTenantMemberByUserUUID(ctx context.Context, arg GetTenantMe
 		&i.Name,
 		&i.Surname,
 		&i.Status,
+		&i.DeactivatedAt,
 		&i.LastLoginAt,
 	)
 	return i, err
@@ -383,7 +385,7 @@ func (q *Queries) ListRolePermissionSlugsByRoleIDs(ctx context.Context, roleIds 
 
 const listTenantMembers = `-- name: ListTenantMembers :many
 SELECT om.id, om.user_id, om.created_at, om.updated_at, om.skills,
-       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.last_login_at
+       u.uuid AS user_uuid, u.email, u.name, u.surname, u.status, u.deactivated_at, u.last_login_at
 FROM organization_members om
 INNER JOIN users u ON u.id = om.user_id AND u.deleted_at IS NULL
 WHERE om.organization_id = $1
@@ -426,17 +428,18 @@ type ListTenantMembersParams struct {
 }
 
 type ListTenantMembersRow struct {
-	ID          int64              `json:"id"`
-	UserID      int64              `json:"user_id"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Skills      []string           `json:"skills"`
-	UserUuid    uuid.UUID          `json:"user_uuid"`
-	Email       string             `json:"email"`
-	Name        string             `json:"name"`
-	Surname     string             `json:"surname"`
-	Status      string             `json:"status"`
-	LastLoginAt pgtype.Timestamptz `json:"last_login_at"`
+	ID            int64              `json:"id"`
+	UserID        int64              `json:"user_id"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	Skills        []string           `json:"skills"`
+	UserUuid      uuid.UUID          `json:"user_uuid"`
+	Email         string             `json:"email"`
+	Name          string             `json:"name"`
+	Surname       string             `json:"surname"`
+	Status        string             `json:"status"`
+	DeactivatedAt pgtype.Timestamptz `json:"deactivated_at"`
+	LastLoginAt   pgtype.Timestamptz `json:"last_login_at"`
 }
 
 func (q *Queries) ListTenantMembers(ctx context.Context, arg ListTenantMembersParams) ([]ListTenantMembersRow, error) {
@@ -467,6 +470,7 @@ func (q *Queries) ListTenantMembers(ctx context.Context, arg ListTenantMembersPa
 			&i.Name,
 			&i.Surname,
 			&i.Status,
+			&i.DeactivatedAt,
 			&i.LastLoginAt,
 		); err != nil {
 			return nil, err

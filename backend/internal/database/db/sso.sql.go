@@ -588,7 +588,7 @@ func (q *Queries) SSOActiveUser(ctx context.Context, arg SSOActiveUserParams) (b
 }
 
 const sSOConfig = `-- name: SSOConfig :one
-SELECT id, uuid, organization_id, protocol, enabled, enforced, issuer, client_id, client_secret_enc, authorization_url, token_url, jwks_url, saml_metadata, ip_allowlist, scim_token_hash, created_at, updated_at FROM organization_sso WHERE organization_id=$1
+SELECT id, uuid, organization_id, protocol, enabled, enforced, issuer, client_id, client_secret_enc, authorization_url, token_url, jwks_url, saml_metadata, ip_allowlist, scim_token_hash, created_at, updated_at, provider FROM organization_sso WHERE organization_id=$1
 `
 
 func (q *Queries) SSOConfig(ctx context.Context, organizationID int64) (OrganizationSso, error) {
@@ -612,16 +612,17 @@ func (q *Queries) SSOConfig(ctx context.Context, organizationID int64) (Organiza
 		&i.ScimTokenHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Provider,
 	)
 	return i, err
 }
 
 const sSOConfigSave = `-- name: SSOConfigSave :one
-INSERT INTO organization_sso(organization_id,protocol,enabled,enforced,issuer,client_id,client_secret_enc,authorization_url,token_url,jwks_url,saml_metadata,ip_allowlist)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(organization_id) DO UPDATE SET
+INSERT INTO organization_sso(organization_id,protocol,enabled,enforced,issuer,client_id,client_secret_enc,authorization_url,token_url,jwks_url,saml_metadata,ip_allowlist,provider)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(organization_id) DO UPDATE SET
 protocol=excluded.protocol,enabled=excluded.enabled,enforced=excluded.enforced,issuer=excluded.issuer,client_id=excluded.client_id,
 client_secret_enc=CASE WHEN excluded.client_secret_enc='' THEN organization_sso.client_secret_enc ELSE excluded.client_secret_enc END,
-authorization_url=excluded.authorization_url,token_url=excluded.token_url,jwks_url=excluded.jwks_url,saml_metadata=excluded.saml_metadata,ip_allowlist=excluded.ip_allowlist RETURNING id, uuid, organization_id, protocol, enabled, enforced, issuer, client_id, client_secret_enc, authorization_url, token_url, jwks_url, saml_metadata, ip_allowlist, scim_token_hash, created_at, updated_at
+authorization_url=excluded.authorization_url,token_url=excluded.token_url,jwks_url=excluded.jwks_url,saml_metadata=excluded.saml_metadata,ip_allowlist=excluded.ip_allowlist,provider=excluded.provider RETURNING id, uuid, organization_id, protocol, enabled, enforced, issuer, client_id, client_secret_enc, authorization_url, token_url, jwks_url, saml_metadata, ip_allowlist, scim_token_hash, created_at, updated_at, provider
 `
 
 type SSOConfigSaveParams struct {
@@ -637,6 +638,7 @@ type SSOConfigSaveParams struct {
 	JwksUrl          string   `json:"jwks_url"`
 	SamlMetadata     string   `json:"saml_metadata"`
 	IpAllowlist      []string `json:"ip_allowlist"`
+	Provider         string   `json:"provider"`
 }
 
 func (q *Queries) SSOConfigSave(ctx context.Context, arg SSOConfigSaveParams) (OrganizationSso, error) {
@@ -653,6 +655,7 @@ func (q *Queries) SSOConfigSave(ctx context.Context, arg SSOConfigSaveParams) (O
 		arg.JwksUrl,
 		arg.SamlMetadata,
 		arg.IpAllowlist,
+		arg.Provider,
 	)
 	var i OrganizationSso
 	err := row.Scan(
@@ -673,6 +676,7 @@ func (q *Queries) SSOConfigSave(ctx context.Context, arg SSOConfigSaveParams) (O
 		&i.ScimTokenHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Provider,
 	)
 	return i, err
 }
@@ -702,6 +706,195 @@ func (q *Queries) SSOConsumeState(ctx context.Context, arg SSOConsumeStateParams
 	return i, err
 }
 
+const sSODirectSignIn = `-- name: SSODirectSignIn :one
+SELECT (EXISTS(SELECT 1 FROM organization_sso_domains d WHERE d.organization_id=$1 AND d.domain=$2::text AND d.verified_at IS NOT NULL)
+ AND NOT EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+  LEFT JOIN role_permissions rp ON rp.role_id=r.id LEFT JOIN permissions p ON p.id=rp.permission_id
+  WHERE ur.user_id=$3 AND r.scope='platform' AND (r.slug='super_admin' OR p.slug LIKE 'platform.%')))::boolean
+`
+
+type SSODirectSignInParams struct {
+	OrganizationID int64  `json:"organization_id"`
+	Domain         string `json:"domain"`
+	UserID         int64  `json:"user_id"`
+}
+
+// Whether the organization's IdP may open a full panel session: the account's
+// own e-mail is in a domain the organization verified and the account has no
+// platform access.
+func (q *Queries) SSODirectSignIn(ctx context.Context, arg SSODirectSignInParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sSODirectSignIn, arg.OrganizationID, arg.Domain, arg.UserID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const sSODiscover = `-- name: SSODiscover :one
+SELECT o.id,o.uuid FROM organization_sso_domains d
+JOIN organizations o ON o.id=d.organization_id JOIN organization_sso c ON c.organization_id=o.id
+WHERE d.domain=$1 AND d.verified_at IS NOT NULL AND c.enabled AND o.status='active' AND o.deleted_at IS NULL
+`
+
+type SSODiscoverRow struct {
+	ID   int64     `json:"id"`
+	Uuid uuid.UUID `json:"uuid"`
+}
+
+// The organization that signs in accounts of a verified e-mail domain.
+func (q *Queries) SSODiscover(ctx context.Context, domain string) (SSODiscoverRow, error) {
+	row := q.db.QueryRow(ctx, sSODiscover, domain)
+	var i SSODiscoverRow
+	err := row.Scan(&i.ID, &i.Uuid)
+	return i, err
+}
+
+const sSODomain = `-- name: SSODomain :one
+SELECT id, uuid, organization_id, domain, verification_token, verified_at, created_at, updated_at FROM organization_sso_domains WHERE organization_id=$1 AND uuid=$2
+`
+
+type SSODomainParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+func (q *Queries) SSODomain(ctx context.Context, arg SSODomainParams) (OrganizationSsoDomain, error) {
+	row := q.db.QueryRow(ctx, sSODomain, arg.OrganizationID, arg.Uuid)
+	var i OrganizationSsoDomain
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Domain,
+		&i.VerificationToken,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const sSODomainCreate = `-- name: SSODomainCreate :one
+INSERT INTO organization_sso_domains(organization_id,domain,verification_token) VALUES($1,$2,$3) RETURNING id, uuid, organization_id, domain, verification_token, verified_at, created_at, updated_at
+`
+
+type SSODomainCreateParams struct {
+	OrganizationID    int64  `json:"organization_id"`
+	Domain            string `json:"domain"`
+	VerificationToken string `json:"verification_token"`
+}
+
+func (q *Queries) SSODomainCreate(ctx context.Context, arg SSODomainCreateParams) (OrganizationSsoDomain, error) {
+	row := q.db.QueryRow(ctx, sSODomainCreate, arg.OrganizationID, arg.Domain, arg.VerificationToken)
+	var i OrganizationSsoDomain
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Domain,
+		&i.VerificationToken,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const sSODomainDelete = `-- name: SSODomainDelete :one
+DELETE FROM organization_sso_domains WHERE organization_id=$1 AND uuid=$2 RETURNING id, uuid, organization_id, domain, verification_token, verified_at, created_at, updated_at
+`
+
+type SSODomainDeleteParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+func (q *Queries) SSODomainDelete(ctx context.Context, arg SSODomainDeleteParams) (OrganizationSsoDomain, error) {
+	row := q.db.QueryRow(ctx, sSODomainDelete, arg.OrganizationID, arg.Uuid)
+	var i OrganizationSsoDomain
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Domain,
+		&i.VerificationToken,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const sSODomainVerify = `-- name: SSODomainVerify :one
+UPDATE organization_sso_domains SET verified_at=now() WHERE organization_id=$1 AND uuid=$2 AND verified_at IS NULL RETURNING id, uuid, organization_id, domain, verification_token, verified_at, created_at, updated_at
+`
+
+type SSODomainVerifyParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+func (q *Queries) SSODomainVerify(ctx context.Context, arg SSODomainVerifyParams) (OrganizationSsoDomain, error) {
+	row := q.db.QueryRow(ctx, sSODomainVerify, arg.OrganizationID, arg.Uuid)
+	var i OrganizationSsoDomain
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Domain,
+		&i.VerificationToken,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const sSODomains = `-- name: SSODomains :many
+SELECT id, uuid, organization_id, domain, verification_token, verified_at, created_at, updated_at FROM organization_sso_domains WHERE organization_id=$1 ORDER BY domain
+`
+
+func (q *Queries) SSODomains(ctx context.Context, organizationID int64) ([]OrganizationSsoDomain, error) {
+	rows, err := q.db.Query(ctx, sSODomains, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrganizationSsoDomain{}
+	for rows.Next() {
+		var i OrganizationSsoDomain
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.Domain,
+			&i.VerificationToken,
+			&i.VerifiedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sSODomainsSuspend = `-- name: SSODomainsSuspend :execrows
+UPDATE organization_sso_domains SET verified_at=NULL WHERE organization_id=$1 AND verified_at IS NOT NULL
+`
+
+// A verified domain is approved for the provider configured at that time.
+func (q *Queries) SSODomainsSuspend(ctx context.Context, organizationID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, sSODomainsSuspend, organizationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sSOExpireStates = `-- name: SSOExpireStates :exec
 DELETE FROM sso_login_states WHERE expires_at<now()
 `
@@ -709,6 +902,43 @@ DELETE FROM sso_login_states WHERE expires_at<now()
 func (q *Queries) SSOExpireStates(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, sSOExpireStates)
 	return err
+}
+
+const sSOLinkMember = `-- name: SSOLinkMember :one
+INSERT INTO sso_identities(organization_id,user_id,external_id)
+SELECT m.organization_id,u.id,$1::text FROM users u
+JOIN organization_members m ON m.user_id=u.id
+JOIN organization_sso_domains d ON d.organization_id=m.organization_id AND d.domain=$2::text AND d.verified_at IS NOT NULL
+WHERE m.organization_id=$3 AND lower(u.email)=lower($4::text) AND u.status='active' AND u.deleted_at IS NULL
+ON CONFLICT DO NOTHING RETURNING id,uuid,user_id
+`
+
+type SSOLinkMemberParams struct {
+	ExternalID     string `json:"external_id"`
+	Domain         string `json:"domain"`
+	OrganizationID int64  `json:"organization_id"`
+	Email          string `json:"email"`
+}
+
+type SSOLinkMemberRow struct {
+	ID     int64     `json:"id"`
+	Uuid   uuid.UUID `json:"uuid"`
+	UserID int64     `json:"user_id"`
+}
+
+// First IdP sign-in of an existing member, matched by e-mail in a verified
+// domain. Any earlier identity of the user (also a deactivated one) or of the
+// subject wins: nothing is inserted.
+func (q *Queries) SSOLinkMember(ctx context.Context, arg SSOLinkMemberParams) (SSOLinkMemberRow, error) {
+	row := q.db.QueryRow(ctx, sSOLinkMember,
+		arg.ExternalID,
+		arg.Domain,
+		arg.OrganizationID,
+		arg.Email,
+	)
+	var i SSOLinkMemberRow
+	err := row.Scan(&i.ID, &i.Uuid, &i.UserID)
+	return i, err
 }
 
 const sSOMembership = `-- name: SSOMembership :one
@@ -788,7 +1018,7 @@ func (q *Queries) SSOState(ctx context.Context, arg SSOStateParams) error {
 }
 
 const sSOUser = `-- name: SSOUser :one
-SELECT u.id,u.uuid,u.status FROM sso_identities i
+SELECT u.id,u.uuid,u.status,u.email FROM sso_identities i
 JOIN users u ON u.id=i.user_id JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=i.user_id
 WHERE i.organization_id=$1 AND i.external_id=$2 AND i.active AND u.status='active' AND u.deleted_at IS NULL
 `
@@ -802,11 +1032,17 @@ type SSOUserRow struct {
 	ID     int64     `json:"id"`
 	Uuid   uuid.UUID `json:"uuid"`
 	Status string    `json:"status"`
+	Email  string    `json:"email"`
 }
 
 func (q *Queries) SSOUser(ctx context.Context, arg SSOUserParams) (SSOUserRow, error) {
 	row := q.db.QueryRow(ctx, sSOUser, arg.OrganizationID, arg.ExternalID)
 	var i SSOUserRow
-	err := row.Scan(&i.ID, &i.Uuid, &i.Status)
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.Status,
+		&i.Email,
+	)
 	return i, err
 }

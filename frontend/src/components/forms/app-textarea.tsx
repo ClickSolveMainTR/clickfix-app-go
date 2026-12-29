@@ -2,7 +2,10 @@
 
 import { get, useFormContext } from "react-hook-form";
 
-import { FormFieldShell } from "@/components/forms/form-field";
+import {
+  FormFieldShell,
+  fieldDescribedBy,
+} from "@/components/forms/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +41,7 @@ export function AppTextarea({
         id={name}
         className={cn(error && "border-destructive")}
         aria-invalid={Boolean(error)}
+        aria-describedby={fieldDescribedBy(name, { description, error })}
         {...register(name)}
         {...props}
       />

@@ -2,7 +2,10 @@
 
 import { get, Controller, useFormContext } from "react-hook-form";
 
-import { FormFieldShell } from "@/components/forms/form-field";
+import {
+  FormFieldShell,
+  fieldDescribedBy,
+} from "@/components/forms/form-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldLabel } from "@/components/ui/field";
 
@@ -43,6 +46,7 @@ export function AppCheckbox({
               checked={Boolean(field.value)}
               onCheckedChange={field.onChange}
               aria-invalid={Boolean(error)}
+              aria-describedby={fieldDescribedBy(name, { description, error })}
             />
             <FieldLabel htmlFor={name} className="font-normal">
               {label}

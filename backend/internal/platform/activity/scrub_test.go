@@ -44,3 +44,16 @@ func TestScrub(t *testing.T) {
 		t.Fatal("MaskEmail edge cases")
 	}
 }
+
+func TestDropEmails(t *testing.T) {
+	t.Parallel()
+	got := DropEmails(map[string]any{
+		"Email": "a***@b.c", "owner_email": "x", "role": "viewer",
+		"nested": map[string]any{"emails": []any{"x"}, "status": "ok"},
+		"list":   []any{map[string]any{"email": "x", "id": 1}},
+	})
+	want := map[string]any{"role": "viewer", "nested": map[string]any{"status": "ok"}, "list": []any{map[string]any{"id": 1}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("DropEmails = %#v, want %#v", got, want)
+	}
+}

@@ -157,7 +157,7 @@ export function TeamMembersTab({ team }: { team: Team }) {
               placeholder={t("teams.members.add_placeholder")}
               searchPlaceholder={t("teams.members.add_search")}
               emptyText={t("teams.members.add_empty")}
-              className="sm:max-w-sm"
+              className="min-w-0 shrink sm:max-w-sm"
             />
             <Button
               type="button"

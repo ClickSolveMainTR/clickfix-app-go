@@ -48,5 +48,9 @@
   "paid_seat": "Ücretli koltuk",
   "free_seat": "Ücretsiz",
   "fields.is_billable": "Ücretli koltuk",
-  "fields.is_billable_hint": "Açıksa bu role sahip her üye bir ücretli koltuk kullanır. Birden fazla ücretli rolü olan üye yine tek koltuk sayılır."
+  "fields.is_billable_hint": "Açıksa bu role sahip her üye bir ücretli koltuk kullanır. Birden fazla ücretli rolü olan üye yine tek koltuk sayılır.",
+  "form.catalog_failed": "İzin listesi yüklenemedi. İzinler görünmeden rol kaydedilemez; tekrar deneyin.",
+  "detail_load_failed_title": "Rol yüklenemedi",
+  "detail_load_failed_description": "Bağlantınızı kontrol edip tekrar deneyin.",
+  "actions.delete_blocked": "Bu role atanmış üye var ({{count}}). Silmeden önce üyelerin rolünü değiştirin."
 }

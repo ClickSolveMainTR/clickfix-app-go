@@ -212,3 +212,13 @@ const (
 	PermTenantAIInsightsRead   = "tenant.ai_insights.read"
 	PermTenantAIInsightsManage = "tenant.ai_insights.manage"
 )
+
+// Work management (TMS-1).
+const (
+	PermTenantWorkAccess = "tenant.work.access"
+	PermTenantWorkAdmin  = "tenant.work.admin"
+	// PermTenantWorkBreakGlass opens break-glass access (TMS-13).
+	PermTenantWorkBreakGlass = "tenant.work.break_glass"
+	// PermTenantWorkChatReview asks for and decides on chat reviews (TMS-64).
+	PermTenantWorkChatReview = "tenant.work.chat_review"
+)

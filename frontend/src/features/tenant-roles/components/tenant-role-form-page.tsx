@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Shield, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
@@ -26,6 +27,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { isApiError } from "@/lib/api";
 import {
   useCreateTenantRole,
   useTenantPermissionCatalog,
@@ -51,12 +53,17 @@ function RoleFields({
   mode,
   catalog,
   catalogLoading,
+  catalogError = false,
+  onCatalogRetry,
   onCancel,
 }: {
   form: UseFormReturn<TenantRoleFormValues>;
   mode: Mode;
   catalog: { slug: string; name: string }[];
   catalogLoading: boolean;
+  /** The permission catalog failed: show a retry, not an empty matrix. */
+  catalogError?: boolean;
+  onCatalogRetry?: () => void;
   onCancel: () => void;
 }) {
   const { t } = useLocale();
@@ -133,6 +140,13 @@ function RoleFields({
       >
         {catalogLoading ? (
           <Loading label={t("common.loading")} />
+        ) : catalogError ? (
+          <ErrorState
+            className="py-8"
+            title={t("common.error_generic")}
+            description={t("tenant_roles.form.catalog_failed")}
+            onRetry={onCatalogRetry}
+          />
         ) : (
           <PermissionSelector
             permissions={catalog}
@@ -151,7 +165,10 @@ function RoleFields({
           <Button type="button" variant="outline" onClick={onCancel}>
             {t("form.cancel")}
           </Button>
-          <Button type="submit" disabled={form.formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting || catalogError}
+          >
             {mode === "create"
               ? t("tenant_roles.actions.create")
               : t("tenant_roles.actions.save")}
@@ -207,6 +224,8 @@ function RoleForm({ mode, role }: { mode: Mode; role?: TenantRole }) {
           mode={mode}
           catalog={catalog}
           catalogLoading={catalogQuery.isLoading}
+          catalogError={catalogQuery.isError}
+          onCatalogRetry={() => void catalogQuery.refetch()}
           onCancel={backToList}
         />
       )}
@@ -286,12 +305,24 @@ export function TenantRoleDetailPage({ uuid }: { uuid: string }) {
     >
       {query.isLoading ? (
         <Loading label={t("common.loading")} />
+      ) : query.isError &&
+        !(isApiError(query.error) && query.error.status === 404) ? (
+        <ErrorState
+          title={t("tenant_roles.detail_load_failed_title")}
+          description={t("tenant_roles.detail_load_failed_description")}
+          onRetry={() => void query.refetch()}
+        />
       ) : query.isError || !role ? (
         <ErrorState
           title={t("tenant_roles.not_found_title")}
           description={t("tenant_roles.not_found_description")}
-          onRetry={() => void query.refetch()}
-          retryLabel={t("common.retry")}
+          action={
+            <Button variant="outline" asChild>
+              <Link href={routes.cms.settings.roles.root}>
+                {t("tenant_roles.title")}
+              </Link>
+            </Button>
+          }
         />
       ) : (
         <div className="space-y-4">

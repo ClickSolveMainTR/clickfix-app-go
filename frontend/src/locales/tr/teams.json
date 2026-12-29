@@ -81,5 +81,7 @@
   "skills.saved": "Beceriler kaydedildi.",
   "fields.department": "Departman",
   "fields.department_hint": "Ekip bu iş biriminin bilgisini, SLA'sını ve saatlerini kullanır.",
-  "fields.no_department": "Departman yok"
+  "fields.no_department": "Departman yok",
+  "toast.moved": "Ekip taşındı.",
+  "fields.department_from_parent": "Departman, üst ekip {{name}} ile aynıdır. Ekibi Departmanlar sayfasındaki ağaçtan taşıyabilirsiniz."
 }

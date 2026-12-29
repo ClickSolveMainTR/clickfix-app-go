@@ -25,7 +25,7 @@ import { toast } from '@/ui/toast';
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
 // Every group of the backend catalog (notifications/usecase/preferences.go); a group missing
 // here is not shown on the phone.
-const GROUP_ORDER = ['inbox', 'sla', 'team', 'calendar', 'oncall', 'tickets', 'accounts', 'quality', 'jobs', 'billing'];
+const GROUP_ORDER = ['inbox', 'sla', 'work', 'team', 'calendar', 'oncall', 'tickets', 'accounts', 'quality', 'jobs', 'billing'];
 
 /**
  * Notification preferences on the phone (CF-81): phone pushes on / off, which

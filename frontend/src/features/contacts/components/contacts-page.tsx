@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
@@ -58,6 +59,7 @@ import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 
 import {
+  useCompany,
   useCompanyList,
   useContact,
   useContactList,
@@ -99,6 +101,7 @@ export function ContactsPage() {
   // The endpoint sorts by one field; anything else falls back to its default.
   const sort = SORTS.find((item) => item === listState.params.sort);
   const list = useContactList({ q, company, limit, offset, sort });
+  const companyFilter = useCompany(company ?? null);
   const select = useCallback(
     (uuid: string | null) => {
       const next = new URLSearchParams(params.toString());
@@ -257,10 +260,16 @@ export function ContactsPage() {
       </p>
     );
   }
-  const hasFilters = Boolean(q);
+  const hasFilters = Boolean(q || company);
+  const clearCompany = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("company");
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("contacts.title")}
         description={t("contacts.description")}
@@ -279,6 +288,24 @@ export function ContactsPage() {
           ) : null
         }
       />
+      {company ? (
+        <div className="bg-signal-soft text-signal-text flex w-fit items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium">
+          <span className="truncate">
+            {companyFilter.data
+              ? t("contacts.filter_company", { name: companyFilter.data.name })
+              : t("contacts.filter_company_unknown")}
+          </span>
+          <button
+            type="button"
+            onClick={clearCompany}
+            aria-label={t("contacts.clear_company_filter")}
+            title={t("contacts.clear_company_filter")}
+            className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      ) : null}
       <EntityTable
         columns={columns}
         data={list.data?.items ?? []}
@@ -358,6 +385,10 @@ function ContactSheet({
             contact={contact.data}
             onDeleted={onClose}
           />
+        ) : contact.isError ? (
+          <p role="alert" className="text-muted-foreground m-4 text-sm">
+            {t("contacts.sheet_load_failed")}
+          </p>
         ) : (
           <Skeleton className="m-4 h-40" />
         )}
@@ -434,8 +465,11 @@ export function ContactForm({
           {t("contacts.external_id.hint")}
         </p>
         <div className="grid gap-1.5">
-          <Label>{t("contacts.fields.company")}</Label>
+          <Label id="contact-company-label">
+            {t("contacts.fields.company")}
+          </Label>
           <CompanyPicker
+            labelledBy="contact-company-label"
             value={company}
             onChange={setCompany}
             disabled={!scope.canWrite}
@@ -543,7 +577,9 @@ function CompanyPicker({
   value,
   onChange,
   disabled,
+  labelledBy,
 }: {
+  labelledBy?: string;
   value: { uuid: string; name: string } | null;
   onChange: (v: { uuid: string; name: string } | null) => void;
   disabled?: boolean;
@@ -558,9 +594,14 @@ function CompanyPicker({
         variant="outline"
         className="justify-start font-normal"
         disabled={disabled}
+        id="company-picker-value"
+        // Read as "Şirket, <name>": the label first, then the current value.
+        aria-labelledby={
+          labelledBy ? `${labelledBy} company-picker-value` : undefined
+        }
         onClick={() => setOpen(true)}
       >
-        <Building2 className="size-4" />
+        <Building2 className="size-4" aria-hidden />
         {value?.name ?? (
           <span className="text-muted-foreground">
             {t("contacts.no_company")}
@@ -569,12 +610,29 @@ function CompanyPicker({
       </Button>
     );
   }
+  // Escape, or focus leaving the picker, closes it without a change.
   return (
-    <Command shouldFilter={false} className="rounded-md border">
+    <Command
+      shouldFilter={false}
+      className="rounded-md border"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setOpen(false);
+        }
+      }}
+    >
       <CommandInput
         value={q}
         onValueChange={setQ}
         placeholder={t("contacts.search_company")}
+        aria-label={t("contacts.search_company")}
         autoFocus
       />
       <CommandList>
@@ -659,6 +717,7 @@ export function MergeDialog({
                 {t("contacts.back")}
               </Button>
               <Button
+                variant="destructive"
                 disabled={m.merge.isPending}
                 onClick={() =>
                   m.merge.mutate(
@@ -725,7 +784,14 @@ function CreateContactDialog({
   const m = useContactMutations();
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        // Cancel starts the next contact from an empty form.
+        if (!o) setForm({ name: "", email: "", phone: "" });
+        onOpenChange(o);
+      }}
+    >
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("contacts.new")}</DialogTitle>

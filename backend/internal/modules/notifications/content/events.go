@@ -30,30 +30,45 @@ type Vars map[string]string
 type builder func(lang string, v Vars, now time.Time) Message
 
 var builders = map[string]builder{
-	"conversation.assigned":     conversationAssigned,
-	"conversation.mentioned":    conversationMentioned,
-	"message.received":          messageReceived,
-	"conversation.reminder_due": reminderDue,
-	"sla.warning":               slaWarning,
-	"sla.breached":              slaBreached,
-	"csat.submitted":            csatSubmitted,
-	"company.health_dropped":    companyHealthDropped,
-	"ticket.assigned":           ticketAssigned,
-	"calls.missed":              callMissed,
-	"oncall.page":               oncallPage,
-	"teamchat.mentioned":        teamchatMentioned,
-	"video.balance_low":         videoBalanceLow,
-	"reports.ready":             reportReady,
-	"exports.ready":             exportReady,
-	"imports.applied":           importApplied,
-	"bulk.completed":            bulkCompleted,
-	"bulk.failed":               bulkFailed,
-	"appointment.booked":        appointmentHost("booked"),
-	"appointment.rescheduled":   appointmentHost("rescheduled"),
-	"appointment.confirmed":     appointmentHost("confirmed"),
-	"appointment.cancelled":     appointmentHost("cancelled"),
-	"appointment.reminder":      appointmentHost("reminder"),
-	"appointment.no_show":       appointmentHost("no_show"),
+	"conversation.assigned":        conversationAssigned,
+	"conversation.mentioned":       conversationMentioned,
+	"message.received":             messageReceived,
+	"conversation.reminder_due":    reminderDue,
+	"sla.warning":                  slaWarning,
+	"sla.breached":                 slaBreached,
+	"csat.submitted":               csatSubmitted,
+	"company.health_dropped":       companyHealthDropped,
+	"ticket.assigned":              ticketAssigned,
+	"calls.missed":                 callMissed,
+	"oncall.page":                  oncallPage,
+	"teamchat.mentioned":           teamchatMentioned,
+	"video.balance_low":            videoBalanceLow,
+	"reports.ready":                reportReady,
+	"exports.ready":                exportReady,
+	"imports.applied":              importApplied,
+	"bulk.completed":               bulkCompleted,
+	"bulk.failed":                  bulkFailed,
+	"appointment.booked":           appointmentHost("booked"),
+	"appointment.rescheduled":      appointmentHost("rescheduled"),
+	"appointment.confirmed":        appointmentHost("confirmed"),
+	"appointment.cancelled":        appointmentHost("cancelled"),
+	"appointment.reminder":         appointmentHost("reminder"),
+	"appointment.no_show":          appointmentHost("no_show"),
+	"work.task.assigned":           workTaskAssigned,
+	"work.task.mentioned":          workTaskMentioned,
+	"work.task.status_changed":     workTaskStatusChanged,
+	"work.break_glass.started":     workBreakGlassStarted,
+	"work.alert.raised":            workAlertRaised,
+	"work.announcement.posted":     workAnnouncement,
+	"work.access_review.created":   workAccessReviewCreated,
+	"work.chat_review.created":     workChatReviewCreated,
+	"work.chat_review.approved":    workChatReviewApproved,
+	"work.chat_review.rejected":    workChatReviewRejected,
+	"work.retention.scheduled":     workRetentionScheduled,
+	"work.retention.completed":     workRetentionCompleted,
+	"work.access_request.created":  workAccessRequestCreated,
+	"work.access_request.approved": workAccessRequestApproved,
+	"work.access_request.rejected": workAccessRequestRejected,
 }
 
 // Has reports whether event has a builder.
@@ -119,6 +134,8 @@ func ChannelLabel(kind, lang string) string {
 		return t(lang, "Telefon", "Phone")
 	case "api":
 		return "API"
+	case "portal":
+		return t(lang, "Destek portalı", "Support portal")
 	case "":
 		return ""
 	}

@@ -3,6 +3,7 @@ package searchengine
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/meilisearch/meilisearch-go"
@@ -28,6 +29,9 @@ type Query struct {
 	// Filter is a Meilisearch filter expression applied to every index
 	// (OrgFilter for tenant specs).
 	Filter string
+	// Filters replaces Filter for the specs it names (LabelFilter on Labeled
+	// specs, searched together with specs that only need OrgFilter).
+	Filters map[string]string
 	// Snippet crops Body around the match into Hit.Snippet.
 	Snippet bool
 }
@@ -35,6 +39,17 @@ type Query struct {
 // OrgFilter is the mandatory filter of tenant queries.
 func OrgFilter(orgID int64) string {
 	return fmt.Sprintf("organization_id = %d", orgID)
+}
+
+// LabelFilter is the mandatory filter of queries on Labeled specs: documents
+// of the organization that share a label with the person. Without labels
+// nothing matches.
+func LabelFilter(orgID int64, labels []string) string {
+	quoted := make([]string, 0, len(labels))
+	for _, l := range labels {
+		quoted = append(quoted, strconv.Quote(l))
+	}
+	return OrgFilter(orgID) + " AND labels IN [" + strings.Join(quoted, ", ") + "]"
 }
 
 // Search queries one or more spec indexes (platform palette; no filter).
@@ -94,7 +109,9 @@ func (c *Client) request(spec string, q Query) *meilisearch.SearchRequest {
 		Query:    q.Q,
 		Limit:    int64(q.Limit),
 	}
-	if q.Filter != "" {
+	if f, ok := q.Filters[spec]; ok {
+		req.Filter = f
+	} else if q.Filter != "" {
 		req.Filter = q.Filter
 	}
 	if q.Snippet {
@@ -172,15 +189,19 @@ func str(row map[string]interface{}, key string) string {
 	}
 }
 
-// displayedAttributes are returned with hits; organization_id is filter only.
+// displayedAttributes are returned with hits; organization_id and labels are
+// filter only.
 var displayedAttributes = []string{"id", "spec", "title", "subtitle", "keywords", "href", "icon", "body", "conversation_id", "private"}
 
-// filterableAttributes: spec, the adapter's own and organization_id for
-// tenant specs.
+// filterableAttributes: spec, the adapter's own, organization_id for tenant
+// specs and labels for labeled ones.
 func filterableAttributes(spec Spec) []string {
 	out := append([]string{"spec"}, spec.Filterable...)
 	if spec.Tenant {
 		out = append(out, "organization_id")
+	}
+	if spec.Labeled {
+		out = append(out, "labels")
 	}
 	return out
 }

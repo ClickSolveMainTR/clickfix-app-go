@@ -72,6 +72,9 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription"
 	transcriptrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/videorooms"
+	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
+	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/observability"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
@@ -197,12 +200,27 @@ func main() {
 	reportsSvc := &reportsuc.Service{Repo: reportsrepo.New(pool, queries), Resolver: orguc.New(orgrepo.NewPostgres(pool, queries), nil), Notifier: notifSvc, BaseURL: cfg.Auth.FrontendURL, Secret: cfg.Encryption.Key}
 	// Channels is set once the inbox is composed below.
 	channelStatus := &channelsmodule.StatusNotifier{}
+	// Without a cache: the worker asks rarely.
+	workAccess, err := workauthz.New(pool, queries, nil, cfg.App.Env)
+	if err != nil {
+		log.Error("work_authz_init_failed", "error", err)
+		exit(1)
+	}
+	workSearch := worksearch.New(queries, workAccess)
+	searchReg := searchengine.NewRegistry(append(searchadapters.All(queries), workSearch.Adapters()...)...)
+	searchClient := searchengine.NewClient(cfg.Search, log)
+	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, nil, log)
+	workSearch.Indexer = searchIndexer
+	// The inbox is built later; SetInbox gives it.
+	workOutages := workusecase.NewOutages(workusecase.NewProjects(pool, queries, workAccess, workAccess),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	consumerReg, err := eventconsumers.New(eventconsumers.Deps{
 		Oncall: oncallSvc, Reports: reportsSvc,
 		ChannelStatus:       channelStatus,
 		Routing:             routingSvc,
 		Notifications:       notifSvc,
 		NotificationsLookup: notifmodule.DBLookup{Q: queries},
+		NotificationsTasks:  workusecase.TaskFacts{Queries: queries, Checker: workAccess},
 		SLA:                 slaSvc,
 		AutoReply:           autoReplySvc,
 		Knowledge:           aiCore.RAG,
@@ -213,6 +231,13 @@ func main() {
 		Status:              statusSvc,
 		LiveActivities:      mobileextmodule.NewService(cfg.APNs, pool, queries, log),
 		Categories:          categoriesusecase.New(pool, queries, categoriesusecase.Options{Departments: departmentsusecase.NewDirectory(queries), Embedder: aiCore.RAG.Embedder, AI: aiCore.AI}),
+		WorkLive:            publisher,
+		WorkLiveOrgs:        queries,
+		WorkAutomations: workusecase.NewAutomationRunner(
+			workusecase.NewAutomations(workusecase.NewTasks(workusecase.NewProjects(pool, queries, workAccess, workAccess))),
+			workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), notifSvc),
+		WorkOutages: workOutages,
+		WorkSearch:  workSearch,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)
@@ -244,9 +269,6 @@ func main() {
 	)
 	bulkSvc := bulkusecase.New(queries, bulkReg, nil, notifSvc, activityRec, cfg.Bulk, log)
 	logsSvc := logsusecase.New(queries)
-	searchReg := searchengine.NewRegistry(searchadapters.All(queries)...)
-	searchClient := searchengine.NewClient(cfg.Search, log)
-	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, nil, log)
 	notifSvc.WithPushQueue(queueClient)
 	persist := logging.Attach(log, logsSvc)
 	log = persist.Logger()
@@ -291,8 +313,11 @@ func main() {
 		Pool: pool, Queries: queries, Notifier: notifSvc, Timeline: inboxCore.Conversations, Video: videoSvc, Activity: activityRec,
 		Realtime: publisher, Secret: cfg.Encryption.Key, BaseURL: cfg.Auth.FrontendURL, Log: log,
 	})
+	workOutages.SetInbox(inboxCore.Conversations)
 	routingAssign.Conversations = inboxCore.Conversations
 	inboxCore.Conversations.WithHours(slaSvc)
+	// Mail to an inbox of a project becomes its request (TMS-48).
+	inboxCore.Conversations.WithOpenedHook(workusecase.NewMailboxRouter(workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env))))
 	autoReplySvc.WithPoster(inboxCore.Conversations)
 	surveysSvc.WithSender(inboxCore.Conversations)
 	statusSvc.WithSender(inboxCore.Conversations)
@@ -321,12 +346,20 @@ func main() {
 		systemsLimiter = ratelimit.New(inboxRedis, cfg.App.Env)
 	}
 	agentSvc.Systems = systemsusecase.New(queries, agentBox, systemsLimiter)
-	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(pool, queries), Store: store, Jobs: queueClient, Activity: activityRec}
+	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(pool, queries), Store: store, Jobs: queueClient, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	accountRepo := authrepo.NewPostgres(pool, queries)
 	accountRepo.SetDeletionSearch(searchClient)
 	// History pipeline (CF-217): runs, raw-file retention and the nightly run.
 	historySvc := historyusecase.New(pool, queries, store, aiCore.RAG.Embedder, historyusecase.EngineDrafter{Engine: aiCore.AI})
 	historySvc.Log = log
+	// Temporary work management access that has ended (TMS-12).
+	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
+	// Alarms from the audit log of work management (TMS-86).
+	workAlerts := workusecase.NewAlertScan(pool, queries, activityRec)
+	// Destroys work management data whose period has ended (TMS-83).
+	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
+	// Quarterly access reviews of work management (TMS-88).
+	workReviews := workusecase.NewAccessReviewRun(pool, queries, workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), activityRec)
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -399,6 +432,12 @@ func main() {
 			}
 			return nil
 		}).
+		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
+		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
+		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
+		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
+		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
+		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
 			if n, err := presenceSvc.SweepIdle(ctx); err != nil {
 				return err
