@@ -458,6 +458,9 @@ work_access_review_people
 # TMS-64 reviews of work channels
 work_chat_reviews
 
+# TMS-66, TMS-70 panel approvals of MCP tool calls
+work_mcp_approvals
+
 # TMS-50 waiting box
 work_waiting_requests
 

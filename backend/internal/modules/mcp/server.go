@@ -37,6 +37,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mcpauth/model"
 	mcpauthusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mcpauth/usecase"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/capability"
 )
 
 // Request limits.
@@ -82,6 +83,12 @@ type ActivityRecorder interface {
 	Record(ctx context.Context, actorID *int64, action, resource string, resourceUUID *uuid.UUID, payload map[string]any, req *http.Request)
 }
 
+// CallRecorder writes the tools/calls of one module's tools to the module's
+// own audit log (the work audit log, TMS-65). An error withholds the result.
+type CallRecorder interface {
+	RecordToolCall(ctx context.Context, c capability.CallRecord) error
+}
+
 // Config wires the server. Limiter and Activity may be nil (tests).
 type Config struct {
 	Tokens     TokenValidator
@@ -90,8 +97,10 @@ type Config struct {
 	Bridge     *Bridge
 	Limiter    Limiter
 	Activity   ActivityRecorder
-	Version    string
-	Log        *slog.Logger
+	// Recorders by capability module ("work").
+	Recorders map[string]CallRecorder
+	Version   string
+	Log       *slog.Logger
 }
 
 // Server serves the three MCP endpoints.

@@ -70,6 +70,14 @@ func (r *Registry) add(c *Capability) error {
 		// so deletes, revokes and role changes stay in the assistant (CF-211).
 		return fmt.Errorf("capability %s: destructive capabilities cannot be on the MCP surface", c.Name)
 	}
+	if c.Sensitive && c.Kind != Write {
+		return fmt.Errorf("capability %s: only write capabilities can be sensitive", c.Name)
+	}
+	if (c.Scope != "" || c.Sensitive) && (len(c.Surfaces) != 1 || c.Surfaces[0] != SurfaceMCP) {
+		// Scopes and panel approvals exist only on MCP; elsewhere the
+		// capability would run without them.
+		return fmt.Errorf("capability %s: scoped or sensitive capabilities are MCP only", c.Name)
+	}
 	if c.OnSurface(SurfaceMCP) && len(c.Secrets) > 0 {
 		// A generated secret is shown once in the confirmation card; MCP
 		// has no such card, so these capabilities stay off it.
@@ -105,7 +113,8 @@ func (r *Registry) add(c *Capability) error {
 // Register; it keeps the rule that secrets never reach the MCP surface.
 func (r *Registry) AllowOn(surface string, allow func(*Capability) bool) *Registry {
 	for _, c := range r.list {
-		if c.OnSurface(surface) || !allow(c) {
+		if c.OnSurface(surface) || c.Scope != "" || c.Sensitive || !allow(c) {
+			// Scoped and sensitive capabilities stay MCP only.
 			continue
 		}
 		if surface == SurfaceMCP {

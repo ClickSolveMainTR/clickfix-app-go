@@ -33,14 +33,20 @@ const (
 )
 
 // Scopes. mcp:read is always granted; mcp:write is opt-in on the consent
-// screen and lets the write tools of a layer run.
+// screen and lets the write tools of a layer run. The work scopes open the
+// work management (İş Yönetimi) tools (TMS-65): a tool runs only when the
+// token carries its scope and the user's own work access allows it.
+// work:read is granted when the client asks for it; work:write only together
+// with mcp:write.
 const (
-	ScopeRead  = "mcp:read"
-	ScopeWrite = "mcp:write"
+	ScopeRead      = "mcp:read"
+	ScopeWrite     = "mcp:write"
+	ScopeWorkRead  = "work:read"
+	ScopeWorkWrite = "work:write"
 )
 
 // Scopes lists every scope the server knows, in display order.
-var Scopes = []string{ScopeRead, ScopeWrite}
+var Scopes = []string{ScopeRead, ScopeWrite, ScopeWorkRead, ScopeWorkWrite}
 
 // HasScope reports whether scopes include s.
 func HasScope(scopes []string, s string) bool { return slices.Contains(scopes, s) }

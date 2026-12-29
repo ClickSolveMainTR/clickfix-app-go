@@ -22,6 +22,8 @@
   "consent.no_organization": "There is no organization you can connect with MCP. Connecting needs the permission to view settings in the organization; ask your organization admin.",
   "consent.organization": "Organization",
   "consent.scope_read": "It can read the data you are allowed to see.",
+  "consent.scope_work_read": "It can also read the work management projects you can see. Private projects stay closed until you approve access in the panel.",
+  "consent.scope_work_write": "With the write permission it can change work management data; inviting customers, changing roles and removing members wait for your approval in the panel.",
   "consent.scope_write": "Also allow it to change data (send replies, assign, change status).",
   "consent.write_unavailable": "The client also asked to change data, but your permissions in this organization do not allow it; it can only read.",
   "consent.approve": "Allow",

@@ -156,7 +156,11 @@ limiter is down, never-approved registrations live 24 hours, and `/mcp/business`
 is limited per address before authentication.
 
 `mcp:read` is always included. `mcp:write` is opt-in at consent and additionally
-requires organization settings write permission. Tool listing filters by live
+requires organization settings write permission. `work:read` and `work:write`
+open the work management tools (TMS-65, `docs/work/mcp.md`): `work:read` is
+granted when the client asks for it, `work:write` only together with
+`mcp:write`; a tool without its scope is not listed and a call returns
+`SCOPE_MISSING`. Tool listing filters by live
 resource permissions; every call re-enters the authenticated tenant API. Tools
 are `search_conversations`, `get_conversation`, `reply`, `assign_conversation`,
 `set_status`, and `list_contacts`. Reply requires a caller-supplied UUID

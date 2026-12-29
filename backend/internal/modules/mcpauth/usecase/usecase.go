@@ -275,6 +275,9 @@ func (s *Service) resourcePath(raw string) (string, bool) {
 	return p, true
 }
 
+// supportedScopes is the error text that lists every known scope.
+func supportedScopes() string { return "supported scopes: " + strings.Join(model.Scopes, " ") }
+
 // parseScopes resolves a requested scope string: known scopes only, read is
 // always included; empty means read only.
 func parseScopes(raw string) ([]string, bool) {
@@ -347,7 +350,7 @@ func (s *Service) Register(ctx context.Context, ip string, in model.RegisterInpu
 		}
 	}
 	if _, ok := parseScopes(in.Scope); !ok {
-		return model.Client{}, model.BadRequest(model.ErrInvalidClientMetadata, "supported scopes: mcp:read mcp:write")
+		return model.Client{}, model.BadRequest(model.ErrInvalidClientMetadata, supportedScopes())
 	}
 	name := cleanClientName(in.ClientName)
 	ip = strings.TrimSpace(ip)
@@ -406,7 +409,7 @@ func (s *Service) CreateAuthRequest(ctx context.Context, in model.AuthorizeInput
 	}
 	sc, ok := parseScopes(in.Scope)
 	if !ok {
-		return model.AuthRequest{}, fail(model.ErrInvalidScope, "supported scopes: mcp:read mcp:write")
+		return model.AuthRequest{}, fail(model.ErrInvalidScope, supportedScopes())
 	}
 	req, err := s.q.CreateMCPOAuthAuthRequest(ctx, db.CreateMCPOAuthAuthRequestParams{
 		ClientID: client.ClientID, RedirectUri: in.RedirectURI, CodeChallenge: in.CodeChallenge,
@@ -660,7 +663,7 @@ func (s *Service) refresh(ctx context.Context, in model.TokenInput) (model.Token
 		// A refresh may narrow the scopes (RFC 6749 §6), never widen them.
 		asked, ok := parseScopes(in.Scope)
 		if !ok {
-			return model.TokenResponse{}, model.BadRequest(model.ErrInvalidScope, "supported scopes: mcp:read mcp:write")
+			return model.TokenResponse{}, model.BadRequest(model.ErrInvalidScope, supportedScopes())
 		}
 		for _, sc := range asked {
 			if !slices.Contains(tok.Scopes, sc) {

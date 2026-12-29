@@ -77,7 +77,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		comments, commentMentions, commentEdits, taskViews, automations, requests, mailboxes, requestTasks int
 		privacyNotices, privacyReads, subjectRequests, alerts, openAlerts                                  int
 		retentionPolicies, destructionReports, openReviews, completedReviews                               int
-		pendingChatReviews, endedChatReviews                                                               int
+		pendingChatReviews, endedChatReviews, pendingMCPApprovals                                          int
 		activeSprints, sprintTasks, timeEntries, monitorLinks                                              int
 		pages, pageVersions                                                                                int
 	}
@@ -144,13 +144,14 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(DISTINCT review_id) FROM work_access_review_people WHERE organization_id = o.id AND reviewed_at IS NOT NULL),
 			       (SELECT count(*) FROM work_chat_reviews WHERE organization_id = o.id AND status = 'pending'),
 			       (SELECT count(*) FROM work_chat_reviews WHERE organization_id = o.id AND revoked_at IS NOT NULL),
+			       (SELECT count(*) FROM work_mcp_approvals WHERE organization_id = o.id AND status = 'pending'),
 			       (SELECT count(*) FROM work_sprints WHERE organization_id = o.id AND status = 'active'),
 			       (SELECT count(*) FROM work_tasks WHERE organization_id = o.id AND sprint_id IS NOT NULL AND story_points > 0),
 			       (SELECT count(*) FROM work_time_entries WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_environment_monitors WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_pages WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_page_versions WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.activeSprints, &c.sprintTasks, &c.timeEntries, &c.monitorLinks, &c.pages, &c.pageVersions)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pendingMCPApprovals, &c.activeSprints, &c.sprintTasks, &c.timeEntries, &c.monitorLinks, &c.pages, &c.pageVersions)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -230,6 +231,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.openReviews != 1 || a.completedReviews != 1 {
 		t.Fatalf("unexpected access reviews: %+v", a)
+	}
+	if a.pendingMCPApprovals != 1 {
+		t.Fatalf("pending MCP approvals = %d, want 1", a.pendingMCPApprovals)
 	}
 	if a.pendingChatReviews != 1 || a.endedChatReviews != 1 {
 		t.Fatalf("unexpected chat reviews: %+v", a)
