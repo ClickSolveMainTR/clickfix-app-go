@@ -485,6 +485,34 @@ func TestWorkChannelsIntegration(t *testing.T) {
 	if err != nil || len(repos) != 1 || repos[0].LastDeliveryAt == nil {
 		t.Fatalf("repositories = (%+v, %v)", repos, err)
 	}
+	// TMS-57: monitors of an environment.
+	kind, envName := "prod", "Canlı"
+	environment, err := projUC.CreateEnvironment(adminCtx, org.ID, users["admin"].ID, proj.UUID, model.EnvironmentInput{Kind: &kind, Name: &envName})
+	if err != nil {
+		t.Fatalf("environment: %v", err)
+	}
+	kuma := model.EnvironmentMonitorInput{Provider: model.MonitorUptimeKuma, Name: " Web "}
+	link, err := projUC.LinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, environment.UUID, kuma, false)
+	if err != nil || link.Name != "Web" || link.Environment != environment.UUID || link.Up != nil {
+		t.Fatalf("link monitor = (%+v, %v)", link, err)
+	}
+	if _, err := projUC.LinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, environment.UUID, kuma, false); !errors.Is(err, model.ErrMonitorTaken) {
+		t.Fatalf("second link = %v, want taken", err)
+	}
+	own := model.EnvironmentMonitorInput{Provider: model.MonitorClickFix, MonitorUUID: &link.UUID}
+	if _, err := projUC.LinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, environment.UUID, own, false); !errors.Is(err, model.ErrForbidden) {
+		t.Fatalf("link without the monitor permission = %v, want forbidden", err)
+	}
+	if _, err := projUC.LinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, environment.UUID, own, true); !errors.Is(err, model.ErrMonitorNotFound) {
+		t.Fatalf("link of an unknown monitor = %v, want not found", err)
+	}
+	if err := projUC.UnlinkMonitor(adminCtx, org.ID, users["admin"].ID, proj.UUID, link.UUID); err != nil {
+		t.Fatalf("unlink monitor: %v", err)
+	}
+	if left, err := projUC.Monitors(adminCtx, org.ID, users["admin"].ID, proj.UUID); err != nil || len(left) != 0 {
+		t.Fatalf("monitors after unlink = (%+v, %v)", left, err)
+	}
+
 	// TMS-56: linking the first repository adds three editable rules.
 	rules, err := usecase.NewAutomations(usecase.NewTasks(projUC)).List(adminCtx, org.ID, users["admin"].ID, "project", proj.UUID)
 	if err != nil || len(rules) != 3 || rules[0].Trigger != model.TriggerExternal {

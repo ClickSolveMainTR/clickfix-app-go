@@ -875,6 +875,7 @@ type Querier interface {
 	CountWorkChatReviews(ctx context.Context, arg CountWorkChatReviewsParams) (int64, error)
 	CountWorkComments(ctx context.Context, arg CountWorkCommentsParams) (int64, error)
 	CountWorkDestructionReports(ctx context.Context, organizationID int64) (int64, error)
+	CountWorkEnvironmentMonitors(ctx context.Context, arg CountWorkEnvironmentMonitorsParams) (int64, error)
 	CountWorkGoals(ctx context.Context, organizationID int64) (int64, error)
 	CountWorkPageVersions(ctx context.Context, arg CountWorkPageVersionsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
@@ -971,6 +972,7 @@ type Querier interface {
 	// No row: no such channel, or one of a private project.
 	CreateWorkChatReview(ctx context.Context, arg CreateWorkChatReviewParams) (WorkChatReview, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
+	CreateWorkEnvironmentMonitor(ctx context.Context, arg CreateWorkEnvironmentMonitorParams) (uuid.UUID, error)
 	CreateWorkGitRepository(ctx context.Context, arg CreateWorkGitRepositoryParams) (WorkGitRepository, error)
 	CreateWorkGoal(ctx context.Context, arg CreateWorkGoalParams) (WorkGoal, error)
 	// Milestones of work management (TMS-33).
@@ -1084,6 +1086,7 @@ type Querier interface {
 	// Never the set of the organization: everything inherits from it.
 	DeleteWorkConfigSet(ctx context.Context, arg DeleteWorkConfigSetParams) (int64, error)
 	DeleteWorkDepartmentEstimation(ctx context.Context, arg DeleteWorkDepartmentEstimationParams) (int64, error)
+	DeleteWorkEnvironmentMonitor(ctx context.Context, arg DeleteWorkEnvironmentMonitorParams) (int64, error)
 	DeleteWorkGitRepository(ctx context.Context, arg DeleteWorkGitRepositoryParams) (WorkGitRepository, error)
 	// The goals below it go with it.
 	DeleteWorkGoal(ctx context.Context, arg DeleteWorkGoalParams) error
@@ -1565,6 +1568,7 @@ type Querier interface {
 	GetWorkCommentByUUID(ctx context.Context, arg GetWorkCommentByUUIDParams) (WorkComment, error)
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
+	GetWorkEnvironmentForMonitor(ctx context.Context, arg GetWorkEnvironmentForMonitorParams) (int64, error)
 	GetWorkGitRepositoryForWebhook(ctx context.Context, argUuid uuid.UUID) (WorkGitRepository, error)
 	// E-mail inboxes of projects and departments (TMS-48).
 	// Where the new conversations of an inbox go; no row: just the inbox.
@@ -1610,6 +1614,7 @@ type Querier interface {
 	GetWorkTaskUUID(ctx context.Context, arg GetWorkTaskUUIDParams) (uuid.UUID, error)
 	GetWorkTaskView(ctx context.Context, arg GetWorkTaskViewParams) (WorkTaskView, error)
 	GetWorkTimeEntry(ctx context.Context, arg GetWorkTimeEntryParams) (WorkTimeEntry, error)
+	GetWorkUptimeMonitorID(ctx context.Context, arg GetWorkUptimeMonitorIDParams) (int64, error)
 	GetWorkWaitingRequest(ctx context.Context, arg GetWorkWaitingRequestParams) (GetWorkWaitingRequestRow, error)
 	GuideAutoStartClaim(ctx context.Context, arg GuideAutoStartClaimParams) (int64, error)
 	GuideByKey(ctx context.Context, arg GuideByKeyParams) (Guide, error)
@@ -2303,6 +2308,8 @@ type Querier interface {
 	// Newest first. With id only that comment.
 	ListWorkComments(ctx context.Context, arg ListWorkCommentsParams) ([]ListWorkCommentsRow, error)
 	ListWorkDestructionReports(ctx context.Context, arg ListWorkDestructionReportsParams) ([]WorkDestructionReport, error)
+	// Monitors of project environments (TMS-57).
+	ListWorkEnvironmentMonitors(ctx context.Context, arg ListWorkEnvironmentMonitorsParams) ([]ListWorkEnvironmentMonitorsRow, error)
 	// Finished tasks of a project that have points or, with by_time, recorded
 	// time; newest first (TMS-75). Cancelled tasks say nothing about size.
 	ListWorkEstimationHistory(ctx context.Context, arg ListWorkEstimationHistoryParams) ([]ListWorkEstimationHistoryRow, error)
@@ -2321,6 +2328,7 @@ type Querier interface {
 	// The milestones of a project with what is linked to them; with id only that
 	// one. Cancelled and deleted tasks do not count.
 	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
+	ListWorkMonitorOptions(ctx context.Context, organizationID int64) ([]ListWorkMonitorOptionsRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	// The page and everything below it, the trash included (TMS-77).

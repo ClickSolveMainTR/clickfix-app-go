@@ -18,8 +18,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EnvironmentMonitors } from "@/features/work/components/environment-monitors";
 import {
   useDeleteEnvironment,
+  useProjectMonitors,
   useSaveEnvironment,
 } from "@/features/work/hooks/use-projects";
 import { showFormError } from "@/features/work/lib/form-errors";
@@ -113,6 +115,7 @@ export function ProjectEnvironmentsTab({
 }) {
   const { t } = useLocale();
   const remove = useDeleteEnvironment(project.uuid);
+  const monitors = useProjectMonitors(project.uuid);
   const [editing, setEditing] = useState<WorkProjectEnvironment | "new" | null>(
     null,
   );
@@ -185,6 +188,15 @@ export function ProjectEnvironmentsTab({
                   </Button>
                 </div>
               ) : null}
+              <EnvironmentMonitors
+                project={project.uuid}
+                environment={environment.uuid}
+                name={environment.name}
+                monitors={(monitors.data ?? []).filter(
+                  (m) => m.environment_uuid === environment.uuid,
+                )}
+                canManage={canManage}
+              />
             </li>
           ))}
         </ul>

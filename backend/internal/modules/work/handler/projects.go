@@ -391,12 +391,15 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		response.Error(w, r, http.StatusBadRequest, "WORK_TIME_REQUIRED", err.Error())
 	case errors.As(err, &ve):
 		response.ValidationError(w, r, []response.Detail{{Field: ve.Field, Message: ve.Message, Code: ve.Code}})
-	case errors.Is(err, model.ErrProjectNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrEnvironmentNotFound):
+	case errors.Is(err, model.ErrProjectNotFound), errors.Is(err, model.ErrMemberNotFound), errors.Is(err, model.ErrEnvironmentNotFound), errors.Is(err, model.ErrMonitorNotFound):
 		response.NotFound(w, r, err.Error())
 	case errors.Is(err, model.ErrForbidden):
 		response.Forbidden(w, r, "You do not have the access this needs on the project or department")
 	case errors.Is(err, model.ErrKeyTaken):
 		taken(w, r, "key", err)
+	case errors.Is(err, model.ErrMonitorTaken):
+		response.RecordFailure(w, err)
+		taken(w, r, "monitor", err)
 	case errors.Is(err, model.ErrEnvironmentTaken):
 		taken(w, r, "name", err)
 	case errors.Is(err, model.ErrArchived):

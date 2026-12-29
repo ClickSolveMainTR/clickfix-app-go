@@ -3139,6 +3139,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the monitors of the environments of a project
+         * @description TMS-57. Needs `can_view` on the project.
+         */
+        get: operations["listWorkEnvironmentMonitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitor-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the uptime monitors that can be linked
+         * @description Needs `can_edit_settings` on the project, `tenant.schedules.read` and `tenant.conversations.read_all`.
+         */
+        get: operations["listWorkMonitorOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/environments/{envUuid}/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a monitor to an environment
+         * @description Needs `can_edit_settings`. A `clickfix` monitor also needs the permissions of monitor-options. An `uptime_kuma` monitor is named as in Uptime Kuma, once a project.
+         */
+        post: operations["linkWorkEnvironmentMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/monitors/{monitorUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a monitor from an environment */
+        delete: operations["unlinkWorkEnvironmentMonitor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/tasks/{uuid}/git-links": {
         parameters: {
             query?: never;
@@ -36252,6 +36329,60 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkEnvironmentMonitor: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: uuid */
+            environment_uuid: string;
+            /** @enum {string} */
+            provider: "clickfix" | "uptime_kuma";
+            name: string;
+            /** Format: uuid */
+            monitor_uuid: string | null;
+            /** @description Last check; null while nothing is known. */
+            up: boolean | null;
+            /** Format: date-time */
+            checked_at: string | null;
+        };
+        WorkEnvironmentMonitorInput: {
+            /** @enum {string} */
+            provider: "clickfix" | "uptime_kuma";
+            /**
+             * Format: uuid
+             * @description For clickfix.
+             */
+            monitor_uuid?: string;
+            /** @description For uptime_kuma. */
+            name?: string;
+        };
+        WorkMonitorOption: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            url: string;
+        };
+        EnvelopeWorkEnvironmentMonitor: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkEnvironmentMonitor"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkEnvironmentMonitorList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkEnvironmentMonitor"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMonitorOptionList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                items: components["schemas"]["WorkMonitorOption"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkGitRepository: {
             /** Format: uuid */
             uuid: string;
@@ -46140,6 +46271,139 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkEnvironmentMonitors: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEnvironmentMonitorList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkMonitorOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMonitorOptionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkEnvironmentMonitor: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                envUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEnvironmentMonitorInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkEnvironmentMonitor"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkEnvironmentMonitor: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+                monitorUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listWorkTaskGitLinks: {

@@ -10,6 +10,10 @@ export type WorkProjectMemberPage = Schemas["WorkProjectMemberPage"];
 export type WorkTemporaryAccess = Schemas["WorkTemporaryAccess"];
 export type WorkProjectRole = WorkProjectMember["role"];
 export type WorkGitRepository = Schemas["WorkGitRepository"];
+export type WorkEnvironmentMonitor = Schemas["WorkEnvironmentMonitor"];
+export type WorkEnvironmentMonitorInput =
+  Schemas["WorkEnvironmentMonitorInput"];
+export type WorkMonitorOption = Schemas["WorkMonitorOption"];
 export type WorkLinkedGitRepository = Schemas["WorkLinkedGitRepository"];
 export type WorkProjectEnvironment = Schemas["WorkProjectEnvironment"];
 export type WorkProjectEnvironmentInput =
