@@ -184,7 +184,7 @@ export function PlatformHealthPage() {
             <EntitySectionCard
               title={t("platform_health.sections.organizations")}
             >
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Tile
                   label={t("platform_health.organizations.active")}
                   value={n(data.organizations.active)}
@@ -202,7 +202,7 @@ export function PlatformHealthPage() {
             </EntitySectionCard>
 
             <EntitySectionCard title={t("platform_health.sections.outbox")}>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Tile
                   label={t("platform_health.outbox.pending")}
                   value={n(data.outbox.pending)}

@@ -114,9 +114,6 @@ export const privacyService = {
     const result = await apiClient.PUT("/v1/work/retention", {
       params: { header: header(slug) },
       body,
-      // The client repeats the request after a step-up; a sent body cannot be
-      // sent again, so a copy goes out first.
-      fetch: (request) => fetch(request.clone()),
     });
     return unwrap<WorkRetention>(result, silent);
   },
