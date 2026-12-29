@@ -78,6 +78,10 @@ func (s *MCPApprovals) Project(ctx context.Context, c MCPCall, id uuid.UUID, rel
 	if err != nil {
 		return MCPProject{}, err
 	}
+	return s.checked(ctx, c, row, relation)
+}
+
+func (s *MCPApprovals) checked(ctx context.Context, c MCPCall, row db.WorkProject, relation string) (MCPProject, error) {
 	ok, err := s.check.Check(ctx, c.Org, authz.User(c.User), relation, object(row.ID))
 	if err != nil {
 		return MCPProject{}, err
@@ -86,6 +90,45 @@ func (s *MCPApprovals) Project(ctx context.Context, c MCPCall, id uuid.UUID, rel
 		return MCPProject{}, model.ErrMCPProjectHidden
 	}
 	return MCPProject{ID: row.ID, UUID: row.Uuid, Key: row.Key, Name: row.Name, Private: row.Privacy == private, Archived: row.ArchivedAt.Valid}, nil
+}
+
+// MCP object kinds ProjectOf knows (TMS-67).
+const (
+	MCPTask          = "task"
+	MCPSprint        = "sprint"
+	MCPMilestone     = "milestone"
+	MCPGoal          = "goal"
+	MCPPage          = "page"
+	MCPChannel       = "channel"
+	MCPRequest       = "request"
+	MCPAccessRequest = "access_request"
+)
+
+// ProjectOf returns the project a work object stands in, checked like
+// Project (the user's relation on it), or nil when the object stands outside
+// projects: then the route decides alone. An object of another organization
+// and an unknown one get ErrMCPProjectHidden, like a project the user may not
+// touch.
+func (s *MCPApprovals) ProjectOf(ctx context.Context, c MCPCall, kind string, id uuid.UUID, relation string) (*MCPProject, error) {
+	project, err := s.q.WorkMCPObjectProject(ctx, db.WorkMCPObjectProjectParams{Kind: kind, OrganizationID: c.Org, Uuid: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, model.ErrMCPProjectHidden
+	}
+	if err != nil || project == 0 {
+		return nil, err
+	}
+	row, err := s.q.GetWorkProjectByID(ctx, db.GetWorkProjectByIDParams{OrganizationID: c.Org, ID: project})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, model.ErrMCPProjectHidden
+	}
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.checked(ctx, c, row, relation)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // PrivateAccess returns until when the connection may read the private

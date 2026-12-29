@@ -357,6 +357,54 @@ func (q *Queries) UseWorkMCPApproval(ctx context.Context, arg UseWorkMCPApproval
 	return i, err
 }
 
+const workMCPObjectProject = `-- name: WorkMCPObjectProject :one
+SELECT o.project_id FROM (
+    SELECT t.project_id::bigint AS project_id FROM work_tasks t
+    WHERE $1::text = 'task' AND t.organization_id = $2 AND t.uuid = $3 AND t.deleted_at IS NULL
+    UNION ALL
+    SELECT s.project_id FROM work_sprints s
+    WHERE $1::text = 'sprint' AND s.organization_id = $2 AND s.uuid = $3
+    UNION ALL
+    SELECT m.project_id FROM work_milestones m
+    WHERE $1::text = 'milestone' AND m.organization_id = $2 AND m.uuid = $3
+    UNION ALL
+    SELECT COALESCE(g.project_id, 0) FROM work_goals g
+    WHERE $1::text = 'goal' AND g.organization_id = $2 AND g.uuid = $3
+    UNION ALL
+    SELECT COALESCE(p.project_id, 0) FROM work_pages p
+    WHERE $1::text = 'page' AND p.organization_id = $2 AND p.uuid = $3
+    UNION ALL
+    SELECT COALESCE(c.project_id, 0) FROM work_channels c
+    JOIN internal_threads th ON th.organization_id = c.organization_id AND th.id = c.thread_id AND th.kind = 'channel'
+    WHERE $1::text = 'channel' AND c.organization_id = $2 AND th.uuid = $3
+    UNION ALL
+    SELECT r.project_id FROM work_requests r
+    JOIN conversations cv ON cv.organization_id = r.organization_id AND cv.id = r.conversation_id
+    WHERE $1::text = 'request' AND r.organization_id = $2 AND cv.uuid = $3
+    UNION ALL
+    SELECT COALESCE(a.project_id, 0) FROM work_access_requests a
+    WHERE $1::text = 'access_request' AND a.organization_id = $2 AND a.uuid = $3
+) o
+LIMIT 1
+`
+
+type WorkMCPObjectProjectParams struct {
+	Kind           string    `json:"kind"`
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+// The project a work object stands in (TMS-67): an MCP tool checks the user's
+// relation on it before it calls the route. No row: the object is not in the
+// organization. 0: it stands outside projects (a personal note, the wiki or
+// channel of a department or team, a goal of the organization or a department).
+func (q *Queries) WorkMCPObjectProject(ctx context.Context, arg WorkMCPObjectProjectParams) (int64, error) {
+	row := q.db.QueryRow(ctx, workMCPObjectProject, arg.Kind, arg.OrganizationID, arg.Uuid)
+	var project_id int64
+	err := row.Scan(&project_id)
+	return project_id, err
+}
+
 const workMCPPrivateAccess = `-- name: WorkMCPPrivateAccess :one
 SELECT a.uuid, a.expires_at FROM work_mcp_approvals a
 WHERE a.organization_id = $1 AND a.requested_by = $2 AND a.kind = 'private_project'

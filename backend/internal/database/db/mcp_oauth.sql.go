@@ -68,6 +68,28 @@ func (q *Queries) CleanupMCPOAuthTokens(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const countMCPGrantActivity = `-- name: CountMCPGrantActivity :one
+SELECT (
+    (SELECT count(*) FROM work_audit_events e
+     WHERE e.organization_id = $1 AND e.action = 'work.mcp.tool_called' AND e.resource_uuid = $2)
+  + (SELECT count(*) FROM activity_events a
+     WHERE a.organization_id = $1 AND a.action = 'mcp.tool_called'
+       AND a.resource_uuid = $2 AND a.payload->>'tool' NOT LIKE 'work\_%')
+)::bigint AS total
+`
+
+type CountMCPGrantActivityParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	GrantUuid      pgtype.UUID `json:"grant_uuid"`
+}
+
+func (q *Queries) CountMCPGrantActivity(ctx context.Context, arg CountMCPGrantActivityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMCPGrantActivity, arg.OrganizationID, arg.GrantUuid)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const countMCPOAuthClients = `-- name: CountMCPOAuthClients :one
 SELECT COUNT(*)
 FROM mcp_oauth_clients c
@@ -113,6 +135,27 @@ type CountMCPOAuthGrantsParams struct {
 
 func (q *Queries) CountMCPOAuthGrants(ctx context.Context, arg CountMCPOAuthGrantsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countMCPOAuthGrants, arg.UserID, arg.Resources, arg.Q)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countMCPOAuthOrganizationGrants = `-- name: CountMCPOAuthOrganizationGrants :one
+SELECT count(*)
+FROM mcp_oauth_grants g
+JOIN mcp_oauth_clients c ON c.client_id = g.client_id
+WHERE g.organization_id = $1
+  AND ($2::bigint IS NULL OR g.user_id = $2::bigint)
+  AND g.revoked_at IS NULL AND c.revoked_at IS NULL
+`
+
+type CountMCPOAuthOrganizationGrantsParams struct {
+	OrganizationID pgtype.Int8 `json:"organization_id"`
+	UserID         pgtype.Int8 `json:"user_id"`
+}
+
+func (q *Queries) CountMCPOAuthOrganizationGrants(ctx context.Context, arg CountMCPOAuthOrganizationGrantsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMCPOAuthOrganizationGrants, arg.OrganizationID, arg.UserID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -431,6 +474,47 @@ func (q *Queries) GetMCPOAuthGrantSubject(ctx context.Context, id int64) (GetMCP
 	return i, err
 }
 
+const getMCPOAuthOrganizationGrant = `-- name: GetMCPOAuthOrganizationGrant :one
+SELECT g.id, g.uuid, g.user_id, g.client_id, c.client_name, g.resource, g.revoked_at
+FROM mcp_oauth_grants g
+JOIN mcp_oauth_clients c ON c.client_id = g.client_id
+WHERE g.organization_id = $1 AND g.uuid = $2
+  AND ($3::bigint IS NULL OR g.user_id = $3::bigint)
+`
+
+type GetMCPOAuthOrganizationGrantParams struct {
+	OrganizationID pgtype.Int8 `json:"organization_id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	UserID         pgtype.Int8 `json:"user_id"`
+}
+
+type GetMCPOAuthOrganizationGrantRow struct {
+	ID         int64              `json:"id"`
+	Uuid       uuid.UUID          `json:"uuid"`
+	UserID     pgtype.Int8        `json:"user_id"`
+	ClientID   string             `json:"client_id"`
+	ClientName string             `json:"client_name"`
+	Resource   string             `json:"resource"`
+	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
+}
+
+// One grant of the organization, revoked ones too (their history stays
+// readable); with user_id only that member's.
+func (q *Queries) GetMCPOAuthOrganizationGrant(ctx context.Context, arg GetMCPOAuthOrganizationGrantParams) (GetMCPOAuthOrganizationGrantRow, error) {
+	row := q.db.QueryRow(ctx, getMCPOAuthOrganizationGrant, arg.OrganizationID, arg.Uuid, arg.UserID)
+	var i GetMCPOAuthOrganizationGrantRow
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.UserID,
+		&i.ClientID,
+		&i.ClientName,
+		&i.Resource,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getMCPOAuthTokenAnyState = `-- name: GetMCPOAuthTokenAnyState :one
 SELECT id, token_hash, kind, family, grant_id, client_id, resource, scopes, expires_at, revoked_at, last_used_at, created_at FROM mcp_oauth_tokens WHERE token_hash = $1 AND kind = $2
 `
@@ -469,6 +553,63 @@ func (q *Queries) GetUsedMCPOAuthCodeFamily(ctx context.Context, codeHash string
 	var family pgtype.UUID
 	err := row.Scan(&family)
 	return family, err
+}
+
+const listMCPGrantActivity = `-- name: ListMCPGrantActivity :many
+SELECT x.source::text AS source, x.created_at::timestamptz AS created_at, x.payload::jsonb AS payload FROM (
+    SELECT 'work' AS source, e.created_at, e.payload
+    FROM work_audit_events e
+    WHERE e.organization_id = $1 AND e.action = 'work.mcp.tool_called'
+      AND e.resource_uuid = $2
+    UNION ALL
+    SELECT 'mcp', a.created_at, a.payload
+    FROM activity_events a
+    WHERE a.organization_id = $1 AND a.action = 'mcp.tool_called'
+      AND a.resource_uuid = $2 AND a.payload->>'tool' NOT LIKE 'work\_%'
+) x
+ORDER BY x.created_at DESC
+LIMIT $4 OFFSET $3
+`
+
+type ListMCPGrantActivityParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	GrantUuid      pgtype.UUID `json:"grant_uuid"`
+	RowOffset      int32       `json:"row_offset"`
+	RowLimit       int32       `json:"row_limit"`
+}
+
+type ListMCPGrantActivityRow struct {
+	Source    string             `json:"source"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Payload   []byte             `json:"payload"`
+}
+
+// What an agent did over one connection (TMS-71): the work tools from the
+// work audit log (TMS-65), the other tools from the activity log. Arguments
+// were masked when they were written.
+func (q *Queries) ListMCPGrantActivity(ctx context.Context, arg ListMCPGrantActivityParams) ([]ListMCPGrantActivityRow, error) {
+	rows, err := q.db.Query(ctx, listMCPGrantActivity,
+		arg.OrganizationID,
+		arg.GrantUuid,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMCPGrantActivityRow{}
+	for rows.Next() {
+		var i ListMCPGrantActivityRow
+		if err := rows.Scan(&i.Source, &i.CreatedAt, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMCPOAuthClients = `-- name: ListMCPOAuthClients :many
@@ -651,6 +792,81 @@ func (q *Queries) ListMCPOAuthGrants(ctx context.Context, arg ListMCPOAuthGrants
 	return items, nil
 }
 
+const listMCPOAuthOrganizationGrants = `-- name: ListMCPOAuthOrganizationGrants :many
+SELECT g.id, g.uuid, g.client_id, c.client_name, g.resource, g.scopes, g.last_used_at, g.created_at,
+       u.uuid AS user_uuid, u.name AS user_name, u.surname AS user_surname, u.email AS user_email
+FROM mcp_oauth_grants g
+JOIN mcp_oauth_clients c ON c.client_id = g.client_id
+JOIN users u ON u.id = g.user_id
+WHERE g.organization_id = $1
+  AND ($2::bigint IS NULL OR g.user_id = $2::bigint)
+  AND g.revoked_at IS NULL AND c.revoked_at IS NULL
+ORDER BY g.last_used_at DESC NULLS LAST, g.id DESC
+LIMIT $4 OFFSET $3
+`
+
+type ListMCPOAuthOrganizationGrantsParams struct {
+	OrganizationID pgtype.Int8 `json:"organization_id"`
+	UserID         pgtype.Int8 `json:"user_id"`
+	RowOffset      int32       `json:"row_offset"`
+	RowLimit       int32       `json:"row_limit"`
+}
+
+type ListMCPOAuthOrganizationGrantsRow struct {
+	ID          int64              `json:"id"`
+	Uuid        uuid.UUID          `json:"uuid"`
+	ClientID    string             `json:"client_id"`
+	ClientName  string             `json:"client_name"`
+	Resource    string             `json:"resource"`
+	Scopes      []string           `json:"scopes"`
+	LastUsedAt  pgtype.Timestamptz `json:"last_used_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UserUuid    uuid.UUID          `json:"user_uuid"`
+	UserName    string             `json:"user_name"`
+	UserSurname string             `json:"user_surname"`
+	UserEmail   string             `json:"user_email"`
+}
+
+// The connected apps of an organization (TMS-71): with user_id those of one
+// member, else every member's (the admin view). Newest use first.
+func (q *Queries) ListMCPOAuthOrganizationGrants(ctx context.Context, arg ListMCPOAuthOrganizationGrantsParams) ([]ListMCPOAuthOrganizationGrantsRow, error) {
+	rows, err := q.db.Query(ctx, listMCPOAuthOrganizationGrants,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMCPOAuthOrganizationGrantsRow{}
+	for rows.Next() {
+		var i ListMCPOAuthOrganizationGrantsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.ClientID,
+			&i.ClientName,
+			&i.Resource,
+			&i.Scopes,
+			&i.LastUsedAt,
+			&i.CreatedAt,
+			&i.UserUuid,
+			&i.UserName,
+			&i.UserSurname,
+			&i.UserEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMCPOAuthUserOrganizations = `-- name: ListMCPOAuthUserOrganizations :many
 SELECT o.id, o.uuid, o.slug, o.name
 FROM organization_members om
@@ -779,6 +995,49 @@ WHERE mcp_oauth_tokens.grant_id = $1 AND revoked_at IS NULL
 func (q *Queries) RevokeMCPOAuthGrantTokens(ctx context.Context, grantID int64) error {
 	_, err := q.db.Exec(ctx, revokeMCPOAuthGrantTokens, grantID)
 	return err
+}
+
+const revokeMCPOAuthOrganizationGrant = `-- name: RevokeMCPOAuthOrganizationGrant :one
+UPDATE mcp_oauth_grants g
+SET revoked_at = NOW()
+FROM mcp_oauth_clients c
+WHERE g.uuid = $1 AND g.organization_id = $2
+  AND ($3::bigint IS NULL OR g.user_id = $3::bigint)
+  AND g.revoked_at IS NULL AND c.client_id = g.client_id
+RETURNING g.id, g.uuid, g.user_id, g.client_id, c.client_name, g.resource, g.organization_id
+`
+
+type RevokeMCPOAuthOrganizationGrantParams struct {
+	Uuid           uuid.UUID   `json:"uuid"`
+	OrganizationID pgtype.Int8 `json:"organization_id"`
+	UserID         pgtype.Int8 `json:"user_id"`
+}
+
+type RevokeMCPOAuthOrganizationGrantRow struct {
+	ID             int64       `json:"id"`
+	Uuid           uuid.UUID   `json:"uuid"`
+	UserID         pgtype.Int8 `json:"user_id"`
+	ClientID       string      `json:"client_id"`
+	ClientName     string      `json:"client_name"`
+	Resource       string      `json:"resource"`
+	OrganizationID pgtype.Int8 `json:"organization_id"`
+}
+
+// Disconnects an app of the organization: with user_id only that member's (a
+// member's own), else any (an admin). No row when missing or revoked.
+func (q *Queries) RevokeMCPOAuthOrganizationGrant(ctx context.Context, arg RevokeMCPOAuthOrganizationGrantParams) (RevokeMCPOAuthOrganizationGrantRow, error) {
+	row := q.db.QueryRow(ctx, revokeMCPOAuthOrganizationGrant, arg.Uuid, arg.OrganizationID, arg.UserID)
+	var i RevokeMCPOAuthOrganizationGrantRow
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.UserID,
+		&i.ClientID,
+		&i.ClientName,
+		&i.Resource,
+		&i.OrganizationID,
+	)
+	return i, err
 }
 
 const revokeMCPOAuthToken = `-- name: RevokeMCPOAuthToken :execrows

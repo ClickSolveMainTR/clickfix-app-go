@@ -713,6 +713,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/mcp/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connected MCP apps of the organization
+         * @description TMS-71. The caller's own MCP connections in this organization, most recently used first. `view=all` lists every member's connections: only for organization admins (tenant.settings.write), else 403. Needs tenant.settings.read (the MCP connect permission).
+         */
+        get: operations["getTenantMCPConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/mcp/connections/{uuid}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the agent of a connection did
+         * @description TMS-71. The tool calls made over one MCP connection, newest first: work tools from the work audit log (`source: work`, TMS-65), the other tools from the activity log (`source: mcp`). Arguments were masked when the call was recorded. A member reads their own connections, an organization admin (tenant.settings.write) every member's; reading another member's history is recorded. Revoked connections keep their history. Another member's connection (for a member) and one of another organization are 404.
+         */
+        get: operations["getTenantMCPConnectionActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/mcp/connections/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect an MCP app of the organization
+         * @description TMS-71. Revokes the connection and every token issued under it at once. A member revokes their own connections, an organization admin (tenant.settings.write) any member's; recorded as `mcp.grant_revoked` (with `by_admin`). 404 when missing, already revoked, another member's (for a member) or of another organization.
+         */
+        delete: operations["deleteTenantMCPConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/chat-reviews": {
         parameters: {
             query?: never;
@@ -39399,6 +39459,69 @@ export interface components {
             data: components["schemas"]["WorkMCPApprovalPage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        MCPOrganizationGrant: {
+            /** Format: uuid */
+            uuid: string;
+            client_id: string;
+            client_name: string;
+            layer: string;
+            scopes: string[];
+            user: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                surname: string;
+                email: string;
+            };
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at: string | null;
+        };
+        MCPOrganizationGrantPage: {
+            items: components["schemas"]["MCPOrganizationGrant"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeMCPOrganizationGrantPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["MCPOrganizationGrantPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        MCPGrantActivity: {
+            /**
+             * @description work: the work audit log; mcp: the activity log
+             * @enum {string}
+             */
+            source: "work" | "mcp";
+            /** Format: date-time */
+            at: string;
+            tool: string;
+            /** @description ok, error, not_allowed, invalid_arguments or approval_required */
+            result: string;
+            /** @description The error code, e.g. SCOPE_MISSING or APPROVAL_REQUIRED */
+            code: string | null;
+            /** Format: int64 */
+            duration_ms: number;
+            /** @description The arguments, masked when recorded */
+            arguments: unknown;
+        };
+        MCPGrantActivityPage: {
+            items: components["schemas"]["MCPGrantActivity"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeMCPGrantActivityPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["MCPGrantActivityPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkChatReviewMessagePage: {
             /** @enum {boolean} */
             success: true;
@@ -41249,6 +41372,102 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getTenantMCPConnections: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                view?: "mine" | "all";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMCPOrganizationGrantPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getTenantMCPConnectionActivity: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMCPGrantActivityPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTenantMCPConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getWorkChatReviews: {

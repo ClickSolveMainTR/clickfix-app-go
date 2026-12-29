@@ -974,6 +974,68 @@ paths:
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /v1/tenant/mcp/connections:
+    get:
+      tags: [Developer platform]
+      operationId: getTenantMCPConnections
+      summary: Connected MCP apps of the organization
+      description: "TMS-71. The caller's own MCP connections in this organization, most recently used first. `view=all` lists every member's connections: only for organization admins (tenant.settings.write), else 403. Needs tenant.settings.read (the MCP connect permission)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: view, in: query, schema: { type: string, enum: [mine, all], default: mine } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMCPOrganizationGrantPage"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/tenant/mcp/connections/{uuid}/activity:
+    get:
+      tags: [Developer platform]
+      operationId: getTenantMCPConnectionActivity
+      summary: What the agent of a connection did
+      description: "TMS-71. The tool calls made over one MCP connection, newest first: work tools from the work audit log (`source: work`, TMS-65), the other tools from the activity log (`source: mcp`). Arguments were masked when the call was recorded. A member reads their own connections, an organization admin (tenant.settings.write) every member's; reading another member's history is recorded. Revoked connections keep their history. Another member's connection (for a member) and one of another organization are 404."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMCPGrantActivityPage"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/tenant/mcp/connections/{uuid}:
+    delete:
+      tags: [Developer platform]
+      operationId: deleteTenantMCPConnection
+      summary: Disconnect an MCP app of the organization
+      description: "TMS-71. Revokes the connection and every token issued under it at once. A member revokes their own connections, an organization admin (tenant.settings.write) any member's; recorded as `mcp.grant_revoked` (with `by_admin`). 404 when missing, already revoked, another member's (for a member) or of another organization."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/work/chat-reviews:
     get:
       tags: [Work]
@@ -70940,6 +71002,66 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkMCPApprovalPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    MCPOrganizationGrant:
+      type: object
+      required: [uuid, client_id, client_name, layer, scopes, user, created_at, last_used_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        client_id: { type: string }
+        client_name: { type: string }
+        layer: { type: string }
+        scopes: { type: array, items: { type: string } }
+        user:
+          type: object
+          required: [uuid, name, surname, email]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+            surname: { type: string }
+            email: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: ["string", "null"], format: date-time }
+    MCPOrganizationGrantPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/MCPOrganizationGrant" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeMCPOrganizationGrantPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/MCPOrganizationGrantPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    MCPGrantActivity:
+      type: object
+      required: [source, at, tool, result, code, duration_ms, arguments]
+      properties:
+        source: { type: string, enum: [work, mcp], description: "work: the work audit log; mcp: the activity log" }
+        at: { type: string, format: date-time }
+        tool: { type: string }
+        result: { type: string, description: "ok, error, not_allowed, invalid_arguments or approval_required" }
+        code: { type: ["string", "null"], description: "The error code, e.g. SCOPE_MISSING or APPROVAL_REQUIRED" }
+        duration_ms: { type: integer, format: int64 }
+        arguments: { description: "The arguments, masked when recorded" }
+    MCPGrantActivityPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/MCPGrantActivity" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeMCPGrantActivityPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/MCPGrantActivityPage" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkChatReviewMessagePage:
       type: object
