@@ -70402,7 +70402,7 @@ components:
     EnvelopeWorkPortalInvitation: {"type": "object", "required": ["success", "data", "meta"], "properties": {"success": {"type": "boolean", "enum": [true]}, "data": {"$ref": "#/components/schemas/WorkPortalInvitation"}, "meta": {"$ref": "#/components/schemas/ResponseMeta"}}}
     WorkOverview:
       type: object
-      required: [organization_uuid, organization_slug, module, enabled, can_create_projects, can_manage_roles]
+      required: [organization_uuid, organization_slug, module, enabled, can_create_projects, can_manage_roles, needs_department]
       properties:
         organization_uuid: { type: string, format: uuid }
         organization_slug: { type: string }
@@ -70410,6 +70410,7 @@ components:
         enabled: { type: boolean }
         can_create_projects: { type: boolean, description: "The caller may open a project in some department." }
         can_manage_roles: { type: boolean, description: "The caller manages the roles of some scope." }
+        needs_department: { type: boolean, description: "The organization has no department yet; projects belong to a department, so one must be created before any project (CF-291)." }
     WorkAccessRef:
       type: object
       required: [type, uuid, name]

@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowRight, Check, X } from "lucide-react";
 import Link from "next/link";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
@@ -20,11 +21,21 @@ import { ProgressRing } from "./progress-ring";
  */
 export function SetupChecklistCard() {
   const { t } = useLocale();
-  const { slug, data, isLoading } = useOnboarding();
+  const { slug, data, isLoading, isError, refetch } = useOnboarding();
   const { finish } = useOnboardingActions(slug);
 
   if (isLoading) {
     return <Skeleton className="h-52 w-full rounded-xl" />;
+  }
+  if (isError) {
+    return (
+      <ErrorState
+        className="py-8"
+        title={t("onboarding.load_failed")}
+        onRetry={() => void refetch()}
+        retryLabel={t("common.retry")}
+      />
+    );
   }
   if (!data?.active) return null;
 

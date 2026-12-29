@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import type {
   WorkTaskDetail,
 } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 const TYPES = ["blocked_by", "blocks"] as const;
 
@@ -38,6 +40,10 @@ export function TaskDependenciesCard({ task }: { task: WorkTaskDetail }) {
     tasksService.removeDependency(slug, task.uuid, other),
   );
   const busy = add.isPending || remove.isPending;
+  const [removing, setRemoving] = useState<{
+    uuid: string;
+    code: string;
+  } | null>(null);
 
   return (
     <EntitySectionCard
@@ -70,7 +76,9 @@ export function TaskDependenciesCard({ task }: { task: WorkTaskDetail }) {
                       aria-label={t("work.tasks.actions.remove_dependency", {
                         code: other.code,
                       })}
-                      onClick={() => remove.mutate(other.uuid)}
+                      onClick={() =>
+                        setRemoving({ uuid: other.uuid, code: other.code })
+                      }
                     >
                       <X className="size-4" />
                     </Button>
@@ -100,6 +108,24 @@ export function TaskDependenciesCard({ task }: { task: WorkTaskDetail }) {
           ) : null}
         </div>
       ))}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={t("work.tasks.remove_dependency_confirm_title", {
+          code: removing?.code ?? "",
+        })}
+        description={t("work.tasks.remove_dependency_confirm_description")}
+        confirmLabel={t("work.tasks.remove_dependency_confirm")}
+        isPending={remove.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          remove.mutate(removing.uuid, {
+            onSuccess: () =>
+              appToast.success(t("work.tasks.toast.dependency_removed")),
+            onSettled: () => setRemoving(null),
+          });
+        }}
+      />
     </EntitySectionCard>
   );
 }

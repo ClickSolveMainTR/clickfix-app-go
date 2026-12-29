@@ -316,5 +316,6 @@
   "wizard.skip_confirm_body": "Adım kurulum listesinde kalır; istediğiniz zaman geri dönüp tamamlayabilirsiniz.",
   "wizard.checked": "Durum güncellendi.",
   "wizard.check_failed": "Durum alınamadı. Tekrar deneyin.",
-  "setup.team.invalid_skipped": "Geçersiz adres: {{count}}. Düzeltilene kadar gönderilmez."
+  "setup.team.invalid_skipped": "Geçersiz adres: {{count}}. Düzeltilene kadar gönderilmez.",
+  "load_failed": "Kurulum adımları yüklenemedi"
 }

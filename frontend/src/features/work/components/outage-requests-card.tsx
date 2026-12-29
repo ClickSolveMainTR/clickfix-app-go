@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ function Fields({
   const remove = useDeleteOutageSetting(project);
   const [inbox, setInbox] = useState(setting?.inbox_uuid ?? "");
   const [contact, setContact] = useState(setting?.contact_uuid ?? "");
+  const [confirmDisable, setConfirmDisable] = useState(false);
   const busy = save.isPending || remove.isPending;
 
   return (
@@ -119,19 +121,32 @@ function Fields({
             variant="ghost"
             className="text-destructive"
             disabled={busy}
-            onClick={() =>
-              remove.mutate(undefined, {
-                onSuccess: () => {
-                  setInbox("");
-                  setContact("");
-                },
-              })
-            }
+            onClick={() => setConfirmDisable(true)}
           >
             {t("work.projects.health.outage_requests.disable")}
           </Button>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={confirmDisable}
+        title={t("work.projects.health.outage_requests.disable_confirm_title")}
+        description={t(
+          "work.projects.health.outage_requests.disable_confirm_description",
+        )}
+        confirmLabel={t("work.projects.health.outage_requests.disable")}
+        variant="destructive"
+        isPending={remove.isPending}
+        onCancel={() => setConfirmDisable(false)}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: () => {
+              setInbox("");
+              setContact("");
+            },
+            onSettled: () => setConfirmDisable(false),
+          })
+        }
+      />
     </div>
   );
 }

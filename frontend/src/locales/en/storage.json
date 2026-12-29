@@ -211,5 +211,8 @@
   "share_loading": "Loading file…",
   "share_forbidden": "This link has expired or been revoked.",
   "share_not_found": "Shared file not found.",
-  "share_error": "Could not open the shared file."
+  "share_error": "Could not open the shared file.",
+  "revoke_link_confirm_title": "Revoke this link?",
+  "revoke_link_confirm_description": "Anyone holding this link can no longer reach the file. This cannot be undone.",
+  "links_load_failed": "Could not load the share links"
 }

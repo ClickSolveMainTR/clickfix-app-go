@@ -136,5 +136,7 @@
   "channel.test": "Test",
   "calls.title": "Recent calls",
   "calls.description": "The latest 20 calls to your system. Secrets are masked and bodies are not stored.",
-  "calls.empty": "No calls yet."
+  "calls.empty": "No calls yet.",
+  "source.delete_confirm_title": "Remove this source?",
+  "source.delete_confirm_description": "Its path and field mappings are deleted. To get it back you set the source up again."
 }

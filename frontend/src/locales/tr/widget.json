@@ -550,5 +550,6 @@
   "app_keys.headers": "Uygulama her widget isteğine şu başlıkları ekler (ziyaretçi belirteci ve user_hash tarayıcıdakiyle aynıdır):",
   "app_keys.core_hint": "Hazır istemci: @getclickfix/visitor-core paketi, mode: \"app\" ile bu başlıkları kendisi gönderir.",
   "toast.app_key_created": "Uygulama anahtarı oluşturuldu",
-  "toast.app_key_revoked": "Uygulama anahtarı iptal edildi"
+  "toast.app_key_revoked": "Uygulama anahtarı iptal edildi",
+  "f.prechat_form_failed": "Formlar yüklenemedi"
 }

@@ -206,5 +206,8 @@
   "call.chat_placeholder": "Type a message",
   "call.leave": "Leave call",
   "mobile.update_required": "Update the app",
-  "mobile.update_required_body": "Video calls need a newer version of the app."
+  "mobile.update_required_body": "Video calls need a newer version of the app.",
+  "platform.remove_override_confirm_title": "Remove the rule of the {{name}} plan?",
+  "platform.remove_override_confirm_description": "The plan falls back to the platform rule. Its own fields are deleted.",
+  "platform.override_removed": "Plan rule removed."
 }

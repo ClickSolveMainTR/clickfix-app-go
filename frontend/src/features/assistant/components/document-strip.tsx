@@ -11,6 +11,7 @@ import {
   AttachmentGroup,
   AttachmentTitle,
 } from "@/components/ai-elements/attachment";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,6 +20,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { documentErrorKey } from "../lib/errors";
 import { useAssistantSurface } from "../runtime/surface";
@@ -40,6 +42,10 @@ export function DocumentStrip({ disabled }: { disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{
+    uuid: string;
+    name: string;
+  } | null>(null);
 
   const docs = useQuery({
     queryKey: documentsKey(slug, remoteId ?? ""),
@@ -60,6 +66,7 @@ export function DocumentStrip({ disabled }: { disabled: boolean }) {
   const remove = useMutation({
     mutationFn: (document: string) =>
       assistantService.removeDocument(slug, remoteId ?? "", document),
+    onSuccess: () => appToast.success(t("assistant.documents.removed")),
     onSettled: () =>
       void qc.invalidateQueries({ queryKey: ["assistant", slug, "documents"] }),
   });
@@ -132,12 +139,27 @@ export function DocumentStrip({ disabled }: { disabled: boolean }) {
               <AttachmentAction
                 label={t("assistant.documents.remove", { name: d.name })}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(d.uuid)}
+                onClick={() => setRemoving({ uuid: d.uuid, name: d.name })}
               />
             </Attachment>
           ))}
         </AttachmentGroup>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={t("assistant.documents.remove_confirm_title", {
+          name: removing?.name ?? "",
+        })}
+        description={t("assistant.documents.remove_confirm_description")}
+        confirmLabel={t("assistant.documents.remove_confirm")}
+        variant="destructive"
+        isPending={remove.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          remove.mutate(removing.uuid, { onSettled: () => setRemoving(null) });
+        }}
+      />
     </div>
   );
 }

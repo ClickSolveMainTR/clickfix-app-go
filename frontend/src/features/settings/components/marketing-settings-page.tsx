@@ -2,11 +2,12 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Code2, ImageIcon, Search, ShieldCheck } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import {
   AppForm,
   AppInput,
@@ -128,6 +129,7 @@ export function MarketingSettingsPage() {
     mutationFn: () => marketingService.deleteOGImage(),
     onSuccess: (data) => onSaved(data, t("settings.marketing.og_removed")),
   });
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const sections = useMemo(
     () =>
@@ -302,7 +304,7 @@ export function MarketingSettingsPage() {
                         type="button"
                         variant="outline"
                         disabled={remove.isPending}
-                        onClick={() => remove.mutate()}
+                        onClick={() => setConfirmRemove(true)}
                       >
                         {t("settings.marketing.og_remove")}
                       </Button>
@@ -351,6 +353,18 @@ export function MarketingSettingsPage() {
           )}
         </AppForm>
       )}
+      <ConfirmDialog
+        open={confirmRemove}
+        title={t("settings.marketing.og_remove_confirm_title")}
+        description={t("settings.marketing.og_remove_confirm_description")}
+        confirmLabel={t("settings.marketing.og_remove")}
+        variant="destructive"
+        isPending={remove.isPending}
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() =>
+          remove.mutate(undefined, { onSettled: () => setConfirmRemove(false) })
+        }
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { CircleCheck, Link2, ListPlus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { AppDialog } from "@/components/dialogs/app-dialog";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -229,6 +230,10 @@ function TaskList({
 }) {
   const { t } = useLocale();
   const remove = useRemoveRequestTask(conversation);
+  const [unlinking, setUnlinking] = useState<{
+    uuid: string;
+    code: string;
+  } | null>(null);
   const hidden = tasks.progress.total - tasks.items.length;
   return (
     <>
@@ -252,7 +257,9 @@ function TaskList({
                   aria-label={t("work.request_tasks.unlink", {
                     code: task.code,
                   })}
-                  onClick={() => remove.mutate(task.uuid)}
+                  onClick={() =>
+                    setUnlinking({ uuid: task.uuid, code: task.code })
+                  }
                 >
                   <X className="size-3.5" />
                 </Button>
@@ -266,6 +273,22 @@ function TaskList({
           {t("work.request_tasks.hidden", { count: hidden })}
         </p>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(unlinking)}
+        title={t("work.request_tasks.unlink_confirm_title", {
+          code: unlinking?.code ?? "",
+        })}
+        description={t("work.request_tasks.unlink_confirm_description")}
+        confirmLabel={t("work.request_tasks.unlink_confirm")}
+        isPending={remove.isPending}
+        onCancel={() => setUnlinking(null)}
+        onConfirm={() => {
+          if (!unlinking) return;
+          remove.mutate(unlinking.uuid, {
+            onSettled: () => setUnlinking(null),
+          });
+        }}
+      />
     </>
   );
 }

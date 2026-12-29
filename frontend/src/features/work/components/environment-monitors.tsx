@@ -3,6 +3,7 @@
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -166,6 +167,7 @@ export function EnvironmentMonitors({
   const { t } = useLocale();
   const unlink = useUnlinkMonitor(project);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<WorkEnvironmentMonitor | null>(null);
 
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
@@ -196,7 +198,7 @@ export function EnvironmentMonitors({
               aria-label={t("work.projects.monitors.remove_named", {
                 name: monitor.name,
               })}
-              onClick={() => unlink.mutate(monitor.uuid)}
+              onClick={() => setRemoving(monitor)}
             >
               <X className="size-3" />
             </button>
@@ -231,6 +233,20 @@ export function EnvironmentMonitors({
           ) : null}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={t("work.projects.monitors.remove_confirm_title", {
+          name: removing?.name ?? "",
+        })}
+        description={t("work.projects.monitors.remove_confirm_description")}
+        confirmLabel={t("work.projects.monitors.remove_confirm")}
+        isPending={unlink.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          unlink.mutate(removing.uuid, { onSettled: () => setRemoving(null) });
+        }}
+      />
     </div>
   );
 }

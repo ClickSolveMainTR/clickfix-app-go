@@ -170,5 +170,9 @@
   "marketing.sources_direct": "Doğrudan / bilinmiyor",
   "marketing.sources_empty": "Bu aralıkta organizasyon açılmadı.",
   "marketing.sources_by_source": "Kaynağa göre",
-  "marketing.sources_by_campaign": "Kampanyaya göre"
+  "marketing.sources_by_campaign": "Kampanyaya göre",
+  "marketing.og_remove_confirm_title": "Paylaşım görseli kaldırılsın mı?",
+  "marketing.og_remove_confirm_description": "Bağlantılar paylaşıldığında bu görsel artık gösterilmez. Görsel kalıcı olarak silinir.",
+  "remove_logo_confirm_title": "Logo kaldırılsın mı?",
+  "remove_logo_confirm_description": "Logo kalıcı olarak silinir. Yeniden göstermek için tekrar yüklemeniz gerekir."
 }

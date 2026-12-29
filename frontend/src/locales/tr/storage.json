@@ -211,5 +211,8 @@
   "share_loading": "Dosya yükleniyor…",
   "share_forbidden": "Bu bağlantının süresi dolmuş veya iptal edilmiş.",
   "share_not_found": "Paylaşılan dosya bulunamadı.",
-  "share_error": "Paylaşılan dosya açılamadı."
+  "share_error": "Paylaşılan dosya açılamadı.",
+  "revoke_link_confirm_title": "Bağlantı iptal edilsin mi?",
+  "revoke_link_confirm_description": "Bu bağlantıyı alan herkes dosyaya artık erişemez. Bu işlem geri alınamaz.",
+  "links_load_failed": "Paylaşım bağlantıları yüklenemedi"
 }

@@ -136,5 +136,7 @@
   "channel.test": "Deneme",
   "calls.title": "Son çağrılar",
   "calls.description": "Sistemine yapılan son 20 çağrı. Gizli değerler maskelenir, gövdeler saklanmaz.",
-  "calls.empty": "Henüz çağrı yok."
+  "calls.empty": "Henüz çağrı yok.",
+  "source.delete_confirm_title": "Kaynak kaldırılsın mı?",
+  "source.delete_confirm_description": "Bu kaynağın yolu ve alan eşleşmeleri silinir. Geri almak için kaynağı yeniden kurmanız gerekir."
 }

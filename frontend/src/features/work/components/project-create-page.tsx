@@ -9,6 +9,7 @@ import { EntityPage } from "@/components/entity";
 import { Button } from "@/components/ui/button";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { NeedsDepartmentState } from "@/features/work/components/needs-department-state";
 import { ProjectForm } from "@/features/work/components/project-form";
 import { useCreateProject } from "@/features/work/hooks/use-projects";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
@@ -46,6 +47,8 @@ export function ProjectCreatePage() {
           onRetry={() => void overview.refetch()}
           retryLabel={t("common.retry")}
         />
+      ) : overview.data?.needs_department ? (
+        <NeedsDepartmentState />
       ) : overview.data?.can_create_projects ? (
         <ProjectForm
           onCancel={() => router.push(routes.cms.work)}
