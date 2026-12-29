@@ -174,6 +174,17 @@ func (s *Tasks) detail(ctx context.Context, org, user int64, t db.WorkTask, acce
 // Create opens a task, with ParentUUID below another one. Without a status it
 // starts in the first todo status, without a priority it gets the default.
 func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, in model.TaskInput) (model.TaskDetail, error) {
+	return s.create(ctx, org, user, project, in, taskOrigin{})
+}
+
+// taskOrigin is what a new task is opened for, such as a request (TMS-51).
+// lock runs before anything else is locked; save adds to the audit record.
+type taskOrigin struct {
+	lock func(q *db.Queries) error
+	save func(q *db.Queries, task db.WorkTask, record map[string]any) error
+}
+
+func (s *Tasks) create(ctx context.Context, org, user int64, project uuid.UUID, in model.TaskInput, origin taskOrigin) (model.TaskDetail, error) {
 	p, err := s.projects.load(ctx, org, user, project, authz.CanEdit)
 	if errors.Is(err, model.ErrForbidden) {
 		err = model.ErrTaskForbidden
@@ -199,7 +210,7 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 		}
 	}
 	var created db.WorkTask
-	err = s.write(ctx, org, p.ID, func(q *db.Queries, cur db.WorkProject) error {
+	err = s.writeAfter(ctx, org, p.ID, origin.lock, func(q *db.Queries, cur db.WorkProject) error {
 		next := db.WorkTask{OrganizationID: org, ProjectID: p.ID, AssigneeUserID: assignee}
 		labels, _, err := applyTask(ctx, q, cur, &next, nil, in)
 		if err != nil {
@@ -234,6 +245,11 @@ func (s *Tasks) Create(ctx context.Context, org, user int64, project uuid.UUID, 
 				return err
 			}
 			record["source_message_uuid"] = in.SourceMessageUUID.String()
+		}
+		if origin.save != nil {
+			if err := origin.save(q, created, record); err != nil {
+				return err
+			}
 		}
 		return audit.Append(ctx, q, org, taskAudit(user, "created", created.Uuid, record))
 	})
@@ -425,7 +441,17 @@ func (s *Tasks) Delete(ctx context.Context, org, user int64, id uuid.UUID) (int,
 // write runs fn with the project locked and its sets held still, so that
 // numbers, parents and items stay right until the end.
 func (s *Tasks) write(ctx context.Context, org, project int64, fn func(q *db.Queries, p db.WorkProject) error) error {
+	return s.writeAfter(ctx, org, project, nil, fn)
+}
+
+// writeAfter is write with something to lock before the project.
+func (s *Tasks) writeAfter(ctx context.Context, org, project int64, lock func(q *db.Queries) error, fn func(q *db.Queries, p db.WorkProject) error) error {
 	err := s.projects.withTx(ctx, func(q *db.Queries) error {
+		if lock != nil {
+			if err := lock(q); err != nil {
+				return err
+			}
+		}
 		if err := q.LockWorkConfigShared(ctx, org); err != nil {
 			return err
 		}

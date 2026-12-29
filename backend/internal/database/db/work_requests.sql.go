@@ -423,7 +423,8 @@ SELECT r.conversation_id, c.uuid, c.number, c.subject, c.status AS conversation_
        ct.uuid AS contact_uuid, ct.name AS contact_name,
        co.uuid AS company_uuid, co.name AS company_name,
        u.uuid AS assignee_uuid, u.name AS assignee_name, u.surname AS assignee_surname,
-       d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color
+       d.uuid AS department_uuid, d.name AS department_name, d.color AS department_color,
+       tasks.total AS tasks_total, tasks.done AS tasks_done, tasks.cancelled AS tasks_cancelled
 FROM work_requests r
 JOIN conversations c ON c.organization_id = r.organization_id AND c.id = r.conversation_id AND c.deleted_at IS NULL AND c.merged_into_id IS NULL
 JOIN contacts ct ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
@@ -432,6 +433,12 @@ LEFT JOIN work_config_items k ON k.organization_id = r.organization_id AND k.id 
 LEFT JOIN companies co ON co.organization_id = c.organization_id AND co.id = c.company_id AND co.deleted_at IS NULL
 LEFT JOIN users u ON u.id = c.assignee_user_id
 LEFT JOIN departments d ON d.organization_id = c.organization_id AND d.id = c.department_id
+CROSS JOIN LATERAL ( -- all of them, also those the viewer does not see (TMS-51)
+    SELECT count(*) AS total, count(*) FILTER (WHERE i.category = 'done') AS done, count(*) FILTER (WHERE i.category = 'cancelled') AS cancelled
+    FROM work_request_tasks l
+    JOIN work_tasks t ON t.organization_id = l.organization_id AND t.id = l.task_id AND t.deleted_at IS NULL
+    JOIN work_config_items i ON i.organization_id = t.organization_id AND i.id = t.status_id
+    WHERE l.organization_id = r.organization_id AND l.conversation_id = r.conversation_id) tasks
 WHERE r.organization_id = $1 AND r.project_id = $2
   AND ($3::bigint IS NULL OR r.conversation_id = $3::bigint)
   AND ($4::boolean
@@ -490,6 +497,9 @@ type ListWorkRequestsRow struct {
 	DepartmentUuid     pgtype.UUID        `json:"department_uuid"`
 	DepartmentName     pgtype.Text        `json:"department_name"`
 	DepartmentColor    pgtype.Text        `json:"department_color"`
+	TasksTotal         int64              `json:"tasks_total"`
+	TasksDone          int64              `json:"tasks_done"`
+	TasksCancelled     int64              `json:"tasks_cancelled"`
 }
 
 // Requests of the work management module (TMS-46): conversations that belong
@@ -544,6 +554,9 @@ func (q *Queries) ListWorkRequests(ctx context.Context, arg ListWorkRequestsPara
 			&i.DepartmentUuid,
 			&i.DepartmentName,
 			&i.DepartmentColor,
+			&i.TasksTotal,
+			&i.TasksDone,
+			&i.TasksCancelled,
 		); err != nil {
 			return nil, err
 		}

@@ -456,3 +456,7 @@ work_chat_reviews
 
 # TMS-50 waiting box
 work_waiting_requests
+
+# TMS-51 tasks of requests and where they are opened
+work_request_tasks
+work_request_targets

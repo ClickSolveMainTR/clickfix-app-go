@@ -24,6 +24,7 @@ import { ProjectEnvironmentsTab } from "@/features/work/components/project-envir
 import { ProjectForm } from "@/features/work/components/project-form";
 import { ProjectMembersTab } from "@/features/work/components/project-members-tab";
 import { ProjectRequestsTab } from "@/features/work/components/project-requests-tab";
+import { RequestTargetsCard } from "@/features/work/components/request-targets-card";
 import { WorkCalendarView } from "@/features/work/components/work-calendar-view";
 import { ProjectMilestonesTab } from "@/features/work/components/project-milestones-tab";
 import { ProjectSprintsTab } from "@/features/work/components/project-sprints-tab";
@@ -306,7 +307,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 <ProjectCustomersTab project={project} canManage={canManage} />
               </TabsContent>
             ) : null}
-            <TabsContent value="config">
+            <TabsContent value="config" className="space-y-4">
               <ConfigEditor
                 scope={{ type: "project", uuid: project.uuid }}
                 readOnly={archived}
@@ -315,6 +316,10 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                   type: "department",
                   uuid: project.owner_department.uuid,
                 }}
+              />
+              <RequestTargetsCard
+                project={project.uuid}
+                canEdit={canEditSettings}
               />
             </TabsContent>
             {project.can_manage ? (

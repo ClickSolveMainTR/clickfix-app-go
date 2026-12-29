@@ -244,6 +244,6 @@ func writeRequestsError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, model.ErrRequestChanged):
 		conflict("WORK_REQUEST_CHANGED")
 	default:
-		writeError(w, r, err)
+		writeTaskError(w, r, err)
 	}
 }

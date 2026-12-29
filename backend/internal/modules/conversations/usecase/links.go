@@ -164,6 +164,10 @@ func (s *Service) Merge(ctx context.Context, orgID int64, actor Actor, targetID,
 			func() error {
 				return tx.Q.CopyWorkRequest(ctx, db.CopyWorkRequestParams{OrganizationID: orgID, IntoID: target.ID, FromID: source.ID})
 			},
+			// TMS-51: so do its tasks.
+			func() error {
+				return tx.Q.CopyWorkRequestTasks(ctx, db.CopyWorkRequestTasksParams{OrganizationID: orgID, IntoID: target.ID, FromID: source.ID})
+			},
 			func() error {
 				_, err := tx.Q.DeleteWorkRequest(ctx, db.DeleteWorkRequestParams{OrganizationID: orgID, ConversationID: source.ID})
 				return err

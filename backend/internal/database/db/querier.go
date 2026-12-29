@@ -184,6 +184,11 @@ type Querier interface {
 	AddWorkGoalTask(ctx context.Context, arg AddWorkGoalTaskParams) (int64, error)
 	AddWorkPageVersion(ctx context.Context, arg AddWorkPageVersionParams) error
 	AddWorkProjectDepartments(ctx context.Context, arg AddWorkProjectDepartmentsParams) (int64, error)
+	AddWorkRequestTarget(ctx context.Context, arg AddWorkRequestTargetParams) error
+	// The tasks of a request, and where new ones are opened (TMS-51). Every query
+	// is scoped by organization_id; who may see a task or a project is decided by
+	// the caller.
+	AddWorkRequestTask(ctx context.Context, arg AddWorkRequestTaskParams) (int64, error)
 	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
 	AddWorkWaitingRequest(ctx context.Context, arg AddWorkWaitingRequestParams) error
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
@@ -783,6 +788,8 @@ type Querier interface {
 	// A merge (then DeleteWorkRequest) or a split: the other conversation joins the
 	// project unless it is a request already.
 	CopyWorkRequest(ctx context.Context, arg CopyWorkRequestParams) error
+	// A merge, after the target became a request and before the source is none.
+	CopyWorkRequestTasks(ctx context.Context, arg CopyWorkRequestTasksParams) error
 	CopyWorkTaskLabel(ctx context.Context, arg CopyWorkTaskLabelParams) error
 	// A merge (then DeleteWorkWaitingRequest) or a split: the other conversation
 	// waits as well unless it is a request already.
@@ -1102,6 +1109,8 @@ type Querier interface {
 	DeleteWorkProjectCustomer(ctx context.Context, arg DeleteWorkProjectCustomerParams) (int64, error)
 	DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWorkProjectEnvironmentParams) (int64, error)
 	DeleteWorkRequest(ctx context.Context, arg DeleteWorkRequestParams) (int64, error)
+	DeleteWorkRequestTarget(ctx context.Context, arg DeleteWorkRequestTargetParams) (int64, error)
+	DeleteWorkRequestTask(ctx context.Context, arg DeleteWorkRequestTaskParams) (int64, error)
 	DeleteWorkRole(ctx context.Context, arg DeleteWorkRoleParams) error
 	DeleteWorkSprint(ctx context.Context, arg DeleteWorkSprintParams) error
 	// The files of deleted tasks; the caller removes the bytes after the commit.
@@ -1132,6 +1141,10 @@ type Querier interface {
 	DropAttachmentRows(ctx context.Context, arg DropAttachmentRowsParams) error
 	// What is in the trash of a wiki does not keep its department.
 	DropWorkDepartmentPageTrash(ctx context.Context, arg DropWorkDepartmentPageTrashParams) error
+	// After the categories that count for the projects changed, before
+	// MoveWorkRequestTargetCategories: what has no category of the same name goes,
+	// and so does what would come second.
+	DropWorkRequestTargetCategories(ctx context.Context, arg DropWorkRequestTargetCategoriesParams) error
 	// Deleted tasks neither block nor wait.
 	DropWorkTaskDependencies(ctx context.Context, arg DropWorkTaskDependenciesParams) error
 	// CF-248: editing a sent message.
@@ -1299,6 +1312,9 @@ type Querier interface {
 	// CF-84 import: account owner column holds the CSM's e-mail.
 	FindOrganizationMemberByEmail(ctx context.Context, arg FindOrganizationMemberByEmailParams) (FindOrganizationMemberByEmailRow, error)
 	FindSideConversationByThread(ctx context.Context, arg FindSideConversationByThreadParams) (SideConversation, error)
+	// Where a task of a request is opened: the category counts before the
+	// department. Archived projects take no tasks.
+	FindWorkRequestTarget(ctx context.Context, arg FindWorkRequestTargetParams) (FindWorkRequestTargetRow, error)
 	FinishAutomationExecution(ctx context.Context, arg FinishAutomationExecutionParams) error
 	FinishEmailIMAPPoll(ctx context.Context, arg FinishEmailIMAPPollParams) error
 	FinishIntegrationRequest(ctx context.Context, arg FinishIntegrationRequestParams) error
@@ -2364,6 +2380,9 @@ type Querier interface {
 	ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error)
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
+	ListWorkRequestTargets(ctx context.Context, arg ListWorkRequestTargetsParams) ([]ListWorkRequestTargetsRow, error)
+	// The tasks of a request, in the order they were added.
+	ListWorkRequestTasks(ctx context.Context, arg ListWorkRequestTasksParams) ([]ListWorkRequestTasksRow, error)
 	// Requests of the work management module (TMS-46): conversations that belong
 	// to a project.
 	// The requests of a project the viewer also sees in the inbox: the team
@@ -2395,6 +2414,9 @@ type Querier interface {
 	ListWorkTaskLabels(ctx context.Context, arg ListWorkTaskLabelsParams) ([]ListWorkTaskLabelsRow, error)
 	// People the description mentions (TMS-36).
 	ListWorkTaskMentions(ctx context.Context, arg ListWorkTaskMentionsParams) ([]ListWorkTaskMentionsRow, error)
+	// The requests of a task. seen: the viewer sees the conversation in the inbox,
+	// by the rule of ListWorkRequests.
+	ListWorkTaskRequests(ctx context.Context, arg ListWorkTaskRequestsParams) ([]ListWorkTaskRequestsRow, error)
 	// Saved views of the task list of a project (TMS-26). One without an owner is
 	// shared; a personal one is read by its owner only.
 	ListWorkTaskViews(ctx context.Context, arg ListWorkTaskViewsParams) ([]WorkTaskView, error)
@@ -2585,6 +2607,7 @@ type Querier interface {
 	// After the set that counts for the projects changed: requests go to the item
 	// with the same name (and state), else they have none of their own.
 	MoveWorkRequestItems(ctx context.Context, arg MoveWorkRequestItemsParams) error
+	MoveWorkRequestTargetCategories(ctx context.Context, arg MoveWorkRequestTargetCategoriesParams) error
 	// Statuses and priorities; labels have their own queries below.
 	MoveWorkTasksToItem(ctx context.Context, arg MoveWorkTasksToItemParams) error
 	// CF-25: conversations, messages, tags, participants, mentions and reads.
