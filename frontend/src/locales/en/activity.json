@@ -325,6 +325,7 @@
   "actions.work.projects.task_view_created": "Shared task view added",
   "actions.work.projects.task_view_updated": "Shared task view changed",
   "actions.work.projects.task_view_deleted": "Shared task view deleted",
+  "actions.work.projects.sla_policy_set": "SLA policy of the project changed",
   "actions.work.projects.request_target_set": "Project for tasks of requests changed",
   "resources.work.projects": "Projects",
   "actions.work.tasks.created": "Task created",

@@ -123,7 +123,7 @@ const createWorkProject = `-- name: CreateWorkProject :one
 INSERT INTO work_projects (organization_id, owner_department_id, key, name, description, privacy, label_required, ai_enabled, created_by)
 VALUES ($1, $2, $3, $4,
         $5, $6, $7, $8, $9)
-RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled
+RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled, sla_policy_id
 `
 
 type CreateWorkProjectParams struct {
@@ -169,6 +169,7 @@ func (q *Queries) CreateWorkProject(ctx context.Context, arg CreateWorkProjectPa
 		&i.LabelRequired,
 		&i.EstimationMeasure,
 		&i.AiEnabled,
+		&i.SlaPolicyID,
 	)
 	return i, err
 }
@@ -230,7 +231,7 @@ func (q *Queries) DeleteWorkProjectEnvironment(ctx context.Context, arg DeleteWo
 }
 
 const getWorkProjectByUUID = `-- name: GetWorkProjectByUUID :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled, sla_policy_id FROM work_projects
 WHERE organization_id = $1 AND uuid = $2
 `
 
@@ -259,6 +260,7 @@ func (q *Queries) GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectBy
 		&i.LabelRequired,
 		&i.EstimationMeasure,
 		&i.AiEnabled,
+		&i.SlaPolicyID,
 	)
 	return i, err
 }
@@ -588,7 +590,7 @@ func (q *Queries) ListWorkProjects(ctx context.Context, arg ListWorkProjectsPara
 }
 
 const lockWorkProject = `-- name: LockWorkProject :one
-SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled FROM work_projects
+SELECT id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled, sla_policy_id FROM work_projects
 WHERE organization_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -619,6 +621,7 @@ func (q *Queries) LockWorkProject(ctx context.Context, arg LockWorkProjectParams
 		&i.LabelRequired,
 		&i.EstimationMeasure,
 		&i.AiEnabled,
+		&i.SlaPolicyID,
 	)
 	return i, err
 }
@@ -647,7 +650,7 @@ UPDATE work_projects
 SET archived_at = CASE WHEN $1::boolean THEN now() END, version = version + 1
 WHERE organization_id = $2 AND id = $3
   AND (archived_at IS NOT NULL) <> $1::boolean
-RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled
+RETURNING id, uuid, organization_id, owner_department_id, key, name, description, privacy, version, created_by, archived_at, created_at, updated_at, label_required, estimation_measure, ai_enabled, sla_policy_id
 `
 
 type SetWorkProjectArchivedParams struct {
@@ -676,6 +679,7 @@ func (q *Queries) SetWorkProjectArchived(ctx context.Context, arg SetWorkProject
 		&i.LabelRequired,
 		&i.EstimationMeasure,
 		&i.AiEnabled,
+		&i.SlaPolicyID,
 	)
 	return i, err
 }
@@ -709,6 +713,22 @@ func (q *Queries) SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMe
 		arg.StartsAt,
 		arg.ExpiresAt,
 	)
+	return err
+}
+
+const setWorkProjectSLAPolicy = `-- name: SetWorkProjectSLAPolicy :exec
+UPDATE work_projects SET sla_policy_id = $1, version = version + 1
+WHERE organization_id = $2 AND id = $3
+`
+
+type SetWorkProjectSLAPolicyParams struct {
+	SlaPolicyID    pgtype.Int8 `json:"sla_policy_id"`
+	OrganizationID int64       `json:"organization_id"`
+	ID             int64       `json:"id"`
+}
+
+func (q *Queries) SetWorkProjectSLAPolicy(ctx context.Context, arg SetWorkProjectSLAPolicyParams) error {
+	_, err := q.db.Exec(ctx, setWorkProjectSLAPolicy, arg.SlaPolicyID, arg.OrganizationID, arg.ID)
 	return err
 }
 

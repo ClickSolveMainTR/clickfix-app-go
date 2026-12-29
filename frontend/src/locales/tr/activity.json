@@ -325,6 +325,7 @@
   "actions.work.projects.task_view_created": "Ortak görev görünümü eklendi",
   "actions.work.projects.task_view_updated": "Ortak görev görünümü değişti",
   "actions.work.projects.task_view_deleted": "Ortak görev görünümü silindi",
+  "actions.work.projects.sla_policy_set": "Projenin SLA politikası değişti",
   "actions.work.projects.request_target_set": "Talep görevlerinin açılacağı proje değişti",
   "resources.work.projects": "Projeler",
   "actions.work.tasks.created": "Görev oluşturuldu",

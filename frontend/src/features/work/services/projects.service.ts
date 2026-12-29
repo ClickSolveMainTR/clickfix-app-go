@@ -16,6 +16,7 @@ import type {
   WorkProjectMemberPage,
   WorkProjectPage,
   WorkProjectRole,
+  WorkProjectSla,
   WorkTemporaryAccess,
   WorkOutageSetting,
   WorkOutageSettingInput,
@@ -270,6 +271,22 @@ export const projectsService = {
       { params: { header: header(slug), path: { uuid, repoUuid } } },
     );
     return unwrap(result);
+  },
+
+  /** The SLA policy of the requests of a project. */
+  sla: async (slug: string, uuid: string) => {
+    const result = await apiClient.GET("/v1/work/projects/{uuid}/sla-policy", {
+      params: { header: header(slug), path: { uuid } },
+    });
+    return unwrap<WorkProjectSla>(result, { silent: true });
+  },
+
+  setSla: async (slug: string, uuid: string, policy: string | null) => {
+    const result = await apiClient.PUT("/v1/work/projects/{uuid}/sla-policy", {
+      params: { header: header(slug), path: { uuid } },
+      body: { policy_uuid: policy },
+    });
+    return unwrap<WorkProjectSla>(result);
   },
 
   /** Adds an environment, or changes the one with `envUuid`. */

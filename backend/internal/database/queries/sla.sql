@@ -226,3 +226,11 @@ WHERE t.organization_id = $1 AND t.id = $2;
 -- name: GetDepartmentWorkingHours :one
 -- A department's own hours (CF-215); NULL working_hours means the organization's.
 SELECT working_hours, timezone, sla_policy_id FROM departments WHERE organization_id = $1 AND id = $2;
+
+-- name: GetRequestSLA :one
+-- TMS-52: what a request takes from its project: the policy and, while the
+-- conversation has no department, the department that owns the project.
+SELECT p.sla_policy_id, p.owner_department_id
+FROM work_requests r
+JOIN work_projects p ON p.organization_id = r.organization_id AND p.id = r.project_id
+WHERE r.organization_id = $1 AND r.conversation_id = $2;

@@ -192,6 +192,22 @@ export function useArchiveProject(uuid: string) {
   );
 }
 
+export function useProjectSla(uuid: string) {
+  const slug = useActiveOrganization().active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.detail(slug, uuid), "sla"],
+    queryFn: () => projectsService.sla(slug, uuid),
+    enabled: Boolean(slug),
+    retry,
+  });
+}
+
+export const useSetProjectSla = (uuid: string) =>
+  useProjectMutation(
+    (slug, policy: string | null) => projectsService.setSla(slug, uuid, policy),
+    () => "work.project_sla.saved",
+  );
+
 export function useSetProjectMember(uuid: string) {
   return useProjectMutation(
     (

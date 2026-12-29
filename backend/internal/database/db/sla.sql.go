@@ -384,6 +384,32 @@ func (q *Queries) GetDepartmentWorkingHours(ctx context.Context, arg GetDepartme
 	return i, err
 }
 
+const getRequestSLA = `-- name: GetRequestSLA :one
+SELECT p.sla_policy_id, p.owner_department_id
+FROM work_requests r
+JOIN work_projects p ON p.organization_id = r.organization_id AND p.id = r.project_id
+WHERE r.organization_id = $1 AND r.conversation_id = $2
+`
+
+type GetRequestSLAParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+type GetRequestSLARow struct {
+	SlaPolicyID       pgtype.Int8 `json:"sla_policy_id"`
+	OwnerDepartmentID int64       `json:"owner_department_id"`
+}
+
+// TMS-52: what a request takes from its project: the policy and, while the
+// conversation has no department, the department that owns the project.
+func (q *Queries) GetRequestSLA(ctx context.Context, arg GetRequestSLAParams) (GetRequestSLARow, error) {
+	row := q.db.QueryRow(ctx, getRequestSLA, arg.OrganizationID, arg.ConversationID)
+	var i GetRequestSLARow
+	err := row.Scan(&i.SlaPolicyID, &i.OwnerDepartmentID)
+	return i, err
+}
+
 const getSLAPolicyByID = `-- name: GetSLAPolicyByID :one
 SELECT id, uuid, organization_id, name, description, is_active, position, business_hours_id, conditions, warning_percent, created_at, updated_at FROM sla_policies WHERE organization_id = $1 AND id = $2
 `

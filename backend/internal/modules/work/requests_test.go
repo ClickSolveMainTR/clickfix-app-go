@@ -140,6 +140,7 @@ func newRequestFixture(t *testing.T) *requestFixture {
 	svc := usecase.New(stubEntitlements{enabled: map[int64]bool{f.orgs["a"]: true, f.orgs["b"]: true}})
 	rec, projects := activity.NewRecorder(f.q, nil), usecase.NewProjects(pool, f.q, f.access, f.access)
 	portal := handler.NewPortal(usecase.NewPortal(pool, f.q, f.mail, nil), rec, ratelimit.New(nil, "test"))
+	work.RegisterProjectRoutes(f.mux, svc, handler.NewProjects(projects, rec), f.tokens, ids, resolver)
 	work.RegisterConfigRoutes(f.mux, svc, handler.NewConfig(usecase.NewConfig(projects), rec), f.tokens, ids, resolver)
 	work.RegisterPortalRoutes(f.mux, svc, portal, f.tokens, ids, resolver)
 	work.RegisterRequestRoutes(f.mux, svc, handler.NewRequests(usecase.NewRequests(projects, f.inbox), usecase.NewPortalRequests(f.q).WithInbox(f.inbox, f.files), rec), portal, f.tokens, ids, resolver)

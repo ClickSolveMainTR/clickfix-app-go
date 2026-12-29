@@ -5,6 +5,7 @@
 package usecase
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -79,9 +80,11 @@ type Classifier interface {
 	ClassifyDepartment(ctx context.Context, org, conversationID int64, transcript, locale string, candidates []model.Candidate) (model.Prediction, error)
 }
 
-// SLA recomputes a conversation's clocks after its department changed.
+// SLA recomputes a conversation's clocks after its department changed, and
+// those of every open conversation after the SLA or hours of a department did.
 type SLA interface {
 	Sync(ctx context.Context, orgID, conversationID int64, at time.Time) error
+	Resync(orgID int64)
 }
 
 // Service is the departments use case.
@@ -348,6 +351,9 @@ func (s *Service) Update(ctx context.Context, org int64, id uuid.UUID, in model.
 	})
 	if err != nil {
 		return model.Department{}, mapDBError(err)
+	}
+	if s.SLA != nil && (next.SlaPolicyID != cur.SlaPolicyID || next.Timezone != cur.Timezone || !bytes.Equal(next.WorkingHours, cur.WorkingHours)) {
+		s.SLA.Resync(org)
 	}
 	return s.Get(ctx, org, id)
 }

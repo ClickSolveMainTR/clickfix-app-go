@@ -177,3 +177,7 @@ JOIN departments d ON d.organization_id = p.organization_id AND d.id = p.owner_d
 LEFT JOIN work_department_settings ds
        ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
 WHERE p.organization_id = sqlc.arg(organization_id) AND p.id = sqlc.arg(id);
+
+-- name: SetWorkProjectSLAPolicy :exec
+UPDATE work_projects SET sla_policy_id = sqlc.narg(sla_policy_id), version = version + 1
+WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id);

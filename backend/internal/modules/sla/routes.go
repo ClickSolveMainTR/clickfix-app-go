@@ -6,6 +6,7 @@ package sla
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/middleware"
@@ -68,6 +69,9 @@ func EventConsumer(svc *usecase.Service) eventdispatch.Consumer {
 		Events: []string{
 			"conversations.*", events.MessagesReceived, events.MessagesSent,
 			"conversation.*", events.MessageReceived, events.MessageSent, "brands.updated",
+			// The project of a request (TMS-52).
+			events.WorkRequestCreated, events.WorkRequestUpdated, events.WorkRequestRemoved,
+			events.WorkProjectUpdated, events.WorkDepartmentDeleted,
 		},
 		MaxRetry: 8,
 		Timeout:  time.Minute,
@@ -75,7 +79,25 @@ func EventConsumer(svc *usecase.Service) eventdispatch.Consumer {
 			if ev.TenantID != nil && ev.Name == "brands.updated" {
 				return svc.ResyncOrganization(ctx, *ev.TenantID)
 			}
-			if ev.TenantID == nil || ev.EntityType != "conversation" || ev.EntityID == nil {
+			if ev.TenantID == nil {
+				return nil
+			}
+			switch ev.Name {
+			case events.WorkProjectUpdated:
+				p, err := events.DecodePayload[events.WorkPayload](ev)
+				if err != nil {
+					return err
+				}
+				if slices.Contains(p.ChangedFields, "sla_policy") || slices.Contains(p.ChangedFields, "owner_department") {
+					svc.Resync(*ev.TenantID)
+				}
+				return nil
+			case events.WorkDepartmentDeleted:
+				svc.Resync(*ev.TenantID)
+				return nil
+			}
+			// The entity of a request is its conversation.
+			if ev.EntityType != "conversation" && ev.EntityType != "work_request" || ev.EntityID == nil {
 				return nil
 			}
 			return svc.Sync(ctx, *ev.TenantID, *ev.EntityID, ev.OccurredAt)
