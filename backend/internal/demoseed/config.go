@@ -52,10 +52,12 @@ func (s *seeder) seedConfigSet(ctx context.Context, kind string, project pgtype.
 	if err != nil {
 		return err
 	}
-	for i, it := range items {
+	order := int32(-1)
+	for _, it := range items {
+		order++
 		if err := s.q.AddWorkConfigItem(ctx, db.AddWorkConfigItemParams{
 			OrganizationID: s.org.ID, SetID: set.ID, Kind: kind, Name: it.name, Color: it.color,
-			Category: pgtype.Text{String: it.category, Valid: it.category != ""}, SortOrder: int32(i), //nolint:gosec // a short list
+			Category: pgtype.Text{String: it.category, Valid: it.category != ""}, SortOrder: order,
 		}); err != nil {
 			return err
 		}

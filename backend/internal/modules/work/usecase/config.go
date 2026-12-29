@@ -375,12 +375,13 @@ func saveConfig(ctx context.Context, q *db.Queries, scope configScope, kind stri
 	}
 	var added []db.AddWorkConfigItemParams
 	var updated []db.UpdateWorkConfigItemParams
+	order := int32(-1)
 	for i, it := range items {
+		order++
 		category := pgtype.Text{}
 		if it.Category != nil {
 			category = pgtype.Text{String: *it.Category, Valid: true}
 		}
-		order := int32(i) //nolint:gosec // at most maxConfigItems
 		if it.UUID == nil {
 			added = append(added, db.AddWorkConfigItemParams{
 				OrganizationID: scope.org, SetID: set.ID, Kind: kind, Name: it.Name, Color: it.Color, Category: category, IsDefault: it.IsDefault, SortOrder: order,
