@@ -45,7 +45,7 @@ export function EmailDomainWizard({
         <div className="flex gap-2">
           <Input
             id="email-domain"
-            placeholder="acme.com"
+            placeholder="destek.acme.com"
             value={input}
             onChange={(e) => setInput(e.target.value.trim().toLowerCase())}
           />
@@ -124,7 +124,9 @@ export function EmailDomainWizard({
                 ))}
                 <tr className="border-t">
                   <td className="py-1 pr-2">DMARC · TXT</td>
-                  <td className="py-1 pr-2 font-mono">_dmarc</td>
+                  <td className="max-w-40 truncate py-1 pr-2 font-mono">
+                    {data.dmarc_name}
+                  </td>
                   <td className="max-w-56 truncate py-1 pr-2 font-mono">
                     {data.dmarc || data.dmarc_recommended}
                   </td>

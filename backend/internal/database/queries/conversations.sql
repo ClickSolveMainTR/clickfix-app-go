@@ -43,6 +43,27 @@ WHERE organization_id = $1 AND channel_instance_id = $2 AND external_thread_id =
 ORDER BY id DESC
 LIMIT 1;
 
+-- name: FindConversationByReferences :one
+-- The conversation of the newest message an e-mail refers to: by the id the
+-- provider knows, or by the uuid our own Message-IDs carry (TMS-49).
+SELECT c.* FROM messages m
+JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id AND c.deleted_at IS NULL
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.channel_instance_id = sqlc.arg(channel_instance_id)::bigint
+  AND m.deleted_at IS NULL AND NOT m.private
+  AND (m.external_id = ANY(sqlc.arg(external_ids)::text[]) OR m.uuid = ANY(sqlc.arg(uuids)::uuid[]))
+ORDER BY m.id DESC
+LIMIT 1;
+
+-- name: CountAutomaticMessagesToContact :one
+-- What bots sent a contact from one inbox since a time, over all its
+-- conversations: an autoresponder may open a new one each time (TMS-49).
+SELECT COUNT(*) FROM messages m
+JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.channel_instance_id = sqlc.arg(channel_instance_id)::bigint
+  AND m.direction = 'out' AND m.deleted_at IS NULL AND m.sender_type = 'bot'
+  AND m.status IN ('sent', 'delivered', 'read') AND m.created_at > sqlc.arg(since)::timestamptz
+  AND c.contact_id = sqlc.arg(contact_id);
+
 -- name: GetConversationView :one
 SELECT sqlc.embed(c),
        ct.uuid AS contact_uuid, ct.name AS contact_name, ct.email AS contact_email, ct.phone AS contact_phone,

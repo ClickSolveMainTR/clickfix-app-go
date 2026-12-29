@@ -223,7 +223,7 @@ export function ChannelSettingsDialog({
             {t(`channels.types.${channel.type}`)}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <div className="space-y-1">
             <Label htmlFor="channel-name">{t("channels.name")}</Label>
             <Input

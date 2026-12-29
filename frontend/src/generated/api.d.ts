@@ -29043,8 +29043,13 @@ export interface components {
              */
             status: string;
             records: components["schemas"]["EmailDNSRecord"][];
-            /** @description Current DMARC TXT record (empty when missing) */
+            /** @description DMARC TXT record that applies: the domain's own, else its organization's (empty when missing) */
             dmarc: string;
+            /**
+             * @description Name of the DMARC record to create, relative to the organization's domain
+             * @example _dmarc.destek
+             */
+            dmarc_name: string;
             dmarc_recommended: string;
             /** @description Receiving domain of the routing addresses */
             inbound_domain: string;
@@ -29595,7 +29600,7 @@ export interface components {
             /** @enum {string} */
             kind: "text" | "media" | "template" | "interactive" | "email" | "note" | "event" | "unsupported";
             content: string;
-            /** @description Kind specific: event {event, from, to, actor_name}, template, e-mail subject */
+            /** @description Kind specific: event {event, from, to, actor_name}, template, e-mail subject, e-mail sender_check {status: verified|unverified, method: dkim|spf, reason: unproven|reply_to} */
             attributes: {
                 [key: string]: unknown;
             };

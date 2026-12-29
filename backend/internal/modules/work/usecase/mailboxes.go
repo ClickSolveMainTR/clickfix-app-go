@@ -225,8 +225,9 @@ func NewMailboxRouter(module *Service) *MailboxRouter { return &MailboxRouter{mo
 // ConversationOpened runs in the transaction that stores the first message, so
 // the request exists as soon as the conversation does. Mail is never lost over
 // it: with the module off, or when the project was archived, the conversation
-// is just in the inbox.
-func (s *MailboxRouter) ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation) error {
+// is just in the inbox. So is mail whose sender is not proven (TMS-49): it must
+// not become a request in a customer's name.
+func (s *MailboxRouter) ConversationOpened(ctx context.Context, q *db.Queries, inst channels.Instance, conv db.Conversation, first channels.InboundMessage) error {
 	if inst.Type != channels.TypeEmail {
 		return nil
 	}
@@ -245,6 +246,9 @@ func (s *MailboxRouter) ConversationOpened(ctx context.Context, q *db.Queries, i
 			OrganizationID: org, ID: conv.ID, DepartmentID: m.DepartmentID, DepartmentSource: pgtype.Text{String: "rule", Valid: true},
 		})
 		return err
+	}
+	if !first.From.Verified {
+		return nil // the waiting box of TMS-50 takes these
 	}
 	if err := q.LockWorkConfigShared(ctx, org); err != nil {
 		return err

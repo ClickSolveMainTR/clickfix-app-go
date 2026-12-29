@@ -73,6 +73,8 @@
   "timeline.label": "Messages",
   "timeline.new_messages": "{{count}} new messages",
   "timeline.private_note": "private note",
+  "timeline.sender_unverified": "The sender could not be verified. This e-mail may not come from the address it shows; make sure before you share personal information.",
+  "timeline.sender_reply_to": "The reply address differs from the sending address. This person may not have written the e-mail; make sure before you share personal information.",
   "timeline.unsupported": "Unsupported message type",
   "sender.contact": "Contact",
   "sender.agent": "Agent",

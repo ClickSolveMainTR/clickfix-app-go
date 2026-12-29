@@ -60103,14 +60103,15 @@ components:
 
     EmailDomain:
       type: object
-      required: [domain, status, records, dmarc, dmarc_recommended, inbound_domain]
+      required: [domain, status, records, dmarc, dmarc_name, dmarc_recommended, inbound_domain]
       properties:
         domain: { type: string }
         status: { type: string, examples: [not_started, pending, verified, failed] }
         records:
           type: array
           items: { $ref: "#/components/schemas/EmailDNSRecord" }
-        dmarc: { type: string, description: "Current DMARC TXT record (empty when missing)" }
+        dmarc: { type: string, description: "DMARC TXT record that applies: the domain's own, else its organization's (empty when missing)" }
+        dmarc_name: { type: string, description: "Name of the DMARC record to create, relative to the organization's domain", examples: [_dmarc.destek] }
         dmarc_recommended: { type: string }
         inbound_domain: { type: string, description: Receiving domain of the routing addresses }
 
@@ -60736,7 +60737,7 @@ components:
         sender: { $ref: "#/components/schemas/MessageSender" }
         kind: { type: string, enum: [text, media, template, interactive, email, note, event, unsupported] }
         content: { type: string }
-        attributes: { type: object, additionalProperties: true, description: "Kind specific: event {event, from, to, actor_name}, template, e-mail subject" }
+        attributes: { type: object, additionalProperties: true, description: "Kind specific: event {event, from, to, actor_name}, template, e-mail subject, e-mail sender_check {status: verified|unverified, method: dkim|spf, reason: unproven|reply_to}" }
         private: { type: boolean }
         status: { type: string, enum: [received, pending, queued, sent, delivered, read, failed, recorded] }
         error: { type: string }

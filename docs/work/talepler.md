@@ -35,6 +35,7 @@ Kod: `usecase/mailboxes.go`; ekran: kanal ayarlarında "Gelen e-postalar nereye 
 Bir e-posta kanalı **bir projeye** veya **bir departmana** bağlanabilir. Bağlı değilse e-postalar eskisi gibi yalnız gelen kutusunda açılır. Bir projenin birden çok kutusu olabilir. E-postanın nasıl alındığı fark etmez: IMAP ve Resend Inbound aynı yoldan (`conversations` `Receive`) geçer. POP yoktur; IMAP aynı sunucularda onun yerini tutar.
 
 - Projeye bağlı kutuda **konuşma açan** e-posta projenin talebi olur. Bağ, ilk mesajla aynı transaction'da yazılır.
+- Göndereni doğrulanmamış e-posta talep olmaz (aşağıda).
 - Departmana bağlı kutuda yeni konuşma o departmanda açılır (`department_source = rule`); AI departman tahmini çalışmaz.
 - Yanıtlar var olan konuşmaya düşer ve bağı değiştirmez: projeden ayrılmış konuşma, müşteri yazınca geri bağlanmaz. Kutuyu bağlamak eski konuşmalara dokunmaz.
 - Ekibin gelen kutusundan kendisinin başlattığı konuşma kendiliğinden bağlanmaz.
@@ -48,6 +49,37 @@ Bir e-posta kanalı **bir projeye** veya **bir departmana** bağlanabilir. Bağl
 | `PUT /v1/work/mailboxes/{kanal uuid}` | `tenant.channels.manage` ve projede `can_edit_settings`; kutu başka projeden alınıyorsa orada da |
 
 `409` kodları: `WORK_MAILBOX_LINKED` (görmediği projeye bağlı), `WORK_MAILBOX_CHANGED` (başkası daha hızlıydı), `PROJECT_ARCHIVED`.
+
+### Gönderen kontrolü (TMS-49)
+
+Kod: `platform/channels/email/sender.go`. E-postadaki "Kimden" serbest metindir; herkes oraya bir müşterinin adresini yazabilir. Bu yüzden her gelen e-postada gönderen kontrol edilir ve sonuç mesajın `sender_check` alanına yazılır.
+
+Gönderen şu iki yoldan biriyle doğrulanır:
+
+- **DKIM:** imzayı biz doğrularız; imzalayan alan adı "Kimden" ile aynı kuruluşun olmalıdır (`mail.acme.com`, `acme.com` için geçerlidir).
+- **SPF:** gönderenin IP'sini görmediğimiz için sonucu e-postayı alan sunucudan okuruz. Yalnız kendi sonucunu her zaman en üste yazan sunuculara güvenilir: Resend (SES) ve Gmail IMAP. Zarf adresi "Kimden" ile birebir aynı olmalıdır; yoksa bize yönlendirme yapan kutu her göndereni doğrulatırdı. Başka IMAP sunucularında yalnız DKIM geçerlidir.
+
+Doğrulanmamış sayılan öteki durumlar: birden çok "Kimden", "Kimden"den farklı bir yanıt adresi (`reply_to`) ve DNS'in cevap vermemesi.
+
+- Doğrulanmamış e-posta **kaybolmaz**: gelen kutusunda uyarıyla görünür, projeye bağlı kutuda bile talep olmaz. Ekip isterse konuşmayı elle projeye bağlar.
+- Var olan konuşmaya gelen doğrulanmamış yanıt o konuşmaya düşer ve uyarı taşır.
+- Departman yönlendirmesi bundan etkilenmez.
+- Web sitesi formu müşterinin adresini yanıt adresine yazıyorsa o e-postalar da doğrulanmamış sayılır.
+
+### Otomatik yanıt döngüsü ve konu birleştirme (TMS-49)
+
+- Kendini otomatik olarak tanıtan e-postalar (`Auto-Submitted`, `Precedence`, liste postası, boş `Return-Path`) konuşma açmaz.
+- AI yanıtları ve otomatik mesajlarımız `Auto-Submitted: auto-replied` taşır; iki ClickFix kutusu birbirini yanıtlamaz.
+- Kendini tanıtmayan yanıtlayıcılar için sınır vardır: bir kutudan aynı kişiye saatte en çok 10 otomatik e-posta gider (bütün konuşmaları birlikte sayılır). Fazlası `auto_reply_loop` hatasıyla gelen kutusunda görünür. Ekibin yazdıkları sınıra girmez.
+- Yanıt önce konunun kök `Message-ID`'siyle, bulunamazsa yanıtladığı herhangi bir mesajla konuşmasına bağlanır. Ekibin başlattığı konuşmaya gelen yanıt da böyle bulunur. Konu başlığına bakılmaz: aynı başlık başka bir müşterinin olabilir.
+
+### Giden e-postanın adresi (TMS-49)
+
+Yanıtlar işletmenin **kendi** alan adından gider; ClickFix'in işletmelere alt alan adı vermesi yapılmadı. Adres kanal ayarındaki gönderen adresidir (konuşmanın markasında destek adresi varsa o). Resend ile gönderimde alan adı, kanal eklerken veya kanal ayarlarında açılan sihirbazla kaydedilip doğrulanır; doğrulanmamış veya başka organizasyonun alan adıyla kaydedilemez.
+
+- `destek.acme.com` gibi bir alt alan adı önerilir. DMARC kaydının adı (`dmarc_name`) buna göre verilir; şirketin var olan DMARC kuralı alt alan adı için de geçerli sayılır.
+- Gönderen adresi boşsa yanıtlar ortak alan adındaki yönlendirme adresinden gider.
+- Yanıtlar `Reply-To` ile ClickFix'e döner. Bu adrese yazılan **yeni** e-postaların gelmesi için işletme onları yönlendirme adresine iletmelidir.
 
 ## Statü ve kategori
 

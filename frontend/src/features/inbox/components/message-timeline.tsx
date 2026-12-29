@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   Pencil,
   RotateCw,
+  ShieldAlert,
   Split,
 } from "lucide-react";
 
@@ -346,6 +347,7 @@ const MessageItem = memo(function MessageItem({
             </div>
           )}
         </div>
+        {!mine && !note && <SenderWarning message={m} />}
         {(mine || m.edited_at) && (
           <div className="flex items-center gap-1.5">
             {m.edited_at && <EditedLabel message={m} />}
@@ -386,6 +388,26 @@ const MessageItem = memo(function MessageItem({
     </div>
   );
 });
+
+/** Under an e-mail whose sender is not proven: From may be forged (TMS-49). */
+function SenderWarning({ message: m }: { message: OptimisticMessage }) {
+  const { t } = useLocale();
+  const check = m.attributes?.sender_check as
+    { status?: string; reason?: string } | undefined;
+  if (check?.status !== "unverified") return null;
+  return (
+    <div className="flex items-start gap-1.5 px-1 text-xs text-amber-700 dark:text-amber-400">
+      <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+      <span>
+        {t(
+          check.reason === "reply_to"
+            ? "inbox.timeline.sender_reply_to"
+            : "inbox.timeline.sender_unverified",
+        )}
+      </span>
+    </div>
+  );
+}
 
 /**
  * "düzenlendi" under an edited message (CF-248); opens the earlier

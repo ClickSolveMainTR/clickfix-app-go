@@ -173,6 +173,9 @@ func AutoReason(h textproto.MIMEHeader, ownMarker string) string {
 	if h.Get("X-Autoreply") != "" || h.Get("X-Autorespond") != "" || strings.EqualFold(h.Get("X-Auto-Response-Suppress"), "All") {
 		return "auto_reply"
 	}
+	if h.Get("Return-Path") == "<>" {
+		return "null_sender" // must never be answered (RFC 5321)
+	}
 	if h.Get("List-Id") != "" || h.Get("List-Unsubscribe") != "" {
 		return "list"
 	}

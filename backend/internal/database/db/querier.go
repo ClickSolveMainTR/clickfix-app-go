@@ -790,6 +790,9 @@ type Querier interface {
 	CountAppLogs(ctx context.Context, arg CountAppLogsParams) (int64, error)
 	CountAppLogsByLevel(ctx context.Context) ([]CountAppLogsByLevelRow, error)
 	CountAttachments(ctx context.Context, arg CountAttachmentsParams) (int64, error)
+	// What bots sent a contact from one inbox since a time, over all its
+	// conversations: an autoresponder may open a new one each time (TMS-49).
+	CountAutomaticMessagesToContact(ctx context.Context, arg CountAutomaticMessagesToContactParams) (int64, error)
 	CountAutomationExecutions(ctx context.Context, organizationID int64) (int64, error)
 	CountAutomationRules(ctx context.Context, organizationID int64) (int64, error)
 	CountBrands(ctx context.Context, organizationID int64) (int64, error)
@@ -1276,6 +1279,9 @@ type Querier interface {
 	FindContactByPhone(ctx context.Context, arg FindContactByPhoneParams) (Contact, error)
 	FindContactByPhoneLast10(ctx context.Context, arg FindContactByPhoneLast10Params) (Contact, error)
 	FindContactIdentity(ctx context.Context, arg FindContactIdentityParams) (ContactIdentity, error)
+	// The conversation of the newest message an e-mail refers to: by the id the
+	// provider knows, or by the uuid our own Message-IDs carry (TMS-49).
+	FindConversationByReferences(ctx context.Context, arg FindConversationByReferencesParams) (Conversation, error)
 	FindConversationByThread(ctx context.Context, arg FindConversationByThreadParams) (Conversation, error)
 	// The conversation an inbound message of this contact on this inbox joins
 	// (the usecase decides whether a resolved one is reopened or a new one starts).

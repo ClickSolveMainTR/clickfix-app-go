@@ -60,9 +60,14 @@ func (f *mailFixture) mailbox(org string) channels.Instance {
 // mail delivers a message and returns its conversation.
 func (f *mailFixture) mail(inst channels.Instance, id, thread string) db.Conversation {
 	f.t.Helper()
+	return f.mailFrom(inst, id, thread, true)
+}
+
+func (f *mailFixture) mailFrom(inst channels.Instance, id, thread string, verified bool) db.Conversation {
+	f.t.Helper()
 	_, err := f.inbox.Receive(f.ctx, inst, channels.WebhookResult{Messages: []channels.InboundMessage{{
 		ExternalID: id, ThreadID: thread, Subject: "Yazıcı", Text: "Çalışmıyor", Kind: "email", At: time.Now(),
-		From: channels.Sender{ExternalID: "musteri@example.test", Email: "musteri@example.test", Name: "Müşteri"},
+		From: channels.Sender{ExternalID: "musteri@example.test", Email: "musteri@example.test", Name: "Müşteri", Verified: verified},
 	}}})
 	f.must(err)
 	var conv int64
@@ -156,6 +161,17 @@ func TestMailboxes(t *testing.T) {
 	f.mail(inst, "<1b@x>", "<1@x>")
 	if f.requestProject(first) != 0 {
 		t.Error("a reply linked an older conversation")
+	}
+
+	// A forged sender opens no request, not even by writing again; the mail is
+	// in the inbox (TMS-49).
+	forged := f.mailFrom(inst, "<f1@x>", "<f1@x>", false)
+	f.mail(inst, "<f2@x>", "<f1@x>")
+	if f.requestProject(forged) != 0 {
+		t.Error("mail of an unproven sender became a request")
+	}
+	if n := f.count("SELECT count(*) FROM work_audit_events WHERE organization_id = $1 AND resource_uuid = $2", org, forged.Uuid); n != 0 {
+		t.Errorf("audit records of a forged mail = %d", n)
 	}
 
 	// A request that was taken out stays out when the customer answers.
