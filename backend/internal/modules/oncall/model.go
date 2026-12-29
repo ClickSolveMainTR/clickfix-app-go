@@ -1,4 +1,4 @@
-// Package oncall implements organization rotas, escalation and HTTP uptime checks.
+// Package oncall implements organization rotas, escalation and uptime checks.
 package oncall
 
 import (
@@ -39,6 +39,8 @@ type PolicyInput struct {
 	Enabled             bool   `json:"enabled"`
 }
 type MonitorInput struct {
+	// Kind is http (default) or heartbeat; it cannot be changed later.
+	Kind            string     `json:"kind,omitempty"`
 	Name            string     `json:"name"`
 	URL             string     `json:"url"`
 	IntervalSeconds int32      `json:"interval_seconds"`

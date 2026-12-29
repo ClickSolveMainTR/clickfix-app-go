@@ -167,5 +167,18 @@
   "status_subscription.unsubscribe_done_body": "{{page}} için artık durum e-postası almayacaksınız.",
   "status_subscription.invalid_title": "Bağlantı geçersiz",
   "status_subscription.invalid_body": "Bu bağlantının süresi dolmuş veya bağlantı hatalı. Onay bağlantıları 24 saat geçerlidir; durum sayfasından yeniden abone olabilirsiniz.",
-  "status_subscription.failed": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
+  "status_subscription.failed": "İşlem tamamlanamadı. Lütfen tekrar deneyin.",
+  "monitors.kind": "Tür",
+  "monitors.kinds.http": "HTTP kontrolü",
+  "monitors.kinds.heartbeat": "Heartbeat",
+  "monitors.heartbeat.form_hint": "Dışarıdan erişilemeyen servis ClickFix'i belirli aralıkla çağırır. Sinyal gelmezse kesinti oluşur.",
+  "monitors.heartbeat.secret_title": "Heartbeat komutu",
+  "monitors.heartbeat.secret_hint": "Bu komutu servisinizde zamanlanmış olarak çalıştırın. Anahtar yalnız şimdi gösterilir.",
+  "monitors.heartbeat.command": "Komut",
+  "monitors.heartbeat.copy": "Kopyala",
+  "monitors.heartbeat.copied": "Kopyalandı",
+  "monitors.heartbeat.last": "son sinyal {time}",
+  "monitors.heartbeat.never": "henüz sinyal yok",
+  "monitors.heartbeat.replace": "Anahtarı yenile",
+  "monitors.heartbeat.replace_confirm": "Eski komut çalışmaz olur, servisteki komutu güncellemeniz gerekir."
 }

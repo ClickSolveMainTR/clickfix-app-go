@@ -4526,24 +4526,28 @@ type TeamMember struct {
 }
 
 type UptimeMonitor struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	OrganizationID  int64              `json:"organization_id"`
-	Name            string             `json:"name"`
-	Url             string             `json:"url"`
-	IntervalSeconds int32              `json:"interval_seconds"`
-	ExpectedStatus  int32              `json:"expected_status"`
-	Keyword         string             `json:"keyword"`
-	ComponentID     int64              `json:"component_id"`
-	PolicyID        pgtype.Int8        `json:"policy_id"`
-	IncidentID      pgtype.Int8        `json:"incident_id"`
-	Enabled         bool               `json:"enabled"`
-	NextCheckAt     pgtype.Timestamptz `json:"next_check_at"`
-	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
-	LastUp          pgtype.Bool        `json:"last_up"`
-	LastStatus      int32              `json:"last_status"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID                  int64              `json:"id"`
+	Uuid                uuid.UUID          `json:"uuid"`
+	OrganizationID      int64              `json:"organization_id"`
+	Name                string             `json:"name"`
+	Url                 string             `json:"url"`
+	IntervalSeconds     int32              `json:"interval_seconds"`
+	ExpectedStatus      int32              `json:"expected_status"`
+	Keyword             string             `json:"keyword"`
+	ComponentID         int64              `json:"component_id"`
+	PolicyID            pgtype.Int8        `json:"policy_id"`
+	IncidentID          pgtype.Int8        `json:"incident_id"`
+	Enabled             bool               `json:"enabled"`
+	NextCheckAt         pgtype.Timestamptz `json:"next_check_at"`
+	LastCheckedAt       pgtype.Timestamptz `json:"last_checked_at"`
+	LastUp              pgtype.Bool        `json:"last_up"`
+	LastStatus          int32              `json:"last_status"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	Kind                string             `json:"kind"`
+	HeartbeatSecretHash []byte             `json:"heartbeat_secret_hash"`
+	HeartbeatSince      pgtype.Timestamptz `json:"heartbeat_since"`
+	LastPingAt          pgtype.Timestamptz `json:"last_ping_at"`
 }
 
 type UptimeResult struct {

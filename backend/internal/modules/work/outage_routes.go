@@ -26,6 +26,8 @@ func RegisterOutageRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.O
 			middleware.RequireTenantPermission(rbac.PermTenantWorkAccess),
 			middleware.RequireTenantPermission(rbac.PermTenantConversationsRead),
 			middleware.RequireTenantPermission(rbac.PermTenantConversationsManage),
+			// The setting chooses an inbox, as the mailbox of a project does.
+			middleware.RequireTenantPermission(rbac.PermTenantChannelsManage),
 		))
 	}
 	route("GET /v1/work/projects/{uuid}/outage-requests", h.Get)

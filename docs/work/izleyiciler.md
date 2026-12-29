@@ -26,3 +26,11 @@ Proje sayfasında **Sağlık** sekmesindeki "Kesintide talep aç" kartından gel
 - İzleyici kesinti bildirince bu kutuda `Kesinti: <izleyici> (<ortam>)` konulu bir talep açılır.
 - Kesinti sürerken gelen yeni bildirimler aynı talebi kullanır.
 - İzleyici düzelince talebe dahili not düşülür. Talep kendiliğinden kapanmaz.
+
+## Heartbeat izleyicisi (TMS-60)
+
+Web adresi olmayan servisler (yedekleme, zamanlanmış iş) için. Nöbet ekranındaki izleyici formunda **Tür: Heartbeat** seçilir. Verilen `curl` komutu serviste zamanlanmış olarak çalıştırılır. Anahtar yalnız bir kez gösterilir, kaybolursa yenilenir.
+
+- Seçilen aralık artı 1 dakika içinde sinyal gelmezse kesinti (olay) açılır, yeni sinyal gelince kapanır.
+- İlk sinyal gecikene kadar izleyici "bekliyor" görünür.
+- Kontrol yaklaşık dakikada bir yapılır.

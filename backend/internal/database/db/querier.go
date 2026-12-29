@@ -2714,10 +2714,14 @@ type Querier interface {
 	OncallCreateMonitor(ctx context.Context, arg OncallCreateMonitorParams) (UptimeMonitor, error)
 	OncallCreatePolicy(ctx context.Context, arg OncallCreatePolicyParams) (EscalationPolicy, error)
 	OncallCreateRota(ctx context.Context, arg OncallCreateRotaParams) (OncallRota, error)
+	OncallDeferMonitor(ctx context.Context, arg OncallDeferMonitorParams) error
 	OncallDeleteMonitor(ctx context.Context, arg OncallDeleteMonitorParams) (int64, error)
 	OncallDeletePolicy(ctx context.Context, arg OncallDeletePolicyParams) (int64, error)
 	OncallDeleteRota(ctx context.Context, arg OncallDeleteRotaParams) (int64, error)
 	OncallFinishMonitor(ctx context.Context, arg OncallFinishMonitorParams) error
+	OncallHeartbeatMonitor(ctx context.Context, argUuid uuid.UUID) (OncallHeartbeatMonitorRow, error)
+	// A monitor that is down is checked at once, so the recovery does not wait.
+	OncallHeartbeatPing(ctx context.Context, arg OncallHeartbeatPingParams) error
 	OncallIncidentByID(ctx context.Context, arg OncallIncidentByIDParams) (StatusIncident, error)
 	OncallInsertResult(ctx context.Context, arg OncallInsertResultParams) error
 	OncallLinkComponent(ctx context.Context, arg OncallLinkComponentParams) error
@@ -2725,6 +2729,7 @@ type Querier interface {
 	OncallLockMonitor(ctx context.Context, arg OncallLockMonitorParams) (UptimeMonitor, error)
 	OncallMonitorCount(ctx context.Context, organizationID int64) (int64, error)
 	OncallMonitorDue(ctx context.Context) ([]OncallMonitorDueRow, error)
+	OncallMonitorKind(ctx context.Context, arg OncallMonitorKindParams) (string, error)
 	OncallMonitors(ctx context.Context, arg OncallMonitorsParams) ([]OncallMonitorsRow, error)
 	OncallOpenIncidentAlert(ctx context.Context, arg OncallOpenIncidentAlertParams) error
 	OncallOpenSourceAlerts(ctx context.Context, arg OncallOpenSourceAlertsParams) error
@@ -2737,6 +2742,7 @@ type Querier interface {
 	OncallRota(ctx context.Context, arg OncallRotaParams) (OncallRota, error)
 	OncallRotaCount(ctx context.Context, organizationID int64) (int64, error)
 	OncallRotas(ctx context.Context, arg OncallRotasParams) ([]OncallRota, error)
+	OncallSetHeartbeatSecret(ctx context.Context, arg OncallSetHeartbeatSecretParams) (int64, error)
 	OncallSetNextAlert(ctx context.Context, arg OncallSetNextAlertParams) error
 	OncallTeamMembers(ctx context.Context, arg OncallTeamMembersParams) ([]uuid.UUID, error)
 	OncallUpdateMonitor(ctx context.Context, arg OncallUpdateMonitorParams) (UptimeMonitor, error)

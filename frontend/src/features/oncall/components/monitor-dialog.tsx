@@ -68,6 +68,8 @@ export function MonitorDialog({
   const { t } = useLocale();
   const qc = useQueryClient();
   const onError = useOncallError();
+  const [kind, setKind] = useState(monitor?.kind ?? "http");
+  const heartbeat = kind === "heartbeat";
   const [name, setName] = useState(monitor?.name ?? "");
   const [url, setUrl] = useState(monitor?.url ?? "https://");
   const [interval, setIntervalValue] = useState(
@@ -102,23 +104,23 @@ export function MonitorDialog({
   const valid =
     name.trim().length > 0 &&
     name.trim().length <= 120 &&
-    isPublicUrl(url.trim()) &&
+    (heartbeat || isPublicUrl(url.trim())) &&
     Number.isInteger(seconds) &&
     seconds >= 60 &&
     seconds <= 86400 &&
-    Number.isInteger(status) &&
-    status >= 100 &&
-    status <= 599 &&
+    (heartbeat ||
+      (Number.isInteger(status) && status >= 100 && status <= 599)) &&
     keyword.length <= 1000 &&
     Boolean(component);
 
   const submit = () =>
     onSubmit({
       name: name.trim(),
-      url: url.trim(),
+      kind,
       interval_seconds: seconds,
-      expected_status: status,
-      keyword,
+      ...(heartbeat
+        ? {}
+        : { url: url.trim(), expected_status: status, keyword }),
       component_uuid: component,
       ...(policy ? { policy_uuid: policy } : {}),
       enabled,
@@ -129,10 +131,35 @@ export function MonitorDialog({
       open
       onOpenChange={onOpenChange}
       title={t(monitor ? "oncall.monitors.edit" : "oncall.monitors.new")}
-      description={t("oncall.monitors.form_hint")}
+      description={t(
+        heartbeat
+          ? "oncall.monitors.heartbeat.form_hint"
+          : "oncall.monitors.form_hint",
+      )}
       className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
     >
       <div className="grid gap-4">
+        {monitor ? null : (
+          <div className="grid gap-1.5">
+            <Label htmlFor="monitor-kind">{t("oncall.monitors.kind")}</Label>
+            <Select
+              value={kind}
+              onValueChange={(v) => setKind(v as "http" | "heartbeat")}
+            >
+              <SelectTrigger id="monitor-kind" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="http">
+                  {t("oncall.monitors.kinds.http")}
+                </SelectItem>
+                <SelectItem value="heartbeat">
+                  {t("oncall.monitors.kinds.heartbeat")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="monitor-name">{t("oncall.fields.name")}</Label>
           <Input
@@ -142,20 +169,22 @@ export function MonitorDialog({
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="monitor-url">{t("oncall.monitors.url")}</Label>
-          <Input
-            id="monitor-url"
-            type="url"
-            inputMode="url"
-            value={url}
-            placeholder="https://status.example.com/health"
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <p className="text-muted-foreground text-xs">
-            {t("oncall.monitors.url_hint")}
-          </p>
-        </div>
+        {heartbeat ? null : (
+          <div className="grid gap-1.5">
+            <Label htmlFor="monitor-url">{t("oncall.monitors.url")}</Label>
+            <Input
+              id="monitor-url"
+              type="url"
+              inputMode="url"
+              value={url}
+              placeholder="https://status.example.com/health"
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <p className="text-muted-foreground text-xs">
+              {t("oncall.monitors.url_hint")}
+            </p>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <Label htmlFor="monitor-interval">
@@ -183,32 +212,36 @@ export function MonitorDialog({
               </SelectContent>
             </Select>
           </div>
+          {heartbeat ? null : (
+            <div className="grid gap-1.5">
+              <Label htmlFor="monitor-status">
+                {t("oncall.monitors.expected_status")}
+              </Label>
+              <Input
+                id="monitor-status"
+                type="number"
+                min={100}
+                max={599}
+                value={expected}
+                onChange={(e) => setExpected(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+        {heartbeat ? null : (
           <div className="grid gap-1.5">
-            <Label htmlFor="monitor-status">
-              {t("oncall.monitors.expected_status")}
+            <Label htmlFor="monitor-keyword">
+              {t("oncall.monitors.keyword")}
             </Label>
             <Input
-              id="monitor-status"
-              type="number"
-              min={100}
-              max={599}
-              value={expected}
-              onChange={(e) => setExpected(e.target.value)}
+              id="monitor-keyword"
+              value={keyword}
+              maxLength={1000}
+              placeholder={t("oncall.monitors.keyword_placeholder")}
+              onChange={(e) => setKeyword(e.target.value)}
             />
           </div>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="monitor-keyword">
-            {t("oncall.monitors.keyword")}
-          </Label>
-          <Input
-            id="monitor-keyword"
-            value={keyword}
-            maxLength={1000}
-            placeholder={t("oncall.monitors.keyword_placeholder")}
-            onChange={(e) => setKeyword(e.target.value)}
-          />
-        </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="monitor-component">
             {t("oncall.monitors.component")}

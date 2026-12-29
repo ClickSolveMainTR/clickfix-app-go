@@ -28,16 +28,18 @@ JOIN organization_members om ON om.organization_id=m.organization_id AND om.user
 JOIN users u ON u.id=m.user_id AND u.deleted_at IS NULL
 WHERE m.organization_id=$1 AND t.uuid=$2 ORDER BY u.id LIMIT 501;
 -- name: OncallCreateMonitor :one
-INSERT INTO uptime_monitors(organization_id,name,url,interval_seconds,expected_status,keyword,component_id,policy_id,enabled)
-SELECT c.organization_id,sqlc.arg(name),sqlc.arg(url),sqlc.arg(interval_seconds),sqlc.arg(expected_status),sqlc.arg(keyword),c.id,p.id,sqlc.arg(enabled)
+INSERT INTO uptime_monitors(organization_id,name,url,interval_seconds,expected_status,keyword,component_id,policy_id,enabled,kind,heartbeat_secret_hash,heartbeat_since)
+SELECT c.organization_id,sqlc.arg(name),sqlc.arg(url),sqlc.arg(interval_seconds),sqlc.arg(expected_status),sqlc.arg(keyword),c.id,p.id,sqlc.arg(enabled),sqlc.arg(kind),sqlc.narg(heartbeat_secret_hash),CASE WHEN sqlc.arg(kind)::text='heartbeat' THEN now() END
 FROM status_components c LEFT JOIN escalation_policies p ON p.organization_id=c.organization_id AND p.uuid=sqlc.narg(policy_uuid)::uuid
 WHERE c.organization_id=sqlc.arg(organization_id) AND c.uuid=sqlc.arg(component_uuid) RETURNING *;
 -- name: OncallUpdateMonitor :one
-UPDATE uptime_monitors m SET name=sqlc.arg(name),url=sqlc.arg(url),interval_seconds=sqlc.arg(interval_seconds),expected_status=sqlc.arg(expected_status),keyword=sqlc.arg(keyword),enabled=sqlc.arg(enabled),component_id=c.id,policy_id=p.id
+UPDATE uptime_monitors m SET name=sqlc.arg(name),url=sqlc.arg(url),interval_seconds=sqlc.arg(interval_seconds),expected_status=sqlc.arg(expected_status),keyword=sqlc.arg(keyword),enabled=sqlc.arg(enabled),component_id=c.id,policy_id=p.id,
+ heartbeat_since=CASE WHEN m.kind='heartbeat' AND NOT m.enabled AND sqlc.arg(enabled)::boolean THEN now() ELSE m.heartbeat_since END,
+ last_ping_at=CASE WHEN m.kind='heartbeat' AND NOT m.enabled AND sqlc.arg(enabled)::boolean THEN NULL ELSE m.last_ping_at END
 FROM status_components c LEFT JOIN escalation_policies p ON p.organization_id=c.organization_id AND p.uuid=sqlc.narg(policy_uuid)::uuid
 WHERE m.organization_id=sqlc.arg(organization_id) AND m.uuid=sqlc.arg(uuid) AND c.organization_id=m.organization_id AND c.uuid=sqlc.arg(component_uuid) AND m.incident_id IS NULL RETURNING m.*;
 -- name: OncallMonitors :many
-SELECT m.uuid,m.name,m.url,m.interval_seconds,m.expected_status,m.keyword,m.enabled,m.next_check_at,m.last_checked_at,m.last_up,m.last_status,c.uuid AS component_uuid,p.uuid AS policy_uuid
+SELECT m.uuid,m.name,m.url,m.interval_seconds,m.expected_status,m.keyword,m.enabled,m.next_check_at,m.last_checked_at,m.last_up,m.last_status,m.kind,m.last_ping_at,c.uuid AS component_uuid,p.uuid AS policy_uuid
 FROM uptime_monitors m JOIN status_components c ON c.organization_id=m.organization_id AND c.id=m.component_id
 LEFT JOIN escalation_policies p ON p.organization_id=m.organization_id AND p.id=m.policy_id
 WHERE m.organization_id=$1 ORDER BY m.id DESC LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
@@ -50,7 +52,7 @@ SELECT m.organization_id,m.id FROM uptime_monitors m WHERE m.enabled AND m.next_
 -- name: OncallLockMonitor :one
 SELECT * FROM uptime_monitors WHERE organization_id=$1 AND id=$2 AND enabled AND next_check_at<=now() FOR UPDATE SKIP LOCKED;
 -- name: OncallFinishMonitor :exec
-UPDATE uptime_monitors SET next_check_at=now()+interval_seconds*interval '1 second',last_checked_at=now(),last_up=$3,last_status=$4,incident_id=$5 WHERE organization_id=$1 AND id=$2;
+UPDATE uptime_monitors SET next_check_at=now()+CASE WHEN kind='heartbeat' THEN 60 ELSE interval_seconds END*interval '1 second',last_checked_at=now(),last_up=$3,last_status=$4,incident_id=$5 WHERE organization_id=$1 AND id=$2;
 -- name: OncallInsertResult :exec
 INSERT INTO uptime_results(organization_id,monitor_id,up,status_code,latency_ms) VALUES($1,$2,$3,$4,$5);
 -- name: OncallResults :many
@@ -102,3 +104,14 @@ INSERT INTO status_incident_components(organization_id,incident_id,component_id)
 SELECT * FROM status_incidents WHERE organization_id=$1 AND id=$2;
 -- name: OncallSetNextAlert :exec
 UPDATE oncall_alerts SET next_notify_at=$3 WHERE organization_id=$1 AND id=$2;
+-- name: OncallMonitorKind :one
+SELECT kind FROM uptime_monitors WHERE organization_id=$1 AND uuid=$2;
+-- name: OncallHeartbeatMonitor :one
+SELECT organization_id,id,heartbeat_secret_hash FROM uptime_monitors WHERE uuid=$1 AND kind='heartbeat';
+-- A monitor that is down is checked at once, so the recovery does not wait.
+-- name: OncallHeartbeatPing :exec
+UPDATE uptime_monitors SET last_ping_at=now(),next_check_at=CASE WHEN last_up IS DISTINCT FROM true THEN now() ELSE next_check_at END WHERE organization_id=$1 AND id=$2;
+-- name: OncallSetHeartbeatSecret :execrows
+UPDATE uptime_monitors SET heartbeat_secret_hash=$3 WHERE organization_id=$1 AND uuid=$2 AND kind='heartbeat';
+-- name: OncallDeferMonitor :exec
+UPDATE uptime_monitors SET next_check_at=now()+interval '1 minute' WHERE organization_id=$1 AND id=$2;
