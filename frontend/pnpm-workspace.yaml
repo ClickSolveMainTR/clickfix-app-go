@@ -32,6 +32,8 @@ overrides:
   # by fumadocs-ui search) and warns on every build; 1.33 parses it. Drop once
   # @tailwindcss/node requires >=1.33.
   "lightningcss@<1.33.0": "^1.33.0"
+  # GHSA-mc5p-3gj7-h877 (high): via recharts > es-toolkit
+  "es-toolkit@>=1.26.0 <1.53.1": "^1.53.1"
 
 # GHSA-fc5q-39xc-vjpf (picomatch <=4.0.7, ReDoS via repeated extglobs): no patched
 # release on npm yet (latest is 4.0.7). picomatch only sees glob patterns from build
