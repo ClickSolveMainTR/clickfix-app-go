@@ -42,7 +42,7 @@ return audit.Append(ctx, q, org, audit.Entry{
 - En son yazılır, çünkü commit'e kadar organizasyonun zincirini kilitler ve diğer yazanlar bekler.
 - Birden çok organizasyona yazan bir iş, organizasyonları artan sırada yazar.
 - Aktörler: `audit.User`, `audit.Agent`, `audit.Customer` (portal hesabı), `audit.System`.
-- İstek id'si, istemci (`web`, `mobile`, `worker`), destek erişimi ve başkası adına oturum context'ten gelir. İstemci bilgisi isteğin kendi beyanıdır.
+- İstek id'si, istemci (`web`, `mobile`, `worker`, `mcp`), destek erişimi ve başkası adına oturum context'ten gelir. `web` ve `mobile` isteğin kendi beyanıdır; `mcp`, MCP sunucusunun API köprüsüne koyduğu bağlam işaretinden gelir ve istemci taklit edemez ([mcp.md](mcp.md)).
 
 ## Kişisel veri (KVKK)
 

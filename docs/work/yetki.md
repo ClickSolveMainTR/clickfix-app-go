@@ -117,7 +117,8 @@ Ekranlar (TMS-63):
 
 - `/work/approvals` **Onaylar** sayfasıdır; `/work` üstündeki düğmeyle açılır. "Karar bekleyenler" sekmesinde onaylanır veya reddedilir, "Taleplerim" (`?tab=mine`) kendi taleplerini gösterir ve geri çektirir. Bildirimler bu sekmeleri açar.
 - Talep, projenin "bulunamadı" ekranından veya proje sayfasındaki "Erişim iste" / "Erişimi uzat" düğmesinden açılır. "Bulunamadı" ekranı projenin var olup olmadığını söylemez.
-- Yeni bir onay türü (MCP onayları) kendi uçlarını ve kartını ekler; kart `work-approvals-page.tsx` içinde aynı sekmelere konur. Ortak bir onay tablosu yoktur.
+- Yeni bir onay türü kendi uçlarını ve kartını ekler; kart `work-approvals-page.tsx` içinde aynı sekmelere konur. Ortak bir onay tablosu yoktur.
+- MCP onayları (TMS-66, TMS-70) "Karar bekleyenler" sekmesindeki "Yapay zekâ istemcisi istekleri" kartındadır; kişi kendi bağlantısının isteğine karar verir. Ayrıntı: [mcp.md](mcp.md).
 
 ### Acil durum erişimi
 

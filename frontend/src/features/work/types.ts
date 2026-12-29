@@ -141,6 +141,8 @@ export type WorkChatReviewInput = Schemas["WorkChatReviewInput"];
 export type WorkChatReviewRejection = Schemas["WorkChatReviewRejection"];
 export type WorkChatReviewChannelPage = Schemas["WorkChatReviewChannelPage"];
 export type WorkChatReviewMessagePage = Schemas["WorkChatReviewMessagePage"];
+export type WorkMCPApproval = Schemas["WorkMCPApproval"];
+export type WorkMCPApprovalPage = Schemas["WorkMCPApprovalPage"];
 /** Requests for temporary access to a project (TMS-62). */
 export type WorkAccessRequest = Schemas["WorkAccessRequest"];
 export type WorkAccessRequestPage = Schemas["WorkAccessRequestPage"];

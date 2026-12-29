@@ -898,6 +898,82 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TenantForbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/mcp-approvals:
+    get:
+      tags: [Work]
+      operationId: getWorkMCPApprovals
+      summary: MCP approvals
+      description: "The caller's own requests from MCP connections, newest first (TMS-66, TMS-70): access to a private project for one hour (`private_project`) and one run of a sensitive tool with exactly the arguments shown (`sensitive_tool`). Requests start in the MCP client; only the person who asked decides, here in the panel. `expired`: nobody decided within a day, or the hour of an approval is over."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, used, expired] } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkMCPApprovalPage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/work/mcp-approvals/{uuid}/approve:
+    post:
+      tags: [Work]
+      operationId: approveWorkMCPApproval
+      summary: Approve an MCP request
+      description: "Only by the person who asked, in their own panel session, after a recent step-up (`403 STEP_UP_REQUIRED`). Calls through an integration (the API bridge, e.g. an MCP tool), support staff and a session opened as another person get `403 WORK_MCP_APPROVAL_PANEL_ONLY`. The approval lasts one hour from now and is bound to the MCP connection (token family) that asked. `409 WORK_MCP_APPROVAL_DECIDED` when it is not pending any more or its time is over."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkMCPApproval"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/work/mcp-approvals/{uuid}/reject:
+    post:
+      tags: [Work]
+      operationId: rejectWorkMCPApproval
+      summary: Refuse an MCP request
+      description: "Only by the person who asked, in their own panel session (`403 WORK_MCP_APPROVAL_PANEL_ONLY` otherwise); the reason is optional. `409 WORK_MCP_APPROVAL_DECIDED` when it is not pending any more."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkMCPApprovalRejection"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeWorkMCPApproval"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/work/chat-reviews:
     get:
       tags: [Work]
@@ -66039,6 +66115,10 @@ components:
               "available": {
                 "type": "boolean",
                 "description": "The member's permissions in this organization include the tool."
+              },
+              "scope": {
+                "type": "string",
+                "description": "The OAuth scope the client also has to ask for (work:read, work:write); missing when none (TMS-65)."
               }
             }
           }
@@ -70600,7 +70680,7 @@ components:
         actor: { $ref: "#/components/schemas/WorkAuditActor" }
         impersonator_uuid: { type: ["string", "null"], format: uuid }
         via_support: { type: boolean }
-        client: { type: string, enum: [web, mobile, worker] }
+        client: { type: string, enum: [web, mobile, worker, mcp] }
         request_id: { type: string }
         action: { type: string }
         resource: { type: string }
@@ -70817,6 +70897,49 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkChatReviewChannelPage" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkMCPApproval:
+      type: object
+      required: [uuid, kind, tool, project, arguments, client_name, status, created_at, decided_at, decision_reason, expires_at, used_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        kind: { type: string, enum: [private_project, sensitive_tool] }
+        tool: { type: string, description: The MCP tool name }
+        project: { oneOf: [{ $ref: "#/components/schemas/WorkProjectRef" }, { type: "null" }] }
+        arguments: { type: object, additionalProperties: true, description: "The arguments of the call; e-mail addresses are masked and other personal fields left out." }
+        client_name: { type: string, description: The MCP client of the connection; empty when unknown }
+        status: { type: string, enum: [pending, approved, rejected, used, expired] }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: ["string", "null"], format: date-time }
+        decision_reason: { type: ["string", "null"] }
+        expires_at: { type: string, format: date-time, description: "Until when a pending request can be decided, or when an approval ends." }
+        used_at: { type: ["string", "null"], format: date-time }
+    WorkMCPApprovalRejection:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 500 }
+    WorkMCPApprovalPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkMCPApproval" } }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+    EnvelopeWorkMCPApproval:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkMCPApproval" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkMCPApprovalPage:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkMCPApprovalPage" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkChatReviewMessagePage:
       type: object

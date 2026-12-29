@@ -22,6 +22,8 @@
   "consent.no_organization": "MCP ile bağlanabileceğiniz bir organizasyon yok. Bağlanmak için organizasyonda ayarları görüntüleme yetkisi gerekir; organizasyon yöneticinizden isteyin.",
   "consent.organization": "Organizasyon",
   "consent.scope_read": "Yetkiniz olan verileri okuyabilir.",
+  "consent.scope_work_read": "Ayrıca görebildiğiniz İş Yönetimi projelerini okuyabilir. Gizli projeler, panelden erişim onayı verene kadar kapalı kalır.",
+  "consent.scope_work_write": "Yazma izniyle İş Yönetimi verisini değiştirebilir; müşteri daveti, rol değişikliği ve üye çıkarma paneldeki onayınızı bekler.",
   "consent.scope_write": "Veri değiştirmesine de izin ver (yanıt gönderme, atama, durum değiştirme).",
   "consent.write_unavailable": "İstemci veri değiştirme izni de istedi, ancak bu organizasyondaki yetkiniz buna izin vermiyor; yalnızca okuyabilir.",
   "consent.approve": "İzin ver",

@@ -144,6 +144,7 @@ import (
 	macroshandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/macros/handler"
 	macrosusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/macros/usecase"
 	marketingmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/marketing"
+	mcpmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mcp"
 	mobileextmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext"
 	mobileexthandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext/handler"
 	notifmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications"
@@ -614,6 +615,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterOutageRoutes(mux, workSvc, workhandler.NewOutages(workOutages), tokens, loader, tenantResolver)
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess).WithFiles(attachmentsSvc)
 	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)
+	workMCP := workusecase.NewMCPApprovals(deps.DB, deps.Queries, workAccess)
+	workmodule.RegisterMCPApprovalRoutes(mux, workSvc, workhandler.NewMCPApprovals(workMCP, activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workmodule.RegisterChatReviewRoutes(mux, workSvc, workhandler.NewChatReviews(workusecase.NewChatReviews(deps.DB, deps.Queries, attachmentsSvc), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects).WithFiles(attachmentsSvc), activityRec), tokens, loader, tenantResolver)
@@ -871,6 +874,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		Register(customfieldsmodule.Capabilities()...).
 		Register(statusmodule.Capabilities()...).
 		Register(agentmodule.Capabilities()...).
+		// TMS-65: work management tools, MCP only, behind the work scopes.
+		Register(workmodule.MCPCapabilities(workMCP)...).
 		RegisterPages(webhooksmodule.Pages()...).
 		AllowOn(capability.SurfaceWidget, assistantmodule.WidgetAllowed)
 	assistantSvc.Activity = activityRec
@@ -1077,7 +1082,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	if !ok {
 		return nil, fmt.Errorf("httpserver: billing requires reliable event subscriptions")
 	}
-	developerRuntime, err := developerplatform.Mount(developerplatform.Deps{Routing: routingSvc, AI: aiCore.AI, Config: cfg, DB: deps.DB, Q: deps.Queries, Redis: deps.Redis, Log: log, Router: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Conversations: inboxCore.Conversations, Notifications: notifSvc, Activity: activityRec, Bus: reliableBus, Capabilities: assistantSvc.Caps})
+	developerRuntime, err := developerplatform.Mount(developerplatform.Deps{Routing: routingSvc, AI: aiCore.AI, Config: cfg, DB: deps.DB, Q: deps.Queries, Redis: deps.Redis, Log: log, Router: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Conversations: inboxCore.Conversations, Notifications: notifSvc, Activity: activityRec, Bus: reliableBus, Capabilities: assistantSvc.Caps,
+		MCPRecorders: map[string]mcpmodule.CallRecorder{"work": workMCP}})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: developer platform: %w", err)
 	}

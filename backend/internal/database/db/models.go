@@ -5166,6 +5166,27 @@ type WorkMailbox struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkMcpApproval struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	Kind           string             `json:"kind"`
+	ProjectID      pgtype.Int8        `json:"project_id"`
+	Tool           string             `json:"tool"`
+	ArgumentsHash  []byte             `json:"arguments_hash"`
+	Arguments      []byte             `json:"arguments"`
+	RequestedBy    int64              `json:"requested_by"`
+	TokenFamily    uuid.UUID          `json:"token_family"`
+	GrantUuid      uuid.UUID          `json:"grant_uuid"`
+	Status         string             `json:"status"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy      pgtype.Int8        `json:"decided_by"`
+	DecisionReason pgtype.Text        `json:"decision_reason"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	UsedAt         pgtype.Timestamptz `json:"used_at"`
+}
+
 type WorkMilestone struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

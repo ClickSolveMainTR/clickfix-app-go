@@ -137,6 +137,17 @@ export function ConsentCard({
             <ShieldCheck className="text-muted-foreground size-4" />
             {t("mcp.consent.scope_read")}
           </p>
+          {/* TMS-65: work management tools need their own scopes. */}
+          {consent.scopes.includes("work:read") ? (
+            <p className="text-muted-foreground text-xs">
+              {t("mcp.consent.scope_work_read")}
+            </p>
+          ) : null}
+          {consent.scopes.includes("work:write") && canGrantWrite ? (
+            <p className="text-muted-foreground text-xs">
+              {t("mcp.consent.scope_work_write")}
+            </p>
+          ) : null}
           {canGrantWrite ? (
             <div className="flex items-start gap-2">
               <Checkbox

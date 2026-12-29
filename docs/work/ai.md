@@ -2,7 +2,7 @@
 
 İş Yönetimi verisinin hangi koşulda bir AI sağlayıcısına gidebileceği burada belirlenir. Kod: `usecase/ai.go`; tablo: `work_ai_settings`, proje kolonu: `work_projects.ai_enabled` (migration 000275).
 
-**İş Yönetimi verisi bir modele yalnız `usecase.AI.Run` ile, projesi olmayan metin (departman ve ekip kanalı) `RunInOrganization` ile gider.** Asistana, MCP'ye veya otomasyona eklenecek araçlar da buna uyar; `aicore` doğrudan çağrılmaz.
+**İş Yönetimi verisi bir modele yalnız `usecase.AI.Run` ile, projesi olmayan metin (departman ve ekip kanalı) `RunInOrganization` ile gider.** Asistana veya otomasyona eklenecek araçlar da buna uyar; `aicore` doğrudan çağrılmaz. MCP araçları modeli ClickFix çağırmadığı, veri kullanıcının kendi bağladığı istemciye gittiği için bu kurala değil, kapsam, proje yetkisi ve panel onayı kurallarına bağlıdır ([mcp.md](mcp.md)).
 
 ## Kurallar
 

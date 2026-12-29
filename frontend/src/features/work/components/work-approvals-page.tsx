@@ -10,6 +10,7 @@ import { routes } from "@/config/routes";
 import { AccessRequestsCard } from "@/features/work/components/access-requests-card";
 import { AccessReviewsCard } from "@/features/work/components/access-reviews-card";
 import { ChatReviewsCard } from "@/features/work/components/chat-reviews-card";
+import { MCPApprovalsCard } from "@/features/work/components/mcp-approvals-card";
 import { useLocale } from "@/providers/locale-provider";
 
 const TABS = ["to_decide", "mine"] as const;
@@ -65,6 +66,8 @@ export function WorkApprovalsPage() {
             <AccessRequestsCard box={value} />
             {value === "to_decide" ? <AccessReviewsCard /> : null}
             <ChatReviewsCard box={value} />
+            {/* The caller decides on their own MCP requests (TMS-66, TMS-70). */}
+            {value === "to_decide" ? <MCPApprovalsCard /> : null}
           </TabsContent>
         ))}
       </Tabs>

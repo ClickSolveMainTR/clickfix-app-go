@@ -41,6 +41,9 @@ type customRoles struct {
 	team                db.Team
 	rec                 *activity.Recorder
 	access              *authz.Service
+	// direct are audit actions a test writes only to the work audit log
+	// (checkAudit).
+	direct []string
 }
 
 func newCustomRoles(t *testing.T) *customRoles {
@@ -89,7 +92,7 @@ func newCustomRoles(t *testing.T) *customRoles {
 			_, _ = c.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", u.ID)
 		}
 	})
-	t.Cleanup(func() { checkAudit(t, c.a.ID) }) // runs before the rows are deleted
+	t.Cleanup(func() { checkAudit(t, c.a.ID, c.direct...) }) // runs before the rows are deleted
 	dept := func(org int64, name string) string {
 		d, err := c.q.CreateDepartment(ctx, db.CreateDepartmentParams{OrganizationID: org, Name: name, AiEnabled: true})
 		c.must(err)

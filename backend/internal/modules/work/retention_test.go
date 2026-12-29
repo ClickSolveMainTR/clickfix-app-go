@@ -416,7 +416,8 @@ func TestRetentionAnonymizes(t *testing.T) {
 	}
 	for name, ok := range filled {
 		// These go with the membership.
-		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id", "work_pages.owner_user_id"}, name) {
+		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id", "work_pages.owner_user_id",
+			"work_mcp_approvals.requested_by", "work_mcp_approvals.decided_by"}, name) {
 			t.Errorf("%s is new: add it to AnonymizeWorkRecords and to newRetention", name)
 		}
 	}

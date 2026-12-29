@@ -196,6 +196,16 @@ const (
 	WorkChatReviewRevoked   = "work.chat_review.revoked"
 )
 
+// MCP approval events (TMS-66, TMS-70): the entity is the approval. requested
+// is written when an MCP connection asks, used when a sensitive tool ran with
+// its approval.
+const (
+	WorkMCPApprovalRequested = "work.mcp_approval.requested"
+	WorkMCPApprovalApproved  = "work.mcp_approval.approved"
+	WorkMCPApprovalRejected  = "work.mcp_approval.rejected"
+	WorkMCPApprovalUsed      = "work.mcp_approval.used"
+)
+
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or
 // project whose set changed, and changed_fields names the kind (status, label,
 // priority, request_status, request_category). Everything below it that inherits the set is affected too.

@@ -653,6 +653,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/mcp-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MCP approvals
+         * @description The caller's own requests from MCP connections, newest first (TMS-66, TMS-70): access to a private project for one hour (`private_project`) and one run of a sensitive tool with exactly the arguments shown (`sensitive_tool`). Requests start in the MCP client; only the person who asked decides, here in the panel. `expired`: nobody decided within a day, or the hour of an approval is over.
+         */
+        get: operations["getWorkMCPApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/mcp-approvals/{uuid}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an MCP request
+         * @description Only by the person who asked, in their own panel session, after a recent step-up (`403 STEP_UP_REQUIRED`). Calls through an integration (the API bridge, e.g. an MCP tool), support staff and a session opened as another person get `403 WORK_MCP_APPROVAL_PANEL_ONLY`. The approval lasts one hour from now and is bound to the MCP connection (token family) that asked. `409 WORK_MCP_APPROVAL_DECIDED` when it is not pending any more or its time is over.
+         */
+        post: operations["approveWorkMCPApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/mcp-approvals/{uuid}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse an MCP request
+         * @description Only by the person who asked, in their own panel session (`403 WORK_MCP_APPROVAL_PANEL_ONLY` otherwise); the reason is optional. `409 WORK_MCP_APPROVAL_DECIDED` when it is not pending any more.
+         */
+        post: operations["rejectWorkMCPApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/chat-reviews": {
         parameters: {
             query?: never;
@@ -33642,6 +33702,8 @@ export interface components {
                 write: boolean;
                 /** @description The member's permissions in this organization include the tool. */
                 available: boolean;
+                /** @description The OAuth scope the client also has to ask for (work:read, work:write); missing when none (TMS-65). */
+                scope?: string;
             }[];
         };
         IntegrationEnvelope: {
@@ -39034,7 +39096,7 @@ export interface components {
             impersonator_uuid: string | null;
             via_support: boolean;
             /** @enum {string} */
-            client: "web" | "mobile" | "worker";
+            client: "web" | "mobile" | "worker" | "mcp";
             request_id: string;
             action: string;
             resource: string;
@@ -39284,6 +39346,57 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["WorkChatReviewChannelPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        WorkMCPApproval: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            kind: "private_project" | "sensitive_tool";
+            /** @description The MCP tool name */
+            tool: string;
+            project: components["schemas"]["WorkProjectRef"] | null;
+            /** @description The arguments of the call; e-mail addresses are masked and other personal fields left out. */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** @description The MCP client of the connection; empty when unknown */
+            client_name: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "used" | "expired";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            /**
+             * Format: date-time
+             * @description Until when a pending request can be decided, or when an approval ends.
+             */
+            expires_at: string;
+            /** Format: date-time */
+            used_at: string | null;
+        };
+        WorkMCPApprovalRejection: {
+            reason?: string;
+        };
+        WorkMCPApprovalPage: {
+            items: components["schemas"]["WorkMCPApproval"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        EnvelopeWorkMCPApproval: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMCPApproval"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMCPApprovalPage: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMCPApprovalPage"];
             meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkChatReviewMessagePage: {
@@ -41032,6 +41145,110 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMCPApprovals: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "pending" | "approved" | "rejected" | "used" | "expired";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMCPApprovalPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveWorkMCPApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMCPApproval"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectWorkMCPApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkMCPApprovalRejection"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMCPApproval"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWorkChatReviews: {
