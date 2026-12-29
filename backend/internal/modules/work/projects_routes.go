@@ -39,4 +39,8 @@ func RegisterProjectRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	route("POST /v1/work/projects/{uuid}/environments", h.CreateEnvironment)
 	route("PATCH /v1/work/projects/{uuid}/environments/{envUuid}", h.PatchEnvironment)
 	route("DELETE /v1/work/projects/{uuid}/environments/{envUuid}", h.DeleteEnvironment)
+	route("GET /v1/work/projects/{uuid}/monitors", h.Monitors)
+	route("GET /v1/work/projects/{uuid}/monitor-options", h.MonitorOptions)
+	route("POST /v1/work/projects/{uuid}/environments/{envUuid}/monitors", h.LinkMonitor)
+	route("DELETE /v1/work/projects/{uuid}/monitors/{monitorUuid}", h.UnlinkMonitor)
 }

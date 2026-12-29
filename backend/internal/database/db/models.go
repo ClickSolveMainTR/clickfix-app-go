@@ -5100,6 +5100,18 @@ type WorkDestructionReport struct {
 	DepartedMembers    int64              `json:"departed_members"`
 }
 
+type WorkEnvironmentMonitor struct {
+	ID              int64              `json:"id"`
+	Uuid            uuid.UUID          `json:"uuid"`
+	OrganizationID  int64              `json:"organization_id"`
+	ProjectID       int64              `json:"project_id"`
+	EnvironmentID   int64              `json:"environment_id"`
+	Provider        string             `json:"provider"`
+	UptimeMonitorID pgtype.Int8        `json:"uptime_monitor_id"`
+	ExternalName    string             `json:"external_name"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
 type WorkGitRepository struct {
 	ID               int64              `json:"id"`
 	Uuid             uuid.UUID          `json:"uuid"`

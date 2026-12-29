@@ -851,6 +851,8 @@ func mapDBError(err error) error {
 			return model.ErrEnvironmentTaken
 		case "uq_work_git_repositories_project":
 			return model.ErrGitRepositoryTaken
+		case "uq_work_environment_monitors_clickfix", "uq_work_environment_monitors_external":
+			return model.ErrMonitorTaken
 		}
 	}
 	return err

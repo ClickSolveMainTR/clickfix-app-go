@@ -1,5 +1,8 @@
 import type {
   ListWorkProjectsParams,
+  WorkEnvironmentMonitor,
+  WorkEnvironmentMonitorInput,
+  WorkMonitorOption,
   WorkGitRepository,
   WorkLinkedGitRepository,
   WorkProjectDetail,
@@ -126,6 +129,48 @@ export const projectsService = {
     const result = await apiClient.DELETE(
       "/v1/work/projects/{uuid}/members/{userUuid}",
       { params: { header: header(slug), path: { uuid, userUuid } } },
+    );
+    return unwrap(result);
+  },
+
+  monitors: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ items: WorkEnvironmentMonitor[] }>(
+      await apiClient.GET("/v1/work/projects/{uuid}/monitors", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    );
+    return data.items;
+  },
+
+  monitorOptions: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ items: WorkMonitorOption[] }>(
+      await apiClient.GET("/v1/work/projects/{uuid}/monitor-options", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    );
+    return data.items;
+  },
+
+  linkMonitor: async (
+    slug: string,
+    uuid: string,
+    envUuid: string,
+    body: WorkEnvironmentMonitorInput,
+  ) =>
+    unwrap<WorkEnvironmentMonitor>(
+      await apiClient.POST(
+        "/v1/work/projects/{uuid}/environments/{envUuid}/monitors",
+        { params: { header: header(slug), path: { uuid, envUuid } }, body },
+      ),
+      { silent: true },
+    ),
+
+  unlinkMonitor: async (slug: string, uuid: string, monitorUuid: string) => {
+    const result = await apiClient.DELETE(
+      "/v1/work/projects/{uuid}/monitors/{monitorUuid}",
+      { params: { header: header(slug), path: { uuid, monitorUuid } } },
     );
     return unwrap(result);
   },

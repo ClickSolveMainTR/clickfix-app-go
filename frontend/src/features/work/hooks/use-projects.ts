@@ -15,6 +15,7 @@ import type {
   WorkConfigReplacement,
   WorkProjectCustomerInput,
   WorkProjectDetail,
+  WorkEnvironmentMonitorInput,
   WorkProjectEnvironmentInput,
   WorkProjectInput,
   WorkProjectRole,
@@ -211,6 +212,54 @@ export function useDeleteEnvironment(project: string) {
     (slug, uuid: string) =>
       projectsService.removeEnvironment(slug, project, uuid),
     () => "work.projects.toast.environment_removed",
+  );
+}
+
+/** Monitors of the environments (TMS-57). */
+export function useProjectMonitors(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.all(slug), "monitors", uuid],
+    queryFn: () => projectsService.monitors(slug, uuid),
+    enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
+export function useMonitorOptions(uuid: string, enabled: boolean) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.all(slug), "monitor-options", uuid],
+    queryFn: () => projectsService.monitorOptions(slug, uuid),
+    enabled: enabled && Boolean(slug && uuid),
+    retry,
+  });
+}
+
+/** Errors are left to the form. */
+export function useLinkMonitor(project: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      environment,
+      body,
+    }: {
+      environment: string;
+      body: WorkEnvironmentMonitorInput;
+    }) => projectsService.linkMonitor(slug, project, environment, body),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: projectsKeys.all(slug) }),
+  });
+}
+
+export function useUnlinkMonitor(project: string) {
+  return useProjectMutation(
+    (slug, uuid: string) => projectsService.unlinkMonitor(slug, project, uuid),
+    () => "work.projects.toast.monitor_unlinked",
   );
 }
 
