@@ -42,6 +42,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	route("PUT /v1/work/tasks/{uuid}/dispatches/{department_uuid}", h.PutDispatch)
 	route("DELETE /v1/work/tasks/{uuid}/dispatches/{department_uuid}", h.DeleteDispatch)
 	route("GET /v1/work/dispatched-tasks", h.ListDispatched)
+	route("GET /v1/work/my-tasks", h.ListAssigned)
 	route("GET /v1/work/tasks/{uuid}/activity", h.ListActivity)
 	route("GET /v1/work/tasks/{uuid}/comments", h.ListComments)
 	route("POST /v1/work/tasks/{uuid}/comments", h.CreateComment)

@@ -70,3 +70,25 @@ test('panel links to records open their mobile screens', () => {
   assert.equal(appRoute('/channels/connect'), '/more/channels');
   assert.equal(appRoute('/companies/not-a-uuid'), null);
 });
+
+test('work links open my tasks, the task or the desktop notice', () => {
+  const task = '0b7c9f2e-1a2b-4c3d-8e9f-001122334455';
+  assert.equal(appRoute(`/work/tasks/${task}`), `/task/${task}`);
+  assert.equal(appRoute(`https://app.clickfix.io/work/tasks/${task}`), `/task/${task}`);
+  assert.equal(appRoute('/work'), '/more/my-tasks');
+  assert.equal(appRoute('/work/tasks'), '/more/my-tasks');
+  assert.equal(appRoute('/work/tasks/not-a-uuid'), null);
+  assert.equal(appRoute(`/work/tasks/${task}/x`), null);
+  const desktop = (path: string) => `/desktop?path=${encodeURIComponent(path)}`;
+  assert.equal(appRoute(`/work/projects/${task}`), desktop(`/work/projects/${task}`));
+  assert.equal(appRoute(`/work/projects/${task}?tab=board`), desktop(`/work/projects/${task}?tab=board`));
+  assert.equal(appRoute('/work/approvals'), desktop('/work/approvals'));
+  assert.equal(appRoute('/work/channels'), desktop('/work/channels'));
+  assert.equal(appRoute(`/work/channels/${task}`), desktop(`/work/channels/${task}`));
+  // A push of a work notification opens the task in its organization.
+  assert.deepEqual(pushTarget({ url: `/work/tasks/${task}`, organization: 'acme-ltd' }), {
+    route: `/task/${task}`,
+    organization: 'acme-ltd',
+    conversation: null,
+  });
+});

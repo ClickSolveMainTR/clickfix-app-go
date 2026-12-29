@@ -14,6 +14,7 @@ import { useSession } from '@/core/auth/session';
 import { WEB_URL } from '@/core/config';
 import { useMyPresence } from '@/features/presence/presence';
 import { useTeamChatUnread } from '@/features/team/api';
+import { useWorkAvailable } from '@/features/work/api';
 import { Avatar } from '@/ui/avatar';
 import type { IconName } from '@/ui/icons';
 import { List, ListRow, SectionHeader } from '@/ui/list';
@@ -44,6 +45,8 @@ export function MoreScreen() {
   const org = useSession((s) => s.organization);
   const presence = useMyPresence();
   const chatUnread = useTeamChatUnread();
+  // Off with the organization's work module or without tenant.work.access, as on the panel.
+  const workAvailable = useWorkAvailable();
   const user = me?.user;
   const name = [user?.name, user?.surname].filter(Boolean).join(' ') || user?.email || '';
   const orgCount = me?.organizations?.length ?? 0;
@@ -71,6 +74,7 @@ export function MoreScreen() {
     {
       title: t('more.group_work'),
       items: [
+        { key: 'my_tasks', icon: 'checklist', to: '/more/my-tasks', show: workAvailable },
         { key: 'reports', icon: 'chart', to: '/more/reports', show: can(P.conversationsReadAll) },
         { key: 'engineering', icon: 'bug', to: '/more/engineering', show: can(P.ticketsRead) },
         { key: 'incidents', icon: 'megaphone', to: '/more/incidents', show: can(P.conversationsRead) },
