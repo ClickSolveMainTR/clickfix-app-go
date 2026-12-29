@@ -217,6 +217,7 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"access requests", s.seedAccessRequests},
 			{"work config", s.seedConfig},
 			{"work tasks", s.seedTasks},
+			{"work planning", func(ctx context.Context) error { return s.seedPlanning(ctx, tx) }},
 			{"work pages", s.seedPages},
 			{"sla", s.seedSLA},
 			{"tags", s.seedTags},
