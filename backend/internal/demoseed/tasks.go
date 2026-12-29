@@ -173,6 +173,7 @@ func (s *seeder) seedTasks(ctx context.Context) error {
 			ResourceUUID: row.Uuid, Payload: map[string]any{"code": codes[t.title]},
 		})
 	}
+	s.tasks = rows
 	var goalMilestone int64
 	for _, m := range demoMilestones {
 		project := s.projects[m.project]

@@ -16,6 +16,7 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { ProjectMailboxes } from "@/features/work/components/project-mailboxes";
 import { RequestCreateDialog } from "@/features/work/components/request-create-dialog";
+import { TaskProgressBadge } from "@/features/work/components/request-tasks";
 import { ItemChip } from "@/features/work/components/task-parts";
 import { ProjectWaitingRequests } from "@/features/work/components/waiting-requests";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
@@ -88,6 +89,18 @@ function useRequestsColumns(statuses: Option[], categories: Option[]) {
         cell: ({ row }) =>
           row.original.category ? (
             <ItemChip item={row.original.category} />
+          ) : (
+            none
+          ),
+      }),
+      createColumn<WorkRequest>({
+        id: "tasks",
+        accessorFn: (request) => request.tasks.total,
+        labelKey: "work.request_tasks.title",
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.tasks.total ? (
+            <TaskProgressBadge progress={row.original.tasks} />
           ) : (
             none
           ),

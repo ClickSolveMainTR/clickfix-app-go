@@ -19,6 +19,9 @@ const BY_DETAIL: Record<string, string> = {
   "status_uuid.refused": "work.requests.errors.not_resolvable",
   "status_uuid.not_found": "work.requests.errors.changed",
   "category_uuid.not_found": "work.requests.errors.changed",
+  "project_uuid.archived": "work.request_targets.errors.archived",
+  "project_uuid.not_found": "work.requests.errors.changed",
+  "department_uuid.not_found": "work.requests.errors.changed",
   "inbox_uuid.inactive": "work.requests.errors.inbox_inactive",
 };
 

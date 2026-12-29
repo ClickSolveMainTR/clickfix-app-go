@@ -98,6 +98,7 @@ type seeder struct {
 	teams  map[string]db.Team
 	// by demoDepartments name
 	departments    map[string]db.Department
+	tasks          map[string]db.WorkTask // by title
 	projects       map[string]db.WorkProject
 	portalAccounts []db.WorkPortalAccount
 	// team name -> member user ids

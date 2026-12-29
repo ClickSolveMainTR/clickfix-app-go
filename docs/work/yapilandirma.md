@@ -47,6 +47,6 @@ Görev, maddeye `(organization_id, kind, id)` anahtarıyla bağlıdır; statü y
 | Öncelik | aynı ad → varsayılan öncelik |
 | Etiket | aynı ad → etiket görevden kalkar |
 | Talep statüsü | aynı ad ve kategori → kategorinin ilk statüsü |
-| Talep kategorisi | aynı ad → talep kategorisiz kalır |
+| Talep kategorisi | aynı ad → talep kategorisiz kalır; [görev eşlemesi](talepler.md#talepten-görev-tms-51) silinir |
 
 Kullanıcının seçmesi gerekiyorsa hiçbir şey kaydedilmez ve `409 WORK_CONFIG_REPLACEMENT_REQUIRED` döner: `details` içindeki `field` statünün `uuid`'si, `message` adıdır. İstek `replacements: [{uuid, name}]` ile yinelenir; `name`, yeni listedeki statünün adıdır. Arşivdeki projelerin görevleri de taşınır. Taşınan görev için ayrı `work.task.updated` yazılmaz; `work.config.updated` veya `work.project.updated` bunu kapsar.

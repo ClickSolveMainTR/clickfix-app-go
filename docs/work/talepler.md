@@ -24,7 +24,7 @@ Hepsi `tenant.work.access` ve `tenant.conversations.read` ister; değiştirenler
 - Bir konuşma aynı anda tek projededir. Taşımak için iki projede de `can_edit` gerekir; eski projeyi göremeyen `409 WORK_REQUEST_LINKED` alır.
 - Birleştirilmiş konuşma bağlanamaz (`409 WORK_REQUEST_MERGED`). Arşivdeki projeye talep bağlanamaz (`409 PROJECT_ARCHIVED`).
 - Bağ, arada başkası tarafından değiştiyse `409 WORK_REQUEST_CHANGED` döner.
-- Konuşmalar birleşince bağ, kalan konuşma bir projede değilse ona geçer. Bölünen konuşmanın yeni parçası aynı projeye girer.
+- Konuşmalar birleşince bağ, kalan konuşma bir projede değilse ona geçer. Bölünen konuşmanın yeni parçası aynı projeye girer. [Görevlerin](#talepten-görev-tms-51) bağı birleşmede taşınır, bölünmede taşınmaz.
 
 Panelden talep açarken yazılan ilk not, talep açıldıktan sonra konuşmanın kendi mesaj ucuyla **iç not** olarak eklenir. Not kaydedilemezse talep açık kalır ve ekran yalnız notu yeniden dener.
 
@@ -111,6 +111,31 @@ Liste olarak [görev ayarlarındaki](yapilandirma.md) gibi miras alınırlar: `r
 - Talebin statüsü seçilince konuşmanın durumu da **gelen kutusunun kurallarıyla** değişir. O kurallar izin vermezse `400`, `status_uuid` / `refused` döner.
 - Konuşmanın durumu gelen kutusunda değişirse talep, o durumun ilk statüsünü gösterir. Bunu veritabanındaki `work_request_status()` hesaplar; ayrıca kayıt yazılmaz.
 - Başka projeye taşınınca statü ve kategori sıfırdan başlar.
+
+## Talepten görev (TMS-51)
+
+Kod: `usecase/request_tasks.go`; ekran: gelen kutusunda konuşmanın proje bölümü (`request-tasks.tsx`), görev sayfasında "Müşteri talepleri" (`task-requests-card.tsx`), projenin "Görev ayarları" sekmesinde eşleme (`request-targets-card.tsx`). Tablolar: `work_request_tasks` ve `work_request_targets` (migration 000301).
+
+- Bir talebin birden çok görevi, bir görevin birden çok talebi olabilir. Görev herhangi bir projede olabilir.
+- **Görev bitince talep kendiliğinden çözülmez.** Talep "Görev bitti" gösterir; müşteriye haber verip talebi destek görevlisi kapatır. Gösterge talep listesinde de vardır. Birden çok görev varsa hepsi kapanana kadar `2/3 görev kapandı` yazar; hepsi iptal edildiyse "Görev iptal".
+- Göreve konuşmadan hiçbir metin kopyalanmaz; yalnız konu, formda değiştirilebilen başlık olarak önerilir.
+- Bağ kimseye yeni erişim vermez. Göremediği görev kişiye adıyla değil, sayıyla gösterilir (`progress` hepsini sayar); görev sayfasında göremediği talepler de öyle (`hidden`). Kişi böylece göremediği bir görevin de bittiğini bilir. Portalda görevler hiç görünmez.
+- Görev açmak talebin projesinde ve görevin projesinde `can_edit`, var olan görevi bağlamak talebin projesinde `can_edit` ve görevi görmek ister. İkisi de ayrıca `tenant.conversations.manage` ister. Talebin projesi arşivdeyse bağ değişmez.
+- Bağ talebindir: talep başka projeye taşınınca kalır, projeden ayrılınca silinir (görev silinmez). Birleştirme görevleri kalan konuşmaya taşır; bölmede hepsi ilk konuşmada kalır.
+
+**Görev hangi projede açılır?** Projenin ayarında, taleplerinin görevleri için kategori ve departman eşlemeleri vardır. Sıra: talebin kategorisi, konuşmanın departmanı, eşleme yoksa talebin kendi projesi. Bu yalnız öneridir; görevi açan kişi değiştirebilir.
+
+- Eşlemeyi `can_edit_settings` yetkilisi, gördüğü bir projeye yapar. Eşleme erişim vermez: o projede görev açamayan kişiye projenin adı söylenmez, başka proje seçmesi istenir.
+- Arşivdeki projeye eşleme geçersiz sayılır, sıradaki kurala bakılır.
+- Kategori listesi değişince (projeye özel liste, mirasa dönüş) eşleme aynı adlı kategoriye geçer; yoksa silinir.
+
+| Uç | Ne yapar |
+| --- | --- |
+| `GET /v1/work/requests/{uuid}/tasks` | Talebin görevleri, sayılar ve önerilen proje |
+| `POST /v1/work/requests/{uuid}/tasks` | Görev açar ve bağlar |
+| `PUT`, `DELETE /v1/work/requests/{uuid}/tasks/{task_uuid}` | Var olan görevi bağlar, bağı kaldırır |
+| `GET /v1/work/tasks/{uuid}/requests` | Görevin talepleri |
+| `GET`, `PUT /v1/work/projects/{uuid}/request-targets` | Eşlemeler; `project_uuid` boşsa o eşleme silinir |
 
 ## Kategori ve etiket önerisi (TMS-74)
 

@@ -98,6 +98,7 @@ func toRequest(r db.ListWorkRequestsRow) model.Request {
 		UUID: r.Uuid, Number: r.Number, Subject: r.Subject, ConversationStatus: r.ConversationStatus, Priority: r.Priority, ChannelType: r.ChannelType,
 		Status:  model.ConfigItem{UUID: r.StatusUuid, Name: r.StatusName, Color: r.StatusColor, Category: &r.StatusCategory.String},
 		Contact: model.NamedRef{UUID: r.ContactUuid, Name: r.ContactName}, CreatedAt: r.CreatedAt.Time, LastMessageAt: timePtr(r.LastMessageAt),
+		Tasks: model.TaskProgress{Total: r.TasksTotal, Done: r.TasksDone, Cancelled: r.TasksCancelled},
 	}
 	if r.CategoryUuid.Valid {
 		out.Category = &model.ConfigItem{UUID: r.CategoryUuid.Bytes, Name: r.CategoryName.String, Color: r.CategoryColor.String}

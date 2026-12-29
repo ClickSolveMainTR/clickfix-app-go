@@ -46,9 +46,11 @@ type Request struct {
 	Company            *NamedRef   `json:"company"`
 	Assignee           *UserRef    `json:"assignee"`
 	// Department is where the conversation was routed to; it is changed there.
-	Department    *DepartmentRef `json:"department"`
-	CreatedAt     time.Time      `json:"created_at"`
-	LastMessageAt *time.Time     `json:"last_message_at"`
+	Department *DepartmentRef `json:"department"`
+	// Tasks counts its tasks (TMS-51), also those the caller does not see.
+	Tasks         TaskProgress `json:"tasks"`
+	CreatedAt     time.Time    `json:"created_at"`
+	LastMessageAt *time.Time   `json:"last_message_at"`
 }
 
 // RequestLink says which project a conversation belongs to.

@@ -2,7 +2,7 @@
 
 import { FolderInput, FolderKanban, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { AppDialog } from "@/components/dialogs/app-dialog";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
@@ -18,15 +18,16 @@ import {
 } from "@/components/ui/select";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
-import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { RequestSummary } from "@/features/work/components/ai-summary";
 import { RequestSuggestion } from "@/features/work/components/request-suggestion";
+import { RequestTasks } from "@/features/work/components/request-tasks";
 import { ItemChip } from "@/features/work/components/task-parts";
 import {
   WaitingActions,
   WaitingReason,
 } from "@/features/work/components/waiting-requests";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
+import { useSearchProjects } from "@/features/work/hooks/use-projects";
 import {
   useConversationRequest,
   useLinkRequest,
@@ -34,7 +35,6 @@ import {
   useUpdateRequest,
 } from "@/features/work/hooks/use-requests";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
-import { projectsService } from "@/features/work/services/projects.service";
 import type { WorkConfigItem } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
@@ -52,26 +52,9 @@ function LinkDialog({
   onClose: () => void;
 }) {
   const { t } = useLocale();
-  const slug = useActiveOrganization().active?.slug ?? "";
   const link = useLinkRequest(conversation);
   const [target, setTarget] = useState("");
-  const search = useCallback(
-    async (q: string) => {
-      const page = await projectsService.list(slug, {
-        limit: 20,
-        offset: 0,
-        q: q || undefined,
-      });
-      return page.items
-        .filter((project) => project.uuid !== current)
-        .map((project) => ({
-          value: project.uuid,
-          label: `${project.key} · ${project.name}`,
-          description: project.owner_department.name,
-        }));
-    },
-    [current, slug],
-  );
+  const search = useSearchProjects(current);
   return (
     <AppDialog
       open
@@ -262,6 +245,7 @@ export function ConversationProjectPanel({
             />
           ) : null}
           <RequestSummary conversation={uuid} project={project.uuid} />
+          <RequestTasks conversation={uuid} subject={request.subject} />
         </div>
       ) : (
         <>
