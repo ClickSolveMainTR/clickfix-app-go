@@ -75,3 +75,38 @@ SET status = sqlc.arg(status), decided_at = now(), decided_by = sqlc.arg(decided
     expires_at = CASE WHEN sqlc.arg(status) = 'approved' THEN now() + INTERVAL '1 hour' ELSE expires_at END
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id) AND status = 'pending' AND expires_at > now()
 RETURNING *;
+
+-- name: WorkMCPObjectProject :one
+-- The project a work object stands in (TMS-67): an MCP tool checks the user's
+-- relation on it before it calls the route. No row: the object is not in the
+-- organization. 0: it stands outside projects (a personal note, the wiki or
+-- channel of a department or team, a goal of the organization or a department).
+SELECT o.project_id FROM (
+    SELECT t.project_id::bigint AS project_id FROM work_tasks t
+    WHERE sqlc.arg(kind)::text = 'task' AND t.organization_id = sqlc.arg(organization_id) AND t.uuid = sqlc.arg(uuid) AND t.deleted_at IS NULL
+    UNION ALL
+    SELECT s.project_id FROM work_sprints s
+    WHERE sqlc.arg(kind)::text = 'sprint' AND s.organization_id = sqlc.arg(organization_id) AND s.uuid = sqlc.arg(uuid)
+    UNION ALL
+    SELECT m.project_id FROM work_milestones m
+    WHERE sqlc.arg(kind)::text = 'milestone' AND m.organization_id = sqlc.arg(organization_id) AND m.uuid = sqlc.arg(uuid)
+    UNION ALL
+    SELECT COALESCE(g.project_id, 0) FROM work_goals g
+    WHERE sqlc.arg(kind)::text = 'goal' AND g.organization_id = sqlc.arg(organization_id) AND g.uuid = sqlc.arg(uuid)
+    UNION ALL
+    SELECT COALESCE(p.project_id, 0) FROM work_pages p
+    WHERE sqlc.arg(kind)::text = 'page' AND p.organization_id = sqlc.arg(organization_id) AND p.uuid = sqlc.arg(uuid)
+    UNION ALL
+    SELECT COALESCE(c.project_id, 0) FROM work_channels c
+    JOIN internal_threads th ON th.organization_id = c.organization_id AND th.id = c.thread_id AND th.kind = 'channel'
+    WHERE sqlc.arg(kind)::text = 'channel' AND c.organization_id = sqlc.arg(organization_id) AND th.uuid = sqlc.arg(uuid)
+    UNION ALL
+    SELECT r.project_id FROM work_requests r
+    JOIN conversations cv ON cv.organization_id = r.organization_id AND cv.id = r.conversation_id
+    WHERE sqlc.arg(kind)::text = 'request' AND r.organization_id = sqlc.arg(organization_id) AND cv.uuid = sqlc.arg(uuid)
+    UNION ALL
+    SELECT COALESCE(a.project_id, 0) FROM work_access_requests a
+    WHERE sqlc.arg(kind)::text = 'access_request' AND a.organization_id = sqlc.arg(organization_id) AND a.uuid = sqlc.arg(uuid)
+) o
+LIMIT 1;
+

@@ -368,3 +368,41 @@ const (
 	ClientStatusActive  = "active"
 	ClientStatusRevoked = "revoked"
 )
+
+// ActionActivityViewed: an admin read the agent history of another member's
+// connection (TMS-71).
+const ActionActivityViewed = "mcp.activity_viewed"
+
+// GrantUser is the member a connection belongs to.
+type GrantUser struct {
+	UUID    uuid.UUID `json:"uuid"`
+	Name    string    `json:"name"`
+	Surname string    `json:"surname"`
+	Email   string    `json:"email"`
+}
+
+// OrganizationGrant is a connected app of a member in one organization
+// (TMS-71): the member's own list, or every member's in the admin view.
+type OrganizationGrant struct {
+	UUID       uuid.UUID  `json:"uuid"`
+	ClientID   string     `json:"client_id"`
+	ClientName string     `json:"client_name"`
+	Layer      string     `json:"layer"`
+	Scopes     []string   `json:"scopes"`
+	User       GrantUser  `json:"user"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+}
+
+// GrantActivity is one tool call an agent made over a connection (TMS-71).
+// Source is work (the work audit log) or mcp (the activity log); Arguments
+// were masked when the call was recorded.
+type GrantActivity struct {
+	Source     string    `json:"source"`
+	At         time.Time `json:"at"`
+	Tool       string    `json:"tool"`
+	Result     string    `json:"result"`
+	Code       *string   `json:"code"`
+	DurationMS int64     `json:"duration_ms"`
+	Arguments  any       `json:"arguments"`
+}

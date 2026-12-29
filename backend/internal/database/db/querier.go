@@ -833,8 +833,10 @@ type Querier interface {
 	CountIntegrationContacts(ctx context.Context, arg CountIntegrationContactsParams) (int64, error)
 	CountIntegrationKeys(ctx context.Context, organizationID int64) (int64, error)
 	CountInvitations(ctx context.Context, arg CountInvitationsParams) (int64, error)
+	CountMCPGrantActivity(ctx context.Context, arg CountMCPGrantActivityParams) (int64, error)
 	CountMCPOAuthClients(ctx context.Context, arg CountMCPOAuthClientsParams) (int64, error)
 	CountMCPOAuthGrants(ctx context.Context, arg CountMCPOAuthGrantsParams) (int64, error)
+	CountMCPOAuthOrganizationGrants(ctx context.Context, arg CountMCPOAuthOrganizationGrantsParams) (int64, error)
 	CountNotificationsForUser(ctx context.Context, arg CountNotificationsForUserParams) (int64, error)
 	CountOpenConversationsByAgent(ctx context.Context, organizationID int64) ([]CountOpenConversationsByAgentRow, error)
 	CountOrganizationAuditEvents(ctx context.Context, arg CountOrganizationAuditEventsParams) (int64, error)
@@ -1495,6 +1497,9 @@ type Querier interface {
 	GetMCPOAuthClientByUUID(ctx context.Context, argUuid uuid.UUID) (McpOauthClient, error)
 	// The subject of a grant at refresh / exchange time.
 	GetMCPOAuthGrantSubject(ctx context.Context, id int64) (GetMCPOAuthGrantSubjectRow, error)
+	// One grant of the organization, revoked ones too (their history stays
+	// readable); with user_id only that member's.
+	GetMCPOAuthOrganizationGrant(ctx context.Context, arg GetMCPOAuthOrganizationGrantParams) (GetMCPOAuthOrganizationGrantRow, error)
 	GetMCPOAuthTokenAnyState(ctx context.Context, arg GetMCPOAuthTokenAnyStateParams) (McpOauthToken, error)
 	GetMacro(ctx context.Context, arg GetMacroParams) (Macro, error)
 	GetMemberSIP(ctx context.Context, arg GetMemberSIPParams) (GetMemberSIPRow, error)
@@ -2129,12 +2134,19 @@ type Querier interface {
 	ListLiveChannelInstances(ctx context.Context, types []string) ([]ChannelInstance, error)
 	ListLiveOrganizationIDs(ctx context.Context) ([]int64, error)
 	ListLogPurgeRules(ctx context.Context) ([]LogPurgeRule, error)
+	// What an agent did over one connection (TMS-71): the work tools from the
+	// work audit log (TMS-65), the other tools from the activity log. Arguments
+	// were masked when they were written.
+	ListMCPGrantActivity(ctx context.Context, arg ListMCPGrantActivityParams) ([]ListMCPGrantActivityRow, error)
 	// Platform list of registered clients. Sort keys: mcpauth usecase
 	// ClientsSortSpec.
 	ListMCPOAuthClients(ctx context.Context, arg ListMCPOAuthClientsParams) ([]ListMCPOAuthClientsRow, error)
 	// The connected apps of one subject (user or customer identity). Sort keys:
 	// mcpauth usecase GrantsSortSpec.
 	ListMCPOAuthGrants(ctx context.Context, arg ListMCPOAuthGrantsParams) ([]ListMCPOAuthGrantsRow, error)
+	// The connected apps of an organization (TMS-71): with user_id those of one
+	// member, else every member's (the admin view). Newest use first.
+	ListMCPOAuthOrganizationGrants(ctx context.Context, arg ListMCPOAuthOrganizationGrantsParams) ([]ListMCPOAuthOrganizationGrantsRow, error)
 	// The active organizations the user is a member of (consent picker of the
 	// business layer); the caller checks tenant.mcp.connect in each.
 	ListMCPOAuthUserOrganizations(ctx context.Context, userID int64) ([]ListMCPOAuthUserOrganizationsRow, error)
@@ -2957,6 +2969,9 @@ type Querier interface {
 	RevokeMCPOAuthGrant(ctx context.Context, arg RevokeMCPOAuthGrantParams) (RevokeMCPOAuthGrantRow, error)
 	// Every token family of a grant; unused codes of the grant go too.
 	RevokeMCPOAuthGrantTokens(ctx context.Context, grantID int64) error
+	// Disconnects an app of the organization: with user_id only that member's (a
+	// member's own), else any (an admin). No row when missing or revoked.
+	RevokeMCPOAuthOrganizationGrant(ctx context.Context, arg RevokeMCPOAuthOrganizationGrantParams) (RevokeMCPOAuthOrganizationGrantRow, error)
 	// Revoking is the claim: of two concurrent refreshes only one wins.
 	RevokeMCPOAuthToken(ctx context.Context, id int64) (int64, error)
 	// Re-inviting an e-mail replaces its open (possibly expired) invitation.
@@ -3582,6 +3597,11 @@ type Querier interface {
 	// deleted waits for the tuple, and its trigger then removes it.
 	WorkLockMembers(ctx context.Context, arg WorkLockMembersParams) ([]int64, error)
 	WorkLockTeams(ctx context.Context, arg WorkLockTeamsParams) ([]int64, error)
+	// The project a work object stands in (TMS-67): an MCP tool checks the user's
+	// relation on it before it calls the route. No row: the object is not in the
+	// organization. 0: it stands outside projects (a personal note, the wiki or
+	// channel of a department or team, a goal of the organization or a department).
+	WorkMCPObjectProject(ctx context.Context, arg WorkMCPObjectProjectParams) (int64, error)
 	// The approved private project access of this connection that is still open.
 	WorkMCPPrivateAccess(ctx context.Context, arg WorkMCPPrivateAccessParams) (WorkMCPPrivateAccessRow, error)
 	// The objects on which a role is given to the members of the team, a team
