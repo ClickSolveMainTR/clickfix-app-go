@@ -42,6 +42,7 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_requests", Columns: []string{"conversation_id", "linked_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_waiting_requests", Columns: []string{"conversation_id"}, Subjects: customers, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_request_tasks", Columns: []string{"conversation_id"}, Subjects: customers, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_outage_settings", Columns: []string{"contact_id"}, Subjects: customers, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_goals", Columns: []string{"name", "description", "created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_pages", Columns: []string{"owner_user_id", "title", "body", "created_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_page_versions", Columns: []string{"title", "body", "saved_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
@@ -76,7 +77,7 @@ var withoutPersonalData = []string{
 	"work_access_review_settings", "work_access_reviews",
 	"work_ai_settings", "work_alert_cursors", "work_alert_rules", "work_audit_heads", "work_authz_versions", "work_channels", "work_config_items", "work_config_sets", "work_task_sources", "work_task_git_links",
 	"work_department_settings", "work_destruction_reports", "work_goal_milestones", "work_goal_tasks", "work_private_projects", "work_project_departments",
-	"work_environment_monitors", "work_monitor_events", "work_uptime_webhooks", "work_git_repositories", "work_mailboxes", "work_project_environments", "work_request_targets", "work_retention_policies", "work_sprint_log", "work_task_dependencies", "work_task_labels",
+	"work_environment_monitors", "work_monitor_events", "work_monitor_outages", "work_uptime_webhooks", "work_git_repositories", "work_mailboxes", "work_project_environments", "work_request_targets", "work_retention_policies", "work_sprint_log", "work_task_dependencies", "work_task_labels",
 }
 
 // PrivacyInventory returns the personal data inventory of the module.

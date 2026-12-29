@@ -18,3 +18,11 @@ Projenin bir ortamına (canlı, test, geliştirme) onu izleyen izleyiciler bağl
 - Bildirimdeki izleyici adı, projede `uptime_kuma` olarak bağlanmış adla eşlenir (büyük/küçük harf ayrımı yok). Eşleşmeyen ad, deneme bildirimi, *pending* ve *maintenance* kabul edilir ve yok sayılır.
 - Yalnız durum değişince geçmişe satır yazılır. İzleyici başına son 500 satır tutulur. Bilinenden eski bildirim uygulanmaz. Arşivli projede durum değişmez.
 - Kesinti ve düzelme `work.monitor.down` / `work.monitor.up` olayı ve denetim kaydı üretir (TMS-59 bunları dinler). İlk bildirim "çalışıyor" ise olay üretilmez.
+
+## Kesintide talep (TMS-59)
+
+Proje sayfasında **Sağlık** sekmesindeki "Kesintide talep aç" kartından gelen kutusu ve müşteri kişisi seçilince açılır (proje ayar yetkisi ve konuşma yönetme izni gerekir).
+
+- İzleyici kesinti bildirince bu kutuda `Kesinti: <izleyici> (<ortam>)` konulu bir talep açılır.
+- Kesinti sürerken gelen yeni bildirimler aynı talebi kullanır.
+- İzleyici düzelince talebe dahili not düşülür. Talep kendiliğinden kapanmaz.

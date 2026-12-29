@@ -17,6 +17,8 @@ import type {
   WorkProjectPage,
   WorkProjectRole,
   WorkTemporaryAccess,
+  WorkOutageSetting,
+  WorkOutageSettingInput,
 } from "@/features/work/types";
 import { apiClient, unwrap } from "@/lib/api/client";
 
@@ -213,6 +215,35 @@ export const projectsService = {
     );
     return unwrap(result);
   },
+
+  outageSetting: async (slug: string, uuid: string) => {
+    const data = await unwrap<{ setting: WorkOutageSetting | null }>(
+      await apiClient.GET("/v1/work/projects/{uuid}/outage-requests", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+      { silent: true },
+    );
+    return data.setting;
+  },
+
+  putOutageSetting: async (
+    slug: string,
+    uuid: string,
+    body: WorkOutageSettingInput,
+  ) =>
+    unwrap(
+      await apiClient.PUT("/v1/work/projects/{uuid}/outage-requests", {
+        params: { header: header(slug), path: { uuid } },
+        body,
+      }),
+    ),
+
+  deleteOutageSetting: async (slug: string, uuid: string) =>
+    unwrap(
+      await apiClient.DELETE("/v1/work/projects/{uuid}/outage-requests", {
+        params: { header: header(slug), path: { uuid } },
+      }),
+    ),
 
   repositories: async (slug: string, uuid: string) => {
     const data = await unwrap<{ items: WorkGitRepository[] }>(

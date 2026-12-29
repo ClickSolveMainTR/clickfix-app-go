@@ -364,6 +364,8 @@ work_project_departments
 work_project_members
 work_environment_monitors
 work_monitor_events
+work_monitor_outages
+work_outage_settings
 work_uptime_webhooks
 work_git_repositories
 work_project_environments

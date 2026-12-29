@@ -3308,6 +3308,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/outage-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the outage request setting
+         * @description TMS-59. Needs `can_edit_settings` and `tenant.conversations.manage`. `setting` is null while it is off.
+         */
+        get: operations["getWorkOutageSetting"];
+        /**
+         * Open a request on outages
+         * @description A monitor that goes down opens one request in the project for this contact in this inbox. When it is up again a note is added to that request.
+         */
+        put: operations["putWorkOutageSetting"];
+        post?: never;
+        /**
+         * Turn outage requests off
+         * @description TMS-59. Needs `can_edit_settings` and `tenant.conversations.manage`.
+         */
+        delete: operations["deleteWorkOutageSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/uptime-webhook": {
         parameters: {
             query?: never;
@@ -36540,6 +36568,28 @@ export interface components {
             };
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkOutageSetting: {
+            /** Format: uuid */
+            inbox_uuid: string;
+            inbox_name: string;
+            /** Format: uuid */
+            contact_uuid: string;
+            contact_name: string;
+        };
+        WorkOutageSettingInput: {
+            /** Format: uuid */
+            inbox_uuid: string;
+            /** Format: uuid */
+            contact_uuid: string;
+        };
+        EnvelopeWorkOutageSetting: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                setting: components["schemas"]["WorkOutageSetting"] | null;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkUptimeWebhook: {
             /** Format: uuid */
             uuid: string;
@@ -46942,6 +46992,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
                 };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkOutageSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOutageSetting"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkOutageSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOutageSettingInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOutageSetting"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    deleteWorkOutageSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];

@@ -21,6 +21,7 @@ import type {
   WorkProjectInput,
   WorkProjectRole,
   WorkTemporaryAccess,
+  WorkOutageSettingInput,
 } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
@@ -327,6 +328,32 @@ export function useDeleteUptimeWebhook(project: string) {
   return useProjectMutation(
     (slug) => projectsService.deleteUptimeWebhook(slug, project),
     () => "work.projects.toast.uptime_webhook_deleted",
+  );
+}
+
+export function useOutageSetting(uuid: string) {
+  const { active } = useActiveOrganization();
+  const slug = active?.slug ?? "";
+  return useQuery({
+    queryKey: [...projectsKeys.all(slug), "outage-requests", uuid],
+    queryFn: () => projectsService.outageSetting(slug, uuid),
+    enabled: Boolean(slug && uuid),
+    retry,
+  });
+}
+
+export function usePutOutageSetting(project: string) {
+  return useProjectMutation(
+    (slug, body: WorkOutageSettingInput) =>
+      projectsService.putOutageSetting(slug, project, body),
+    () => "work.projects.toast.outage_requests_saved",
+  );
+}
+
+export function useDeleteOutageSetting(project: string) {
+  return useProjectMutation(
+    (slug) => projectsService.deleteOutageSetting(slug, project),
+    () => "work.projects.toast.outage_requests_disabled",
   );
 }
 

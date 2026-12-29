@@ -314,6 +314,8 @@
   "actions.work.projects.monitor_unlinked": "Ortamdan izleyici kaldırıldı",
   "actions.work.projects.uptime_webhook_created": "Uptime Kuma adresi oluşturuldu",
   "actions.work.projects.uptime_webhook_deleted": "Uptime Kuma adresi kaldırıldı",
+  "actions.work.projects.outage_requests_enabled": "Kesintide talep açma açıldı",
+  "actions.work.projects.outage_requests_disabled": "Kesintide talep açma kapatıldı",
   "actions.work.projects.monitor_down": "İzleyici kesinti bildirdi",
   "actions.work.projects.monitor_up": "İzleyici yeniden çalışıyor",
   "actions.work.projects.repository_linked": "Projeye depo bağlandı",

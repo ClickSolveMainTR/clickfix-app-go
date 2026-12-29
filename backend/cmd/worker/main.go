@@ -211,6 +211,9 @@ func main() {
 	searchClient := searchengine.NewClient(cfg.Search, log)
 	searchIndexer := searchengine.NewIndexer(searchClient, searchReg, nil, log)
 	workSearch.Indexer = searchIndexer
+	// The inbox is built later; SetInbox gives it.
+	workOutages := workusecase.NewOutages(workusecase.NewProjects(pool, queries, workAccess, workAccess),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	consumerReg, err := eventconsumers.New(eventconsumers.Deps{
 		Oncall: oncallSvc, Reports: reportsSvc,
 		ChannelStatus:       channelStatus,
@@ -233,7 +236,8 @@ func main() {
 		WorkAutomations: workusecase.NewAutomationRunner(
 			workusecase.NewAutomations(workusecase.NewTasks(workusecase.NewProjects(pool, queries, workAccess, workAccess))),
 			workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), notifSvc),
-		WorkSearch: workSearch,
+		WorkOutages: workOutages,
+		WorkSearch:  workSearch,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)
@@ -309,6 +313,7 @@ func main() {
 		Pool: pool, Queries: queries, Notifier: notifSvc, Timeline: inboxCore.Conversations, Video: videoSvc, Activity: activityRec,
 		Realtime: publisher, Secret: cfg.Encryption.Key, BaseURL: cfg.Auth.FrontendURL, Log: log,
 	})
+	workOutages.SetInbox(inboxCore.Conversations)
 	routingAssign.Conversations = inboxCore.Conversations
 	inboxCore.Conversations.WithHours(slaSvc)
 	// Mail to an inbox of a project becomes its request (TMS-48).

@@ -985,6 +985,7 @@ type Querier interface {
 	// Milestones of work management (TMS-33).
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
 	CreateWorkMonitorEvent(ctx context.Context, arg CreateWorkMonitorEventParams) error
+	CreateWorkOutage(ctx context.Context, arg CreateWorkOutageParams) error
 	CreateWorkPage(ctx context.Context, arg CreateWorkPageParams) (WorkPage, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
 	CreateWorkPortalSession(ctx context.Context, arg CreateWorkPortalSessionParams) error
@@ -1100,6 +1101,7 @@ type Querier interface {
 	DeleteWorkGoal(ctx context.Context, arg DeleteWorkGoalParams) error
 	DeleteWorkMailbox(ctx context.Context, arg DeleteWorkMailboxParams) error
 	DeleteWorkMilestone(ctx context.Context, arg DeleteWorkMilestoneParams) error
+	DeleteWorkOutageSetting(ctx context.Context, arg DeleteWorkOutageSettingParams) (int64, error)
 	DeleteWorkPageDrafts(ctx context.Context, arg DeleteWorkPageDraftsParams) error
 	// Moves pages to the trash together.
 	DeleteWorkPages(ctx context.Context, arg DeleteWorkPagesParams) error
@@ -1496,6 +1498,7 @@ type Querier interface {
 	GetOAuthAccountByProviderAccount(ctx context.Context, arg GetOAuthAccountByProviderAccountParams) (GetOAuthAccountByProviderAccountRow, error)
 	GetOAuthAccountByUserProvider(ctx context.Context, arg GetOAuthAccountByUserProviderParams) (GetOAuthAccountByUserProviderRow, error)
 	GetOAuthProviderSettings(ctx context.Context, provider string) (OauthProviderSetting, error)
+	GetOpenWorkOutage(ctx context.Context, arg GetOpenWorkOutageParams) (GetOpenWorkOutageRow, error)
 	GetOrganizationAgentByUUID(ctx context.Context, arg GetOrganizationAgentByUUIDParams) (GetOrganizationAgentByUUIDRow, error)
 	GetOrganizationByID(ctx context.Context, id int64) (Organization, error)
 	GetOrganizationBySlug(ctx context.Context, slug string) (Organization, error)
@@ -1593,6 +1596,9 @@ type Querier interface {
 	// Where the new conversations of an inbox go; no row: just the inbox.
 	GetWorkMailbox(ctx context.Context, arg GetWorkMailboxParams) (GetWorkMailboxRow, error)
 	GetWorkMilestone(ctx context.Context, arg GetWorkMilestoneParams) (WorkMilestone, error)
+	GetWorkOutageMonitor(ctx context.Context, arg GetWorkOutageMonitorParams) (GetWorkOutageMonitorRow, error)
+	// Requests opened for outages (TMS-59).
+	GetWorkOutageSetting(ctx context.Context, arg GetWorkOutageSettingParams) (GetWorkOutageSettingRow, error)
 	GetWorkPage(ctx context.Context, arg GetWorkPageParams) (WorkPage, error)
 	GetWorkPageDraft(ctx context.Context, arg GetWorkPageDraftParams) ([]byte, error)
 	GetWorkPageVersion(ctx context.Context, arg GetWorkPageVersionParams) (GetWorkPageVersionRow, error)
@@ -2784,6 +2790,7 @@ type Querier interface {
 	// Empties deleted tasks. Their rows keep the number.
 	PurgeWorkTasks(ctx context.Context, arg PurgeWorkTasksParams) (int64, error)
 	PurgeWorkTimeEntries(ctx context.Context, arg PurgeWorkTimeEntriesParams) (int64, error)
+	PutWorkOutageSetting(ctx context.Context, arg PutWorkOutageSettingParams) error
 	// A new secret gets a new address, so the old one stops working.
 	PutWorkUptimeWebhook(ctx context.Context, arg PutWorkUptimeWebhookParams) (WorkUptimeWebhook, error)
 	QAAcknowledge(ctx context.Context, arg QAAcknowledgeParams) (int64, error)
@@ -2905,6 +2912,7 @@ type Querier interface {
 	// public help endpoint resolves active organization and brand by configured subdomain or organization slug plus brand help path
 	ResolvePublicBrandIdentity(ctx context.Context, arg ResolvePublicBrandIdentityParams) (Brand, error)
 	ResolveUnknownCustomFieldKey(ctx context.Context, arg ResolveUnknownCustomFieldKeyParams) error
+	ResolveWorkOutage(ctx context.Context, arg ResolveWorkOutageParams) (int64, error)
 	RestoreWorkPages(ctx context.Context, arg RestoreWorkPagesParams) (int64, error)
 	// A row left in processing (worker crash, lost status write) is resumed as a
 	// new attempt, so a delivery that keeps hanging cannot loop forever.

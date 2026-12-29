@@ -78,3 +78,17 @@ type MonitorEvent struct {
 	Message     string    `json:"message"`
 	OccurredAt  time.Time `json:"occurred_at"`
 }
+
+// OutageSetting: outages of the project open a request (TMS-59).
+type OutageSetting struct {
+	InboxUUID   uuid.UUID `json:"inbox_uuid"`
+	InboxName   string    `json:"inbox_name"`
+	ContactUUID uuid.UUID `json:"contact_uuid"`
+	ContactName string    `json:"contact_name"`
+}
+
+// OutageSettingInput turns outage requests on.
+type OutageSettingInput struct {
+	InboxUUID   uuid.UUID `json:"inbox_uuid"`
+	ContactUUID uuid.UUID `json:"contact_uuid"`
+}
