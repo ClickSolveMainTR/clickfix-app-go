@@ -52,8 +52,6 @@ type SendRequest struct {
 	Reaction        *Reaction     `json:"reaction,omitempty"`
 	Sender          Sender        `json:"sender"`
 	IfLastMessageID string        `json:"if_last_message_id,omitempty"`
-	// PhoneNumberID is required with a connection key (contract v1).
-	PhoneNumberID string `json:"phone_number_id"`
 }
 
 // TextBody is a text message.

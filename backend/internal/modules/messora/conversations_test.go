@@ -1,8 +1,10 @@
 package messora_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -91,6 +93,11 @@ func (e *env) messages(c db.MessoraConnection) []storedMsg {
 // sends it through the adapter, as the send worker would.
 func (e *env) post(c db.MessoraConnection, messoraConv, senderType, text string, attrs map[string]any) (channels.SendResult, error) {
 	e.t.Helper()
+	return e.postFiles(c, messoraConv, senderType, text, attrs, nil)
+}
+
+func (e *env) postFiles(c db.MessoraConnection, messoraConv, senderType, text string, attrs map[string]any, files []channels.OutboundAttachment) (channels.SendResult, error) {
+	e.t.Helper()
 	conv := e.conversation(c, messoraConv)
 	raw, _ := json.Marshal(attrs)
 	if attrs == nil {
@@ -111,6 +118,7 @@ func (e *env) post(c db.MessoraConnection, messoraConv, senderType, text string,
 	res, err := e.adapter.Send(e.ctx, e.inst(c), channels.OutboundMessage{
 		MessageUUID: m.Uuid, ConversationUUID: conv.Uuid, Kind: "text", Text: text,
 		ThreadID: conv.ExternalThreadID.String, Attributes: attrs, Automatic: senderType == "bot",
+		Attachments: files,
 	})
 	if err == nil {
 		_, _ = e.pool.Exec(e.ctx, "UPDATE messages SET external_id = $1, status = 'sent' WHERE id = $2", res.ExternalID, m.ID)
@@ -396,5 +404,48 @@ func TestTwoWorkspacesRouteToTheirConnection(t *testing.T) {
 	sent := e.fake.Sent()
 	if last := sent[len(sent)-1]; last.ConnectionID != c2.ConnectionID.String() || last.ConversationID != b.ID {
 		t.Fatalf("sent via %s to %s", last.ConnectionID, last.ConversationID)
+	}
+}
+
+func file(name, contentType string) channels.OutboundAttachment {
+	return channels.OutboundAttachment{Filename: name, ContentType: contentType, Open: func(context.Context) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("data")), nil
+	}}
+}
+
+// Files follow Messora's rules for replies: the real Content-Type on the
+// upload, a file name only on documents, no stickers, the text as the first
+// file's caption.
+func TestSendFiles(t *testing.T) {
+	e := newEnv(t)
+	n1 := number("+905321111111")
+	c := e.active("ayse", workspace("Ayşe Ltd"), n1)
+	conv := e.fake.NewConversation(n1.ID, mc.Contact{Name: "Zeynep"})
+	e.fake.CustomerWrites(conv.ID, "Merhaba", nil, nil)
+	e.deliverOK()
+	_, err := e.postFiles(c, conv.ID, "agent", "Fatura ekte", nil, []channels.OutboundAttachment{
+		file("foto.jpg", "application/octet-stream"),
+		file("fatura.pdf", "application/pdf"),
+		file("cikartma.webp", "image/webp"),
+	})
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	sent := e.fake.Sent()
+	if len(sent) != 3 {
+		t.Fatalf("sends = %d", len(sent))
+	}
+	img, doc, webp := sent[0].Request, sent[1].Request, sent[2].Request
+	if img.Type != "image" || img.Media.Filename != "" || img.Media.Caption != "Fatura ekte" {
+		t.Fatalf("image = %+v", img.Media)
+	}
+	if doc.Type != "document" || doc.Media.Filename != "fatura.pdf" || doc.Media.Caption != "" {
+		t.Fatalf("document = %+v", doc.Media)
+	}
+	if webp.Type != "image" {
+		t.Fatalf("webp = %s", webp.Type)
+	}
+	if sent[0].IdempotencyKey == sent[1].IdempotencyKey {
+		t.Fatal("files share an Idempotency-Key")
 	}
 }

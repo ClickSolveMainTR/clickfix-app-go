@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels"
@@ -90,7 +92,7 @@ func (a *Adapter) Send(ctx context.Context, inst channels.Instance, msg channels
 // requests builds the sends of one message: the text (or template), or each
 // file with the text as the first file's caption.
 func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg channels.OutboundMessage) ([]SendRequest, error) {
-	base := SendRequest{Sender: sc.Sender, IfLastMessageID: sc.LastMessageID, PhoneNumberID: sc.PhoneNumberID}
+	base := SendRequest{Sender: sc.Sender, IfLastMessageID: sc.LastMessageID}
 	if msg.Template != nil {
 		r := base
 		r.Type = "template"
@@ -119,15 +121,21 @@ func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg ch
 		if err != nil {
 			return nil, err
 		}
-		id, err := api.UploadMedia(ctx, sc.PhoneNumberID, f.Filename, f.ContentType, body)
+		contentType := fileType(f.ContentType, f.Filename)
+		id, err := api.UploadMedia(ctx, sc.PhoneNumberID, f.Filename, contentType, body)
 		_ = body.Close()
 		if err != nil {
 			return nil, err
 		}
 		r := base
-		r.Type = mediaType(f.ContentType)
-		r.Media = &MediaRef{ID: id, Filename: f.Filename}
-		if i == 0 && r.Type != "audio" && r.Type != "sticker" {
+		r.Type = mediaType(contentType)
+		r.Media = &MediaRef{ID: id}
+		// Messora takes a file name only on documents, and no caption on
+		// audio.
+		if r.Type == "document" {
+			r.Media.Filename = f.Filename
+		}
+		if i == 0 && r.Type != "audio" {
 			r.Media.Caption = msg.Text
 		}
 		out = append(out, r)
@@ -135,10 +143,10 @@ func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg ch
 	return out, nil
 }
 
+// mediaType is the Messora message type of a file. A reply cannot be a
+// sticker: WebP images go as images.
 func mediaType(contentType string) string {
 	switch ct := strings.ToLower(contentType); {
-	case ct == "image/webp":
-		return "sticker"
 	case strings.HasPrefix(ct, "image/"):
 		return "image"
 	case strings.HasPrefix(ct, "video/"):
@@ -147,6 +155,19 @@ func mediaType(contentType string) string {
 		return "audio"
 	}
 	return "document"
+}
+
+// fileType is the file's real type for the upload's Content-Type: Messora
+// refuses application/octet-stream when the type is knowable.
+func fileType(contentType, filename string) string {
+	ct := strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0])
+	if ct != "" && ct != "application/octet-stream" {
+		return ct
+	}
+	if byExt := mime.TypeByExtension(strings.ToLower(filepath.Ext(filename))); byExt != "" {
+		return strings.SplitN(byExt, ";", 2)[0]
+	}
+	return "application/octet-stream"
 }
 
 // sendError maps a Messora answer to a retryable or permanent send error.
