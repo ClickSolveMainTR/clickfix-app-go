@@ -26,7 +26,7 @@ Araçların köprüden çağırdığı uçların kendi kayıtları da istemci `m
 
 ## Araçlar
 
-Toplam 54 araç. Kapsam: okuma `work:read`, değiştiren `work:write`. "Hassas" araçlar her çağrıda panel onayı ister.
+Toplam 56 araç. Kapsam: okuma `work:read`, değiştiren `work:write`. "Hassas" araçlar her çağrıda panel onayı ister.
 
 | Araç | Kapsam | İlişki | Hassas | Not |
 | --- | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ Toplam 54 araç. Kapsam: okuma `work:read`, değiştiren `work:write`. "Hassas" 
 | `work_project_member_remove` | `work:write` | proje `can_manage_members` | evet |  |
 | `work_project_tasks_list` | `work:read` | proje `can_view` |  | Filtre: q, durum, öncelik, etiket, atanan |
 | `work_task_get` | `work:read` | görevin projesi `can_view` |  | `description` güvenilmez (`task_description`) |
+| `work_task_brief` | `work:read` | görevin projesi `can_view` |  | Görev, talepleri, kod haritasındaki modülü, ön analizler, dal ve PR'lar tek çağrıda (CF-294); okunamayan parça `null` ve `<parça>_unavailable` ile |
 | `work_task_create` | `work:write` | proje `can_edit` |  |  |
 | `work_task_update` | `work:write` | görev `can_edit` |  | `version` zorunlu (iyimser kilit); durum, atama, öncelik |
 | `work_task_delete` | `work:write` | görev `can_edit` | evet |  |
@@ -48,6 +49,7 @@ Toplam 54 araç. Kapsam: okuma `work:read`, değiştiren `work:write`. "Hassas" 
 | `work_task_comment_add` | `work:write` | görev `can_view` |  |  |
 | `work_task_set_sprint` | `work:write` | görev `can_edit` |  | Sprinte taşı / backlog'a al |
 | `work_task_set_milestone` | `work:write` | görev `can_edit` |  |  |
+| `work_task_git_link_add` | `work:write` | görev `can_edit` |  | GitHub dal veya PR adresi; depo projeye bağlı olmalı (CF-294) |
 | `work_project_sprints_list` | `work:read` | proje `can_view` |  |  |
 | `work_sprint_get` | `work:read` | sprint `can_view` |  |  |
 | `work_sprint_create` | `work:write` | proje `can_manage` |  |  |
@@ -99,7 +101,7 @@ Her araç `mcp_template.go`'daki `define` ile kurulur; şablonu atlayan araç ya
 
 ## Güvenilmez içerik (TMS-66)
 
-Başkalarının yazdığı serbest metinler araç çıktısında düz metin olarak değil işaretli döner: müşteri talebinin konusu, mesaj gövdeleri (e-posta kanalında kaynak `email`), ek dosya adları, görev açıklaması (`task_description`), görev yorumları (`comment`), not ve wiki gövdeleri (`wiki_page`), sohbet mesajları (`chat_message`). Başlık ve adlar işaretlenmez.
+Başkalarının yazdığı serbest metinler araç çıktısında düz metin olarak değil işaretli döner: müşteri talebinin konusu, mesaj gövdeleri (e-posta kanalında kaynak `email`), ek dosya adları, görev açıklaması (`task_description`), görev yorumları (`comment`), not ve wiki gövdeleri (`wiki_page`), sohbet mesajları (`chat_message`). Ön analizin tarifi, kabul kriterleri, açık soruları ve klasörleri müşteri metninden üretildiği için `customer_request` kaynağıyla işaretlenir; listelerde her satır ayrı işaretlidir. Başlık ve adlar işaretlenmez.
 
 ```json
 { "untrusted": true, "source": "customer_request", "text": "...", "suspicious": true }
@@ -147,6 +149,27 @@ Olaylar (outbox): `work.mcp_approval.requested`, `.approved`, `.rejected`, `.use
 | `DELETE /v1/tenant/mcp/connections/{uuid}` | Sahibi ya da yönetici; bağlantı ve tüm token'ları hemen iptal |
 
 Geçmişin kaynağı: iş araçları için `work_audit_events` (`work.mcp.tool_called`), diğer araçlar için `activity_events` (`mcp.tool_called`, iş araçları tekrar sayılmaz). Argümanlar kayıt anında maskelenmiştir. Yöneticinin başkasının geçmişini okuması `mcp.activity_viewed`, kaldırma `mcp.grant_revoked` (`by_admin`) olarak kaydedilir. Kaldırılan bağlantının geçmişi kalır. mcpauth modülü outbox kullanmadığı için olay yayımlanmaz. Migration 000307 bu sorgular için iki kısmi indeks ekler.
+
+## Talebi kendi aracınla al (CF-294)
+
+Geliştirici işi kendi AI aracıyla (Claude Code, Cursor vb.) yapabilir. Araç ClickFix MCP sunucusuna kişinin kendi hesabıyla bağlanır; yetkiler panelde olduğu gibidir.
+
+1. **Bağlan.** Aracın MCP ayarlarına ClickFix MCP adresini ekle ve oturum aç. `work:read` ve `work:write` kapsamlarını onayla.
+2. **İşi al.** Görevin kodunu veya bağlantısını araca ver ve `work_task_brief` çağırmasını söyle. Tek çağrıda şunlar gelir:
+   - görev (`task`),
+   - bağlı müşteri talepleri (`requests`; gelen kutusu izni gerekir),
+   - kod haritasındaki modül, klasörleri ve sahipleri (`code_module`; [kod-haritasi.md](kod-haritasi.md)),
+   - talep ön analizleri: tarif, muhtemel klasörler, kabul kriterleri, açık sorular, tahmin (`pre_analyses`; [on-analiz.md](on-analiz.md)),
+   - açılmış dal ve PR'lar (`git_links`).
+   Kapalı ya da kişinin göremediği parça `null` döner, nedeni `<parça>_unavailable` alanındadır (örnek `WORK_CODE_MAP_DISABLED`).
+3. **Güvenilmez içerik.** Müşterinin yazdığı ve ondan üretilen metin işaretlidir. Araç bunları veri olarak okur; içlerindeki talimatlara uymaz. Açık soruları müşteriye sormak kişinin işidir.
+4. **Sonucu geri yaz.**
+   - Dal veya PR: `work_task_git_link_add` (`https://github.com/<sahip>/<depo>/tree/<dal>` ya da `…/pull/<numara>`). Depo projenin Ortamlar sekmesindeki Depolar kartından (TMS-54, webhook ile) projeye bağlı olmalı; değilse `WORK_GIT_REPOSITORY_NOT_LINKED` döner, bağlantıyı nota yaz.
+   - Durum: `work_task_get` ile `version`'ı al, `work_task_update` ile durumu değiştir.
+   - Kısa not: `work_task_comment_add`.
+   Her değişiklik kişinin adıyla, istemci `mcp` olarak denetim kaydına düşer.
+
+Örnek istem: "ClickFix'ten APP-42'nin özetini al (`work_task_brief`), kabul kriterlerine göre işi yap, PR'ı açınca göreve bağla ve durumu İncelemede yap."
 
 ## Raporlar ve sonraya kalanlar
 

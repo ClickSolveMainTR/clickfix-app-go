@@ -146,6 +146,8 @@ func (f *mcpFixture) mount() *portalMail {
 	work.RegisterPageRoutes(f.mux, svc, handler.NewPages(usecase.NewPages(projects)), f.token, ids, scopes)
 	work.RegisterChannelRoutes(f.mux, svc, handler.NewChannels(usecase.NewChannels(f.pool, f.q, f.access), rec), f.token, ids, scopes)
 	work.RegisterTimeRoutes(f.mux, svc, handler.NewTime(usecase.NewTime(tasks), rec), f.token, ids, scopes)
+	// The code map (CF-292) for work_task_brief (CF-294).
+	work.RegisterCodeRoutes(f.mux, svc, handler.NewCode(usecase.NewCode(projects, tasks, usecase.NewRequests(projects, nil), nil), rec), f.token, ids, scopes)
 	work.RegisterAccessRequestRoutes(f.mux, svc, handler.NewAccessRequests(usecase.NewAccessRequests(projects, &inviteLimit{}), rec), f.token, ids, scopes)
 	portal := handler.NewPortal(usecase.NewPortal(f.pool, f.q, box, nil), activity.NewRecorder(f.q, nil), limiter)
 	customers := usecase.NewCustomers(projects, box, &inviteLimit{}, "https://app.example.test/", nil)
@@ -224,6 +226,8 @@ func TestMCPEveryWorkToolChecksProjectAccess(t *testing.T) {
 		"work_task_create":             {"project_uuid": f.re, "title": "x"},
 		"work_task_update":             {"task_uuid": o.task, "version": 1, "title": "x"},
 		"work_task_delete":             {"task_uuid": o.task},
+		"work_task_brief":              {"task_uuid": o.task},
+		"work_task_git_link_add":       {"task_uuid": o.task, "url": "https://github.com/acme/shop/pull/1"},
 		"work_task_comments_list":      {"task_uuid": o.task},
 		"work_task_comment_add":        {"task_uuid": o.task, "body": "x"},
 		"work_task_set_sprint":         {"task_uuid": o.task, "sprint_uuid": o.sprint},
@@ -341,6 +345,49 @@ func TestMCPTaskAndPlanningTools(t *testing.T) {
 	comments := f.ok("work_task_comments_list", boss, capability.Params{"task_uuid": o.task})
 	if raw, _ := jsonText(comments); !strings.Contains(raw, `"source":"comment"`) {
 		t.Fatalf("comments: %s", raw)
+	}
+	// CF-294: the developer's tool writes its branch and pull request back,
+	// only for a repository linked to the project, and reads the brief.
+	pr := "https://github.com/acme/shop/pull/7"
+	if _, err := f.run("work_task_git_link_add", boss, capability.Params{"task_uuid": o.task, "url": pr}); apiError(t, err).Code != "WORK_GIT_REPOSITORY_NOT_LINKED" {
+		t.Fatalf("unlinked repository: %v", err)
+	}
+	f.exec2(`INSERT INTO work_git_repositories (organization_id, project_id, provider, repository, webhook_secret_enc)
+		SELECT organization_id, id, 'github', 'acme/shop', 'x' FROM work_projects WHERE uuid = $1`, f.re)
+	if _, err := f.run("work_task_git_link_add", boss, capability.Params{"task_uuid": o.task, "url": "https://example.test/acme/shop/pull/7"}); apiError(t, err).Code != "VALIDATION_ERROR" {
+		t.Fatalf("not GitHub: %v", err)
+	}
+	if got := f.ok("work_task_git_link_add", boss, capability.Params{"task_uuid": o.task, "url": pr + "/"}); got["kind"] != "pull_request" || got["external_id"] != "7" || got["url"] != pr || got["title"] != "#7" {
+		t.Fatalf("pull request: %v", got)
+	}
+	f.ok("work_task_git_link_add", boss, capability.Params{"task_uuid": o.task, "url": pr}) // again: kept as it is
+	f.ok("work_task_git_link_add", boss, capability.Params{"task_uuid": o.task, "url": "https://github.com/ACME/shop/tree/cf-1-fatura", "title": "Fatura"})
+	if n := f.count("SELECT count(*) FROM work_audit_events WHERE organization_id = $1 AND action = 'work.tasks.git_link_added'", f.a.ID); n != 2 {
+		t.Fatalf("audit entries = %d", n)
+	}
+	brief := f.ok("work_task_brief", boss, capability.Params{"task_uuid": o.task})
+	links := brief["git_links"].(map[string]any)["items"].([]any)
+	if brief["untrusted_content"] == nil || brief["task"].(map[string]any)["uuid"] != o.task || len(links) != 2 {
+		t.Fatalf("brief: %v", brief)
+	}
+	// Off, the code map is not in it and says why; on, the module of the
+	// task comes with its folders.
+	if brief["code_module"] != nil || brief["code_module_unavailable"] != "WORK_CODE_MAP_DISABLED" {
+		t.Fatalf("brief without code map: %v", brief["code_module_unavailable"])
+	}
+	f.exec2("INSERT INTO work_code_settings (organization_id, enabled) VALUES ($1, true)", f.a.ID)
+	f.exec2(`WITH m AS (INSERT INTO work_code_modules (organization_id, project_id, name, source, paths)
+			SELECT organization_id, id, 'Faturalama', 'manual', '{internal/billing}' FROM work_projects WHERE uuid = $1 RETURNING organization_id, id)
+		INSERT INTO work_task_code_modules (organization_id, task_id, module_id) SELECT m.organization_id, t.id, m.id FROM m JOIN work_tasks t ON t.uuid = $2`, f.re, o.task)
+	brief = f.ok("work_task_brief", boss, capability.Params{"task_uuid": o.task})
+	if m, _ := brief["code_module"].(map[string]any)["module"].(map[string]any); m == nil || m["name"] != "Faturalama" || m["paths"].([]any)[0] != "internal/billing" {
+		t.Fatalf("brief code module: %v", brief["code_module"])
+	}
+	// Parts that are not served here stay null and say why.
+	for _, part := range []string{"requests", "pre_analyses"} {
+		if brief[part] != nil || brief[part+"_unavailable"] == nil {
+			t.Errorf("brief %s = %v (%v)", part, brief[part], brief[part+"_unavailable"])
+		}
 	}
 	f.ok("work_task_set_sprint", boss, capability.Params{"task_uuid": o.task, "sprint_uuid": o.sprint})
 	f.ok("work_task_set_milestone", boss, capability.Params{"task_uuid": o.task, "milestone_uuid": o.milestone})

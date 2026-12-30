@@ -4054,7 +4054,11 @@ export interface paths {
          */
         get: operations["listWorkTaskGitLinks"];
         put?: never;
-        post?: never;
+        /**
+         * Link a branch or pull request to a task
+         * @description CF-294. Needs `can_edit` on the task. `url` is a GitHub branch (`…/tree/<branch>`) or pull request (`…/pull/<number>`) of a repository linked to the project; its webhook keeps the state from then on. `422 WORK_GIT_REPOSITORY_NOT_LINKED` for another repository. `201` when added, `200` when the task already has it (kept as it is).
+         */
+        post: operations["addWorkTaskGitLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -37262,6 +37266,17 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        WorkTaskGitLinkInput: {
+            /** @description https://github.com/<owner>/<repo>/tree/<branch> or …/pull/<number> */
+            url: string;
+            title?: string;
+        };
+        EnvelopeWorkTaskGitLink: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskGitLink"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkTaskGitLinks: {
             /** @enum {boolean} */
             success: true;
@@ -49945,6 +49960,53 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    addWorkTaskGitLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskGitLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Already linked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskGitLink"];
+                };
+            };
+            /** @description Linked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskGitLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
         };
     };
     listWorkTaskRefs: {

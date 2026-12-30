@@ -12,6 +12,9 @@ var (
 	ErrGitRepositoryNotFound = errors.New("repository link not found")
 	// ErrGitRepositoryTaken: the project already has the repository.
 	ErrGitRepositoryTaken = errors.New("the project already has this repository")
+	// ErrGitRepositoryNotLinked: a branch or pull request of a repository the
+	// project has no link to (CF-294).
+	ErrGitRepositoryNotLinked = errors.New("the repository is not linked to the project")
 	// ErrGitUnavailable: the server cannot keep secrets (no encryption key).
 	ErrGitUnavailable = errors.New("repository links are not available on this server")
 )
@@ -42,6 +45,13 @@ type TaskGitLink struct {
 	State      string    `json:"state"`
 	Repository string    `json:"repository"`
 	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// TaskGitLinkInput is a branch or pull request someone opened for a task
+// (CF-294): its GitHub address and, if wanted, a title.
+type TaskGitLinkInput struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
 }
 
 // GitRepositoryInput links a repository.
