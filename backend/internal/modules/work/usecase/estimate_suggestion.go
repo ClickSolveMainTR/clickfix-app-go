@@ -54,6 +54,14 @@ func (s *AI) SuggestEstimate(ctx context.Context, org, user int64, project uuid.
 	if p.ArchivedAt.Valid {
 		return none, model.ErrArchived
 	}
+	return s.estimate(ctx, org, user, p, in, model.AIContentInternal)
+}
+
+// estimate is SuggestEstimate for a project the caller may change, or one a
+// consumer of the module works on (CF-293, user 0). content says whose text
+// the new task is: the pre-analysis of a request sends a customer's.
+func (s *AI) estimate(ctx context.Context, org, user int64, p db.WorkProject, in model.EstimateInput, content model.AIContent) (model.EstimateSuggestion, error) {
+	none := model.EstimateSuggestion{}
 	in.Title = strings.TrimSpace(in.Title)
 	if n := utf8.RuneCountInString(in.Title); n == 0 || n > maxTitle {
 		return none, invalid("title", "invalid", fmt.Sprintf("1-%d characters", maxTitle))
@@ -83,10 +91,11 @@ func (s *AI) SuggestEstimate(ctx context.Context, org, user int64, project uuid.
 	if len(history) < minEstimateHistory {
 		return withoutEstimate(out, model.EstimateNoHistory), nil
 	}
-	// Tasks are written by members only. The task "reply" is used because
-	// triage and complex add internal texts of the organization to the call.
+	// Tasks are written by members; a request's pre-analysis sends the text of
+	// a customer as such. The task "reply" is used because triage and complex
+	// add internal texts of the organization to the call.
 	res, err := s.Run(ctx, org, user, p.ID, AICall{
-		Task: "reply", Content: model.AIContentInternal, Input: input, Instructions: estimateInstructions, Schema: estimateSchema, MaxTokens: 512,
+		Task: "reply", Content: content, Input: input, Instructions: estimateInstructions, Schema: estimateSchema, MaxTokens: 512,
 	})
 	if err != nil {
 		return none, err

@@ -76,6 +76,9 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_code_modules", Columns: []string{"owners"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_task_code_modules", Columns: []string{"set_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_request_code_modules", Columns: []string{"set_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	// CF-293: the pre-analysis is written from what customers wrote.
+	{Table: "work_pre_analysis_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_pre_analyses", Columns: []string{"summary", "acceptance", "questions", "edited_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_privacy_reads", Columns: []string{"user_id", "contact_id", "read_at"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
 }
 

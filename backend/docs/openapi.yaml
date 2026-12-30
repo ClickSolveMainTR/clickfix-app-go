@@ -1972,6 +1972,10 @@ paths:
   "/v1/work/code-modules/{uuid}": {"patch": {"operationId": "updateWorkCodeModule", "summary": "Replace a module of the code map", "description": "CF-292. Needs `can_manage` on its project. An extracted module becomes edited: extracting again keeps it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModule"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "delete": {"operationId": "deleteWorkCodeModule", "summary": "Delete a module of the code map", "description": "CF-292. Needs `can_manage`. Tasks and requests filed under it lose it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitDeleted"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/tasks/{uuid}/code-module": {"get": {"operationId": "getWorkTaskCodeModule", "summary": "Get the module of a task", "description": "CF-292. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkTaskCodeModule", "summary": "Set the module of a task", "description": "CF-292. Needs edit access to the task. The module must be of the task's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleChoice"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/requests/{uuid}/code-module": {"get": {"operationId": "getWorkRequestCodeModule", "summary": "Get the module of a request", "description": "CF-292. Needs the inbox too: a request is a conversation. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkRequestCodeModule", "summary": "Set the module of a request", "description": "CF-292. Needs `can_edit` on the project and tenant.conversations.manage. The module must be of the request's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleChoice"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/projects/{uuid}/pre-analysis": {"get": {"operationId": "getWorkPreAnalysisSettings", "summary": "Get the pre-analysis setting of a project", "description": "CF-293. Needs `can_view` on the project. Off by default.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisSettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "putWorkPreAnalysisSettings", "summary": "Turn the pre-analysis of a project on or off", "description": "CF-293. Needs `can_manage`; the change is in the audit log of the project. On, AI writes a pre-analysis for each request that comes into the project, under the AI rules of the organization and the project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPreAnalysisSettingsInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisSettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/requests/{uuid}/pre-analysis": {"get": {"operationId": "getWorkRequestPreAnalysis", "summary": "Get the pre-analysis of a request", "description": "CF-293. Needs the inbox too: a request is a conversation. `analysis` is null when there is none.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "post": {"operationId": "generateWorkRequestPreAnalysis", "summary": "Make the pre-analysis of a request again", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage; waits for the model. `409 WORK_PRE_ANALYSIS_DISABLED` while the project has it off, `409 WORK_PRE_ANALYSIS_RUNNING` while one is being made. When the AI rules do not allow it, the analysis is `failed` with the error code as `reason`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "patch": {"operationId": "editWorkRequestPreAnalysis", "summary": "Edit the pre-analysis of a request", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage. Only a `ready` analysis is edited; the module must be of the request's project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPreAnalysisInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/requests/{uuid}/pre-analysis/reject": {"post": {"operationId": "rejectWorkRequestPreAnalysis", "summary": "Reject the pre-analysis of a request", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage. It can be made again.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/tasks/{uuid}/pre-analyses": {"get": {"operationId": "listWorkTaskPreAnalyses", "summary": "List the pre-analyses of the requests of a task", "description": "CF-293. Needs the inbox; only requests the caller sees are listed.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkTaskPreAnalyses"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/webhooks/work/git/{uuid}": {"post": {"operationId": "receiveWorkGitWebhook", "summary": "Receive a GitHub repository webhook", "description": "No session: the body must be signed with the secret of the link (`X-Hub-Signature-256`). An unknown link and a wrong or missing signature answer `401` alike.", "tags": ["Work"], "security": [], "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Hub-Signature-256", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-GitHub-Event", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitAccepted"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/monitors": {"get": {"operationId": "listWorkEnvironmentMonitors", "summary": "List the monitors of the environments of a project", "description": "TMS-57. Needs `can_view` on the project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkEnvironmentMonitorList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/monitor-options": {"get": {"operationId": "listWorkMonitorOptions", "summary": "List the uptime monitors that can be linked", "description": "Needs `can_edit_settings` on the project, `tenant.schedules.read` and `tenant.conversations.read_all`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkMonitorOptionList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
@@ -69828,6 +69832,102 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkCodeModuleOf" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkPreAnalysisSettings:
+      type: object
+      required: [enabled, can_manage]
+      properties:
+        enabled: { type: boolean }
+        can_manage: { type: boolean }
+    WorkPreAnalysisSettingsInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    WorkPreAnalysisModule:
+      type: object
+      required: [uuid, name]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+    WorkPreAnalysisEstimate:
+      type: object
+      required: [kind, story_points, seconds]
+      properties:
+        kind: { type: string, enum: [story_points, time] }
+        story_points: { type: ["integer", "null"] }
+        seconds: { type: ["integer", "null"] }
+    WorkPreAnalysis:
+      type: object
+      description: "A proposal of AI for a request (CF-293). Its text comes from what a customer wrote: show it as text."
+      required: [uuid, status, reason, summary, module, files, acceptance, questions, estimate, edited, generated_at, updated_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        status: { type: string, enum: [pending, ready, failed, rejected] }
+        reason: { type: ["string", "null"], description: "Why there is no content: an AI error code such as WORK_AI_CUSTOMER_DATA_DISABLED, no_text or error." }
+        summary: { type: string }
+        module: { oneOf: [{ $ref: "#/components/schemas/WorkPreAnalysisModule" }, { type: "null" }] }
+        files: { type: array, items: { type: string } }
+        acceptance: { type: array, items: { type: string } }
+        questions: { type: array, items: { type: string } }
+        estimate: { oneOf: [{ $ref: "#/components/schemas/WorkPreAnalysisEstimate" }, { type: "null" }] }
+        edited: { type: boolean }
+        generated_at: { type: ["string", "null"], format: date-time }
+        updated_at: { type: string, format: date-time }
+    WorkPreAnalysisOf:
+      type: object
+      required: [enabled, analysis, can_edit]
+      properties:
+        enabled: { type: boolean }
+        analysis: { oneOf: [{ $ref: "#/components/schemas/WorkPreAnalysis" }, { type: "null" }] }
+        can_edit: { type: boolean }
+    WorkPreAnalysisInput:
+      type: object
+      required: [summary]
+      properties:
+        summary: { type: string, minLength: 1, maxLength: 4000 }
+        module_uuid: { type: ["string", "null"], format: uuid }
+        files: { type: array, maxItems: 20, items: { type: string, maxLength: 300 } }
+        acceptance: { type: array, maxItems: 20, items: { type: string, maxLength: 300 } }
+        questions: { type: array, maxItems: 20, items: { type: string, maxLength: 300 } }
+    WorkTaskPreAnalysis:
+      type: object
+      required: [request, analysis]
+      properties:
+        request: { $ref: "#/components/schemas/WorkTaskRequest" }
+        analysis: { $ref: "#/components/schemas/WorkPreAnalysis" }
+    WorkTaskPreAnalyses:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkTaskPreAnalysis" } }
+    EnvelopeWorkPreAnalysisSettings:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkPreAnalysisSettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkPreAnalysisOf:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkPreAnalysisOf" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkPreAnalysis:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkPreAnalysis" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkTaskPreAnalyses:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkTaskPreAnalyses" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkGitDeleted:
       type: object

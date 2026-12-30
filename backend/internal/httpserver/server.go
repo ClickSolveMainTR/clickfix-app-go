@@ -700,7 +700,11 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	}
 	channelsmodule.RegisterRoutes(mux, channelsHandler, tokens, loader, tenantResolver)
 	aiCore := aisystem.New(deps.DB, billingRepository, entitlementService, cfg.Search)
-	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workusecase.NewAI(workProjects, aiCore.AI), activityRec), tokens, loader, tenantResolver)
+	workAI := workusecase.NewAI(workProjects, aiCore.AI)
+	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workAI, activityRec), tokens, loader, tenantResolver)
+	// CF-293: pre-analysis of requests; each project turns it on.
+	workPreAnalyses := workusecase.NewPreAnalyses(workAI, workCode, workSvc)
+	workmodule.RegisterPreAnalysisRoutes(mux, workSvc, workhandler.NewPreAnalyses(workPreAnalyses, activityRec), tokens, loader, tenantResolver)
 	categoriesSvc := categoriesusecase.New(deps.DB, deps.Queries, categoriesusecase.Options{Departments: departmentDirectory, Embedder: aiCore.RAG.Embedder, AI: aiCore.AI})
 	aiCore.KB.Fields = customFieldsSvc
 	// CF-221: contact page AI summary runs through the AI engine.
@@ -1121,6 +1125,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		WorkLiveOrgs:        deps.Queries,
 		WorkAutomations:     workusecase.NewAutomationRunner(workAutomations, workSvc, notifSvc),
 		WorkOutages:         workOutages,
+		WorkPreAnalyses:     workPreAnalyses,
 		WorkSearch:          workSearch,
 	})
 	if err != nil {

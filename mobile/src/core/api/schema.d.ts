@@ -3715,6 +3715,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/pre-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the pre-analysis setting of a project
+         * @description CF-293. Needs `can_view` on the project. Off by default.
+         */
+        get: operations["getWorkPreAnalysisSettings"];
+        /**
+         * Turn the pre-analysis of a project on or off
+         * @description CF-293. Needs `can_manage`; the change is in the audit log of the project. On, AI writes a pre-analysis for each request that comes into the project, under the AI rules of the organization and the project.
+         */
+        put: operations["putWorkPreAnalysisSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/pre-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the pre-analysis of a request
+         * @description CF-293. Needs the inbox too: a request is a conversation. `analysis` is null when there is none.
+         */
+        get: operations["getWorkRequestPreAnalysis"];
+        put?: never;
+        /**
+         * Make the pre-analysis of a request again
+         * @description CF-293. Needs `can_edit` on the project and tenant.conversations.manage; waits for the model. `409 WORK_PRE_ANALYSIS_DISABLED` while the project has it off, `409 WORK_PRE_ANALYSIS_RUNNING` while one is being made. When the AI rules do not allow it, the analysis is `failed` with the error code as `reason`.
+         */
+        post: operations["generateWorkRequestPreAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the pre-analysis of a request
+         * @description CF-293. Needs `can_edit` on the project and tenant.conversations.manage. Only a `ready` analysis is edited; the module must be of the request's project.
+         */
+        patch: operations["editWorkRequestPreAnalysis"];
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/pre-analysis/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject the pre-analysis of a request
+         * @description CF-293. Needs `can_edit` on the project and tenant.conversations.manage. It can be made again.
+         */
+        post: operations["rejectWorkRequestPreAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/pre-analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pre-analyses of the requests of a task
+         * @description CF-293. Needs the inbox; only requests the caller sees are listed.
+         */
+        get: operations["listWorkTaskPreAnalyses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/work/git/{uuid}": {
         parameters: {
             query?: never;
@@ -37409,6 +37501,88 @@ export interface components {
             data: components["schemas"]["WorkCodeModuleOf"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkPreAnalysisSettings: {
+            enabled: boolean;
+            can_manage: boolean;
+        };
+        WorkPreAnalysisSettingsInput: {
+            enabled: boolean;
+        };
+        WorkPreAnalysisModule: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+        };
+        WorkPreAnalysisEstimate: {
+            /** @enum {string} */
+            kind: "story_points" | "time";
+            story_points: number | null;
+            seconds: number | null;
+        };
+        /** @description A proposal of AI for a request (CF-293). Its text comes from what a customer wrote: show it as text. */
+        WorkPreAnalysis: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            status: "pending" | "ready" | "failed" | "rejected";
+            /** @description Why there is no content: an AI error code such as WORK_AI_CUSTOMER_DATA_DISABLED, no_text or error. */
+            reason: string | null;
+            summary: string;
+            module: components["schemas"]["WorkPreAnalysisModule"] | null;
+            files: string[];
+            acceptance: string[];
+            questions: string[];
+            estimate: components["schemas"]["WorkPreAnalysisEstimate"] | null;
+            edited: boolean;
+            /** Format: date-time */
+            generated_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkPreAnalysisOf: {
+            enabled: boolean;
+            analysis: components["schemas"]["WorkPreAnalysis"] | null;
+            can_edit: boolean;
+        };
+        WorkPreAnalysisInput: {
+            summary: string;
+            /** Format: uuid */
+            module_uuid?: string | null;
+            files?: string[];
+            acceptance?: string[];
+            questions?: string[];
+        };
+        WorkTaskPreAnalysis: {
+            request: components["schemas"]["WorkTaskRequest"];
+            analysis: components["schemas"]["WorkPreAnalysis"];
+        };
+        WorkTaskPreAnalyses: {
+            items: components["schemas"]["WorkTaskPreAnalysis"][];
+        };
+        EnvelopeWorkPreAnalysisSettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPreAnalysisSettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPreAnalysisOf: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPreAnalysisOf"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkPreAnalysis: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkPreAnalysis"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkTaskPreAnalyses: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkTaskPreAnalyses"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkGitDeleted: {
             /** @enum {boolean} */
             success: true;
@@ -48874,6 +49048,238 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkPreAnalysisSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPreAnalysisSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkPreAnalysisSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPreAnalysisSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPreAnalysisSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkRequestPreAnalysis: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPreAnalysisOf"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    generateWorkRequestPreAnalysis: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPreAnalysis"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    editWorkRequestPreAnalysis: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPreAnalysisInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPreAnalysis"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectWorkRequestPreAnalysis: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkPreAnalysis"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkTaskPreAnalyses: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkTaskPreAnalyses"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     receiveWorkGitWebhook: {

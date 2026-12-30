@@ -1174,6 +1174,7 @@ type Querier interface {
 	EditWorkChannelMessage(ctx context.Context, arg EditWorkChannelMessageParams) (InternalMessage, error)
 	// Keeps the text it had.
 	EditWorkComment(ctx context.Context, arg EditWorkCommentParams) error
+	EditWorkPreAnalysis(ctx context.Context, arg EditWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	// E-mail notification delivery since $1: sent, retrying (failed with attempts
 	// left), dead-lettered (failed, no attempts left) and still waiting.
 	EmailDeliveryHealth(ctx context.Context, since pgtype.Timestamptz) (EmailDeliveryHealthRow, error)
@@ -1346,6 +1347,7 @@ type Querier interface {
 	FinishOutboundDelivery(ctx context.Context, arg FinishOutboundDeliveryParams) error
 	FinishWorkDeparture(ctx context.Context, arg FinishWorkDepartureParams) error
 	FinishWorkDestructionReport(ctx context.Context, arg FinishWorkDestructionReportParams) (WorkDestructionReport, error)
+	FinishWorkPreAnalysis(ctx context.Context, arg FinishWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	// The form a channel offers: the first active form (by position) listing it.
 	FirstActiveRequestFormForChannel(ctx context.Context, arg FirstActiveRequestFormForChannelParams) (RequestForm, error)
 	ForumAccept(ctx context.Context, arg ForumAcceptParams) error
@@ -1645,6 +1647,10 @@ type Querier interface {
 	// Read on every portal request, so a disabled account or a blocked contact is
 	// out at once.
 	GetWorkPortalSession(ctx context.Context, arg GetWorkPortalSessionParams) (GetWorkPortalSessionRow, error)
+	GetWorkPreAnalysis(ctx context.Context, arg GetWorkPreAnalysisParams) (GetWorkPreAnalysisRow, error)
+	// The pre-analysis of requests (CF-293). Every query is scoped by
+	// organization_id.
+	GetWorkPreAnalysisEnabled(ctx context.Context, arg GetWorkPreAnalysisEnabledParams) (bool, error)
 	GetWorkPrivacyNotice(ctx context.Context, arg GetWorkPrivacyNoticeParams) (WorkPrivacyNotice, error)
 	GetWorkProjectByID(ctx context.Context, arg GetWorkProjectByIDParams) (WorkProject, error)
 	GetWorkProjectByUUID(ctx context.Context, arg GetWorkProjectByUUIDParams) (WorkProject, error)
@@ -2557,6 +2563,7 @@ type Querier interface {
 	// Read again under the project's lock: the link may have been used, renewed or
 	// withdrawn in the meantime.
 	LockWorkPortalInvitation(ctx context.Context, arg LockWorkPortalInvitationParams) (WorkProjectCustomer, error)
+	LockWorkPreAnalysis(ctx context.Context, arg LockWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	// Serializes changes of one project until the transaction ends.
 	LockWorkProject(ctx context.Context, arg LockWorkProjectParams) (WorkProject, error)
 	LockWorkRetentionPolicy(ctx context.Context, organizationID int64) (WorkRetentionPolicy, error)
@@ -2913,6 +2920,7 @@ type Querier interface {
 	// organization. All five categories get a row, so an emptied one reads zero.
 	// Deleted tasks and running timers do not count.
 	RefreshWorkReports(ctx context.Context, arg RefreshWorkReportsParams) (int64, error)
+	RejectWorkPreAnalysis(ctx context.Context, arg RejectWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	ReleaseMessageClaim(ctx context.Context, arg ReleaseMessageClaimParams) error
 	RemoteSupportActivate(ctx context.Context, arg RemoteSupportActivateParams) (RemoteSupportSession, error)
 	// A wrong code charged to the pending session that owns its lookup prefix.
@@ -3110,6 +3118,7 @@ type Querier interface {
 	// No row when the page was deleted meanwhile.
 	SaveWorkPageDraft(ctx context.Context, arg SaveWorkPageDraftParams) (int64, error)
 	SaveWorkPageText(ctx context.Context, arg SaveWorkPageTextParams) error
+	SaveWorkPreAnalysisEnabled(ctx context.Context, arg SaveWorkPreAnalysisEnabledParams) error
 	SaveWorkRetentionPolicy(ctx context.Context, arg SaveWorkRetentionPolicyParams) (WorkRetentionPolicy, error)
 	// No row when the task was deleted meanwhile.
 	SaveWorkTaskDraft(ctx context.Context, arg SaveWorkTaskDraftParams) (int64, error)
@@ -3273,6 +3282,10 @@ type Querier interface {
 	StartWorkAccessReviews(ctx context.Context, arg StartWorkAccessReviewsParams) (int64, error)
 	StartWorkBreakGlass(ctx context.Context, arg StartWorkBreakGlassParams) (WorkBreakGlass, error)
 	StartWorkDestructionReport(ctx context.Context, organizationID int64) (WorkDestructionReport, error)
+	// Claims the pre-analysis of a request: a new one, or one being made again.
+	// A ready, failed or rejected one is made again only when asked (again =
+	// true); a pending one is taken over, as its run stopped half way.
+	StartWorkPreAnalysis(ctx context.Context, arg StartWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	StartWorkSprint(ctx context.Context, arg StartWorkSprintParams) error
 	StatusAddUpdate(ctx context.Context, arg StatusAddUpdateParams) (uuid.UUID, error)
 	StatusComponents(ctx context.Context, organizationID int64) ([]byte, error)
