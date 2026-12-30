@@ -329,6 +329,9 @@ func (e *Events) mediaStored(ctx context.Context, conn db.MessoraConnection, ins
 	if _, ok, err := e.number(ctx, conn, ms.PhoneNumberID); err != nil || !ok || ms.MessageID == "" || ms.Media.ID == "" {
 		return err
 	}
+	if ms.Media.Status == mc.MediaStatusFailed {
+		return nil // Messora could not keep the file: nothing to download
+	}
 	err := e.conv.ArchiveInbound(ctx, inst, ms.MessageID, []channels.InboundAttachment{e.attachment(conn, inst, ms.ConversationID, ms.Media)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errNotYet

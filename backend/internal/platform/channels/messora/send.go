@@ -90,7 +90,7 @@ func (a *Adapter) Send(ctx context.Context, inst channels.Instance, msg channels
 // requests builds the sends of one message: the text (or template), or each
 // file with the text as the first file's caption.
 func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg channels.OutboundMessage) ([]SendRequest, error) {
-	base := SendRequest{Sender: sc.Sender, IfLastMessageID: sc.LastMessageID}
+	base := SendRequest{Sender: sc.Sender, IfLastMessageID: sc.LastMessageID, PhoneNumberID: sc.PhoneNumberID}
 	if msg.Template != nil {
 		r := base
 		r.Type = "template"
@@ -166,7 +166,7 @@ func (a *Adapter) sendError(ctx context.Context, inst channels.Instance, err err
 		if adv, ok := AdvancedBy(err); ok && strings.TrimSpace(adv.Author.Name) != "" {
 			who = strings.TrimSpace(adv.Author.Name)
 		}
-		return channels.Permanent("conversation_advanced", Notice(who + " az önce yanıtladı. Yine de gönderilsin mi? Göndermek için yeniden deneyin."))
+		return channels.Permanent("conversation_advanced", Notice(who+" az önce yanıtladı. Yine de gönderilsin mi? Göndermek için yeniden deneyin."))
 	case ae.Code == CodeAutomaticRepliesNotOwned:
 		a.Lookup.SendFailed(ctx, inst, err)
 	case ae.Status == http.StatusNotFound:
@@ -180,7 +180,7 @@ func (a *Adapter) sendError(ctx context.Context, inst channels.Instance, err err
 	if text, ok := sendErrorText[code]; ok {
 		return channels.Permanent(code, Notice(text))
 	}
-	return channels.Permanent(code, Notice("Messora gönderimi reddetti (" + code + ")."))
+	return channels.Permanent(code, Notice("Messora gönderimi reddetti ("+code+")."))
 }
 
 // NotifyStatus implements channels.StatusNotifier: closing and reopening in

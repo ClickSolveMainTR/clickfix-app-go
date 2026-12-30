@@ -323,6 +323,10 @@ func (f *Fake) send(w http.ResponseWriter, r *http.Request, c *Conn, conv *Conve
 		writeErr(w, http.StatusUnprocessableEntity, messora.CodeSenderRequired, "sender is required")
 		return
 	}
+	if req.PhoneNumberID != conv.PhoneNumberID {
+		writeErr(w, http.StatusUnprocessableEntity, "PHONE_NUMBER_REQUIRED", "phone_number_id is required and must be the conversation's number")
+		return
+	}
 	num, _ := c.owner(conv.PhoneNumberID)
 	automatic := req.Sender.Kind == messora.SenderAI || req.Sender.Kind == messora.SenderAutomation
 	switch {
@@ -336,7 +340,7 @@ func (f *Fake) send(w http.ResponseWriter, r *http.Request, c *Conn, conv *Conve
 	case req.IfLastMessageID != "" && req.IfLastMessageID != conv.LastMessageID:
 		writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{
 			"code": messora.CodeConversationAdvanced, "message": "conversation advanced",
-			"last_message": map[string]any{"message_id": conv.LastMessageID, "author": conv.LastAuthor, "at": f.now().UTC()},
+			"advanced": map[string]any{"message_id": conv.LastMessageID, "author": conv.LastAuthor, "occurred_at": f.now().UTC()},
 		}})
 		return
 	case conv.Contact.OptedOut && automatic:

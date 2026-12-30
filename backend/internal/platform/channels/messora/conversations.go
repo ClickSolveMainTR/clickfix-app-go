@@ -52,6 +52,8 @@ type SendRequest struct {
 	Reaction        *Reaction     `json:"reaction,omitempty"`
 	Sender          Sender        `json:"sender"`
 	IfLastMessageID string        `json:"if_last_message_id,omitempty"`
+	// PhoneNumberID is required with a connection key (contract v1).
+	PhoneNumberID string `json:"phone_number_id"`
 }
 
 // TextBody is a text message.
@@ -290,11 +292,12 @@ type ContactChange struct {
 // ID returns the contact id of the change.
 func (c ContactChange) ID() string { return firstNonEmpty(c.ContactID, c.Contact.ID) }
 
-// Advanced is the message CONVERSATION_ADVANCED reports.
+// Advanced is the message CONVERSATION_ADVANCED reports in
+// error.advanced.
 type Advanced struct {
-	MessageID string    `json:"message_id"`
-	Author    Author    `json:"author"`
-	At        time.Time `json:"at"`
+	MessageID  string    `json:"message_id"`
+	Author     Author    `json:"author"`
+	OccurredAt time.Time `json:"occurred_at"`
 }
 
 // AdvancedBy reads the message that came in between from a 409
@@ -305,17 +308,9 @@ func AdvancedBy(err error) (Advanced, bool) {
 		return Advanced{}, false
 	}
 	var d struct {
-		Advanced
-		LastMessage *Advanced `json:"last_message"`
-		Details     *Advanced `json:"details"`
+		Advanced Advanced `json:"advanced"`
 	}
 	_ = json.Unmarshal(ae.Details, &d)
-	switch {
-	case d.LastMessage != nil:
-		return *d.LastMessage, true
-	case d.Details != nil:
-		return *d.Details, true
-	}
 	return d.Advanced, true
 }
 
