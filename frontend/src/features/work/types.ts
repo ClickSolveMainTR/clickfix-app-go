@@ -304,3 +304,13 @@ export type WorkAutomationScope = {
   type: "project" | "department";
   uuid: string;
 };
+
+/** The code map of a project (CF-292); off by default for the organization. */
+export type WorkCodeSettings = Schemas["WorkCodeSettings"];
+export type WorkCodeMap = Schemas["WorkCodeMap"];
+export type WorkCodeRepository = Schemas["WorkCodeRepository"];
+export type WorkCodeRepositoryInput = Schemas["WorkCodeRepositoryInput"];
+export type WorkCodeModule = Schemas["WorkCodeModule"];
+export type WorkCodeModuleInput = Schemas["WorkCodeModuleInput"];
+export type WorkCodeExtraction = Schemas["WorkCodeExtraction"];
+export type WorkCodeModuleOf = Schemas["WorkCodeModuleOf"];

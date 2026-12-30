@@ -19,6 +19,7 @@ import {
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { RequestSummary } from "@/features/work/components/ai-summary";
+import { RequestCodeModuleField } from "@/features/work/components/code-module-select";
 import { RequestSuggestion } from "@/features/work/components/request-suggestion";
 import { RequestTasks } from "@/features/work/components/request-tasks";
 import { ItemChip } from "@/features/work/components/task-parts";
@@ -236,6 +237,7 @@ export function ConversationProjectPanel({
             disabled={!link.can_edit || update.isPending}
             onChange={(next) => update.mutate({ category_uuid: next })}
           />
+          <RequestCodeModuleField conversation={uuid} project={project.uuid} />
           {link.can_edit ? (
             <RequestSuggestion
               key={project.uuid}

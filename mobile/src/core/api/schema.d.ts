@@ -3535,6 +3535,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/code/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get whether the code map is on
+         * @description CF-292. Every user of work management may read it; off by default.
+         */
+        get: operations["getWorkCodeSettings"];
+        /**
+         * Turn the code map on or off
+         * @description CF-292. Needs tenant.work.admin. Turning it off keeps the map; it comes back when turned on.
+         */
+        put: operations["setWorkCodeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/code-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the code map of a project
+         * @description CF-292. The repository and the modules of the project; seeing the project is enough. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        get: operations["getWorkCodeMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/code-map/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link the repository of the code map
+         * @description CF-292. Needs `can_manage` on the project. Replaces the repository there was; nothing is read until extraction. The repository is read only through the ClickFix GitHub App installed on it by its owner. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        put: operations["linkWorkCodeRepository"];
+        post?: never;
+        /**
+         * Unlink the repository of the code map
+         * @description CF-292. Needs `can_manage` on the project. The modules stay. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        delete: operations["unlinkWorkCodeRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/code-map/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract the modules of the repository
+         * @description CF-292. Needs `can_manage`. Reads the folders and CODEOWNERS of the branch with a read-only installation token of the ClickFix GitHub App; no code is stored. Extracted modules nobody edited follow the repository; edited and manual modules are kept. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        post: operations["extractWorkCodeMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/code-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a module to the code map
+         * @description CF-292. Needs `can_manage`. `409` when the project has a module of the name. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        post: operations["createWorkCodeModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/code-modules/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a module of the code map
+         * @description CF-292. Needs `can_manage`. Tasks and requests filed under it lose it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        delete: operations["deleteWorkCodeModule"];
+        options?: never;
+        head?: never;
+        /**
+         * Replace a module of the code map
+         * @description CF-292. Needs `can_manage` on its project. An extracted module becomes edited: extracting again keeps it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        patch: operations["updateWorkCodeModule"];
+        trace?: never;
+    };
+    "/v1/work/tasks/{uuid}/code-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the module of a task
+         * @description CF-292. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        get: operations["getWorkTaskCodeModule"];
+        /**
+         * Set the module of a task
+         * @description CF-292. Needs edit access to the task. The module must be of the task's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        put: operations["setWorkTaskCodeModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/requests/{uuid}/code-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the module of a request
+         * @description CF-292. Needs the inbox too: a request is a conversation. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        get: operations["getWorkRequestCodeModule"];
+        /**
+         * Set the module of a request
+         * @description CF-292. Needs `can_edit` on the project and tenant.conversations.manage. The module must be of the request's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.
+         */
+        put: operations["setWorkRequestCodeModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/work/git/{uuid}": {
         parameters: {
             query?: never;
@@ -37120,6 +37300,115 @@ export interface components {
             data: components["schemas"]["WorkLinkedGitRepository"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkCodeSettings: {
+            /** @description Off by default. While off, the code map does not answer. */
+            enabled: boolean;
+            can_manage: boolean;
+        };
+        WorkCodeSettingsInput: {
+            enabled: boolean;
+        };
+        WorkCodeRepository: {
+            /** Format: uuid */
+            uuid: string;
+            /** @enum {string} */
+            provider: "github";
+            /** @description owner/name */
+            repository: string;
+            /** @description Empty for the default branch. */
+            branch: string;
+            /** Format: date-time */
+            extracted_at: string | null;
+            /** @description The commit last extracted; empty before. */
+            commit: string;
+        };
+        WorkCodeRepositoryInput: {
+            /** @description owner/name or the address of a GitHub repository. */
+            repository: string;
+            /** @description Empty for the default branch. */
+            branch?: string;
+        };
+        WorkCodeModule: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            description: string;
+            /** @description Folders of the repository. */
+            paths: string[];
+            /** @description @user, @org/team or e-mail addresses, as CODEOWNERS writes them. */
+            owners: string[];
+            /** @enum {string} */
+            source: "extracted" | "manual";
+            /** @description A person changed the extracted module; extracting again keeps it. */
+            edited: boolean;
+        };
+        WorkCodeModuleInput: {
+            name: string;
+            description?: string;
+            paths?: string[];
+            owners?: string[];
+        };
+        WorkCodeMap: {
+            repository: components["schemas"]["WorkCodeRepository"] | null;
+            modules: components["schemas"]["WorkCodeModule"][];
+            can_manage: boolean;
+        };
+        WorkCodeExtraction: components["schemas"]["WorkCodeMap"] & {
+            added: number;
+            updated: number;
+            removed: number;
+            /** @description Extracted modules people edited, left as they are. */
+            kept: number;
+            /** @description The repository is too large to list every file. */
+            truncated: boolean;
+        };
+        WorkCodeModuleChoice: {
+            /**
+             * Format: uuid
+             * @description null clears it.
+             */
+            module_uuid: string | null;
+        };
+        WorkCodeModuleOf: {
+            module: components["schemas"]["WorkCodeModule"] | null;
+            can_change: boolean;
+        };
+        EnvelopeWorkCodeSettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCodeSettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCodeMap: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCodeMap"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCodeRepository: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCodeRepository"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCodeExtraction: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCodeExtraction"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCodeModule: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCodeModule"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkCodeModuleOf: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkCodeModuleOf"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkGitDeleted: {
             /** @enum {boolean} */
             success: true;
@@ -48126,6 +48415,461 @@ export interface operations {
                     "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkCodeSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkCodeSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCodeSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkCodeMap: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeMap"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkCodeRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCodeRepositoryInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeRepository"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unlinkWorkCodeRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    extractWorkCodeMap: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeExtraction"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The ClickFix GitHub App is not installed on the repository (`WORK_CODE_APP_NOT_INSTALLED`), or the repository or branch cannot be read (`WORK_CODE_REPOSITORY_UNREADABLE`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This server has no GitHub App to read repositories with (`WORK_CODE_APP_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createWorkCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCodeModuleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeModule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkGitDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCodeModuleInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeModule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkTaskCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeModuleOf"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkTaskCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCodeModuleChoice"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeModuleOf"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkRequestCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeModuleOf"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setWorkRequestCodeModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCodeModuleChoice"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkCodeModuleOf"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];

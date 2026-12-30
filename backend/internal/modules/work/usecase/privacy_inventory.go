@@ -71,6 +71,11 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_audit_events", Columns: []string{"actor_id", "impersonator_user_uuid", "payload"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_privacy_notices", Columns: []string{"published_by"}, Subjects: employees, Purpose: purposeNotice, LegalBasis: basisObligation},
 	{Table: "data_subject_requests", Columns: []string{"contact_id", "user_id", "received_on", "requested_by"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
+	{Table: "work_code_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_code_repositories", Columns: []string{"created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_code_modules", Columns: []string{"owners"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_task_code_modules", Columns: []string{"set_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_request_code_modules", Columns: []string{"set_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_privacy_reads", Columns: []string{"user_id", "contact_id", "read_at"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
 }
 

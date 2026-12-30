@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { TaskSummary } from "@/features/work/components/ai-summary";
+import { TaskCodeModuleCard } from "@/features/work/components/code-module-select";
 import { TaskActivity } from "@/features/work/components/task-activity";
 import { TaskAttachmentsCard } from "@/features/work/components/task-attachments-card";
 import { TaskComments } from "@/features/work/components/task-comments";
@@ -121,6 +122,11 @@ function TaskBody({ task }: { task: WorkTaskDetail }) {
         </div>
         <div className="order-first flex min-w-0 flex-col gap-4 lg:order-none">
           <TaskFieldsCard task={task} project={project} />
+          <TaskCodeModuleCard
+            task={task.uuid}
+            project={task.via_dispatch ? "" : task.project.uuid}
+            archived={archived}
+          />
           <TaskDispatchesCard task={task} project={project} />
         </div>
       </div>
