@@ -53,6 +53,8 @@ export const P = {
   automationsWrite: 'tenant.automations.write',
   /** Work management (`work/routes.go`); the organization's module switch is checked by `GET /v1/work`. */
   workAccess: 'tenant.work.access',
+  /** Department list (`departments/routes.go`): the department pick of the work dashboards. */
+  departmentsRead: 'tenant.departments.read',
 } as const;
 
 export type Permission = (typeof P)[keyof typeof P];
