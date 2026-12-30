@@ -82,6 +82,172 @@ func (q *Queries) ListWorkReportRows(ctx context.Context, arg ListWorkReportRows
 	return items, nil
 }
 
+const listWorkReportSLA = `-- name: ListWorkReportSLA :many
+SELECT m.metric,
+       count(*) FILTER (WHERE m.breached_at IS NULL) AS met,
+       count(*) FILTER (WHERE m.breached_at IS NOT NULL) AS breached
+FROM work_requests r
+JOIN conversations c ON c.organization_id = r.organization_id AND c.id = r.conversation_id AND c.deleted_at IS NULL
+JOIN conversation_sla_metrics m ON m.organization_id = r.organization_id AND m.conversation_id = r.conversation_id
+WHERE r.organization_id = $1 AND r.project_id = ANY($2::bigint[])
+  AND m.metric IN ('first_response', 'resolution')
+  AND COALESCE(m.breached_at, m.completed_at) >= $3::timestamptz
+GROUP BY m.metric
+`
+
+type ListWorkReportSLAParams struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectIds     []int64            `json:"project_ids"`
+	Since          pgtype.Timestamptz `json:"since"`
+}
+
+type ListWorkReportSLARow struct {
+	Metric   string `json:"metric"`
+	Met      int64  `json:"met"`
+	Breached int64  `json:"breached"`
+}
+
+// How the clocks of the requests of the projects ended since a moment: a
+// breach counts when it happened, a met clock when it was completed. Only
+// first_response and resolution; next_response keeps its last turn only.
+func (q *Queries) ListWorkReportSLA(ctx context.Context, arg ListWorkReportSLAParams) ([]ListWorkReportSLARow, error) {
+	rows, err := q.db.Query(ctx, listWorkReportSLA, arg.OrganizationID, arg.ProjectIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkReportSLARow{}
+	for rows.Next() {
+		var i ListWorkReportSLARow
+		if err := rows.Scan(&i.Metric, &i.Met, &i.Breached); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkReportTrend = `-- name: ListWorkReportTrend :many
+
+SELECT r.day,
+       COALESCE(sum(r.tasks) FILTER (WHERE r.category IN ('todo', 'in_progress', 'in_review')), 0)::bigint AS open,
+       COALESCE(sum(r.tasks) FILTER (WHERE r.category = 'done'), 0)::bigint AS done
+FROM work_report_daily r
+WHERE r.organization_id = $1 AND r.project_id = ANY($2::bigint[])
+  AND r.day >= $3::date
+GROUP BY r.day
+ORDER BY r.day
+`
+
+type ListWorkReportTrendParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	ProjectIds     []int64     `json:"project_ids"`
+	Since          pgtype.Date `json:"since"`
+}
+
+type ListWorkReportTrendRow struct {
+	Day  pgtype.Date `json:"day"`
+	Open int64       `json:"open"`
+	Done int64       `json:"done"`
+}
+
+// The dashboards (TMS-79). The callers pass only projects the reader sees.
+// Open and done tasks of the projects per day of the daily rows, from a day on.
+func (q *Queries) ListWorkReportTrend(ctx context.Context, arg ListWorkReportTrendParams) ([]ListWorkReportTrendRow, error) {
+	rows, err := q.db.Query(ctx, listWorkReportTrend, arg.OrganizationID, arg.ProjectIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkReportTrendRow{}
+	for rows.Next() {
+		var i ListWorkReportTrendRow
+		if err := rows.Scan(&i.Day, &i.Open, &i.Done); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkReportWorkload = `-- name: ListWorkReportWorkload :many
+SELECT u.uuid AS user_uuid, u.name AS user_name, u.surname AS user_surname,
+       count(*) AS open,
+       count(*) FILTER (WHERE i.category = 'in_progress') AS in_progress,
+       count(*) FILTER (WHERE t.due_date < $1::date) AS overdue,
+       COALESCE(sum(t.story_points) FILTER (WHERE COALESCE(p.estimation_measure, ds.estimation_measure) = 'story_points'), 0)::bigint AS points
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+LEFT JOIN work_department_settings ds
+       ON ds.organization_id = p.organization_id AND ds.department_id = p.owner_department_id
+JOIN work_config_items i ON i.organization_id = t.organization_id AND i.id = t.status_id
+LEFT JOIN users u ON u.id = t.assignee_user_id
+WHERE t.organization_id = $2 AND t.project_id = ANY($3::bigint[])
+  AND t.deleted_at IS NULL
+  AND (i.category IS NULL OR i.category NOT IN ('done', 'cancelled'))
+  AND ($4::bigint IS NULL OR t.assignee_user_id = $4::bigint)
+GROUP BY u.id
+ORDER BY (u.id IS NULL), count(*) DESC, lower(u.name), u.id
+`
+
+type ListWorkReportWorkloadParams struct {
+	Today          pgtype.Date `json:"today"`
+	OrganizationID int64       `json:"organization_id"`
+	ProjectIds     []int64     `json:"project_ids"`
+	OnlyUser       pgtype.Int8 `json:"only_user"`
+}
+
+type ListWorkReportWorkloadRow struct {
+	UserUuid    pgtype.UUID `json:"user_uuid"`
+	UserName    pgtype.Text `json:"user_name"`
+	UserSurname pgtype.Text `json:"user_surname"`
+	Open        int64       `json:"open"`
+	InProgress  int64       `json:"in_progress"`
+	Overdue     int64       `json:"overdue"`
+	Points      int64       `json:"points"`
+}
+
+// What is unfinished per assignee; the row without a user is the unassigned
+// work. With only_user only the row of that person.
+func (q *Queries) ListWorkReportWorkload(ctx context.Context, arg ListWorkReportWorkloadParams) ([]ListWorkReportWorkloadRow, error) {
+	rows, err := q.db.Query(ctx, listWorkReportWorkload,
+		arg.Today,
+		arg.OrganizationID,
+		arg.ProjectIds,
+		arg.OnlyUser,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkReportWorkloadRow{}
+	for rows.Next() {
+		var i ListWorkReportWorkloadRow
+		if err := rows.Scan(
+			&i.UserUuid,
+			&i.UserName,
+			&i.UserSurname,
+			&i.Open,
+			&i.InProgress,
+			&i.Overdue,
+			&i.Points,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const refreshWorkReports = `-- name: RefreshWorkReports :execrows
 
 INSERT INTO work_report_daily (organization_id, project_id, day, category, tasks, points, seconds)

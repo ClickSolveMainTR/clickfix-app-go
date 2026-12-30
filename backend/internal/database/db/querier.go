@@ -2437,6 +2437,16 @@ type Querier interface {
 	// without one before the first refresh. With department_id only the projects
 	// that department owns and that are not archived.
 	ListWorkReportRows(ctx context.Context, arg ListWorkReportRowsParams) ([]ListWorkReportRowsRow, error)
+	// How the clocks of the requests of the projects ended since a moment: a
+	// breach counts when it happened, a met clock when it was completed. Only
+	// first_response and resolution; next_response keeps its last turn only.
+	ListWorkReportSLA(ctx context.Context, arg ListWorkReportSLAParams) ([]ListWorkReportSLARow, error)
+	// The dashboards (TMS-79). The callers pass only projects the reader sees.
+	// Open and done tasks of the projects per day of the daily rows, from a day on.
+	ListWorkReportTrend(ctx context.Context, arg ListWorkReportTrendParams) ([]ListWorkReportTrendRow, error)
+	// What is unfinished per assignee; the row without a user is the unassigned
+	// work. With only_user only the row of that person.
+	ListWorkReportWorkload(ctx context.Context, arg ListWorkReportWorkloadParams) ([]ListWorkReportWorkloadRow, error)
 	ListWorkRequestTargets(ctx context.Context, arg ListWorkRequestTargetsParams) ([]ListWorkRequestTargetsRow, error)
 	// The tasks of a request, in the order they were added.
 	ListWorkRequestTasks(ctx context.Context, arg ListWorkRequestTasksParams) ([]ListWorkRequestTasksRow, error)

@@ -3,6 +3,7 @@
 import {
   BookOpen,
   CalendarDays,
+  ChartColumn,
   ClipboardCheck,
   KeyRound,
   ScrollText,
@@ -125,6 +126,12 @@ export function WorkPage() {
             <Link href={routes.cms.workCalendar}>
               <CalendarDays className="size-4" />
               {t("work.calendar.page_title")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workDashboard}>
+              <ChartColumn className="size-4" />
+              {t("work.dashboard.page_title")}
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">

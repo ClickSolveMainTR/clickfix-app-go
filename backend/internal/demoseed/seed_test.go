@@ -79,6 +79,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		retentionPolicies, destructionReports, openReviews, completedReviews                               int
 		pendingChatReviews, endedChatReviews, pendingMCPApprovals                                          int
 		activeSprints, sprintTasks, timeEntries, monitorLinks                                              int
+		slaMet, slaBreached                                                                                int
 		pages, pageVersions                                                                                int
 		projectsWithoutReport, reportedTasks                                                               int
 	}
@@ -153,9 +154,11 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_pages WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_page_versions WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_projects p WHERE p.organization_id = o.id AND p.archived_at IS NULL
-			          AND (SELECT count(*) FROM work_report_daily r WHERE r.organization_id = o.id AND r.project_id = p.id) <> 5),
-			       (SELECT sum(tasks) FROM work_report_daily WHERE organization_id = o.id)::bigint
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pendingMCPApprovals, &c.activeSprints, &c.sprintTasks, &c.timeEntries, &c.monitorLinks, &c.pages, &c.pageVersions, &c.projectsWithoutReport, &c.reportedTasks)
+			          AND (SELECT count(*) FROM work_report_daily r WHERE r.organization_id = o.id AND r.project_id = p.id) <> 5 * 14),
+			       (SELECT sum(tasks) FROM work_report_daily WHERE organization_id = o.id AND day = (SELECT max(day) FROM work_report_daily WHERE organization_id = o.id))::bigint,
+			       (SELECT count(*) FROM work_requests r JOIN conversation_sla_metrics m ON m.conversation_id = r.conversation_id WHERE r.organization_id = o.id AND m.breached_at IS NULL AND m.completed_at IS NOT NULL),
+			       (SELECT count(*) FROM work_requests r JOIN conversation_sla_metrics m ON m.conversation_id = r.conversation_id WHERE r.organization_id = o.id AND m.breached_at IS NOT NULL)
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pendingMCPApprovals, &c.activeSprints, &c.sprintTasks, &c.timeEntries, &c.monitorLinks, &c.pages, &c.pageVersions, &c.projectsWithoutReport, &c.reportedTasks, &c.slaMet, &c.slaBreached)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,6 +212,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.requestTasks != 4 {
 		t.Errorf("tasks of requests = %d, want 4", a.requestTasks)
+	}
+	if a.slaMet == 0 || a.slaBreached == 0 {
+		t.Errorf("SLA clocks of requests: %d met, %d breached; want both", a.slaMet, a.slaBreached)
 	}
 	if a.requests == 0 {
 		t.Error("the portal accounts have no requests")

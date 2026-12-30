@@ -2399,6 +2399,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard of a project
+         * @description For who sees the project. `trend` comes from the daily rows of the reports. `sla` counts the first response and resolution clocks of requests that ended in the days: met, or breached (`percent` is the share met, rounded down, null when none ended). `workload` is the unfinished tasks per assignee, the row with a null user being the unassigned ones; who does not manage it gets only their own row (`workload_scope` `own`).
+         */
+        get: operations["getWorkProjectDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard of a department
+         * @description Over the projects the department owns that the caller sees, archived ones left out. `trend` comes from the daily rows of the reports. `sla` counts the first response and resolution clocks of requests that ended in the days: met, or breached (`percent` is the share met, rounded down, null when none ended). `workload` is the unfinished tasks per assignee, the row with a null user being the unassigned ones; who does not manage it gets only their own row (`workload_scope` `own`).
+         */
+        get: operations["getWorkDepartmentDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/sprints/{uuid}": {
         parameters: {
             query?: never;
@@ -37889,6 +37929,49 @@ export interface components {
             data: components["schemas"]["WorkDepartmentReport"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkTrendDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            open: number;
+            /** Format: int64 */
+            done: number;
+        };
+        WorkSLACompliance: {
+            /** Format: int64 */
+            met: number;
+            /** Format: int64 */
+            breached: number;
+            percent: number | null;
+        };
+        WorkWorkloadRow: {
+            user: components["schemas"]["WorkTaskPerson"] | null;
+            /** Format: int64 */
+            open: number;
+            /** Format: int64 */
+            in_progress: number;
+            /** Format: int64 */
+            overdue: number;
+            /** Format: int64 */
+            points: number;
+        };
+        WorkDashboard: {
+            days: number;
+            trend: components["schemas"]["WorkTrendDay"][];
+            sla: {
+                first_response: components["schemas"]["WorkSLACompliance"];
+                resolution: components["schemas"]["WorkSLACompliance"];
+            };
+            /** @enum {string} */
+            workload_scope: "all" | "own";
+            workload: components["schemas"]["WorkWorkloadRow"][];
+        };
+        EnvelopeWorkDashboard: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkDashboard"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkSprintDetail: {
             /** @enum {boolean} */
             success: true;
@@ -45153,6 +45236,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkDepartmentReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkProjectDashboard: {
+        parameters: {
+            query?: {
+                /** @description Today and the days before it. */
+                days?: 7 | 30 | 90;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDashboard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkDepartmentDashboard: {
+        parameters: {
+            query?: {
+                /** @description Today and the days before it. */
+                days?: 7 | 30 | 90;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDashboard"];
                 };
             };
             400: components["responses"]["BadRequest"];

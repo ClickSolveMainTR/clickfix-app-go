@@ -46,3 +46,50 @@ type DepartmentReport struct {
 	ReportTotals
 	Projects []ProjectReport `json:"projects"`
 }
+
+// Whose rows the workload of a dashboard holds.
+const (
+	WorkloadAll = "all"
+	WorkloadOwn = "own"
+)
+
+// TrendDay is how many tasks were open and done on a day (UTC).
+type TrendDay struct {
+	Date string `json:"date"`
+	Open int64  `json:"open"`
+	Done int64  `json:"done"`
+}
+
+// SLACompliance is how the clocks of one metric ended. Percent is the share
+// met, null when none ended.
+type SLACompliance struct {
+	Met      int64 `json:"met"`
+	Breached int64 `json:"breached"`
+	Percent  *int  `json:"percent"`
+}
+
+// DashboardSLA is the SLA compliance of the requests counted.
+type DashboardSLA struct {
+	FirstResponse SLACompliance `json:"first_response"`
+	Resolution    SLACompliance `json:"resolution"`
+}
+
+// WorkloadRow is the unfinished work of a person; User is null for the tasks
+// nobody has.
+type WorkloadRow struct {
+	User       *UserRef `json:"user"`
+	Open       int64    `json:"open"`
+	InProgress int64    `json:"in_progress"`
+	Overdue    int64    `json:"overdue"`
+	Points     int64    `json:"points"`
+}
+
+// Dashboard is what a dashboard shows besides the report (TMS-79).
+type Dashboard struct {
+	Days  int          `json:"days"`
+	Trend []TrendDay   `json:"trend"`
+	SLA   DashboardSLA `json:"sla"`
+	// WorkloadScope is all for who manages the project or department.
+	WorkloadScope string        `json:"workload_scope"`
+	Workload      []WorkloadRow `json:"workload"`
+}
