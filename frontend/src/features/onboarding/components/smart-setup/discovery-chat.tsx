@@ -104,7 +104,7 @@ function Bubble({
     >
       {from === "bot" ? (
         <span
-          className="grid size-8 shrink-0 place-items-center rounded-full text-white"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-[var(--setup-accent-fg,#fff)]"
           style={{ background: "var(--setup-accent)" }}
           aria-hidden
         >
@@ -116,7 +116,7 @@ function Bubble({
           "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
           from === "bot"
             ? "bg-muted rounded-bl-sm"
-            : "rounded-br-sm text-white",
+            : "rounded-br-sm text-[var(--setup-accent-fg,#fff)]",
         )}
         style={
           from === "user" ? { background: "var(--setup-accent)" } : undefined
@@ -165,7 +165,7 @@ function Chip({
       className={cn(
         "focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-all outline-none focus-visible:ring-[3px]",
         selected
-          ? "border-transparent text-white shadow-sm"
+          ? "border-transparent text-[var(--setup-accent-fg,#fff)] shadow-sm"
           : "bg-card hover:bg-muted",
       )}
       style={selected ? { background: "var(--setup-accent)" } : undefined}
@@ -613,7 +613,7 @@ function Thinking({ hasWebsite }: { hasWebsite: boolean }) {
   return (
     <div className="flex items-center gap-3 pl-10" role="status">
       <span
-        className="relative grid size-9 place-items-center rounded-full text-white"
+        className="relative grid size-9 place-items-center rounded-full text-[var(--setup-accent-fg,#fff)]"
         style={{ background: "var(--setup-accent)" }}
       >
         {reduced ? null : (

@@ -363,7 +363,7 @@ export function TeamStep({
             {t("onboarding.setup.team.inbox_body")}
           </p>
           <Button
-            className="mt-auto w-fit text-white"
+            className="mt-auto w-fit text-[var(--setup-accent-fg,#fff)]"
             style={{ background: "var(--setup-accent)" }}
             onClick={onFinish}
           >
