@@ -3414,6 +3414,27 @@ type MessoraConnection struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
+type MessoraContact struct {
+	ConnectionID   int64              `json:"connection_id"`
+	ContactID      uuid.UUID          `json:"contact_id"`
+	OrganizationID int64              `json:"organization_id"`
+	OptedOut       bool               `json:"opted_out"`
+	OptedChangedAt pgtype.Timestamptz `json:"opted_changed_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MessoraConversation struct {
+	ConnectionID    int64              `json:"connection_id"`
+	ConversationID  uuid.UUID          `json:"conversation_id"`
+	OrganizationID  int64              `json:"organization_id"`
+	PhoneNumberID   uuid.UUID          `json:"phone_number_id"`
+	ContactID       pgtype.UUID        `json:"contact_id"`
+	Paused          bool               `json:"paused"`
+	PausedChangedAt pgtype.Timestamptz `json:"paused_changed_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type MessoraNumber struct {
 	ID                 int64              `json:"id"`
 	ConnectionID       int64              `json:"connection_id"`

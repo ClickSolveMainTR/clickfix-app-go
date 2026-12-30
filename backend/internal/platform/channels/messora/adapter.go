@@ -18,11 +18,18 @@ var ErrUseConnectFlow = errors.New("messora: connect with the Messora button")
 // signatures and sends.
 type Adapter struct {
 	Client *Client
+	// Lookup reads the connection and conversation state a send needs; nil
+	// until the messora module is wired (sends then fail permanently).
+	Lookup Lookup
 	now    func() time.Time
 }
 
 // NewAdapter builds the adapter.
 func NewAdapter(c *Client) *Adapter { return &Adapter{Client: c, now: time.Now} }
+
+// WithLookup sets what Send and NotifyStatus read from ClickFix (the
+// messora module).
+func (a *Adapter) WithLookup(l Lookup) *Adapter { a.Lookup = l; return a }
 
 // Type implements channels.Adapter.
 func (a *Adapter) Type() string { return Type }
@@ -65,9 +72,4 @@ func (a *Adapter) VerifyWebhook(r *http.Request, body []byte, inst channels.Inst
 // only messages).
 func (a *Adapter) ParseWebhook(context.Context, *http.Request, []byte, channels.Instance) (channels.WebhookResult, error) {
 	return channels.WebhookResult{}, nil
-}
-
-// Send implements channels.Adapter. Sending arrives with MCF-3.
-func (a *Adapter) Send(context.Context, channels.Instance, channels.OutboundMessage) (channels.SendResult, error) {
-	return channels.SendResult{}, channels.Permanent("not_supported", errors.New("messora: sending is not enabled yet"))
 }

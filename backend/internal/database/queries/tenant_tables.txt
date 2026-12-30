@@ -492,3 +492,5 @@ work_task_overdue_notices
 messora_connections
 messora_numbers
 messora_oauth_states
+messora_conversations
+messora_contacts

@@ -127,3 +127,71 @@ UPDATE channel_instances SET status = sqlc.arg(status)::text,
     last_error = CASE WHEN sqlc.arg(error)::text <> '' THEN sqlc.arg(error)::text ELSE last_error END,
     last_error_at = CASE WHEN sqlc.arg(error)::text <> '' THEN NOW() ELSE last_error_at END
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id) AND deleted_at IS NULL;
+
+-- MCF-3: conversations and contacts.
+
+-- name: GetMessoraConnectionByInstance :one
+SELECT * FROM messora_connections
+WHERE organization_id = $1 AND channel_instance_id = $2 AND status = 'active';
+
+-- name: GetMessoraNumberForOrg :one
+SELECT * FROM messora_numbers
+WHERE organization_id = $1 AND connection_id = $2 AND phone_number_id = $3 AND active;
+
+-- name: UpsertMessoraConversation :exec
+-- Records which number and contact a Messora conversation belongs to.
+INSERT INTO messora_conversations (connection_id, conversation_id, organization_id, phone_number_id, contact_id)
+VALUES ($1, $2, $3, $4, sqlc.narg(contact_id))
+ON CONFLICT (connection_id, conversation_id) DO UPDATE SET
+    contact_id = COALESCE(EXCLUDED.contact_id, messora_conversations.contact_id),
+    updated_at = NOW()
+WHERE messora_conversations.organization_id = EXCLUDED.organization_id;
+
+-- name: SetMessoraConversationPaused :exec
+-- A newer automatic_replies_changed (or our own pause) wins; an older one
+-- arriving late is ignored.
+INSERT INTO messora_conversations (connection_id, conversation_id, organization_id, phone_number_id, paused, paused_changed_at)
+VALUES ($1, $2, $3, $4, $5, sqlc.arg(changed_at))
+ON CONFLICT (connection_id, conversation_id) DO UPDATE SET
+    paused = EXCLUDED.paused, paused_changed_at = EXCLUDED.paused_changed_at, updated_at = NOW()
+WHERE messora_conversations.organization_id = EXCLUDED.organization_id
+  AND (messora_conversations.paused_changed_at IS NULL OR messora_conversations.paused_changed_at <= EXCLUDED.paused_changed_at);
+
+-- name: GetMessoraConversation :one
+SELECT * FROM messora_conversations
+WHERE organization_id = $1 AND connection_id = $2 AND conversation_id = $3;
+
+-- name: SetMessoraContactOptedOut :exec
+INSERT INTO messora_contacts (connection_id, contact_id, organization_id, opted_out, opted_changed_at)
+VALUES ($1, $2, $3, $4, sqlc.arg(changed_at))
+ON CONFLICT (connection_id, contact_id) DO UPDATE SET
+    opted_out = EXCLUDED.opted_out, opted_changed_at = EXCLUDED.opted_changed_at, updated_at = NOW()
+WHERE messora_contacts.organization_id = EXCLUDED.organization_id
+  AND (messora_contacts.opted_changed_at IS NULL OR messora_contacts.opted_changed_at <= EXCLUDED.opted_changed_at);
+
+-- name: GetMessoraContactOptedOut :one
+SELECT COALESCE((SELECT opted_out FROM messora_contacts
+  WHERE organization_id = $1 AND connection_id = $2 AND contact_id = $3), FALSE)::boolean AS opted_out;
+
+-- name: DeleteMessoraContact :exec
+DELETE FROM messora_contacts WHERE organization_id = $1 AND connection_id = $2 AND contact_id = $3;
+
+-- name: MessoraSendContext :one
+-- What a send needs from ClickFix: who wrote the message and the last
+-- Messora message id ClickFix has seen in the conversation (sent as
+-- if_last_message_id, contract v1 §4).
+SELECT m.id, m.sender_type, c.external_thread_id,
+       COALESCE(u.uuid::text, '')::text AS sender_uuid,
+       COALESCE(TRIM(u.name || ' ' || u.surname), '')::text AS sender_name,
+       COALESCE((SELECT p.external_id FROM messages p
+         WHERE p.organization_id = m.organization_id AND p.conversation_id = m.conversation_id
+           AND p.id <> m.id AND p.external_id IS NOT NULL AND p.deleted_at IS NULL AND NOT p.private
+         ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS last_external_id
+FROM messages m
+JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+LEFT JOIN users u ON u.id = m.sender_user_id
+WHERE m.organization_id = $1 AND m.uuid = $2;
+
+-- name: MessoraMessageExists :one
+SELECT EXISTS (SELECT 1 FROM messages
+  WHERE organization_id = $1 AND channel_instance_id = $2 AND external_id = $3)::boolean AS found;

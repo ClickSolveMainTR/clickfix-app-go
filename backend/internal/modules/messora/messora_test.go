@@ -15,6 +15,10 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	channelsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/channels/usecase"
+	compliancerepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/compliance/repository"
+	complianceuc "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/compliance/usecase"
+	convrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
+	convusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/messora"
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	orgrepository "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
@@ -49,6 +53,11 @@ type env struct {
 	tokens *jwt.Manager
 	users  map[string]db.User
 	orgs   map[string]orgmodel.Organization
+	// MCF-3: the inbox and the adapter wired as in the server.
+	convs     *convusecase.Service
+	adapter   *mc.Adapter
+	events    *messora.Events
+	instances *channelsusecase.Service
 }
 
 func newEnv(t *testing.T) *env {
@@ -86,7 +95,7 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(func() {
 		bg := context.Background()
 		for _, o := range e.orgs {
-			for _, tbl := range []string{"outbox_events", "activity_events", "channel_instances"} {
+			for _, tbl := range []string{"outbox_events", "activity_events", "messages", "conversations", "contact_identities", "contacts", "channel_instances"} {
 				_, _ = pool.Exec(bg, "DELETE FROM "+tbl+" WHERE organization_id = $1", o.ID)
 			}
 			_, _ = pool.Exec(bg, "DELETE FROM organizations WHERE id = $1", o.ID)
@@ -106,8 +115,10 @@ func newEnv(t *testing.T) *env {
 	}
 	client := mc.New(mc.Config{BaseURL: e.fake.URL(), ClientID: e.fake.ClientID, ClientSecret: e.fake.ClientSecret, RedirectURI: "http://localhost:3000/api/v1/channels/messora/oauth/callback"})
 	e.fake.RedirectURI = "http://localhost:3000/api/v1/channels/messora/oauth/callback"
-	reg := channels.NewRegistry(mc.NewAdapter(client))
+	e.adapter = mc.NewAdapter(client)
+	reg := channels.NewRegistry(e.adapter)
 	instances := channelsusecase.New(q, reg, vault)
+	e.instances = instances
 
 	e.tokens, err = jwt.NewManager("test-access-secret-0123456789abcdef", time.Minute, time.Hour)
 	if err != nil {
@@ -118,6 +129,11 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(e.api.Close)
 	e.svc = messora.New(pool, q, client, vault, instances, messora.Config{PublicAPIURL: e.api.URL, Key: "test-key"}, nil)
 	messora.RegisterRoutes(mux, messora.NewHandler(e.svc, nil, nil), e.tokens, ids, orgSvc)
+	e.convs = convusecase.New(convrepository.New(pool, q), instances, nil).WithRegistry(reg)
+	compliance := &complianceuc.Service{Repo: compliancerepo.New(pool, q)}
+	e.events = messora.NewEvents(e.svc, e.convs, compliance)
+	e.svc.WithEvents(e.events)
+	e.adapter.WithLookup(e.events)
 	return e
 }
 

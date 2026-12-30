@@ -706,11 +706,17 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	channelsmodule.RegisterRoutes(mux, channelsHandler, tokens, loader, tenantResolver)
 	// MCF-2: WhatsApp through Messora, behind MESSORA_CHANNEL_ENABLED.
 	var messoraSvc *messoramodule.Service
+	var messoraEvents *messoramodule.Events
 	if a := inboxCore.Adapters.Messora; a != nil {
 		messoraSvc = messoramodule.New(deps.DB, deps.Queries, a.Client, inboxCore.Vault, inboxCore.Channels, messoramodule.Config{
 			PublicAPIURL: cfg.Channels.PublicAPIURL, FrontendURL: cfg.Auth.FrontendURL, Key: cfg.Encryption.Key,
 		}, log)
 		messoraHooks.Service = messoraSvc
+		// MCF-3: messages, statuses and close/reopen into the inbox; the
+		// adapter asks the same handler before each send.
+		messoraEvents = messoramodule.NewEvents(messoraSvc, inboxCore.Conversations, nil)
+		messoraSvc.WithEvents(messoraEvents)
+		a.WithLookup(messoraEvents)
 	}
 	messoramodule.RegisterRoutes(mux, messoramodule.NewHandler(messoraSvc, activityRec, log), tokens, loader, tenantResolver)
 	aiCore := aisystem.New(deps.DB, billingRepository, entitlementService, cfg.Search)
@@ -824,6 +830,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	reportsmodule.RegisterRoutes(operationsRouter, reportsSvc)
 	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	compliancemodule.RegisterRoutes(operationsRouter, complianceSvc)
+	if messoraEvents != nil {
+		messoraEvents.WithEraser(complianceSvc)
+	}
 	workmodule.RegisterSubjectRequestRoutes(mux, workSvc, workhandler.NewSubjectRequests(complianceSvc, activityRec), tokens, loader, tenantResolver)
 	compliancemodule.RegisterMetaRoutes(mux, complianceSvc, cfg.Channels.Meta.AppSecret, cfg.Channels.Meta.InstagramAppSecret)
 	ssomodule.RegisterRoutes(operationsRouter, ssoSvc)
