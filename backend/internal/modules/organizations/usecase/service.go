@@ -69,6 +69,7 @@ type Repository interface {
 	UpdateOrganization(ctx context.Context, params db.UpdateOrganizationParams) (db.Organization, error)
 	SetOrganizationStatus(ctx context.Context, params db.SetOrganizationStatusParams) (db.Organization, error)
 	SetOrganizationAccessWindow(ctx context.Context, params db.SetOrganizationAccessWindowParams) (db.Organization, error)
+	SetOrganizationVerification(ctx context.Context, params db.SetOrganizationVerificationParams) (db.Organization, error)
 	SoftDeleteOrganization(ctx context.Context, id uuid.UUID) (db.Organization, error)
 	LockOrganizationRow(ctx context.Context, q *db.Queries, orgID int64) error
 	GetOrganizationMemberByUserUUID(ctx context.Context, orgID int64, userUUID uuid.UUID) (db.GetOrganizationMemberByUserUUIDRow, error)
@@ -320,6 +321,22 @@ func (s *Service) SetAccessWindow(ctx context.Context, id uuid.UUID, startsAt *t
 	}
 	_ = orgctx.Invalidate(ctx, s.invalidator, row.ID)
 	return mapOrganization(row), nil
+}
+
+// SetVerification marks an organization as a verified business or clears the
+// mark (CF-276). Only the platform organizations routes call it: tenant
+// requests have no way to reach it. actor is the platform user.
+func (s *Service) SetVerification(ctx context.Context, id uuid.UUID, verified bool, actor int64) (orgmodel.OrganizationSummary, error) {
+	params := db.SetOrganizationVerificationParams{Uuid: id, Verified: verified}
+	if verified && actor > 0 {
+		params.VerifiedByUserID = pgtype.Int8{Int64: actor, Valid: true}
+	}
+	row, err := s.repo.SetOrganizationVerification(ctx, params)
+	if err != nil {
+		return orgmodel.OrganizationSummary{}, mapRepoNotFound(err, ErrNotFound)
+	}
+	_ = orgctx.Invalidate(ctx, s.invalidator, row.ID)
+	return s.GetOrganizationSummary(ctx, id)
 }
 
 func (s *Service) DeleteOrganization(ctx context.Context, id uuid.UUID) error {
@@ -731,6 +748,7 @@ func mapOrganization(row db.Organization) orgmodel.Organization {
 		AccessStartsAt: row.AccessStartsAt.Time.UTC(), AccessEndsAt: timePtr(row.AccessEndsAt),
 		Settings: row.Settings, CreatedAt: row.CreatedAt.Time.UTC(), UpdatedAt: row.UpdatedAt.Time.UTC(),
 		Timezone: row.Timezone, Locale: row.Locale, Currency: row.Currency, CountryCode: row.CountryCode,
+		Verified: row.VerifiedAt.Valid, VerifiedAt: timePtr(row.VerifiedAt),
 	}
 }
 

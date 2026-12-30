@@ -30,8 +30,12 @@ type Organization struct {
 	Locale         string          `json:"locale"`
 	Currency       string          `json:"currency"`
 	CountryCode    string          `json:"country_code"`
-	CreatedAt      time.Time       `json:"created_at"`
-	UpdatedAt      time.Time       `json:"updated_at"`
+	// Verified is the platform's verified-business mark (CF-276), set only
+	// by a platform admin; VerifiedAt is when it was set.
+	Verified   bool       `json:"verified"`
+	VerifiedAt *time.Time `json:"verified_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 type User struct {

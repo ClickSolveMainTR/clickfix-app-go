@@ -3600,23 +3600,25 @@ type OncallRota struct {
 }
 
 type Organization struct {
-	ID              int64              `json:"id"`
-	Uuid            uuid.UUID          `json:"uuid"`
-	Slug            string             `json:"slug"`
-	Name            string             `json:"name"`
-	LogoObjectKey   pgtype.Text        `json:"logo_object_key"`
-	Status          string             `json:"status"`
-	AccessStartsAt  pgtype.Timestamptz `json:"access_starts_at"`
-	AccessEndsAt    pgtype.Timestamptz `json:"access_ends_at"`
-	Settings        []byte             `json:"settings"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
-	BillingRevision int64              `json:"billing_revision"`
-	Timezone        string             `json:"timezone"`
-	Locale          string             `json:"locale"`
-	Currency        string             `json:"currency"`
-	CountryCode     string             `json:"country_code"`
+	ID               int64              `json:"id"`
+	Uuid             uuid.UUID          `json:"uuid"`
+	Slug             string             `json:"slug"`
+	Name             string             `json:"name"`
+	LogoObjectKey    pgtype.Text        `json:"logo_object_key"`
+	Status           string             `json:"status"`
+	AccessStartsAt   pgtype.Timestamptz `json:"access_starts_at"`
+	AccessEndsAt     pgtype.Timestamptz `json:"access_ends_at"`
+	Settings         []byte             `json:"settings"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+	BillingRevision  int64              `json:"billing_revision"`
+	Timezone         string             `json:"timezone"`
+	Locale           string             `json:"locale"`
+	Currency         string             `json:"currency"`
+	CountryCode      string             `json:"country_code"`
+	VerifiedAt       pgtype.Timestamptz `json:"verified_at"`
+	VerifiedByUserID pgtype.Int8        `json:"verified_by_user_id"`
 }
 
 type OrganizationInvitation struct {

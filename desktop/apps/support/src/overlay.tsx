@@ -49,7 +49,11 @@ export function Bar(props: {
           <span className="ov-headline">
             {control ? t("barControlling", { agent }) : t("barSeeing", { agent })}
           </span>
-          <span className="ov-sub">{t("barVerified", { org: s?.organization.name ?? "" })}</span>
+          <span className="ov-sub">
+            {t(s?.organization.verified ? "barVerified" : "barOrg", {
+              org: s?.organization.name ?? "",
+            })}
+          </span>
         </div>
         <span className={control ? "ov-chip on" : "ov-chip"}>
           <Cursor width={14} height={9} />

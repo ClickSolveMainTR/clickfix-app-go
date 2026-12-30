@@ -115,7 +115,7 @@ bilgileri (GitHub App, Apple .p8, kanal sırları) okunamaz.
 | `VAPID_SUBJECT` | `mailto:destek@getclickfix.com` |
 | `MAIL_DRIVER` / `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` | `smtp` / `smtp.resend.com` / `587` / `resend` |
 | `MAIL_FROM` / `MAIL_FROM_NAME` | `noreply@getclickfix.com` / `ClickFix` |
-| `SMTP_TLS_MODE` / `SMTP_FALLBACK_PORT` | `starttls` / `0`. Sunucu 587'yi engelliyorsa (DigitalOcean 25/465/587'yi kapatır) `SMTP_PORT=2587` kullanın; yedek olarak `SMTP_FALLBACK_PORT=2465` (Resend implicit TLS) verilirse birincil port erişilemediğinde ileti bir kez implicit TLS ile o porttan denenir. Doğrudan SMTPS için `SMTP_TLS_MODE=implicit` + `SMTP_PORT=465` |
+| `SMTP_TLS_MODE` / `SMTP_FALLBACK_PORT` | `starttls` / `0`. Sunucu 587'yi engelliyorsa (DigitalOcean 25/465/587'yi kapatır) `SMTP_PORT=2587` kullanın; yedek olarak `SMTP_FALLBACK_PORT=2465` (Resend implicit TLS) verilirse birincil port erişilemediğinde ileti bir kez implicit TLS ile o porttan denenir. Doğrudan SMTPS için `SMTP_TLS_MODE=implicit` + `SMTP_PORT=465`. TLS zorunludur: sunucu STARTTLS önermezse ileti gönderilmez ve hata loglanır (`SMTP_ALLOW_INSECURE` yalnız yerel MailHog içindir, prod'da yok sayılır) |
 | `SMTP_DIAL_TIMEOUT` / `SMTP_SEND_TIMEOUT` | `10s` / `30s` (bağlantı ve ileti başına toplam süre; engelli port işçiyi dakikalarca bekletmez) |
 | `TENANCY_ENABLED` | `true` (self-serve sign-up is the platform setting Giriş ve kayıt → Kayıt: açık / davetle / kapalı) |
 | `QUEUE_ENABLED` / `QUEUE_CONCURRENCY` | `true` / `10` |

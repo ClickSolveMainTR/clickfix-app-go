@@ -6022,6 +6022,39 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/platform/organizations/{uuid}/verification:
+    post:
+      tags: [Platform]
+      operationId: postPlatformOrganizationVerification
+      summary: Set the verified business mark
+      description: >-
+        CF-276. Platform admins only (`platform.organizations.write`); no
+        tenant route can change it. `verified: true` stamps `verified_at` and
+        the caller as `verified_by`, `false` clears both. Recorded as
+        `organizations.verification_updated` in the platform and the
+        organization activity log. Returns the organization summary.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOrganizationVerificationRequest"
+      responses:
+        "200":
+          description: Organization summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeOrganizationSummary"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/platform/organizations/{uuid}/activity:
     get:
       tags: [Platform]
@@ -57257,7 +57290,7 @@ components:
 
     Organization:
       type: object
-      required: [uuid, slug, name, status, access_starts_at, created_at, updated_at]
+      required: [uuid, slug, name, status, access_starts_at, created_at, updated_at, verified, verified_at]
       properties:
         uuid: { type: string, format: uuid }
         slug: { type: string }
@@ -57273,6 +57306,14 @@ components:
           additionalProperties: true
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        verified:
+          type: boolean
+          description: >-
+            Verified business mark (CF-276). Only a platform admin sets it
+            (`POST /v1/platform/organizations/{uuid}/verification`); new and
+            existing organizations start unverified. The remote support app
+            shows the verified badge only when it is true.
+        verified_at: { type: [string, "null"], format: date-time, description: When the organization was verified; `null` when not verified }
 
     CreateOrganizationRequest:
       type: object
@@ -57381,7 +57422,7 @@ components:
 
     OrganizationSummary:
       type: object
-      required: [uuid, slug, name, status, access_starts_at, created_at, updated_at, owner, access_state, member_count, pending_invitation_count, billable_seats, plan_code, plan_name, subscription_status, trial_ends_at, period_end, ai_credits, video_minutes, last_activity_at, timezone, locale, currency, country_code]
+      required: [uuid, slug, name, status, access_starts_at, created_at, updated_at, owner, access_state, member_count, pending_invitation_count, billable_seats, plan_code, plan_name, subscription_status, trial_ends_at, period_end, ai_credits, video_minutes, last_activity_at, timezone, locale, currency, country_code, verified, verified_at, verified_by]
       properties:
         uuid: { type: string, format: uuid }
         slug: { type: string }
@@ -57421,6 +57462,19 @@ components:
         locale: { type: string, enum: [tr, en] }
         currency: { type: string, example: TRY, description: ISO 4217 code }
         country_code: { type: string, example: TR, description: ISO 3166-1 alpha-2 code }
+        verified:
+          type: boolean
+          description: >-
+            Verified business mark (CF-276). Only a platform admin sets it
+            (`POST /v1/platform/organizations/{uuid}/verification`); new and
+            existing organizations start unverified. The remote support app
+            shows the verified badge only when it is true.
+        verified_at: { type: [string, "null"], format: date-time, description: When the organization was verified; `null` when not verified }
+        verified_by:
+          description: Platform user who verified the organization; `null` when not verified or the user was deleted
+          oneOf:
+            - $ref: "#/components/schemas/UserRef"
+            - type: "null"
 
     OrganizationSummaryPage:
       type: object
@@ -57919,6 +57973,13 @@ components:
       additionalProperties: false
       properties:
         status: { type: string, enum: [active, suspended] }
+
+    SetOrganizationVerificationRequest:
+      type: object
+      required: [verified]
+      additionalProperties: false
+      properties:
+        verified: { type: boolean, description: "`true` marks the organization as a verified business, `false` clears the mark" }
 
     SetOrganizationAccessRequest:
       type: object
@@ -61988,6 +62049,13 @@ components:
         port: { type: integer }
         tls_mode: { type: string, enum: [starttls, implicit] }
         fallback_port: { type: integer, description: Implicit TLS port tried when the primary port is unreachable }
+        tls_required:
+          type: boolean
+          description: >-
+            CF-279. `true` unless `SMTP_ALLOW_INSECURE` (local development
+            only, ignored in production) lets starttls mode send without TLS.
+            When TLS is required and the server offers no STARTTLS, nothing is
+            sent and the probe reports `down` with cause `tls`.
         status: { type: string, enum: [ok, down, not_configured, unknown] }
         cause:
           type: string
@@ -67406,7 +67474,7 @@ components:
     "RemoteSupportCreated": {"type": "object", "properties": {"session": {"$ref": "#/components/schemas/RemoteSupportSession"}, "code": {"type": "string", "pattern": "^[0-9]{9}$"}, "join_url": {"type": "string", "description": "clickfix-support://join?t=... (one-time)."}, "download_url": {"type": "string"}, "message_posted": {"type": "boolean"}}, "required": ["session", "code", "join_url", "download_url", "message_posted"]}
     "RemoteSupportGrant": {"type": "object", "properties": {"server_url": {"type": "string"}, "token": {"type": "string"}, "identity": {"type": "string"}, "room": {"type": "string"}, "can_publish_data": {"type": "boolean"}, "expires_at": {"type": "string", "format": "date-time"}, "session": {"$ref": "#/components/schemas/RemoteSupportSession"}}, "required": ["server_url", "token", "identity", "room", "can_publish_data", "expires_at"]}
     "RemoteSupportResolveInput": {"type": "object", "properties": {"code": {"type": "string"}, "token": {"type": "string"}, "client_os": {"type": "string", "maxLength": 32}, "client_version": {"type": "string", "maxLength": 32}}, "additionalProperties": false}
-    "RemoteSupportResolved": {"type": "object", "properties": {"session_uuid": {"type": "string", "format": "uuid"}, "client_secret": {"type": "string"}, "organization": {"type": "object", "properties": {"uuid": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "logo_url": {"type": ["string", "null"]}, "verified": {"type": "boolean"}}, "required": ["uuid", "name", "logo_url", "verified"]}, "agent": {"$ref": "#/components/schemas/RemoteSupportPerson"}, "mode_requested": {"type": "string", "enum": ["view", "control"]}, "recording_requested": {"type": "boolean"}, "max_duration_minutes": {"type": "integer"}, "consent_deadline": {"type": "string", "format": "date-time"}, "warning": {"type": "string"}, "locale": {"type": "string", "enum": ["tr", "en"]}}, "required": ["session_uuid", "client_secret", "organization", "agent", "mode_requested", "recording_requested", "max_duration_minutes", "consent_deadline", "warning", "locale"]}
+    "RemoteSupportResolved": {"type": "object", "properties": {"session_uuid": {"type": "string", "format": "uuid"}, "client_secret": {"type": "string"}, "organization": {"type": "object", "properties": {"uuid": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "logo_url": {"type": ["string", "null"]}, "verified": {"type": "boolean", "description": "CF-276: true only when a platform admin verified the organization; show the verified badge only then."}}, "required": ["uuid", "name", "logo_url", "verified"]}, "agent": {"$ref": "#/components/schemas/RemoteSupportPerson"}, "mode_requested": {"type": "string", "enum": ["view", "control"]}, "recording_requested": {"type": "boolean"}, "max_duration_minutes": {"type": "integer"}, "consent_deadline": {"type": "string", "format": "date-time"}, "warning": {"type": "string"}, "locale": {"type": "string", "enum": ["tr", "en"]}}, "required": ["session_uuid", "client_secret", "organization", "agent", "mode_requested", "recording_requested", "max_duration_minutes", "consent_deadline", "warning", "locale"]}
     "RemoteSupportClientInput": {"type": "object", "properties": {"client_secret": {"type": "string"}}, "required": ["client_secret"], "additionalProperties": false}
     "RemoteSupportConsentInput": {"type": "object", "properties": {"client_secret": {"type": "string"}, "view": {"type": "boolean", "enum": [true]}, "control": {"type": "boolean"}, "recording": {"type": "boolean"}}, "required": ["client_secret"], "additionalProperties": false}
     "RemoteSupportReportInput": {"type": "object", "properties": {"client_secret": {"type": "string"}, "reason": {"type": "string", "maxLength": 1000}}, "required": ["client_secret"], "additionalProperties": false}

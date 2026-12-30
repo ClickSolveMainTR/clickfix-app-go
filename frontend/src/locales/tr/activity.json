@@ -84,6 +84,7 @@
   "actions.organizations.deleted": "Organizasyon silindi",
   "actions.organizations.status_updated": "Organizasyon durumu güncellendi",
   "actions.organizations.access_updated": "Organizasyon erişim süresi güncellendi",
+  "actions.organizations.verification_updated": "Organizasyon doğrulama durumu güncellendi",
   "actions.organizations.member_added": "Organizasyon üyesi eklendi",
   "actions.organizations.member_role_updated": "Organizasyon üyesinin rolü güncellendi",
   "actions.organizations.member_removed": "Organizasyon üyesi çıkarıldı",

@@ -150,6 +150,7 @@ func main() {
 
 	queries := database.NewQueries(pool)
 	mailer := mail.NewSMTPSender(cfg.SMTP)
+	mailer.SetLogger(log)
 	provs := []providers.Provider{
 		providers.InappProvider{},
 		providers.EmailProvider{Mail: mailer, AppURL: cfg.Auth.FrontendURL, DeliverReserved: cfg.App.Env == "development"},
