@@ -32,10 +32,13 @@ type System struct {
 	Reembed *vectorstore.Reembedder
 }
 
+// maxPrice bounds a price in micros (overflow guard for token limits).
+const maxPrice = 1000000000
+
 func price(key string) int64 {
 	n, _ := strconv.ParseInt(os.Getenv(key), 10, 64)
 	// Bounds prevent multiplication overflow for the request's token limits.
-	if n < 1 || n > 1000000000 {
+	if n < 1 || n > maxPrice {
 		return 0
 	}
 	return n
@@ -79,6 +82,17 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 			compatible[kind] = p
 		}
 	}
+	// Providers a fallback chain may name: only configured ones.
+	chainProviders := map[string]ai.Provider{}
+	if anthropic.Key != "" {
+		chainProviders[ai.ProviderAnthropic] = anthropic
+	}
+	if openai.Key != "" {
+		chainProviders[ai.ProviderOpenAI] = openai
+	}
+	for name, p := range compatible {
+		chainProviders[name] = p
+	}
 	routes := map[string]ai.Route{}
 	for _, task := range []string{"triage", "reply", "complex"} {
 		prefix := "AI_" + strings.ToUpper(task)
@@ -115,6 +129,12 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 			// Fallback rates are effective upper bounds for either provider.
 			route.CacheReadPrice = 0
 			route.CacheCreatePrice = 0
+		}
+		// AI_<TASK>_FALLBACKS (CF-272): an ordered chain in place of the
+		// single fallback above; unset keeps today's behaviour. The task is
+		// billed at the highest rate of the chain, as with one fallback.
+		if spec := strings.TrimSpace(os.Getenv(prefix + "_FALLBACKS")); spec != "" && available {
+			route = withFallbacks(task, route, spec, chainProviders, price(prefix+"_INPUT_PRICE_MICROS"), price(prefix+"_OUTPUT_PRICE_MICROS"))
 		}
 		if route.Model != "" && available {
 			routes[task] = route
