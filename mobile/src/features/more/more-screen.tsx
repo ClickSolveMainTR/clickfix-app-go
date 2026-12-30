@@ -75,6 +75,7 @@ export function MoreScreen() {
       title: t('more.group_work'),
       items: [
         { key: 'my_tasks', icon: 'checklist', to: '/more/my-tasks', show: workAvailable },
+        { key: 'work_projects', icon: 'package', to: '/more/work-projects', show: workAvailable },
         { key: 'reports', icon: 'chart', to: '/more/reports', show: can(P.conversationsReadAll) },
         { key: 'engineering', icon: 'bug', to: '/more/engineering', show: can(P.ticketsRead) },
         { key: 'incidents', icon: 'megaphone', to: '/more/incidents', show: can(P.conversationsRead) },
