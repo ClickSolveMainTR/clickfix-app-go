@@ -5259,6 +5259,26 @@ type WorkMonitorOutage struct {
 	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
 }
 
+type WorkMorningSummary struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	Day            pgtype.Date        `json:"day"`
+	WindowStart    pgtype.Timestamptz `json:"window_start"`
+	WindowEnd      pgtype.Timestamptz `json:"window_end"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type WorkMorningSummarySetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	StartHour      int16              `json:"start_hour"`
+	EndHour        int16              `json:"end_hour"`
+	LastSentOn     pgtype.Date        `json:"last_sent_on"`
+	UpdatedBy      pgtype.Int8        `json:"updated_by"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkOutageSetting struct {
 	OrganizationID int64              `json:"organization_id"`
 	ProjectID      int64              `json:"project_id"`

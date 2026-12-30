@@ -303,6 +303,8 @@ WITH projects AS (
     UPDATE work_pre_analysis_settings x SET updated_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.updated_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), pre_analyses AS (
     UPDATE work_pre_analyses x SET edited_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.edited_by = sqlc.arg(user_id)::bigint RETURNING 1
+), morning_settings AS (
+    UPDATE work_morning_summary_settings x SET updated_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.updated_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), threads AS (
     UPDATE internal_threads x SET created_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.kind = 'channel' AND x.created_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), messages AS (
@@ -319,7 +321,8 @@ SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELE
       + (SELECT count(*) FROM linked) + (SELECT count(*) FROM automations) + (SELECT count(*) FROM task_mentions)
       + (SELECT count(*) FROM pages) + (SELECT count(*) FROM page_versions)
       + (SELECT count(*) FROM code_settings) + (SELECT count(*) FROM code_repositories) + (SELECT count(*) FROM task_modules) + (SELECT count(*) FROM request_modules)
-      + (SELECT count(*) FROM pre_settings) + (SELECT count(*) FROM pre_analyses))::bigint AS moved;
+      + (SELECT count(*) FROM pre_settings) + (SELECT count(*) FROM pre_analyses)
+      + (SELECT count(*) FROM morning_settings))::bigint AS moved;
 
 -- name: ScrubDepartedWorkActivity :exec
 -- The copy of the audit log in activity_events may change, and does.

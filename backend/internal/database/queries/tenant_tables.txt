@@ -478,3 +478,6 @@ work_request_code_modules
 # CF-293: pre-analysis of requests.
 work_pre_analysis_settings
 work_pre_analyses
+# CF-296: the morning summary.
+work_morning_summary_settings
+work_morning_summaries

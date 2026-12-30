@@ -111,6 +111,32 @@ func TestRetentionNotices(t *testing.T) {
 	}
 }
 
+// The morning summary (CF-296) goes to its one person, once a day, with
+// counts only: nothing a lock screen may not show.
+func TestMorningSummaryNotice(t *testing.T) {
+	summary := uuid.New()
+	ev, err := events.NewDomain(events.WorkMorningSummaryReady, 1, events.WorkMorningSummaryPayload{
+		SummaryUUID: summary, UserID: 9, Day: "2027-01-04", Requests: 3, Ready: 2, Attention: 1, Approvals: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+	if err != nil || in == nil || !slices.Equal(in.UserIDs, []int64{9}) || in.ActionURL != "/work/morning-summary" || in.DedupeKey != ev.Name+":"+summary.String() {
+		t.Fatalf("input = %+v, %v", in, err)
+	}
+	for _, lang := range []string{"tr", "en"} {
+		m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+		// No pull request: no line for it.
+		if !ok || len(m.Details) != 4 || m.Details[0].Value != "3" || len(m.Actions) != 1 || m.Push.Title == "" || m.Push.Body == "" {
+			t.Errorf("%s: message = %+v", lang, m)
+		}
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkMorningSummaryReady) {
+		t.Error("the consumer does not listen")
+	}
+}
+
 func TestBreakGlassNotice(t *testing.T) {
 	ev, err := events.NewDomain(events.WorkBreakGlassStarted, 1, events.WorkPayload{EntityUUID: uuid.New()})
 	if err != nil {

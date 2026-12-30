@@ -369,6 +369,9 @@ func main() {
 	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
 	// Quarterly access reviews of work management (TMS-88).
 	workReviews := workusecase.NewAccessReviewRun(pool, queries, workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), activityRec)
+	// The morning summary of work management (CF-296).
+	workMorning := workusecase.NewMorningSummaries(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -446,6 +449,7 @@ func main() {
 		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
 		Handle(queue.TaskWorkReportRefresh, queue.WorkReportHandler(workReports.Refresh, log)).
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
+		Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log)).
 		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {

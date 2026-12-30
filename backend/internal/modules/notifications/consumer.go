@@ -379,7 +379,7 @@ var consumedEvents = []string{
 	events.WorkRetentionScheduled, events.WorkRetentionCompleted,
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
-	events.WorkAccessReviewCreated,
+	events.WorkAccessReviewCreated, events.WorkMorningSummaryReady,
 	events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected,
 	events.WorkChannelMessageCreated,
 }
@@ -641,6 +641,20 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 			Event: ev.Name, UserIDs: info.ReviewerIDs, ActionURL: workApprovalsURL, DedupeKey: fmt.Sprintf("%s:%d:%s", ev.Name, org, info.Period),
 			Vars: map[string]string{"at": info.DueAt.UTC().Format(time.RFC3339), "timezone": info.Timezone, "url": workApprovalsURL},
 		}, nil
+	case events.WorkMorningSummaryReady:
+		p, err := events.DecodePayload[events.WorkMorningSummaryPayload](ev)
+		if err != nil || p.UserID <= 0 {
+			return nil, err
+		}
+		// One a day and person, however often the event comes.
+		return &notifusecase.NotifyInput{
+			Event: ev.Name, UserIDs: []int64{p.UserID}, ActionURL: workMorningSummaryURL, DedupeKey: ev.Name + ":" + p.SummaryUUID.String(),
+			Vars: map[string]string{
+				"day": p.Day, "requests": strconv.Itoa(p.Requests), "ready": strconv.Itoa(p.Ready), "attention": strconv.Itoa(p.Attention),
+				"pull_requests": strconv.Itoa(p.PullRequests), "approvals": strconv.Itoa(p.Approvals), "url": workMorningSummaryURL,
+			},
+			Payload: map[string]any{"summary_uuid": p.SummaryUUID.String()},
+		}, nil
 	case events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected:
 		p, err := events.DecodePayload[events.WorkPayload](ev)
 		if err != nil {
@@ -731,6 +745,9 @@ const workAlertsURL = workActionURL + "/audit?tab=alerts"
 
 // workRetentionURL opens the retention periods and reports (TMS-83).
 const workRetentionURL = workActionURL + "/privacy?tab=retention"
+
+// workMorningSummaryURL is the page of the morning summary (CF-296).
+const workMorningSummaryURL = workActionURL + "/morning-summary"
 
 // Tabs of the approvals page: what waits for a decision, and one's own
 // requests (TMS-63).

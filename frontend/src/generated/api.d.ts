@@ -3807,6 +3807,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/morning-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the latest morning summary
+         * @description CF-296. The latest summary of the organization as the caller may see it now: requests that came at night to projects the caller edits and that they also see in the inbox (needs `tenant.conversations.read`), with their pre-analysis and pull requests, and the access requests waiting for the caller. `enabled` is false and `summary` null while the organization has it off; `summary` is null before the first one.
+         */
+        get: operations["getWorkMorningSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/morning-summary/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the morning summary settings
+         * @description CF-296. Every user of work management may read them; off by default. The hours are in the organization's time zone.
+         */
+        get: operations["getWorkMorningSummarySettings"];
+        /**
+         * Change the morning summary settings
+         * @description CF-296. Needs `tenant.work.admin`; audited as `work.config.updated` (kind `morning_summary`). On, every working day (Monday to Friday) at `start_hour` each person with something in it is told once.
+         */
+        put: operations["updateWorkMorningSummarySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/work/git/{uuid}": {
         parameters: {
             query?: never;
@@ -37583,6 +37627,83 @@ export interface components {
             data: components["schemas"]["WorkTaskPreAnalyses"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkMorningSummarySettings: {
+            enabled: boolean;
+            start_hour: number;
+            end_hour: number;
+            timezone: string;
+            can_manage: boolean;
+        };
+        WorkMorningSummarySettingsInput: {
+            enabled?: boolean;
+            start_hour?: number;
+            end_hour?: number;
+        };
+        WorkMorningSummaryRequest: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: int64 */
+            number: number;
+            subject: string;
+            /** Format: date-time */
+            created_at: string;
+            project: {
+                /** Format: uuid */
+                uuid: string;
+                name: string;
+                private: boolean;
+            };
+            analysis: components["schemas"]["WorkMorningSummaryAnalysis"] | null;
+            pull_requests: {
+                title: string;
+                url: string;
+                state: string;
+            }[];
+        };
+        WorkMorningSummaryAnalysis: {
+            /** @enum {string} */
+            status: "pending" | "ready" | "failed" | "rejected";
+            reason?: string;
+            questions: number;
+            acceptance: number;
+        };
+        WorkMorningSummaryCounts: {
+            requests: number;
+            ready: number;
+            /** @description Pre-analyses that failed or left questions */
+            attention: number;
+            pull_requests: number;
+            approvals: number;
+        };
+        WorkMorningSummary: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            window_start: string;
+            /** Format: date-time */
+            window_end: string;
+            timezone: string;
+            requests: components["schemas"]["WorkMorningSummaryRequest"][];
+            counts: components["schemas"]["WorkMorningSummaryCounts"];
+        };
+        WorkMorningSummaryOf: {
+            enabled: boolean;
+            summary: components["schemas"]["WorkMorningSummary"] | null;
+        };
+        EnvelopeWorkMorningSummarySettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMorningSummarySettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkMorningSummaryOf: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkMorningSummaryOf"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         EnvelopeWorkGitDeleted: {
             /** @enum {boolean} */
             success: true;
@@ -49280,6 +49401,95 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkMorningSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMorningSummaryOf"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    getWorkMorningSummarySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMorningSummarySettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    updateWorkMorningSummarySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMorningSummarySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkMorningSummarySettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
         };
     };
     receiveWorkGitWebhook: {
