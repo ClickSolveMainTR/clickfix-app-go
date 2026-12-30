@@ -7,7 +7,10 @@
 //     klavye düzeninden bağımsız eşlenir (robotgo karakterden ve etkin
 //     düzenden eşler), sürükleme ve çift tıklama durumu doğru kurulur ve
 //     robotgo'nun ekran görüntüsü/görüntü işleme bağımlılıkları pakete girmez.
-//   - Windows ve diğerleri: ErrUnsupported.
+//   - Windows: SendInput (inject_windows.go, CF-275). İzin istemez; tuşlar
+//     DOM code'dan tarama koduna eşlenir (windows_plan.go). Windows'ta
+//     henüz denenmedi; ekran yakalama da henüz yok.
+//   - Diğerleri: ErrUnsupported.
 package input
 
 import (
