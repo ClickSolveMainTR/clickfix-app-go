@@ -168,6 +168,8 @@
   "whatsapp.signup": "Meta ile WhatsApp bağla",
   "whatsapp.signup_hint": "Açılan Meta penceresinde Meta işletme hesabınızı ve numaranızı seçin. Birden çok numara bağlayabilirsiniz.",
   "whatsapp.signup_failed": "WhatsApp bağlantısı tamamlanamadı.",
+  "whatsapp.meta_billing": "WhatsApp mesaj ücretlerini Meta ayrıca faturalar. Ödeme yöntemini Meta Business hesabınıza siz eklersiniz; ClickFix faturasında WhatsApp mesaj ücreti yer almaz.",
+  "whatsapp.missing_waba": "Meta, WhatsApp Business hesabı bilgisini göndermedi. Bu genellikle kurulumda önceki ayarlarla devam edildiğinde olur. Yeniden bağlanın ve WhatsApp Business hesabını ve numarayı açıkça seçin.",
   "error": "Bir hata oluştu. Tekrar deneyin.",
   "types.slack": "Slack",
   "types.teams": "Microsoft Teams",

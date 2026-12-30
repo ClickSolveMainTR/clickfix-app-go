@@ -96,7 +96,8 @@ export const channelsService = {
       slug,
       "POST",
       `${BASE}/whatsapp/signup`,
-      { body },
+      // The dialog explains every failure itself (CF-175).
+      { body, silent: true },
     );
   },
   whatsappTemplates(slug: string, uuid: string) {

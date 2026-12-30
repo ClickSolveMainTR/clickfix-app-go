@@ -36,6 +36,9 @@ const (
 	CodeProviderError      = "CHANNEL_PROVIDER_ERROR"
 	CodeOAuthState         = "CHANNEL_OAUTH_STATE_INVALID"
 	CodeDomainTaken        = "EMAIL_DOMAIN_TAKEN"
+	// CodeMissingWABA is the detail code of a signup Meta finished without
+	// the WhatsApp Business Account (CF-175).
+	CodeMissingWABA = "missing_waba"
 )
 
 // Providers are the typed adapters behind the connect wizards. A nil
@@ -291,6 +294,12 @@ func (h *Handler) WhatsAppSignup(w http.ResponseWriter, r *http.Request) {
 		Name          string `json:"name"`
 	}
 	if !decode(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Code) != "" && strings.TrimSpace(req.WABAID) == "" {
+		// Meta finished without the account, for example after "continue
+		// with previous settings": the client says what to do (CF-175).
+		response.ValidationError(w, r, []response.Detail{{Field: "waba_id", Code: CodeMissingWABA, Message: "Meta did not send the WhatsApp Business Account; connect again and choose the account and number"}})
 		return
 	}
 	if strings.TrimSpace(req.Code) == "" || !whatsapp.ValidID(req.WABAID) || (req.PhoneNumberID != "" && !whatsapp.ValidID(req.PhoneNumberID)) {
