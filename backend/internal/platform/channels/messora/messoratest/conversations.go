@@ -1,6 +1,7 @@
 package messoratest
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -242,6 +243,15 @@ func (c *Conn) owner(phoneNumberID string) (messora.Number, bool) {
 func (f *Fake) serveConversations(w http.ResponseWriter, r *http.Request, c *Conn, path string, raw []byte) bool {
 	st := f.state()
 	if r.Method == http.MethodPost && path == "/media" {
+		ct := r.Header.Get("Content-Type")
+		if r.URL.Query().Get("phone_number_id") == "" || ct == "" || ct == "application/octet-stream" {
+			writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "phone_number_id and the file's real Content-Type are required")
+			return true
+		}
+		if ct == "image/gif" {
+			writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "unsupported media type")
+			return true
+		}
 		id := uuid.NewString()
 		st.media[id] = storedMedia{data: raw, mimeType: r.Header.Get("Content-Type"), stored: true}
 		writeJSON(w, http.StatusCreated, map[string]any{"data": map[string]any{"id": id}})
@@ -314,9 +324,22 @@ func (f *Fake) send(w http.ResponseWriter, r *http.Request, c *Conn, conv *Conve
 		writeJSON(w, http.StatusAccepted, map[string]any{"data": map[string]any{"id": id, "status": "queued"}})
 		return
 	}
+	// Messora answers 422 to a field it does not know.
 	var req messora.SendRequest
-	if err := json.Unmarshal(raw, &req); err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, "INVALID_BODY", "invalid body")
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "invalid body: "+err.Error())
+		return
+	}
+	switch req.Type {
+	case "text", "template", "image", "video", "audio", "document", "reaction":
+	default:
+		writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "unsupported type")
+		return
+	}
+	if req.Media != nil && req.Media.Filename != "" && req.Type != "document" {
+		writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "filename is only for documents")
 		return
 	}
 	if req.Sender.Kind == "" || req.Sender.ID == "" || len(req.Sender.ID) > 100 || len(req.Sender.Name) > 80 {
@@ -336,7 +359,7 @@ func (f *Fake) send(w http.ResponseWriter, r *http.Request, c *Conn, conv *Conve
 	case req.IfLastMessageID != "" && req.IfLastMessageID != conv.LastMessageID:
 		writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{
 			"code": messora.CodeConversationAdvanced, "message": "conversation advanced",
-			"last_message": map[string]any{"message_id": conv.LastMessageID, "author": conv.LastAuthor, "at": f.now().UTC()},
+			"advanced": map[string]any{"message_id": conv.LastMessageID, "author": conv.LastAuthor, "occurred_at": f.now().UTC()},
 		}})
 		return
 	case conv.Contact.OptedOut && automatic:

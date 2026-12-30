@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels"
@@ -119,15 +121,27 @@ func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg ch
 		if err != nil {
 			return nil, err
 		}
-		id, err := api.UploadMedia(ctx, sc.PhoneNumberID, f.Filename, f.ContentType, body)
+		contentType := fileType(f.ContentType, f.Filename)
+		if strings.HasPrefix(contentType, "image/") && contentType != "image/jpeg" && contentType != "image/png" {
+			// WhatsApp takes only JPEG and PNG images; WebP is for stickers
+			// and GIF is refused at upload.
+			_ = body.Close()
+			return nil, channels.Permanent("unsupported_file", Notice("Bu dosya türü WhatsApp'ta gönderilemiyor ("+f.Filename+"). Görselleri JPEG ya da PNG olarak gönderin."))
+		}
+		id, err := api.UploadMedia(ctx, sc.PhoneNumberID, f.Filename, contentType, body)
 		_ = body.Close()
 		if err != nil {
 			return nil, err
 		}
 		r := base
-		r.Type = mediaType(f.ContentType)
-		r.Media = &MediaRef{ID: id, Filename: f.Filename}
-		if i == 0 && r.Type != "audio" && r.Type != "sticker" {
+		r.Type = mediaType(contentType)
+		r.Media = &MediaRef{ID: id}
+		// Messora takes a file name only on documents, and no caption on
+		// audio.
+		if r.Type == "document" {
+			r.Media.Filename = f.Filename
+		}
+		if i == 0 && r.Type != "audio" {
 			r.Media.Caption = msg.Text
 		}
 		out = append(out, r)
@@ -135,10 +149,10 @@ func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg ch
 	return out, nil
 }
 
+// mediaType is the Messora message type of a file (images are JPEG or PNG
+// by then).
 func mediaType(contentType string) string {
 	switch ct := strings.ToLower(contentType); {
-	case ct == "image/webp":
-		return "sticker"
 	case strings.HasPrefix(ct, "image/"):
 		return "image"
 	case strings.HasPrefix(ct, "video/"):
@@ -147,6 +161,19 @@ func mediaType(contentType string) string {
 		return "audio"
 	}
 	return "document"
+}
+
+// fileType is the file's real type for the upload's Content-Type: Messora
+// refuses application/octet-stream when the type is knowable.
+func fileType(contentType, filename string) string {
+	ct := strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0])
+	if ct != "" && ct != "application/octet-stream" {
+		return ct
+	}
+	if byExt := mime.TypeByExtension(strings.ToLower(filepath.Ext(filename))); byExt != "" {
+		return strings.SplitN(byExt, ";", 2)[0]
+	}
+	return "application/octet-stream"
 }
 
 // sendError maps a Messora answer to a retryable or permanent send error.
@@ -166,7 +193,7 @@ func (a *Adapter) sendError(ctx context.Context, inst channels.Instance, err err
 		if adv, ok := AdvancedBy(err); ok && strings.TrimSpace(adv.Author.Name) != "" {
 			who = strings.TrimSpace(adv.Author.Name)
 		}
-		return channels.Permanent("conversation_advanced", Notice(who + " az önce yanıtladı. Yine de gönderilsin mi? Göndermek için yeniden deneyin."))
+		return channels.Permanent("conversation_advanced", Notice(who+" az önce yanıtladı. Yine de gönderilsin mi? Göndermek için yeniden deneyin."))
 	case ae.Code == CodeAutomaticRepliesNotOwned:
 		a.Lookup.SendFailed(ctx, inst, err)
 	case ae.Status == http.StatusNotFound:
@@ -180,7 +207,7 @@ func (a *Adapter) sendError(ctx context.Context, inst channels.Instance, err err
 	if text, ok := sendErrorText[code]; ok {
 		return channels.Permanent(code, Notice(text))
 	}
-	return channels.Permanent(code, Notice("Messora gönderimi reddetti (" + code + ")."))
+	return channels.Permanent(code, Notice("Messora gönderimi reddetti ("+code+")."))
 }
 
 // NotifyStatus implements channels.StatusNotifier: closing and reopening in
