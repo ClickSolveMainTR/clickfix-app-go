@@ -12,6 +12,10 @@ import (
 const (
 	ProviderAnthropic = "anthropic"
 	ProviderOpenAI    = "openai"
+	// Gemini and DeepSeek speak the OpenAI chat API at their own roots
+	// (CF-272); a task uses them only when the operator configures it.
+	ProviderGemini   = "gemini"
+	ProviderDeepSeek = "deepseek"
 	DefaultModel      = "claude-sonnet-5-5"
 )
 

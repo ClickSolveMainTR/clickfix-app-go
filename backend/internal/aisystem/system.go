@@ -69,6 +69,16 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 	}
 	anthropic.Usage = usage
 	openai.Usage = usage
+	// Gemini and DeepSeek (CF-272) are off until their key is set and a task
+	// picks them with AI_<TASK>_PROVIDER; they only serve chat.
+	compatible := map[string]*ai.HTTPProvider{}
+	for kind, env := range map[string]string{ai.ProviderGemini: "GEMINI", ai.ProviderDeepSeek: "DEEPSEEK"} {
+		if key := strings.TrimSpace(os.Getenv(env + "_API_KEY")); key != "" {
+			p := ai.NewOpenAICompatible(kind, key, os.Getenv(env+"_BASE_URL"))
+			p.Usage = usage
+			compatible[kind] = p
+		}
+	}
 	routes := map[string]ai.Route{}
 	for _, task := range []string{"triage", "reply", "complex"} {
 		prefix := "AI_" + strings.ToUpper(task)
@@ -87,6 +97,13 @@ func New(pool *pgxpool.Pool, billing *billingrepo.Repository, ent *entitlements.
 			route.Provider = openai
 			route.ProviderName = ai.ProviderOpenAI
 			route.Model = os.Getenv(prefix + "_MODEL")
+		}
+		if name := os.Getenv(prefix + "_PROVIDER"); name == ai.ProviderGemini || name == ai.ProviderDeepSeek {
+			p, ok := compatible[name]
+			available = ok // named without its key: the task has no route
+			route.Provider = p
+			route.ProviderName = name
+			route.Model = strings.TrimSpace(os.Getenv(prefix + "_MODEL"))
 		}
 		fallbackModel := os.Getenv(prefix + "_FALLBACK_MODEL")
 		fallbackIn := price(prefix + "_FALLBACK_INPUT_PRICE_MICROS")
