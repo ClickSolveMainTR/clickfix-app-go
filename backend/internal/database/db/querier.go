@@ -995,6 +995,7 @@ type Querier interface {
 	// Milestones of work management (TMS-33).
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
 	CreateWorkMonitorEvent(ctx context.Context, arg CreateWorkMonitorEventParams) error
+	CreateWorkMorningSummary(ctx context.Context, arg CreateWorkMorningSummaryParams) (CreateWorkMorningSummaryRow, error)
 	CreateWorkOutage(ctx context.Context, arg CreateWorkOutageParams) error
 	CreateWorkPage(ctx context.Context, arg CreateWorkPageParams) (WorkPage, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
@@ -1630,6 +1631,10 @@ type Querier interface {
 	// Where the new conversations of an inbox go; no row: just the inbox.
 	GetWorkMailbox(ctx context.Context, arg GetWorkMailboxParams) (GetWorkMailboxRow, error)
 	GetWorkMilestone(ctx context.Context, arg GetWorkMilestoneParams) (WorkMilestone, error)
+	// A summary by its uuid, or with no uuid the latest one.
+	GetWorkMorningSummary(ctx context.Context, arg GetWorkMorningSummaryParams) (GetWorkMorningSummaryRow, error)
+	// The morning summary of work management (CF-296).
+	GetWorkMorningSummarySettings(ctx context.Context, organizationID int64) (GetWorkMorningSummarySettingsRow, error)
 	GetWorkOutageMonitor(ctx context.Context, arg GetWorkOutageMonitorParams) (GetWorkOutageMonitorRow, error)
 	// Requests opened for outages (TMS-59).
 	GetWorkOutageSetting(ctx context.Context, arg GetWorkOutageSettingParams) (GetWorkOutageSettingRow, error)
@@ -2413,12 +2418,22 @@ type Querier interface {
 	// The user's own requests, newest first; with uuid that one. The status
 	// reads expired once the time is over.
 	ListWorkMCPApprovals(ctx context.Context, arg ListWorkMCPApprovalsParams) ([]ListWorkMCPApprovalsRow, error)
+	// The active members with tenant.work.access: who a summary may go to.
+	ListWorkMembersWithAccess(ctx context.Context, organizationID int64) ([]int64, error)
 	ListWorkMilestoneTasks(ctx context.Context, arg ListWorkMilestoneTasksParams) ([]ListWorkMilestoneTasksRow, error)
 	// The milestones of a project with what is linked to them; with id only that
 	// one. Cancelled and deleted tasks do not count.
 	ListWorkMilestones(ctx context.Context, arg ListWorkMilestonesParams) ([]ListWorkMilestonesRow, error)
 	ListWorkMonitorEvents(ctx context.Context, arg ListWorkMonitorEventsParams) ([]ListWorkMonitorEventsRow, error)
 	ListWorkMonitorOptions(ctx context.Context, organizationID int64) ([]ListWorkMonitorOptionsRow, error)
+	// The pull requests of the tasks of the given requests.
+	ListWorkMorningPullRequests(ctx context.Context, arg ListWorkMorningPullRequestsParams) ([]ListWorkMorningPullRequestsRow, error)
+	// The requests that came in a window to the given projects and that the
+	// viewer also sees in the inbox (the rule of ListWorkRequests), with their
+	// pre-analysis (CF-293).
+	ListWorkMorningRequests(ctx context.Context, arg ListWorkMorningRequestsParams) ([]ListWorkMorningRequestsRow, error)
+	// The organizations that have the summary on, for the job.
+	ListWorkMorningSummaryOrganizations(ctx context.Context) ([]ListWorkMorningSummaryOrganizationsRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	// The page and everything below it, the trash included (TMS-77).
@@ -2558,6 +2573,7 @@ type Querier interface {
 	LockWorkGoalOrganization(ctx context.Context, organizationID int64) error
 	// Two changes of one inbox wait for each other; incoming mail does not.
 	LockWorkMailboxChannel(ctx context.Context, arg LockWorkMailboxChannelParams) (int64, error)
+	LockWorkMorningSummarySettings(ctx context.Context, organizationID int64) (LockWorkMorningSummarySettingsRow, error)
 	// Serializes changes of the pages of one organization.
 	LockWorkPages(ctx context.Context, organizationID int64) error
 	// Read again under the project's lock: the link may have been used, renewed or
@@ -2637,6 +2653,7 @@ type Querier interface {
 	MarkUserPasswordUnset(ctx context.Context, id int64) error
 	MarkWorkChannelRead(ctx context.Context, arg MarkWorkChannelReadParams) error
 	MarkWorkCodeExtracted(ctx context.Context, arg MarkWorkCodeExtractedParams) error
+	MarkWorkMorningSummarySent(ctx context.Context, arg MarkWorkMorningSummarySentParams) error
 	// Nothing changes when the account was disabled in the meantime.
 	MarkWorkPortalLogin(ctx context.Context, arg MarkWorkPortalLoginParams) (int64, error)
 	MarketingCopyOwnerAttribution(ctx context.Context, organizationID int64) error
@@ -3115,6 +3132,7 @@ type Querier interface {
 	// Linking another repository forgets the extraction of the old one.
 	SaveWorkCodeRepository(ctx context.Context, arg SaveWorkCodeRepositoryParams) (WorkCodeRepository, error)
 	SaveWorkCodeSettings(ctx context.Context, arg SaveWorkCodeSettingsParams) (bool, error)
+	SaveWorkMorningSummarySettings(ctx context.Context, arg SaveWorkMorningSummarySettingsParams) (SaveWorkMorningSummarySettingsRow, error)
 	// No row when the page was deleted meanwhile.
 	SaveWorkPageDraft(ctx context.Context, arg SaveWorkPageDraftParams) (int64, error)
 	SaveWorkPageText(ctx context.Context, arg SaveWorkPageTextParams) error

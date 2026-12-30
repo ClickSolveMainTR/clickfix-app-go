@@ -1976,6 +1976,8 @@ paths:
   "/v1/work/requests/{uuid}/pre-analysis": {"get": {"operationId": "getWorkRequestPreAnalysis", "summary": "Get the pre-analysis of a request", "description": "CF-293. Needs the inbox too: a request is a conversation. `analysis` is null when there is none.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "post": {"operationId": "generateWorkRequestPreAnalysis", "summary": "Make the pre-analysis of a request again", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage; waits for the model. `409 WORK_PRE_ANALYSIS_DISABLED` while the project has it off, `409 WORK_PRE_ANALYSIS_RUNNING` while one is being made. When the AI rules do not allow it, the analysis is `failed` with the error code as `reason`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "patch": {"operationId": "editWorkRequestPreAnalysis", "summary": "Edit the pre-analysis of a request", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage. Only a `ready` analysis is edited; the module must be of the request's project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPreAnalysisInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/requests/{uuid}/pre-analysis/reject": {"post": {"operationId": "rejectWorkRequestPreAnalysis", "summary": "Reject the pre-analysis of a request", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage. It can be made again.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/tasks/{uuid}/pre-analyses": {"get": {"operationId": "listWorkTaskPreAnalyses", "summary": "List the pre-analyses of the requests of a task", "description": "CF-293. Needs the inbox; only requests the caller sees are listed.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkTaskPreAnalyses"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  "/v1/work/morning-summary": {"get": {"operationId": "getWorkMorningSummary", "summary": "Get the latest morning summary", "description": "CF-296. The latest summary of the organization as the caller may see it now: requests that came at night to projects the caller edits and that they also see in the inbox (needs `tenant.conversations.read`), with their pre-analysis and pull requests, and the access requests waiting for the caller. `enabled` is false and `summary` null while the organization has it off; `summary` is null before the first one.", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkMorningSummaryOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}}, "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}]}}
+  "/v1/work/morning-summary/settings": {"get": {"operationId": "getWorkMorningSummarySettings", "summary": "Get the morning summary settings", "description": "CF-296. Every user of work management may read them; off by default. The hours are in the organization's time zone.", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkMorningSummarySettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}}, "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}]}, "put": {"operationId": "updateWorkMorningSummarySettings", "summary": "Change the morning summary settings", "description": "CF-296. Needs `tenant.work.admin`; audited as `work.config.updated` (kind `morning_summary`). On, every working day (Monday to Friday) at `start_hour` each person with something in it is told once.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkMorningSummarySettingsInput"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkMorningSummarySettings"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}}, "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}]}}
   "/v1/webhooks/work/git/{uuid}": {"post": {"operationId": "receiveWorkGitWebhook", "summary": "Receive a GitHub repository webhook", "description": "No session: the body must be signed with the secret of the link (`X-Hub-Signature-256`). An unknown link and a wrong or missing signature answer `401` alike.", "tags": ["Work"], "security": [], "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Hub-Signature-256", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-GitHub-Event", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitAccepted"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/monitors": {"get": {"operationId": "listWorkEnvironmentMonitors", "summary": "List the monitors of the environments of a project", "description": "TMS-57. Needs `can_view` on the project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkEnvironmentMonitorList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/monitor-options": {"get": {"operationId": "listWorkMonitorOptions", "summary": "List the uptime monitors that can be linked", "description": "Needs `can_edit_settings` on the project, `tenant.schedules.read` and `tenant.conversations.read_all`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkMonitorOptionList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
@@ -69941,6 +69943,94 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkTaskPreAnalyses" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkMorningSummarySettings:
+      type: object
+      required: [enabled, start_hour, end_hour, timezone, can_manage]
+      properties:
+        enabled: { type: boolean }
+        start_hour: { type: integer, minimum: 0, maximum: 23 }
+        end_hour: { type: integer, minimum: 1, maximum: 24 }
+        timezone: { type: string }
+        can_manage: { type: boolean }
+    WorkMorningSummarySettingsInput:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        start_hour: { type: integer, minimum: 0, maximum: 23 }
+        end_hour: { type: integer, minimum: 1, maximum: 24 }
+    WorkMorningSummaryRequest:
+      type: object
+      required: [uuid, number, subject, created_at, project, analysis, pull_requests]
+      properties:
+        uuid: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        subject: { type: string }
+        created_at: { type: string, format: date-time }
+        project:
+          type: object
+          required: [uuid, name, private]
+          properties:
+            uuid: { type: string, format: uuid }
+            name: { type: string }
+            private: { type: boolean }
+        analysis: { oneOf: [{ $ref: "#/components/schemas/WorkMorningSummaryAnalysis" }, { type: "null" }] }
+        pull_requests:
+          type: array
+          items:
+            type: object
+            required: [title, url, state]
+            properties:
+              title: { type: string }
+              url: { type: string }
+              state: { type: string }
+    WorkMorningSummaryAnalysis:
+      type: object
+      required: [status, questions, acceptance]
+      properties:
+        status: { type: string, enum: [pending, ready, failed, rejected] }
+        reason: { type: string }
+        questions: { type: integer }
+        acceptance: { type: integer }
+    WorkMorningSummaryCounts:
+      type: object
+      required: [requests, ready, attention, pull_requests, approvals]
+      properties:
+        requests: { type: integer }
+        ready: { type: integer }
+        attention: { type: integer, description: Pre-analyses that failed or left questions }
+        pull_requests: { type: integer }
+        approvals: { type: integer }
+    WorkMorningSummary:
+      type: object
+      required: [uuid, day, window_start, window_end, timezone, requests, counts]
+      properties:
+        uuid: { type: string, format: uuid }
+        day: { type: string, format: date }
+        window_start: { type: string, format: date-time }
+        window_end: { type: string, format: date-time }
+        timezone: { type: string }
+        requests: { type: array, items: { $ref: "#/components/schemas/WorkMorningSummaryRequest" } }
+        counts: { $ref: "#/components/schemas/WorkMorningSummaryCounts" }
+    WorkMorningSummaryOf:
+      type: object
+      required: [enabled, summary]
+      properties:
+        enabled: { type: boolean }
+        summary: { oneOf: [{ $ref: "#/components/schemas/WorkMorningSummary" }, { type: "null" }] }
+    EnvelopeWorkMorningSummarySettings:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkMorningSummarySettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkMorningSummaryOf:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkMorningSummaryOf" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkGitDeleted:
       type: object

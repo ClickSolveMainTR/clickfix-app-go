@@ -186,6 +186,27 @@ const (
 	WorkAccessReviewSettingsUpdated = "work.access_review.settings_updated"
 )
 
+// WorkMorningSummaryReady (CF-296) tells one person that the morning summary
+// of their organization has something for them. It has no actor; its entity
+// is the summary and its payload only counts, worked out with the person's own
+// access when the summary was made.
+const WorkMorningSummaryReady = "work.morning_summary.ready"
+
+// WorkMorningSummaryPayload: work.morning_summary.ready.
+type WorkMorningSummaryPayload struct {
+	SummaryUUID uuid.UUID `json:"summary_uuid"`
+	UserID      int64     `json:"user_id"`
+	Day         string    `json:"day"`
+	// Requests came at night; Ready have a pre-analysis; Attention have one
+	// that failed or left questions; PullRequests are on their tasks;
+	// Approvals wait for the person.
+	Requests     int `json:"requests"`
+	Ready        int `json:"ready"`
+	Attention    int `json:"attention"`
+	PullRequests int `json:"pull_requests"`
+	Approvals    int `json:"approvals"`
+}
+
 // Chat review events (TMS-64): the entity is the review. Reading is no event;
 // it is in the audit log only.
 const (

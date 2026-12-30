@@ -179,6 +179,7 @@ Kısaltmalar: **K** = olay matrisinde (katalog), varsayılanlar `in-app / e-post
 | `work.break_glass.started` | Acil durum erişimi açılınca (TMS-13)       | `tenant.work.admin` sahipleri (açan hariç) | in-app 🔒 / e-posta 🔒 / push ✓ · kritik | "Acil durum erişimi açıldı · …", gerekçe ve bitiş | İş Yönetimi'ni aç | "Acil durum erişimi açıldı" / "Bir üye kendini süreli olarak yönetici yaptı." | K ✓ / T ✓ |
 | `work.retention.scheduled` | Periyodik imhadan 7 gün önce (TMS-83) | `tenant.work.admin` sahipleri | in-app 🔒 / e-posta 🔒 / push ✓ · yüksek | "Veri imhası yaklaşıyor", imha tarihi ve silinecek kayıt sayısı | Saklama sürelerini aç | "Veri imhası yaklaşıyor" / "Saklama süresi dolan veriler kalıcı olarak silinecek." | K ✓ / T ✓ |
 | `work.retention.completed` | İmha bitince | `tenant.work.admin` sahipleri | in-app / e-posta ✓ / push ✗ · normal | "Veri imhası tamamlandı", bitiş ve silinen kayıt sayısı | Tutanağı aç | "Veri imhası tamamlandı" / "İmha tutanağı hazır." | K ✓ / T ✓ |
+| `work.morning_summary.ready` | Mesai başında, özet açıksa (CF-296, [work/sabah-ozeti.md](work/sabah-ozeti.md)) | Özetinde talep veya onay bekleyen iş olan kişi; gün başına bir | in-app / e-posta ✓ / push ✓ · normal | "Sabah özeti", gece gelen talep, hazır ön analiz, dikkat, taslak PR ve onay sayıları; müşteri adı ve konu yok | Özeti aç | "Sabah özeti" / "Gece gelen işler ve onay bekleyenler hazır." | K ✓ / SS ✓ / T ✓ |
 
 ### Takvim (randevuların host tarafı)
 

@@ -203,6 +203,10 @@ var catalog = map[string]pair{
 		tr: Text{"Şüpheli erişim alarmı", "İş Yönetimi'nde incelenmesi gereken bir alarm var."},
 		en: Text{"Suspicious access alarm", "There is an alarm to review in work management."},
 	},
+	"work.morning_summary.ready": {
+		tr: Text{"Sabah özeti", "Gece gelen işler ve onay bekleyenler hazır."},
+		en: Text{"Morning summary", "What came at night and what waits for you is ready."},
+	},
 	"work.retention.scheduled": {
 		tr: Text{"Veri imhası yaklaşıyor", "Saklama süresi dolan veriler kalıcı olarak silinecek."},
 		en: Text{"Data will be destroyed soon", "Data past its retention period will be deleted for good."},

@@ -323,3 +323,13 @@ export type WorkPreAnalysisOf = Schemas["WorkPreAnalysisOf"];
 export type WorkPreAnalysisInput = Schemas["WorkPreAnalysisInput"];
 export type WorkTaskPreAnalysis = Schemas["WorkTaskPreAnalysis"];
 export type WorkTaskPreAnalyses = Schemas["WorkTaskPreAnalyses"];
+
+/** The morning summary (CF-296); off by default for the organization. */
+export type WorkMorningSummarySettings = Schemas["WorkMorningSummarySettings"];
+export type WorkMorningSummarySettingsInput =
+  Schemas["WorkMorningSummarySettingsInput"];
+export type WorkMorningSummary = Schemas["WorkMorningSummary"];
+export type WorkMorningSummaryOf = Schemas["WorkMorningSummaryOf"];
+export type WorkMorningSummaryRequest = Schemas["WorkMorningSummaryRequest"];
+export type WorkMorningSummaryAnalysis = Schemas["WorkMorningSummaryAnalysis"];
+export type WorkMorningSummaryCounts = Schemas["WorkMorningSummaryCounts"];

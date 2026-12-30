@@ -388,3 +388,30 @@ func workTaskActions(lang string, v Vars) []Action {
 	}
 	return []Action{{ID: ActionOpen, Label: t(lang, "Görevi aç", "Open task"), URL: v["url"]}}
 }
+
+// workMorningSummary is the morning summary of the night (CF-296). It carries
+// only counts: no customer, subject or text, so it is safe on a lock screen
+// too; the page shows the rows to whoever may see them.
+func workMorningSummary(lang string, v Vars, _ time.Time) Message {
+	title := t(lang, "Sabah özeti", "Morning summary")
+	d := []Detail{}
+	for _, row := range []struct{ key, tr, en string }{
+		{"requests", "Gece gelen talep", "Requests at night"},
+		{"ready", "Ön analizi hazır", "Pre-analysis ready"},
+		{"attention", "Soru bırakan veya yapılamayan", "Questions left or not done"},
+		{"pull_requests", "Taslak PR", "Draft pull requests"},
+		{"approvals", "Onay bekleyen", "Waiting for your approval"},
+	} {
+		if n := v[row.key]; n != "" && n != "0" {
+			d = append(d, Detail{Label: t(lang, row.tr, row.en), Value: n})
+		}
+	}
+	body := t(lang, "Gece gelen işler ve onay bekleyenler hazır.", "What came at night and what waits for you is ready.")
+	return Message{
+		Title:   title,
+		Lead:    t(lang, "Mesai başı: gece gelen talepler, hazır ön analizler ve taslaklar, onay bekleyenler.", "Start of the day: requests that came at night, pre-analyses and drafts that are ready, and what waits for your approval."),
+		Details: d,
+		Actions: []Action{{ID: ActionOpen, Label: t(lang, "Özeti aç", "Open the summary"), URL: v["url"]}},
+		Push:    Push{Title: title, Body: body},
+	}
+}

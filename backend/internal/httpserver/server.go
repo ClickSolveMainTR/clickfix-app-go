@@ -705,6 +705,12 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	// CF-293: pre-analysis of requests; each project turns it on.
 	workPreAnalyses := workusecase.NewPreAnalyses(workAI, workCode, workSvc)
 	workmodule.RegisterPreAnalysisRoutes(mux, workSvc, workhandler.NewPreAnalyses(workPreAnalyses, activityRec), tokens, loader, tenantResolver)
+	// CF-296: the morning summary; each organization turns it on.
+	workMorning := workusecase.NewMorningSummaries(workProjects, orgSvc, workSvc)
+	workmodule.RegisterMorningSummaryRoutes(mux, workSvc, workhandler.NewMorningSummaries(workMorning, activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log))
+	}
 	categoriesSvc := categoriesusecase.New(deps.DB, deps.Queries, categoriesusecase.Options{Departments: departmentDirectory, Embedder: aiCore.RAG.Embedder, AI: aiCore.AI})
 	aiCore.KB.Fields = customFieldsSvc
 	// CF-221: contact page AI summary runs through the AI engine.

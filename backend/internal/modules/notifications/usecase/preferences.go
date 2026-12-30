@@ -132,6 +132,8 @@ var eventCatalog = []model.EventType{
 		Locked: []string{model.PrefChannelInapp, model.PrefChannelEmail}, Defaults: on(true, true, true),
 	},
 	{Key: events.WorkAccessReviewCreated, Group: "work", Priority: model.PriorityHigh, Defaults: on(true, true, true)},
+	// Once a working day (CF-296); anybody can turn it off.
+	{Key: events.WorkMorningSummaryReady, Group: "work", Priority: model.PriorityNormal, Defaults: on(true, true, true)},
 	{Key: events.WorkRetentionCompleted, Group: "work", Priority: model.PriorityNormal, Defaults: on(true, true, false)},
 	{
 		// Somebody made themselves a manager; the others must hear of it.

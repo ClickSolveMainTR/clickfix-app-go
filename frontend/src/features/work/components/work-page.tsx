@@ -9,6 +9,7 @@ import {
   ScrollText,
   Settings2,
   ShieldCheck,
+  Sunrise,
   Target,
 } from "lucide-react";
 import Link from "next/link";
@@ -41,6 +42,7 @@ import { NeedsDepartmentState } from "@/features/work/components/needs-departmen
 import { useProjectsColumns } from "@/features/work/components/projects-columns";
 import { WorkExportMenu } from "@/features/work/components/work-export-menu";
 import { useMayReadAudit } from "@/features/work/hooks/use-audit";
+import { useMorningSummarySettings } from "@/features/work/hooks/use-morning-summary";
 import { useProjectsList } from "@/features/work/hooks/use-projects";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
 import type { ListWorkProjectsParams } from "@/features/work/types";
@@ -77,6 +79,7 @@ export function WorkPage() {
   const columns = useProjectsColumns();
   const overview = useWorkOverview();
   const mayReadAudit = useMayReadAudit();
+  const morningSummaryOn = useMorningSummarySettings().data?.enabled === true;
   const { can } = usePermission();
 
   // The API answers 404 when the organization has the module off.
@@ -165,6 +168,14 @@ export function WorkPage() {
               {t("work.approvals.page_title")}
             </Link>
           </Button>
+          {morningSummaryOn ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={routes.cms.workMorningSummary}>
+                <Sunrise className="size-4" />
+                {t("work.morning_summary.page_title")}
+              </Link>
+            </Button>
+          ) : null}
           {mayReadAudit ? (
             <Button asChild size="sm" variant="outline">
               <Link href={routes.cms.workAudit}>
