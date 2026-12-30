@@ -5,7 +5,7 @@ import "encoding/json"
 // body returns the JSON the SDK sends for req, as a generic map (CF-213).
 // The wire tests from the hand-written HTTP layer keep asserting on it.
 func (p *HTTPProvider) body(req Request, stream bool) (string, map[string]any) {
-	var params any = openaiParams(req, stream)
+	var params any = p.chatParams(req, stream)
 	path := "/chat/completions"
 	if p.Kind == ProviderAnthropic {
 		params = anthropicParams(req)

@@ -83,8 +83,23 @@ func openaiParams(req Request, stream bool) openai.ChatCompletionNewParams {
 	return params
 }
 
+// chatParams are openaiParams as the provider accepts them: DeepSeek takes
+// no JSON schema, only JSON output, so the schema goes into the instructions
+// and the answer is checked as for every provider (CF-272).
+func (p *HTTPProvider) chatParams(req Request, stream bool) openai.ChatCompletionNewParams {
+	if p.Kind != ProviderDeepSeek || len(req.Schema) == 0 {
+		return openaiParams(req, stream)
+	}
+	schema, _ := json.Marshal(anthropicSchema(req.Schema))
+	req.Instructions += "\n\nAnswer with one JSON object only, valid against this JSON schema:\n" + string(schema)
+	req.Schema = nil
+	params := openaiParams(req, stream)
+	params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &shared.ResponseFormatJSONObjectParam{}}
+	return params
+}
+
 func (p *HTTPProvider) openaiGenerate(ctx context.Context, req Request) (Result, error) {
-	cc, err := p.openaiChat().New(ctx, openaiParams(req, false))
+	cc, err := p.openaiChat().New(ctx, p.chatParams(req, false))
 	if err != nil {
 		return Result{}, providerError(err)
 	}
@@ -107,7 +122,7 @@ func (p *HTTPProvider) openaiGenerate(ctx context.Context, req Request) (Result,
 
 func (p *HTTPProvider) openaiStreamBody(ctx context.Context, req Request) (io.ReadCloser, error) {
 	var resp *http.Response
-	_, err := p.openaiChat().New(ctx, openaiParams(req, true), option.WithJSONSet("stream", true), option.WithResponseBodyInto(&resp))
+	_, err := p.openaiChat().New(ctx, p.chatParams(req, true), option.WithJSONSet("stream", true), option.WithResponseBodyInto(&resp))
 	if err != nil {
 		return nil, providerError(err)
 	}
