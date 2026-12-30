@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -348,8 +349,15 @@ func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Immediate bool `json:"immediate"`
+		// Reason is what the customer chose in the cancel dialog (CF-270
+		// B5); optional, and kept only in the audit record.
+		Reason string `json:"reason"`
 	}
 	if !decode(w, r, &in) {
+		return
+	}
+	if in.Reason != "" && !slices.Contains(CancelReasons, in.Reason) {
+		response.ValidationError(w, r, []response.Detail{{Field: "reason", Code: "invalid", Message: "Unknown cancel reason"}})
 		return
 	}
 	out, err := h.svc.Cancel(r.Context(), org, id, in.Immediate, actor(r))
@@ -357,9 +365,17 @@ func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	h.audit(r, "billing.subscription_canceled", "billing_subscriptions", id)
+	a := actor(r)
+	meta := map[string]any{"immediate": in.Immediate}
+	if in.Reason != "" {
+		meta["reason"] = in.Reason
+	}
+	h.activity.Record(r.Context(), &a, "billing.subscription_canceled", "billing_subscriptions", &id, meta, r)
 	response.JSON(w, r, 200, out)
 }
+
+// CancelReasons are the reasons the cancel dialog offers.
+var CancelReasons = []string{"price", "missing_feature", "not_using", "switching", "other"}
 func (h *Handler) Entitlements(w http.ResponseWriter, r *http.Request) {
 	org, ok := h.organization(w, r)
 	if !ok {
