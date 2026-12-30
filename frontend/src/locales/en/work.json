@@ -1656,5 +1656,12 @@
   "mcp_approvals.confirm.reject_sensitive_tool": "{{client}} will not run {{tool}}. It can ask again.",
   "mcp_approvals.toast.approved": "The request was approved.",
   "projects.health.outage_requests.disable_confirm_title": "Stop opening requests on outages?",
-  "projects.health.outage_requests.disable_confirm_description": "No request is opened for this project on an outage any more. You can turn it back on at any time."
+  "projects.health.outage_requests.disable_confirm_description": "No request is opened for this project on an outage any more. You can turn it back on at any time.",
+  "export.menu": "Export",
+  "export.failed": "The export failed.",
+  "export.truncated": "Only the first 10,000 rows were exported.",
+  "export.section.summary": "Summary",
+  "export.section.trend": "Task trend",
+  "export.section.sla": "SLA compliance",
+  "export.section.workload": "Workload"
 }

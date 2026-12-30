@@ -39,6 +39,7 @@ import { useDepartmentOptions } from "@/features/departments";
 import { BreakGlassBanner } from "@/features/work/components/break-glass-banner";
 import { NeedsDepartmentState } from "@/features/work/components/needs-department-state";
 import { useProjectsColumns } from "@/features/work/components/projects-columns";
+import { WorkExportMenu } from "@/features/work/components/work-export-menu";
 import { useMayReadAudit } from "@/features/work/hooks/use-audit";
 import { useProjectsList } from "@/features/work/hooks/use-projects";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
@@ -287,6 +288,15 @@ export function WorkPage() {
                   </SelectContent>
                 </Select>
               ) : null}
+              <WorkExportMenu
+                path="/v1/work/projects/export"
+                query={{
+                  q: listParams.q,
+                  department: listParams.department,
+                  archived: archived ? "true" : undefined,
+                }}
+                total={listQuery.data?.total}
+              />
               <EntityToolbar
                 onRefresh={() => void listQuery.refetch()}
                 refreshDisabled={listQuery.isFetching}

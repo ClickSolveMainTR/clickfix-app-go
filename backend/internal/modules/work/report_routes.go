@@ -29,4 +29,6 @@ func RegisterReportRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.R
 	route("GET /v1/work/departments/{uuid}/report", h.Department)
 	route("GET /v1/work/projects/{uuid}/dashboard", h.ProjectDashboard)
 	route("GET /v1/work/departments/{uuid}/dashboard", h.DepartmentDashboard)
+	route("GET /v1/work/projects/{uuid}/dashboard/export", h.ExportProject)
+	route("GET /v1/work/departments/{uuid}/dashboard/export", h.ExportDepartment)
 }

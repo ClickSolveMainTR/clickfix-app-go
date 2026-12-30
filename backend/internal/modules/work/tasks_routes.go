@@ -27,6 +27,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	}
 	route("GET /v1/work/projects/{uuid}/tasks", h.List)
 	route("POST /v1/work/projects/{uuid}/tasks", h.Create)
+	route("GET /v1/work/projects/{uuid}/tasks/export", h.Export)
 	route("POST /v1/work/projects/{uuid}/tasks/bulk", h.Bulk)
 	route("GET /v1/work/projects/{uuid}/task-views", h.ListViews)
 	route("POST /v1/work/projects/{uuid}/task-views", h.CreateView)

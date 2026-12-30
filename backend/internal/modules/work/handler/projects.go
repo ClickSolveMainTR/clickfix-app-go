@@ -67,19 +67,9 @@ func caller(r *http.Request) (org, user int64) {
 
 // List serves GET /v1/work/projects.
 func (h *Projects) List(w http.ResponseWriter, r *http.Request) {
-	q, ok := listQuery(w, r)
+	f, ok := projectFilter(w, r)
 	if !ok {
 		return
-	}
-	values := r.URL.Query()
-	f := model.ProjectFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q, Archived: values.Get("archived") == "true"}
-	if raw := values.Get("department"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			response.ValidationError(w, r, []response.Detail{{Field: "department", Message: "department must be a uuid", Code: "invalid"}})
-			return
-		}
-		f.Department = &id
 	}
 	org, user := caller(r)
 	items, total, err := h.svc.List(r.Context(), org, user, f)
@@ -87,7 +77,27 @@ func (h *Projects) List(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, f.Limit, f.Offset))
+}
+
+// projectFilter reads the filters of the list and the export; on a bad one it
+// answers and returns false.
+func projectFilter(w http.ResponseWriter, r *http.Request) (f model.ProjectFilter, ok bool) {
+	q, ok := listQuery(w, r)
+	if !ok {
+		return f, false
+	}
+	values := r.URL.Query()
+	f = model.ProjectFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q, Archived: values.Get("archived") == "true"}
+	if raw := values.Get("department"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			response.ValidationError(w, r, []response.Detail{{Field: "department", Message: "department must be a uuid", Code: "invalid"}})
+			return f, false
+		}
+		f.Department = &id
+	}
+	return f, true
 }
 
 // Create serves POST /v1/work/projects.

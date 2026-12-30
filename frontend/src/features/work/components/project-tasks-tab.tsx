@@ -22,6 +22,7 @@ import {
   useTasksColumns,
   type TaskFilterOptions,
 } from "@/features/work/components/tasks-columns";
+import { WorkExportMenu } from "@/features/work/components/work-export-menu";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useProjectMembers } from "@/features/work/hooks/use-projects";
 import { useProjectTasksLive } from "@/features/work/hooks/use-task-live";
@@ -35,6 +36,7 @@ import {
   sameFilters,
   toViewFilters,
   type TaskListState,
+  toListQuery,
 } from "@/features/work/lib/task-view";
 import type {
   WorkConfigItem,
@@ -251,6 +253,12 @@ export function ProjectTasksTab({
           >
             {t("work.tasks.list.hide_subtasks")}
           </Button>
+          <WorkExportMenu
+            path="/v1/work/projects/{uuid}/tasks/export"
+            uuid={project.uuid}
+            query={toListQuery(filters)}
+            total={query.data?.total}
+          />
           <EntityToolbar onRefresh={refresh} refreshDisabled={isFetching} />
           {!board && selected.length && config ? (
             <TaskBulkBar

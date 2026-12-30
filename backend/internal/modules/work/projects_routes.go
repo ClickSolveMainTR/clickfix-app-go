@@ -28,6 +28,7 @@ func RegisterProjectRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.
 	route("GET /v1/work/projects", h.List)
 	route("POST /v1/work/projects", h.Create)
 	route("GET /v1/work/projects/meta", h.Meta)
+	route("GET /v1/work/projects/export", h.Export)
 	route("GET /v1/work/projects/{uuid}", h.Get)
 	route("PATCH /v1/work/projects/{uuid}", h.Patch)
 	route("POST /v1/work/projects/{uuid}/archive", h.Archive)

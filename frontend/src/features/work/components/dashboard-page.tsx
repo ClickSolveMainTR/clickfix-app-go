@@ -28,6 +28,7 @@ import {
   TrendCard,
   WorkloadCard,
 } from "@/features/work/components/dashboard-cards";
+import { WorkExportMenu } from "@/features/work/components/work-export-menu";
 import {
   useDashboard,
   useDepartmentReport,
@@ -39,6 +40,7 @@ import type { WorkDashboardDays } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
 
 const DAYS: WorkDashboardDays[] = [7, 30, 90];
+const SECTIONS = ["summary", "trend", "sla", "workload"] as const;
 
 /**
  * `/work/dashboard`: performance, SLA compliance, workload, burndown and goal
@@ -169,6 +171,14 @@ export function WorkDashboardPage() {
             ))}
           </SelectContent>
         </Select>
+        {report.data && dashboard.data ? (
+          <WorkExportMenu
+            path={`/v1/work/${scope}s/{uuid}/dashboard/export`}
+            uuid={uuid}
+            query={{ days: String(days) }}
+            sections={SECTIONS}
+          />
+        ) : null}
       </div>
 
       {!uuid ? (
