@@ -14,7 +14,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type fakeLookup struct{ assignee *int64 }
+type fakeLookup struct {
+	assignee *int64
+	sla      SLARecipients
+}
+
+func (f fakeLookup) SLARecipients(context.Context, int64, int64) (SLARecipients, error) {
+	return f.sla, nil
+}
 
 func (f fakeLookup) Conversation(context.Context, int64, int64) (ConversationInfo, error) {
 	return ConversationInfo{
@@ -216,6 +223,32 @@ func TestInboxEventsNotify(t *testing.T) {
 	in, _ = notifyInput(ctx, lookup, nil, sla)
 	if in.Vars["due"] != due.Format(time.RFC3339) || in.Vars["customer"] != "Deniz Kaya" || in.Vars["metric"] != "first_response" {
 		t.Fatalf("sla vars %v", in.Vars)
+	}
+}
+
+// The assignee and the leads are warned; a breach reaches the managers too. A
+// warning nobody would get goes to the managers (TMS-53).
+func TestSLARecipientsByThreshold(t *testing.T) {
+	assignee := int64(7)
+	all := SLARecipients{LeadIDs: []int64{8}, ManagerIDs: []int64{9}}
+	for _, tc := range []struct {
+		name            string
+		lookup          fakeLookup
+		warning, breach []int64
+	}{
+		{"everybody", fakeLookup{&assignee, all}, []int64{7, 8}, []int64{7, 8, 9}},
+		{"unassigned", fakeLookup{nil, all}, []int64{8}, []int64{8, 9}},
+		{"no lead", fakeLookup{&assignee, SLARecipients{ManagerIDs: []int64{9}}}, []int64{7}, []int64{7, 9}},
+		{"only a manager", fakeLookup{nil, SLARecipients{ManagerIDs: []int64{9}}}, []int64{9}, []int64{9}},
+		{"nobody", fakeLookup{}, nil, nil},
+	} {
+		for event, want := range map[string][]int64{events.SLAWarning: tc.warning, events.SLABreached: tc.breach} {
+			ev, _ := events.NewDomain(event, 1, events.SLAPayload{TargetType: "conversation", TargetID: 9, Metric: "resolution"})
+			in, err := notifyInput(context.Background(), tc.lookup, nil, ev)
+			if err != nil || !slices.Equal(in.UserIDs, want) {
+				t.Errorf("%s, %s: got %+v %v, want %v", tc.name, event, in, err, want)
+			}
+		}
 	}
 }
 

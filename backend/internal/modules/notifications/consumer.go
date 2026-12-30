@@ -24,6 +24,9 @@ const ConsumerName = "notifications"
 // customer, channel, last message, SLA deadline and assignee; author names).
 type Lookup interface {
 	Conversation(ctx context.Context, organizationID, conversationID int64) (ConversationInfo, error)
+	// SLARecipients are who else hears of an SLA of the conversation, among
+	// those who may see it.
+	SLARecipients(ctx context.Context, organizationID, conversationID int64) (SLARecipients, error)
 	UserName(ctx context.Context, userID int64) string
 	BreakGlass(ctx context.Context, organizationID int64, id uuid.UUID) (BreakGlassInfo, error)
 	Alert(ctx context.Context, organizationID int64, id uuid.UUID) (AlertInfo, error)
@@ -33,6 +36,21 @@ type Lookup interface {
 	Destroyed(ctx context.Context, organizationID int64, report uuid.UUID) (RetentionInfo, error)
 	AccessReview(ctx context.Context, organizationID int64, id uuid.UUID) (AccessReviewInfo, error)
 	ChatReview(ctx context.Context, organizationID int64, id uuid.UUID) (ChatReviewInfo, error)
+}
+
+// SLARecipients are the leads of the team and the managers of the department a
+// conversation belongs to (TMS-53).
+type SLARecipients struct{ LeadIDs, ManagerIDs []int64 }
+
+// slaRecipients picks who hears of an SLA: a warning goes to the assignee and
+// the leads, a breach to the managers as well. A warning nobody would get goes
+// to the managers.
+func slaRecipients(event string, assignee []int64, r SLARecipients) []int64 {
+	out := slices.Concat(assignee, r.LeadIDs)
+	if event == events.SLABreached || len(out) == 0 {
+		out = append(out, r.ManagerIDs...)
+	}
+	return out
 }
 
 // ChatReviewInfo is what the notifications about a chat review need.
@@ -195,6 +213,20 @@ func (l DBLookup) Conversation(ctx context.Context, organizationID, conversation
 	}
 	info.DueAt = nearestDue(c.FirstResponseAt.Valid, c.FirstResponseDueAt, c.NextResponseDueAt, c.ResolutionDueAt)
 	return info, nil
+}
+
+// SLARecipients loads the leads and managers of a conversation.
+func (l DBLookup) SLARecipients(ctx context.Context, organizationID, conversationID int64) (SLARecipients, error) {
+	rows, err := l.Q.ListSLARecipients(ctx, db.ListSLARecipientsParams{OrganizationID: organizationID, ConversationID: conversationID})
+	var out SLARecipients
+	for _, r := range rows {
+		if r.Manager {
+			out.ManagerIDs = append(out.ManagerIDs, r.UserID)
+		} else {
+			out.LeadIDs = append(out.LeadIDs, r.UserID)
+		}
+	}
+	return out, err
 }
 
 // nearestDue is the earliest deadline still open: first response until it
@@ -537,6 +569,11 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 			if len(recipients) == 0 {
 				recipients = one(c.AssigneeUserID)
 			}
+			others, err := lookup.SLARecipients(ctx, org, p.TargetID)
+			if err != nil {
+				return nil, err
+			}
+			recipients = slaRecipients(ev.Name, recipients, others)
 		}
 		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: recipients, Vars: vars, ActionURL: action}, nil
 	case events.WorkBreakGlassStarted:

@@ -158,6 +158,21 @@ Süreler, çalışma saatleri ve tatiller SLA modülünde tanımlanır; proje ha
 | `GET /v1/work/projects/{uuid}/sla-policy` | Projeyi gören; seçenekler yalnız seçebilene döner |
 | `PUT /v1/work/projects/{uuid}/sla-policy` | Projede `can_edit_settings`; `policy_uuid` boşsa seçim kalkar |
 
+## SLA uyarısının alıcıları (TMS-53)
+
+Kod: `notifications/consumer.go` (`slaRecipients`), sorgu: `ListSLARecipients`. Kural yalnız proje taleplerinde değil, **bütün konuşmalarda** geçerlidir.
+
+| An | Kime |
+| --- | --- |
+| Uyarı eşiği (politikanın `warning_percent` değeri, varsayılan %80) | Atanan ve ekip lideri. İkisi de yoksa departman yöneticisi |
+| Aşım | Atanan, ekip lideri ve departman yöneticisi |
+
+- **Ekip lideri:** konuşmanın ekibinin liderleri. Konuşmanın ekibi yoksa atanan kişinin aynı departmandaki ekiplerinin liderleri.
+- **Departman yöneticisi:** İş Yönetimi'nde departmanda `manager` rolü verilmiş kişi ([yetki.md](yetki.md)). Departman ekranındaki lider, ekip lideridir; yönetici sayılmaz. Üstteki organizasyon yöneticisi de sayılmaz.
+- **Departman:** konuşmanınki; yoksa projenin sahibi olan, o da yoksa ekibin departmanı.
+- Lider ve yönetici ancak konuşmayı gelen kutusunda **görebiliyorsa** haber alır. Bütün konuşmaları görme izni (`tenant.conversations.read_all`) olmayan yönetici, başka ekibe atanmış konuşmanın uyarısını almaz.
+- Kişi iki rolde de olsa tek bildirim alır. Kanalları kendi bildirim tercihleri belirler; aşımda uygulama içi bildirim kapatılamaz.
+
 ## Kategori ve etiket önerisi (TMS-74)
 
 Kod: `usecase/request_suggestion.go`; ekran: gelen kutusunda konuşmanın proje bölümü (`request-suggestion.tsx`).
