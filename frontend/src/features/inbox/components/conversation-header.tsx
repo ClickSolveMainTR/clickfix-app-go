@@ -174,8 +174,8 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
     });
 
     return (
-      <header className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1.5 border-b px-4 py-2">
-        <div className="flex min-w-48 flex-1 items-center gap-2.5">
+      <header className="@container flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1.5 border-b px-4 py-2">
+        <div className="flex min-w-48 flex-1 items-center gap-2.5 @min-[55rem]:basis-full @7xl:basis-0">
           <ChannelGlyph type={c.channel_type} className="size-4 shrink-0" />
           <div className="min-w-0">
             <h2 className="truncate text-sm leading-tight font-semibold">
@@ -191,7 +191,9 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        {/* Room for every button: one row under the title. Narrow pane (contact
+            panel open): the pickers keep that row, the actions join the title. */}
+        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 @min-[55rem]:order-none @min-[55rem]:basis-auto">
           {/* Status (CF-249): base statuses and the organization's own. */}
           <Popover {...pickerProps("status")}>
             <PopoverTrigger asChild>
@@ -491,6 +493,9 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
               </PopoverContent>
             </Popover>
           )}
+        </div>
+
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1">
           <Button
             variant="outline"
             size="sm"
@@ -500,7 +505,7 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
             onClick={onMarkUnread}
           >
             <Mail className="size-3.5" />
-            <span className="hidden 2xl:inline">
+            <span className="hidden @min-[55rem]:inline">
               {t("inbox.read_state.mark_unread_short")}
             </span>
           </Button>
@@ -607,7 +612,7 @@ function Kbd({
   return (
     <kbd
       className={cn(
-        "hidden rounded border px-1 font-mono text-[10px] leading-4 2xl:inline",
+        "hidden rounded border px-1 font-mono text-[10px] leading-4 @6xl:inline",
         inverted
           ? "border-primary-foreground/30 text-primary-foreground/70"
           : "text-muted-foreground",

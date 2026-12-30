@@ -199,7 +199,8 @@ CREATE TRIGGER trg_work_projects_privacy AFTER INSERT OR DELETE OR UPDATE OF pri
 
 - `authz.Parent` gizli projede de yazılır; yoksa gizlilik kalkınca departman rolleri geri gelmez.
 - Kişi olarak eklenmiş `manager`'ı olmayan proje gizli yapılmamalıdır; yoksa projeyi yalnız owner yönetebilir. Proje modülü bunu `409 PROJECT_LAST_MANAGER` ile reddeder.
-- Proje açmak için owner ve `tenant.work.admin` sahibi dahil herkesin bir departmanda kalıcı `can_create_projects` yetkisi olmalıdır. Yönetici gerekiyorsa `/work/access` sayfasında kendine rol verir.
+- Organizasyon sahibi (owner) rol almadan her departmanda proje açabilir. Bunun için rol kaydı yazılmaz: `can_create_projects` sahiplikten türer, sahiplik geçince yetki de geçer. Açtığı proje, diğerleri gibi denetim kaydına düşer.
+- Owner dışındaki herkesin, `tenant.work.admin` sahibi dahil, proje açmak için bir departmanda kalıcı `can_create_projects` yetkisi olmalıdır. `tenant.work.admin` sahibi gerekiyorsa `/work/access` sayfasında kendine rol verir.
 
 ### Yönetici şirketten ayrılırken
 
