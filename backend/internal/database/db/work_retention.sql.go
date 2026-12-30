@@ -122,6 +122,8 @@ WITH projects AS (
     UPDATE work_pre_analyses x SET edited_by = $1::bigint WHERE x.organization_id = $2 AND x.edited_by = $3::bigint RETURNING 1
 ), morning_settings AS (
     UPDATE work_morning_summary_settings x SET updated_by = $1::bigint WHERE x.organization_id = $2 AND x.updated_by = $3::bigint RETURNING 1
+), night_settings AS (
+    UPDATE work_night_agent_settings x SET updated_by = $1::bigint WHERE x.organization_id = $2 AND x.updated_by = $3::bigint RETURNING 1
 ), overdue_settings AS (
     UPDATE work_overdue_settings x SET updated_by = $1::bigint WHERE x.organization_id = $2 AND x.updated_by = $3::bigint RETURNING 1
 ), threads AS (
@@ -141,7 +143,7 @@ SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELE
       + (SELECT count(*) FROM pages) + (SELECT count(*) FROM page_versions)
       + (SELECT count(*) FROM code_settings) + (SELECT count(*) FROM code_repositories) + (SELECT count(*) FROM task_modules) + (SELECT count(*) FROM request_modules)
       + (SELECT count(*) FROM pre_settings) + (SELECT count(*) FROM pre_analyses)
-      + (SELECT count(*) FROM morning_settings) + (SELECT count(*) FROM overdue_settings))::bigint AS moved
+      + (SELECT count(*) FROM morning_settings) + (SELECT count(*) FROM night_settings) + (SELECT count(*) FROM overdue_settings))::bigint AS moved
 `
 
 type AnonymizeWorkRecordsParams struct {

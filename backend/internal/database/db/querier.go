@@ -902,6 +902,8 @@ type Querier interface {
 	CountWorkEnvironmentMonitors(ctx context.Context, arg CountWorkEnvironmentMonitorsParams) (int64, error)
 	CountWorkGoals(ctx context.Context, organizationID int64) (int64, error)
 	CountWorkMCPApprovals(ctx context.Context, arg CountWorkMCPApprovalsParams) (int64, error)
+	// The runs a project started since a time: the night's share of its limit.
+	CountWorkNightAgentRuns(ctx context.Context, arg CountWorkNightAgentRunsParams) (int32, error)
 	CountWorkPageVersions(ctx context.Context, arg CountWorkPageVersionsParams) (int64, error)
 	CountWorkPortalAccounts(ctx context.Context, arg CountWorkPortalAccountsParams) (int64, error)
 	CountWorkPortalRequests(ctx context.Context, arg CountWorkPortalRequestsParams) (int64, error)
@@ -1007,6 +1009,8 @@ type Querier interface {
 	CreateWorkMilestone(ctx context.Context, arg CreateWorkMilestoneParams) (WorkMilestone, error)
 	CreateWorkMonitorEvent(ctx context.Context, arg CreateWorkMonitorEventParams) error
 	CreateWorkMorningSummary(ctx context.Context, arg CreateWorkMorningSummaryParams) (CreateWorkMorningSummaryRow, error)
+	// A second start of the same request finds the run there and gets no row.
+	CreateWorkNightAgentRun(ctx context.Context, arg CreateWorkNightAgentRunParams) (WorkNightAgentRun, error)
 	CreateWorkOutage(ctx context.Context, arg CreateWorkOutageParams) error
 	CreateWorkPage(ctx context.Context, arg CreateWorkPageParams) (WorkPage, error)
 	CreateWorkPortalAccount(ctx context.Context, arg CreateWorkPortalAccountParams) (WorkPortalAccount, error)
@@ -1364,6 +1368,8 @@ type Querier interface {
 	FinishOutboundDelivery(ctx context.Context, arg FinishOutboundDeliveryParams) error
 	FinishWorkDeparture(ctx context.Context, arg FinishWorkDepartureParams) error
 	FinishWorkDestructionReport(ctx context.Context, arg FinishWorkDestructionReportParams) (WorkDestructionReport, error)
+	// Only a running run finishes: a repeated report changes nothing.
+	FinishWorkNightAgentRun(ctx context.Context, arg FinishWorkNightAgentRunParams) (WorkNightAgentRun, error)
 	FinishWorkPreAnalysis(ctx context.Context, arg FinishWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	// The form a channel offers: the first active form (by position) listing it.
 	FirstActiveRequestFormForChannel(ctx context.Context, arg FirstActiveRequestFormForChannelParams) (RequestForm, error)
@@ -1646,6 +1652,8 @@ type Querier interface {
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
 	GetWorkEnvironmentForMonitor(ctx context.Context, arg GetWorkEnvironmentForMonitorParams) (int64, error)
+	// The repository a project links for webhooks (TMS-54), to link a pull request.
+	GetWorkGitRepositoryByName(ctx context.Context, arg GetWorkGitRepositoryByNameParams) (int64, error)
 	GetWorkGitRepositoryForWebhook(ctx context.Context, argUuid uuid.UUID) (WorkGitRepository, error)
 	GetWorkKumaMonitor(ctx context.Context, arg GetWorkKumaMonitorParams) (GetWorkKumaMonitorRow, error)
 	// E-mail inboxes of projects and departments (TMS-48).
@@ -1656,6 +1664,9 @@ type Querier interface {
 	GetWorkMorningSummary(ctx context.Context, arg GetWorkMorningSummaryParams) (GetWorkMorningSummaryRow, error)
 	// The morning summary of work management (CF-296).
 	GetWorkMorningSummarySettings(ctx context.Context, organizationID int64) (GetWorkMorningSummarySettingsRow, error)
+	GetWorkNightAgentRunByUUID(ctx context.Context, argUuid uuid.UUID) (WorkNightAgentRun, error)
+	// The night agent of work management (CF-295).
+	GetWorkNightAgentSettings(ctx context.Context, arg GetWorkNightAgentSettingsParams) (WorkNightAgentSetting, error)
 	GetWorkOutageMonitor(ctx context.Context, arg GetWorkOutageMonitorParams) (GetWorkOutageMonitorRow, error)
 	// Requests opened for outages (TMS-59).
 	GetWorkOutageSetting(ctx context.Context, arg GetWorkOutageSettingParams) (GetWorkOutageSettingRow, error)
@@ -2291,6 +2302,7 @@ type Querier interface {
 	ListRoutingRules(ctx context.Context, organizationID int64) ([]ListRoutingRulesRow, error)
 	ListRoutingTeamMembers(ctx context.Context, organizationID int64) ([]ListRoutingTeamMembersRow, error)
 	ListRoutingTeams(ctx context.Context, organizationID int64) ([]ListRoutingTeamsRow, error)
+	ListRunningWorkNightAgentRuns(ctx context.Context) ([]WorkNightAgentRun, error)
 	ListSLAMetricsForConversations(ctx context.Context, arg ListSLAMetricsForConversationsParams) ([]ListSLAMetricsForConversationsRow, error)
 	ListSLAPolicies(ctx context.Context, organizationID int64) ([]SlaPolicy, error)
 	ListSLAPolicyTargets(ctx context.Context, organizationID int64) ([]SlaPolicyTarget, error)
@@ -2467,10 +2479,17 @@ type Querier interface {
 	ListWorkMorningPullRequests(ctx context.Context, arg ListWorkMorningPullRequestsParams) ([]ListWorkMorningPullRequestsRow, error)
 	// The requests that came in a window to the given projects and that the
 	// viewer also sees in the inbox (the rule of ListWorkRequests), with their
-	// pre-analysis (CF-293).
+	// pre-analysis (CF-293) and night agent run (CF-295).
 	ListWorkMorningRequests(ctx context.Context, arg ListWorkMorningRequestsParams) ([]ListWorkMorningRequestsRow, error)
 	// The organizations that have the summary on, for the job.
 	ListWorkMorningSummaryOrganizations(ctx context.Context) ([]ListWorkMorningSummaryOrganizationsRow, error)
+	// Requests of a project that came in the window, whose pre-analysis is ready
+	// and that have no run yet, oldest first.
+	ListWorkNightAgentCandidates(ctx context.Context, arg ListWorkNightAgentCandidatesParams) ([]ListWorkNightAgentCandidatesRow, error)
+	// The projects that have the agent on, with their organization's working
+	// day (the morning summary's hours, 9 to 18 when it has none).
+	ListWorkNightAgentProjects(ctx context.Context) ([]ListWorkNightAgentProjectsRow, error)
+	ListWorkNightAgentRuns(ctx context.Context, arg ListWorkNightAgentRunsParams) ([]ListWorkNightAgentRunsRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
 	// The managers of a project: its own and those of its owner department, as
@@ -3179,6 +3198,7 @@ type Querier interface {
 	SaveWorkCodeRepository(ctx context.Context, arg SaveWorkCodeRepositoryParams) (WorkCodeRepository, error)
 	SaveWorkCodeSettings(ctx context.Context, arg SaveWorkCodeSettingsParams) (bool, error)
 	SaveWorkMorningSummarySettings(ctx context.Context, arg SaveWorkMorningSummarySettingsParams) (SaveWorkMorningSummarySettingsRow, error)
+	SaveWorkNightAgentSettings(ctx context.Context, arg SaveWorkNightAgentSettingsParams) (WorkNightAgentSetting, error)
 	SaveWorkOverdueSettings(ctx context.Context, arg SaveWorkOverdueSettingsParams) (bool, error)
 	// No row when the page was deleted meanwhile.
 	SaveWorkPageDraft(ctx context.Context, arg SaveWorkPageDraftParams) (int64, error)
@@ -3356,6 +3376,7 @@ type Querier interface {
 	// true); a pending one is taken over, as its run stopped half way.
 	StartWorkPreAnalysis(ctx context.Context, arg StartWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	StartWorkSprint(ctx context.Context, arg StartWorkSprintParams) error
+	StartedWorkNightAgentRun(ctx context.Context, arg StartedWorkNightAgentRunParams) error
 	StatusAddUpdate(ctx context.Context, arg StatusAddUpdateParams) (uuid.UUID, error)
 	StatusComponents(ctx context.Context, organizationID int64) ([]byte, error)
 	StatusConfirmSubscription(ctx context.Context, arg StatusConfirmSubscriptionParams) (int64, error)

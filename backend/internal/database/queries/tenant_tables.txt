@@ -481,6 +481,9 @@ work_pre_analyses
 # CF-296: the morning summary.
 work_morning_summary_settings
 work_morning_summaries
+# CF-295: the night agent.
+work_night_agent_settings
+work_night_agent_runs
 # CF-297: overdue task notices.
 work_overdue_settings
 work_task_overdue_notices

@@ -5333,6 +5333,43 @@ type WorkMorningSummarySetting struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkNightAgentRun struct {
+	ID             int64              `json:"id"`
+	Uuid           uuid.UUID          `json:"uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	ConversationID int64              `json:"conversation_id"`
+	Status         string             `json:"status"`
+	Reason         string             `json:"reason"`
+	Runner         string             `json:"runner"`
+	Provider       string             `json:"provider"`
+	Repository     string             `json:"repository"`
+	ExternalID     string             `json:"external_id"`
+	CallbackHash   string             `json:"callback_hash"`
+	Branch         string             `json:"branch"`
+	PullRequestUrl string             `json:"pull_request_url"`
+	PreviewUrl     string             `json:"preview_url"`
+	Summary        string             `json:"summary"`
+	Tests          string             `json:"tests"`
+	CostCents      int32              `json:"cost_cents"`
+	Deadline       pgtype.Timestamptz `json:"deadline"`
+	FinishedAt     pgtype.Timestamptz `json:"finished_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkNightAgentSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Enabled        bool               `json:"enabled"`
+	Provider       string             `json:"provider"`
+	MaxRuns        int16              `json:"max_runs"`
+	MaxMinutes     int16              `json:"max_minutes"`
+	MaxCostCents   int32              `json:"max_cost_cents"`
+	UpdatedBy      pgtype.Int8        `json:"updated_by"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkOutageSetting struct {
 	OrganizationID int64              `json:"organization_id"`
 	ProjectID      int64              `json:"project_id"`

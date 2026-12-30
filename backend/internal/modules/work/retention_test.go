@@ -138,6 +138,8 @@ func newRetention(t *testing.T) *retention {
 	f.exec("INSERT INTO work_pre_analyses (organization_id, conversation_id, project_id, status, edited_by) VALUES ($1, $2, $3, 'ready', $4)", org, conversation, p.ID, gone)
 	// The morning summary (CF-296).
 	f.exec("INSERT INTO work_morning_summary_settings (organization_id, enabled, updated_by) VALUES ($1, true, $2)", org, gone)
+	// The night agent (CF-295).
+	f.exec("INSERT INTO work_night_agent_settings (organization_id, project_id, updated_by) VALUES ($1, $2, $3)", org, p.ID, gone)
 	// Overdue task notices (CF-297).
 	f.exec("INSERT INTO work_overdue_settings (organization_id, enabled, updated_by) VALUES ($1, true, $2)", org, gone)
 	f.exec("INSERT INTO work_alerts (organization_id, rule, broken_seq, acknowledged_at, acknowledged_by) VALUES ($1, 'broken_chain', 1, now(), $2)", org, gone)

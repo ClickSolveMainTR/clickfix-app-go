@@ -216,6 +216,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/codemap"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worknightagent "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/nightagent"
 	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
@@ -723,6 +724,12 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterMorningSummaryRoutes(mux, workSvc, workhandler.NewMorningSummaries(workMorning, activityRec), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log))
+	}
+	// CF-295: the night agent; each project turns it on, the platform with WORK_NIGHT_AGENT.
+	workNight := worknightagent.New(workProjects, workAI, githubSvc, workSvc)
+	workmodule.RegisterNightAgentRoutes(mux, workSvc, workhandler.NewNightAgents(workNight, activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkNightAgent, queue.WorkNightAgentHandler(workNight.Run, log))
 	}
 	// CF-297: overdue tasks told to their managers; each organization turns it on.
 	workOverdue := workusecase.NewOverdueNotices(workProjects, orgSvc, workSvc)

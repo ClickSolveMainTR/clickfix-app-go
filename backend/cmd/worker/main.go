@@ -48,6 +48,7 @@ import (
 	exportusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/exports/usecase"
 	historyusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/history/usecase"
 	importusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/imports/usecase"
+	githubusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/github/usecase"
 	systemsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/usecase"
 	logsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/logs/usecase"
 	mobileextmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext"
@@ -73,6 +74,7 @@ import (
 	transcriptrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/videorooms"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	worknightagent "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/nightagent"
 	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
@@ -372,6 +374,15 @@ func main() {
 	// The morning summary of work management (CF-296).
 	workMorning := workusecase.NewMorningSummaries(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
 		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
+	// The night agent of work management (CF-295): off unless WORK_NIGHT_AGENT=true.
+	nightBox, err := crypto.NewSecretBox(cfg.Encryption.Key)
+	if err != nil {
+		log.Error("work_night_agent_init_failed", "error", err)
+		exit(1)
+	}
+	nightProjects := workusecase.NewProjects(pool, queries, workAccess, workAccess)
+	workNight := worknightagent.New(nightProjects, workusecase.NewAI(nightProjects, aiCore.AI), githubusecase.New(queries, nightBox),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	// Overdue tasks told to their managers (CF-297).
 	workOverdue := workusecase.NewOverdueNotices(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
 		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
@@ -454,6 +465,7 @@ func main() {
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
 		Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log)).
 		Handle(queue.TaskWorkOverdueNotices, queue.WorkOverdueHandler(workOverdue.Run, log)).
+		Handle(queue.TaskWorkNightAgent, queue.WorkNightAgentHandler(workNight.Run, log)).
 		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {

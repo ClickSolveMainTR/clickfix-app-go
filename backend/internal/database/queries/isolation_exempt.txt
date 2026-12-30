@@ -158,6 +158,8 @@ WorkExpireRoles                     platform expiry worker over every organizati
 WorkExpireBreakGlass                platform expiry worker over every organization; rows carry organization_id
 GetWorkGitRepositoryForWebhook      the link uuid and its secret identify the organization (TMS-54)
 GetWorkUptimeWebhookForDelivery     the webhook uuid and its secret identify the organization (TMS-58)
+ListRunningWorkNightAgentRuns       platform night agent worker over every organization; rows carry organization_id (CF-295)
+GetWorkNightAgentRunByUUID          the run uuid and its one-time token hash identify the organization (CF-295)
 
 # Messora channel (MCF-2). The OAuth state is found by the hash of an
 # unguessable single-use value and then checked against the signed-in user;
