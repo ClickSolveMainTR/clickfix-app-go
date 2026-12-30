@@ -20,6 +20,7 @@ import { AutomationsCard } from "@/features/work/components/automations-card";
 import { CodeMapSettingsCard } from "@/features/work/components/code-map-settings-card";
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { EstimationCard } from "@/features/work/components/estimation-card";
+import { MorningSummarySettingsCard } from "@/features/work/components/morning-summary-settings-card";
 import { useLocale } from "@/providers/locale-provider";
 
 const COMPANY = "company";
@@ -70,7 +71,10 @@ export function WorkSettingsPage() {
         </div>
       ) : null}
       {selected === COMPANY ? (
-        <CodeMapSettingsCard />
+        <>
+          <CodeMapSettingsCard />
+          <MorningSummarySettingsCard />
+        </>
       ) : (
         <EstimationCard department={selected} />
       )}
