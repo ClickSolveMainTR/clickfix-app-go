@@ -132,8 +132,8 @@ func (r Route) Restrict(approved []string) (Route, bool) {
 	if !slices.Contains(approved, r.ProviderName) {
 		return r, false
 	}
-	if f, ok := r.Provider.(*Failover); ok && !slices.Contains(approved, f.SecondaryName) {
-		r.Provider = f.Primary
+	if f, ok := r.Provider.(*Failover); ok {
+		r.Provider = f.approved(approved)
 	}
 	return r, true
 }

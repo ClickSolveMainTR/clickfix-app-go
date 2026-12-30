@@ -19,7 +19,7 @@ func TestRouteRestrict(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			primary, secondary := &fakeProvider{err: &Rejected{Status: 429}}, &fakeProvider{}
-			route := Route{ProviderName: ProviderAnthropic, Provider: &Failover{Primary: primary, Secondary: secondary, SecondaryName: ProviderOpenAI}}
+			route := Route{ProviderName: ProviderAnthropic, Provider: &Failover{Primary: primary, Fallbacks: []Fallback{{Provider: secondary, Name: ProviderOpenAI}}}}
 			got, ok := route.Restrict(tc.approved)
 			if ok != tc.ok {
 				t.Fatalf("ok = %v", ok)
@@ -33,7 +33,7 @@ func TestRouteRestrict(t *testing.T) {
 			}
 		})
 	}
-	unnamed := Route{ProviderName: ProviderAnthropic, Provider: &Failover{Primary: &fakeProvider{}, Secondary: &fakeProvider{}}}
+	unnamed := Route{ProviderName: ProviderAnthropic, Provider: &Failover{Primary: &fakeProvider{}, Fallbacks: []Fallback{{Provider: &fakeProvider{}}}}}
 	if got, _ := unnamed.Restrict([]string{ProviderAnthropic, ProviderOpenAI}); got.Provider == unnamed.Provider {
 		t.Fatal("a fallback without a name was kept")
 	}
