@@ -346,6 +346,7 @@ var domainDefinitions = func() map[string]Definition {
 		def[WorkPayload](WorkAccessRequestCancelled, false),
 		def[WorkPayload](WorkAccessReviewCreated, false),
 		def[WorkMorningSummaryPayload](WorkMorningSummaryReady, false),
+		def[WorkTaskOverduePayload](WorkTaskOverdue, false),
 		def[WorkPayload](WorkAccessReviewReviewed, false),
 		def[WorkPayload](WorkAccessReviewCompleted, false),
 		def[WorkPayload](WorkAccessReviewSettingsUpdated, false),

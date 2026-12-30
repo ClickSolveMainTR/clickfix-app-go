@@ -203,6 +203,10 @@ var catalog = map[string]pair{
 		tr: Text{"Şüpheli erişim alarmı", "İş Yönetimi'nde incelenmesi gereken bir alarm var."},
 		en: Text{"Suspicious access alarm", "There is an alarm to review in work management."},
 	},
+	"work.task.overdue": {
+		tr: Text{"Görev gecikti", "Teslim tarihi geçen bir görev var."},
+		en: Text{"Task overdue", "A task is past its due date."},
+	},
 	"work.morning_summary.ready": {
 		tr: Text{"Sabah özeti", "Gece gelen işler ve onay bekleyenler hazır."},
 		en: Text{"Morning summary", "What came at night and what waits for you is ready."},

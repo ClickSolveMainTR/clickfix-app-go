@@ -372,6 +372,9 @@ func main() {
 	// The morning summary of work management (CF-296).
 	workMorning := workusecase.NewMorningSummaries(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
 		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
+	// Overdue tasks told to their managers (CF-297).
+	workOverdue := workusecase.NewOverdueNotices(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -450,6 +453,7 @@ func main() {
 		Handle(queue.TaskWorkReportRefresh, queue.WorkReportHandler(workReports.Refresh, log)).
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
 		Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log)).
+		Handle(queue.TaskWorkOverdueNotices, queue.WorkOverdueHandler(workOverdue.Run, log)).
 		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {

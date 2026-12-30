@@ -18,7 +18,7 @@ import (
 type limits map[string]int64
 
 func (l limits) Require(context.Context, int64, string) error { return nil }
-func (l limits) RequireWritable(context.Context, int64) error  { return nil }
+func (l limits) RequireWritable(context.Context, int64) error { return nil }
 func (l limits) CheckLimit(_ context.Context, _ int64, key string, used, delta int64) (entitlement.Decision, error) {
 	limit, ok := l[key]
 	return entitlement.Check(entitlement.Value{Kind: "limit", Limit: limit, Unlimited: !ok, Enforcement: "hard"}, used, delta)

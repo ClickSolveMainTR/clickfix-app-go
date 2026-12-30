@@ -389,6 +389,23 @@ func workTaskActions(lang string, v Vars) []Action {
 	return []Action{{ID: ActionOpen, Label: t(lang, "Görevi aç", "Open task"), URL: v["url"]}}
 }
 
+// workTaskOverdue tells a manager that a task missed its due date (CF-297).
+// The push says only that: the title stays off the lock screen.
+func workTaskOverdue(lang string, v Vars, _ time.Time) Message {
+	title := strings.TrimSpace(v["title"])
+	d := workTaskDetails(lang, v)
+	if due := strings.TrimSpace(v["due_date"]); due != "" {
+		d = append(d, Detail{Label: t(lang, "Teslim tarihi", "Due date"), Value: due})
+	}
+	return Message{
+		Title:   withSuffix(t(lang, "Görev gecikti", "Task overdue"), title),
+		Lead:    taskLead(title, t(lang, "Bir görevin teslim tarihi geçti.", "A task is past its due date."), t(lang, "“"+title+"” görevinin teslim tarihi geçti.", "Task “"+title+"” is past its due date.")),
+		Details: d,
+		Actions: workTaskActions(lang, v),
+		Push:    Push{Title: t(lang, "Görev gecikti", "Task overdue"), Body: t(lang, "Teslim tarihi geçen bir görev var.", "A task is past its due date.")},
+	}
+}
+
 // workMorningSummary is the morning summary of the night (CF-296). It carries
 // only counts: no customer, subject or text, so it is safe on a lock screen
 // too; the page shows the rows to whoever may see them.

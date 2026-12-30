@@ -3851,6 +3851,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/overdue-notices/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the overdue task notice settings
+         * @description CF-297. Every user of work management may read them; off by default.
+         */
+        get: operations["getWorkOverdueSettings"];
+        /**
+         * Change the overdue task notice settings
+         * @description CF-297. Needs `tenant.work.admin`; audited as `work.config.updated` (kind `overdue_notices`). On, once a task's due date has passed in the organization's time zone and it is not done or cancelled, the managers of its project and of the project's department who may see it are told at once (`work.task.overdue`), once per due date.
+         */
+        put: operations["updateWorkOverdueSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/work/git/{uuid}": {
         parameters: {
             query?: never;
@@ -37642,6 +37666,19 @@ export interface components {
             data: components["schemas"]["WorkTaskPreAnalyses"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkOverdueSettings: {
+            enabled: boolean;
+            can_manage: boolean;
+        };
+        WorkOverdueSettingsInput: {
+            enabled: boolean;
+        };
+        EnvelopeWorkOverdueSettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkOverdueSettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkMorningSummarySettings: {
             enabled: boolean;
             start_hour: number;
@@ -49500,6 +49537,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkMorningSummarySettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    getWorkOverdueSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOverdueSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+        };
+    };
+    updateWorkOverdueSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOverdueSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkOverdueSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];

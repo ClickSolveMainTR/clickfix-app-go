@@ -44,6 +44,7 @@ func TestPeriodicTaskRouting(t *testing.T) {
 		queue.TaskWorkAlertScan:        queue.QueueMaintenance, queue.TaskWorkAlertVerify: queue.QueueMaintenance,
 		queue.TaskWorkAccessReviews:  queue.QueueMaintenance,
 		queue.TaskWorkMorningSummary: queue.QueueMaintenance,
+		queue.TaskWorkOverdueNotices: queue.QueueMaintenance,
 		queue.TaskWorkRetention:      queue.QueueMaintenance,
 		queue.TaskWorkReportRefresh:  queue.QueueMaintenance,
 		queue.TaskWorkSearchPrune:    queue.QueueMaintenance,

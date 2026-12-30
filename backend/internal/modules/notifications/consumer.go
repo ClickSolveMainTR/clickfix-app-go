@@ -379,7 +379,7 @@ var consumedEvents = []string{
 	events.WorkRetentionScheduled, events.WorkRetentionCompleted,
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
-	events.WorkAccessReviewCreated, events.WorkMorningSummaryReady,
+	events.WorkAccessReviewCreated, events.WorkMorningSummaryReady, events.WorkTaskOverdue,
 	events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected,
 	events.WorkChannelMessageCreated,
 }
@@ -641,6 +641,8 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 			Event: ev.Name, UserIDs: info.ReviewerIDs, ActionURL: workApprovalsURL, DedupeKey: fmt.Sprintf("%s:%d:%s", ev.Name, org, info.Period),
 			Vars: map[string]string{"at": info.DueAt.UTC().Format(time.RFC3339), "timezone": info.Timezone, "url": workApprovalsURL},
 		}, nil
+	case events.WorkTaskOverdue:
+		return notifyOverdueInput(ctx, org, lookup, taskLookup, ev)
 	case events.WorkMorningSummaryReady:
 		p, err := events.DecodePayload[events.WorkMorningSummaryPayload](ev)
 		if err != nil || p.UserID <= 0 {
@@ -745,6 +747,42 @@ const workAlertsURL = workActionURL + "/audit?tab=alerts"
 
 // workRetentionURL opens the retention periods and reports (TMS-83).
 const workRetentionURL = workActionURL + "/privacy?tab=retention"
+
+// notifyOverdueInput tells the managers of a task that it missed its due date
+// (CF-297), those who may still see it; once per task and due date.
+func notifyOverdueInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+	p, err := events.DecodePayload[events.WorkTaskOverduePayload](ev)
+	if err != nil || taskLookup == nil || len(p.UserIDs) == 0 {
+		return nil, err
+	}
+	info, ok, err := taskLookup.Task(ctx, org, p.TaskUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	people := make([]int64, 0, len(p.UserIDs))
+	for _, user := range p.UserIDs {
+		if user <= 0 || slices.Contains(people, user) {
+			continue
+		}
+		see, err := taskLookup.CanView(ctx, org, user, p.TaskUUID)
+		if err != nil {
+			return nil, err
+		}
+		if see {
+			people = append(people, user)
+		}
+	}
+	if len(people) == 0 {
+		return nil, nil
+	}
+	vars := taskVars(ctx, lookup, info, p.TaskUUID, ev)
+	vars["due_date"] = p.DueDate
+	return &notifusecase.NotifyInput{
+		Event: ev.Name, UserIDs: people, Vars: vars, ActionURL: workTaskURL(p.TaskUUID),
+		DedupeKey: ev.Name + ":" + p.TaskUUID.String() + ":" + p.DueDate,
+		Payload:   map[string]any{"task_uuid": p.TaskUUID.String()},
+	}, nil
+}
 
 // workMorningSummaryURL is the page of the morning summary (CF-296).
 const workMorningSummaryURL = workActionURL + "/morning-summary"

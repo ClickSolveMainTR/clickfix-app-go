@@ -711,6 +711,12 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log))
 	}
+	// CF-297: overdue tasks told to their managers; each organization turns it on.
+	workOverdue := workusecase.NewOverdueNotices(workProjects, orgSvc, workSvc)
+	workmodule.RegisterOverdueRoutes(mux, workSvc, workhandler.NewOverdueNotices(workOverdue, activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkOverdueNotices, queue.WorkOverdueHandler(workOverdue.Run, log))
+	}
 	categoriesSvc := categoriesusecase.New(deps.DB, deps.Queries, categoriesusecase.Options{Departments: departmentDirectory, Embedder: aiCore.RAG.Embedder, AI: aiCore.AI})
 	aiCore.KB.Fields = customFieldsSvc
 	// CF-221: contact page AI summary runs through the AI engine.
