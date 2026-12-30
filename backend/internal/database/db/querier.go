@@ -699,7 +699,9 @@ type Querier interface {
 	ClearWorkConfigDefault(ctx context.Context, arg ClearWorkConfigDefaultParams) error
 	ClearWorkMilestoneTasks(ctx context.Context, arg ClearWorkMilestoneTasksParams) error
 	ClearWorkProjectDepartments(ctx context.Context, arg ClearWorkProjectDepartmentsParams) error
+	ClearWorkRequestCodeModule(ctx context.Context, arg ClearWorkRequestCodeModuleParams) error
 	ClearWorkSprintTasks(ctx context.Context, arg ClearWorkSprintTasksParams) error
+	ClearWorkTaskCodeModule(ctx context.Context, arg ClearWorkTaskCodeModuleParams) error
 	// Closes the account when nothing else needs it: no membership anywhere, no
 	// rights on the platform. The hourly account purge anonymizes it when due.
 	CloseErasedAccount(ctx context.Context, arg CloseErasedAccountParams) (int64, error)
@@ -983,6 +985,7 @@ type Querier interface {
 	CreateWorkChannelThread(ctx context.Context, arg CreateWorkChannelThreadParams) (InternalThread, error)
 	// No row: no such channel, or one of a private project.
 	CreateWorkChatReview(ctx context.Context, arg CreateWorkChatReviewParams) (WorkChatReview, error)
+	CreateWorkCodeModule(ctx context.Context, arg CreateWorkCodeModuleParams) (WorkCodeModule, error)
 	CreateWorkComment(ctx context.Context, arg CreateWorkCommentParams) (WorkComment, error)
 	CreateWorkEnvironmentMonitor(ctx context.Context, arg CreateWorkEnvironmentMonitorParams) (uuid.UUID, error)
 	CreateWorkGitRepository(ctx context.Context, arg CreateWorkGitRepositoryParams) (WorkGitRepository, error)
@@ -1100,6 +1103,8 @@ type Querier interface {
 	DeleteWidgetReplayChunk(ctx context.Context, arg DeleteWidgetReplayChunkParams) error
 	DeleteWorkAutomation(ctx context.Context, arg DeleteWorkAutomationParams) (int64, error)
 	DeleteWorkChannelMessage(ctx context.Context, arg DeleteWorkChannelMessageParams) (DeleteWorkChannelMessageRow, error)
+	DeleteWorkCodeModule(ctx context.Context, arg DeleteWorkCodeModuleParams) (int64, error)
+	DeleteWorkCodeRepository(ctx context.Context, arg DeleteWorkCodeRepositoryParams) (int64, error)
 	DeleteWorkComment(ctx context.Context, arg DeleteWorkCommentParams) (int64, error)
 	DeleteWorkConfigItem(ctx context.Context, arg DeleteWorkConfigItemParams) error
 	// Never the set of the organization: everything inherits from it.
@@ -1608,6 +1613,11 @@ type Querier interface {
 	GetWorkChannelMessageByUUID(ctx context.Context, arg GetWorkChannelMessageByUUIDParams) (GetWorkChannelMessageByUUIDRow, error)
 	// A message that replies can hang on, deleted or not.
 	GetWorkChannelRootMessage(ctx context.Context, arg GetWorkChannelRootMessageParams) (GetWorkChannelRootMessageRow, error)
+	GetWorkCodeModule(ctx context.Context, arg GetWorkCodeModuleParams) (WorkCodeModule, error)
+	GetWorkCodeRepository(ctx context.Context, arg GetWorkCodeRepositoryParams) (WorkCodeRepository, error)
+	// The code map of work management projects (CF-292). Every query is scoped by
+	// organization_id.
+	GetWorkCodeSettings(ctx context.Context, organizationID int64) (bool, error)
 	GetWorkCommentByUUID(ctx context.Context, arg GetWorkCommentByUUIDParams) (WorkComment, error)
 	// Estimation measure of work management (TMS-30).
 	GetWorkDepartmentEstimation(ctx context.Context, arg GetWorkDepartmentEstimationParams) (string, error)
@@ -1642,6 +1652,8 @@ type Querier interface {
 	// Same columns as ListWorkProjects.
 	GetWorkProjectView(ctx context.Context, arg GetWorkProjectViewParams) (GetWorkProjectViewRow, error)
 	GetWorkRequest(ctx context.Context, arg GetWorkRequestParams) (WorkRequest, error)
+	// The module of a request, only while it is of the request's project.
+	GetWorkRequestCodeModule(ctx context.Context, arg GetWorkRequestCodeModuleParams) (WorkCodeModule, error)
 	// Retention of work management and its destruction job (TMS-83). A period
 	// counts back from at (the start of a run); a NULL period matches nothing,
 	// because at - NULL is NULL.
@@ -1652,6 +1664,8 @@ type Querier interface {
 	GetWorkSourceMessage(ctx context.Context, arg GetWorkSourceMessageParams) (GetWorkSourceMessageRow, error)
 	GetWorkSprint(ctx context.Context, arg GetWorkSprintParams) (WorkSprint, error)
 	GetWorkTaskByUUID(ctx context.Context, arg GetWorkTaskByUUIDParams) (WorkTask, error)
+	// The module of a task, only while it is of the task's project.
+	GetWorkTaskCodeModule(ctx context.Context, arg GetWorkTaskCodeModuleParams) (WorkCodeModule, error)
 	// TMS-37.
 	GetWorkTaskDraft(ctx context.Context, arg GetWorkTaskDraftParams) ([]byte, error)
 	GetWorkTaskGitLinkState(ctx context.Context, arg GetWorkTaskGitLinkStateParams) (string, error)
@@ -2366,6 +2380,7 @@ type Querier interface {
 	// Newest first: the user's own, with others those of everybody else, with uuid
 	// that one.
 	ListWorkChatReviews(ctx context.Context, arg ListWorkChatReviewsParams) ([]ListWorkChatReviewsRow, error)
+	ListWorkCodeModules(ctx context.Context, arg ListWorkCodeModulesParams) ([]WorkCodeModule, error)
 	// Oldest first: previous_body of the first row is the original text.
 	ListWorkCommentEdits(ctx context.Context, arg ListWorkCommentEditsParams) ([]ListWorkCommentEditsRow, error)
 	ListWorkCommentMentions(ctx context.Context, arg ListWorkCommentMentionsParams) ([]ListWorkCommentMentionsRow, error)
@@ -2614,6 +2629,7 @@ type Querier interface {
 	// OAuth sign-up stores a random hash; the user never chose a password.
 	MarkUserPasswordUnset(ctx context.Context, id int64) error
 	MarkWorkChannelRead(ctx context.Context, arg MarkWorkChannelReadParams) error
+	MarkWorkCodeExtracted(ctx context.Context, arg MarkWorkCodeExtractedParams) error
 	// Nothing changes when the account was disabled in the meantime.
 	MarkWorkPortalLogin(ctx context.Context, arg MarkWorkPortalLoginParams) (int64, error)
 	MarketingCopyOwnerAttribution(ctx context.Context, organizationID int64) error
@@ -3088,6 +3104,9 @@ type Querier interface {
 	SaveEmailIMAPCursor(ctx context.Context, arg SaveEmailIMAPCursorParams) error
 	SaveKnowledgeArticleAudience(ctx context.Context, arg SaveKnowledgeArticleAudienceParams) error
 	SaveWorkAISettings(ctx context.Context, arg SaveWorkAISettingsParams) (WorkAiSetting, error)
+	// Linking another repository forgets the extraction of the old one.
+	SaveWorkCodeRepository(ctx context.Context, arg SaveWorkCodeRepositoryParams) (WorkCodeRepository, error)
+	SaveWorkCodeSettings(ctx context.Context, arg SaveWorkCodeSettingsParams) (bool, error)
 	// No row when the page was deleted meanwhile.
 	SaveWorkPageDraft(ctx context.Context, arg SaveWorkPageDraftParams) (int64, error)
 	SaveWorkPageText(ctx context.Context, arg SaveWorkPageTextParams) error
@@ -3218,9 +3237,11 @@ type Querier interface {
 	// Without starts_at and expires_at the membership is permanent.
 	SetWorkProjectMember(ctx context.Context, arg SetWorkProjectMemberParams) error
 	SetWorkProjectSLAPolicy(ctx context.Context, arg SetWorkProjectSLAPolicyParams) error
+	SetWorkRequestCodeModule(ctx context.Context, arg SetWorkRequestCodeModuleParams) error
 	// Links a conversation or moves it to another project. The status starts over:
 	// it belongs to the project.
 	SetWorkRequestProject(ctx context.Context, arg SetWorkRequestProjectParams) error
+	SetWorkTaskCodeModule(ctx context.Context, arg SetWorkTaskCodeModuleParams) error
 	// Makes the labels of the task equal to label_ids.
 	SetWorkTaskLabels(ctx context.Context, arg SetWorkTaskLabelsParams) error
 	// Makes the people the description mentions equal to user_ids.
@@ -3411,6 +3432,7 @@ type Querier interface {
 	UpdateWidgetContactProfile(ctx context.Context, arg UpdateWidgetContactProfileParams) error
 	UpdateWidgetSession(ctx context.Context, arg UpdateWidgetSessionParams) (WidgetSession, error)
 	UpdateWorkAutomation(ctx context.Context, arg UpdateWorkAutomationParams) (int64, error)
+	UpdateWorkCodeModule(ctx context.Context, arg UpdateWorkCodeModuleParams) (WorkCodeModule, error)
 	UpdateWorkConfigItem(ctx context.Context, arg UpdateWorkConfigItemParams) error
 	UpdateWorkGoal(ctx context.Context, arg UpdateWorkGoalParams) error
 	UpdateWorkMilestone(ctx context.Context, arg UpdateWorkMilestoneParams) error

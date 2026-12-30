@@ -1964,6 +1964,14 @@ paths:
   "/v1/work/projects/{uuid}/task-views/{view_uuid}": {"patch": {"operationId": "updateWorkTaskView", "summary": "Change a saved view", "description": "Personal views by their owner, shared ones with `can_edit_settings`. `filters` replaces all of them.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "view_uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskViewPatch"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkTaskView"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "delete": {"operationId": "deleteWorkTaskView", "summary": "Delete a saved view", "description": "Personal views by their owner, shared ones with `can_edit_settings`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "view_uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeDeleted"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/projects/{uuid}/repositories": {"get": {"operationId": "listWorkGitRepositories", "summary": "List the git repositories of a project", "description": "TMS-54. Needs `can_edit_settings` on the project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitRepositoryList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "post": {"operationId": "linkWorkGitRepository", "summary": "Link a GitHub repository to a project", "description": "The answer carries the webhook secret, shown only here. In the repository add a webhook to `/api/v1/webhooks/work/git/{uuid of the link}` with content type `application/json` and that secret. `503 WORK_GIT_UNAVAILABLE` without an encryption key.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkGitRepositoryInput"}}}}, "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkLinkedGitRepository"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/projects/{uuid}/repositories/{repoUuid}": {"delete": {"operationId": "unlinkWorkGitRepository", "summary": "Unlink a repository", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "repoUuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitDeleted"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/code/settings": {"get": {"operationId": "getWorkCodeSettings", "summary": "Get whether the code map is on", "description": "CF-292. Every user of work management may read it; off by default.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeSettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkCodeSettings", "summary": "Turn the code map on or off", "description": "CF-292. Needs tenant.work.admin. Turning it off keeps the map; it comes back when turned on.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeSettingsInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeSettings"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  "/v1/work/projects/{uuid}/code-map": {"get": {"operationId": "getWorkCodeMap", "summary": "Get the code map of a project", "description": "CF-292. The repository and the modules of the project; seeing the project is enough. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeMap"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  "/v1/work/projects/{uuid}/code-map/repository": {"put": {"operationId": "linkWorkCodeRepository", "summary": "Link the repository of the code map", "description": "CF-292. Needs `can_manage` on the project. Replaces the repository there was; nothing is read until extraction. The repository is read only through the ClickFix GitHub App installed on it by its owner. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeRepositoryInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeRepository"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "delete": {"operationId": "unlinkWorkCodeRepository", "summary": "Unlink the repository of the code map", "description": "CF-292. Needs `can_manage` on the project. The modules stay. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitDeleted"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/projects/{uuid}/code-map/extract": {"post": {"operationId": "extractWorkCodeMap", "summary": "Extract the modules of the repository", "description": "CF-292. Needs `can_manage`. Reads the folders and CODEOWNERS of the branch with a read-only installation token of the ClickFix GitHub App; no code is stored. Extracted modules nobody edited follow the repository; edited and manual modules are kept. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeExtraction"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}, "422": {"description": "The ClickFix GitHub App is not installed on the repository (`WORK_CODE_APP_NOT_INSTALLED`), or the repository or branch cannot be read (`WORK_CODE_REPOSITORY_UNREADABLE`).", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}, "503": {"description": "This server has no GitHub App to read repositories with (`WORK_CODE_APP_UNAVAILABLE`).", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}}}
+  "/v1/work/projects/{uuid}/code-modules": {"post": {"operationId": "createWorkCodeModule", "summary": "Add a module to the code map", "description": "CF-292. Needs `can_manage`. `409` when the project has a module of the name. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleInput"}}}}, "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModule"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/code-modules/{uuid}": {"patch": {"operationId": "updateWorkCodeModule", "summary": "Replace a module of the code map", "description": "CF-292. Needs `can_manage` on its project. An extracted module becomes edited: extracting again keeps it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModule"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "delete": {"operationId": "deleteWorkCodeModule", "summary": "Delete a module of the code map", "description": "CF-292. Needs `can_manage`. Tasks and requests filed under it lose it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitDeleted"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/tasks/{uuid}/code-module": {"get": {"operationId": "getWorkTaskCodeModule", "summary": "Get the module of a task", "description": "CF-292. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkTaskCodeModule", "summary": "Set the module of a task", "description": "CF-292. Needs edit access to the task. The module must be of the task's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleChoice"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/requests/{uuid}/code-module": {"get": {"operationId": "getWorkRequestCodeModule", "summary": "Get the module of a request", "description": "CF-292. Needs the inbox too: a request is a conversation. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkRequestCodeModule", "summary": "Set the module of a request", "description": "CF-292. Needs `can_edit` on the project and tenant.conversations.manage. The module must be of the request's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleChoice"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/webhooks/work/git/{uuid}": {"post": {"operationId": "receiveWorkGitWebhook", "summary": "Receive a GitHub repository webhook", "description": "No session: the body must be signed with the secret of the link (`X-Hub-Signature-256`). An unknown link and a wrong or missing signature answer `401` alike.", "tags": ["Work"], "security": [], "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "X-Hub-Signature-256", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-GitHub-Event", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitAccepted"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/monitors": {"get": {"operationId": "listWorkEnvironmentMonitors", "summary": "List the monitors of the environments of a project", "description": "TMS-57. Needs `can_view` on the project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkEnvironmentMonitorList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/monitor-options": {"get": {"operationId": "listWorkMonitorOptions", "summary": "List the uptime monitors that can be linked", "description": "Needs `can_edit_settings` on the project, `tenant.schedules.read` and `tenant.conversations.read_all`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkMonitorOptionList"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
@@ -69703,6 +69711,123 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkLinkedGitRepository" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkCodeSettings:
+      type: object
+      required: [enabled, can_manage]
+      properties:
+        enabled: { type: boolean, description: "Off by default. While off, the code map does not answer." }
+        can_manage: { type: boolean }
+    WorkCodeSettingsInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    WorkCodeRepository:
+      type: object
+      required: [uuid, provider, repository, branch, extracted_at, commit]
+      properties:
+        uuid: { type: string, format: uuid }
+        provider: { type: string, enum: [github] }
+        repository: { type: string, description: "owner/name" }
+        branch: { type: string, description: "Empty for the default branch." }
+        extracted_at: { type: ["string", "null"], format: date-time }
+        commit: { type: string, description: "The commit last extracted; empty before." }
+    WorkCodeRepositoryInput:
+      type: object
+      required: [repository]
+      properties:
+        repository: { type: string, description: "owner/name or the address of a GitHub repository." }
+        branch: { type: string, description: "Empty for the default branch." }
+    WorkCodeModule:
+      type: object
+      required: [uuid, name, description, paths, owners, source, edited]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        paths: { type: array, items: { type: string }, description: "Folders of the repository." }
+        owners: { type: array, items: { type: string }, description: "@user, @org/team or e-mail addresses, as CODEOWNERS writes them." }
+        source: { type: string, enum: [extracted, manual] }
+        edited: { type: boolean, description: "A person changed the extracted module; extracting again keeps it." }
+    WorkCodeModuleInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        paths: { type: array, maxItems: 50, items: { type: string, maxLength: 300 } }
+        owners: { type: array, maxItems: 20, items: { type: string, maxLength: 100 } }
+    WorkCodeMap:
+      type: object
+      required: [repository, modules, can_manage]
+      properties:
+        repository: { oneOf: [{ $ref: "#/components/schemas/WorkCodeRepository" }, { type: "null" }] }
+        modules: { type: array, items: { $ref: "#/components/schemas/WorkCodeModule" } }
+        can_manage: { type: boolean }
+    WorkCodeExtraction:
+      allOf:
+        - $ref: "#/components/schemas/WorkCodeMap"
+        - type: object
+          required: [added, updated, removed, kept, truncated]
+          properties:
+            added: { type: integer }
+            updated: { type: integer }
+            removed: { type: integer }
+            kept: { type: integer, description: "Extracted modules people edited, left as they are." }
+            truncated: { type: boolean, description: "The repository is too large to list every file." }
+    WorkCodeModuleChoice:
+      type: object
+      required: [module_uuid]
+      properties:
+        module_uuid: { type: ["string", "null"], format: uuid, description: "null clears it." }
+    WorkCodeModuleOf:
+      type: object
+      required: [module, can_change]
+      properties:
+        module: { oneOf: [{ $ref: "#/components/schemas/WorkCodeModule" }, { type: "null" }] }
+        can_change: { type: boolean }
+    EnvelopeWorkCodeSettings:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkCodeSettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkCodeMap:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkCodeMap" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkCodeRepository:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkCodeRepository" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkCodeExtraction:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkCodeExtraction" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkCodeModule:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkCodeModule" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkCodeModuleOf:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkCodeModuleOf" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
     EnvelopeWorkGitDeleted:
       type: object

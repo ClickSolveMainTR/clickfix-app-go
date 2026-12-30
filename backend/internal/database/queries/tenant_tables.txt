@@ -469,3 +469,9 @@ work_request_tasks
 work_request_targets
 # TMS-78 reports
 work_report_daily
+# CF-292: code map of projects.
+work_code_settings
+work_code_repositories
+work_code_modules
+work_task_code_modules
+work_request_code_modules

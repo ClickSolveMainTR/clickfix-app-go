@@ -212,6 +212,7 @@ import (
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
 	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/codemap"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
 	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
@@ -652,6 +653,10 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
 	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries).WithInbox(inboxCore.Conversations, attachmentsSvc), activityRec)
 	workmodule.RegisterRequestRoutes(mux, workSvc, workRequests, workPortal, tokens, loader, tenantResolver)
+	// Code map of projects (CF-292): read through the platform's GitHub App, off until the organization turns it on.
+	workCodeReader := workusecase.GitHubCodeReader{Access: githubSvc, GitHub: codemap.GitHub{HTTP: &http.Client{Timeout: 30 * time.Second}}}
+	workCode := workusecase.NewCode(workProjects, workusecase.NewTasks(workProjects), workusecase.NewRequests(workProjects, inboxCore.Conversations), workCodeReader)
+	workmodule.RegisterCodeRoutes(mux, workSvc, workhandler.NewCode(workCode, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterMailboxRoutes(mux, workSvc, workhandler.NewMailboxes(workusecase.NewMailboxes(workProjects, inboxCore.Channels), activityRec), tokens, loader, tenantResolver)
 	inboxCore.Conversations.WithOpenedHook(workusecase.NewMailboxRouter(workSvc))
 	// Public web widget API (CF-55).

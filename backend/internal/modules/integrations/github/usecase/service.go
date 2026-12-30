@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/crypto"
@@ -25,6 +27,13 @@ type settingsStore interface {
 type Service struct {
 	q   settingsStore
 	box *crypto.SecretBox
+
+	// API is GitHub's REST API (DefaultAPI when empty); tests point it elsewhere.
+	API string
+	// HTTP calls GitHub; a client with a timeout when nil.
+	HTTP *http.Client
+	// Now is the clock of the App's tokens; time.Now when nil.
+	Now func() time.Time
 }
 
 // New creates a GitHub integration service.

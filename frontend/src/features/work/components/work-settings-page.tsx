@@ -17,6 +17,7 @@ import { routes } from "@/config/routes";
 import { useDepartmentOptions } from "@/features/departments";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { AutomationsCard } from "@/features/work/components/automations-card";
+import { CodeMapSettingsCard } from "@/features/work/components/code-map-settings-card";
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { EstimationCard } from "@/features/work/components/estimation-card";
 import { useLocale } from "@/providers/locale-provider";
@@ -68,7 +69,11 @@ export function WorkSettingsPage() {
           </Select>
         </div>
       ) : null}
-      {selected === COMPANY ? null : <EstimationCard department={selected} />}
+      {selected === COMPANY ? (
+        <CodeMapSettingsCard />
+      ) : (
+        <EstimationCard department={selected} />
+      )}
       <ConfigEditor
         scope={
           selected === COMPANY
