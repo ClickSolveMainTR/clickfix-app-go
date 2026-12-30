@@ -5350,6 +5350,37 @@ type WorkPortalVisibleRequest struct {
 	ConversationID int64       `json:"conversation_id"`
 }
 
+type WorkPreAnalysis struct {
+	ID              int64              `json:"id"`
+	Uuid            uuid.UUID          `json:"uuid"`
+	OrganizationID  int64              `json:"organization_id"`
+	ConversationID  int64              `json:"conversation_id"`
+	ProjectID       int64              `json:"project_id"`
+	Status          string             `json:"status"`
+	Reason          string             `json:"reason"`
+	Summary         string             `json:"summary"`
+	ModuleID        pgtype.Int8        `json:"module_id"`
+	Files           []string           `json:"files"`
+	Acceptance      []string           `json:"acceptance"`
+	Questions       []string           `json:"questions"`
+	EstimateKind    string             `json:"estimate_kind"`
+	EstimatePoints  pgtype.Int2        `json:"estimate_points"`
+	EstimateSeconds pgtype.Int8        `json:"estimate_seconds"`
+	Edited          bool               `json:"edited"`
+	EditedBy        pgtype.Int8        `json:"edited_by"`
+	GeneratedAt     pgtype.Timestamptz `json:"generated_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkPreAnalysisSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Enabled        bool               `json:"enabled"`
+	UpdatedBy      pgtype.Int8        `json:"updated_by"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkPrivacyNotice struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`

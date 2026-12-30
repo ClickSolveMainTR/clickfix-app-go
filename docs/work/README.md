@@ -47,6 +47,8 @@ Raporlar (departman ve proje özetleri): [raporlar.md](raporlar.md).
 
 Kod haritası (projeye kod deposu ve modül haritası, varsayılan kapalı): [kod-haritasi.md](kod-haritasi.md).
 
+Talep ön analizi (AI önerisi, proje bazında varsayılan kapalı): [on-analiz.md](on-analiz.md).
+
 ## Çalışma akışı
 
 1. Panodan (ClickFix projesi, `tms` etiketi) bağımlılıkları bitmiş bir issue seçin, kendinize atayın, Status'u **In Progress** yapın.

@@ -40,6 +40,7 @@ Proje ucu `reply` görevinin sağlayıcısına bakar. `triage` ve `complex` içi
 - Tahmin önerisi (TMS-75, [gorevler.md](gorevler.md#tahmin-önerisi-tms-75)): yeni görevin ve bitmiş görevlerin başlığını ve açıklamasını gönderir. Görevleri yalnız üyeler yazdığı için `AIContentInternal` kullanır. Müşterinin yazdığı metinden görev açılmaya başlarsa o görevler geçmişten çıkarılmalı veya çağrı `AIContentCustomer` olmalıdır.
 - Kategori ve etiket önerisi (TMS-74, [talepler.md](talepler.md#kategori-ve-etiket-önerisi-tms-74)): talebin konusunu ve mesajlarını `AIContentCustomer` ile gönderir.
 - Özet (TMS-73, [aşağıda](#özet-tms-73)): görev ve kanal zinciri `AIContentInternal`, talep `AIContentCustomer` ile gider.
+- Talep ön analizi (CF-293, [on-analiz.md](on-analiz.md)): talebin konusunu ve mesajlarını, ardından tahmin için konuyu ve önerilen tarifi `AIContentCustomer` ile gönderir; tahmin çağrısı bu yüzden müşteri verisi iznine bağlıdır.
 
 ## Özet (TMS-73)
 

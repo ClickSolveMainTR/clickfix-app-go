@@ -475,3 +475,6 @@ work_code_repositories
 work_code_modules
 work_task_code_modules
 work_request_code_modules
+# CF-293: pre-analysis of requests.
+work_pre_analysis_settings
+work_pre_analyses
