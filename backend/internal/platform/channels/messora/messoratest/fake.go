@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -41,6 +42,7 @@ type Fake struct {
 	// tests reach ClickFix's guard.
 	AllowSharedNumbers bool
 	now                func() time.Time
+	cs                 *convState
 }
 
 // Conn is one connection as Messora keeps it.
@@ -196,8 +198,9 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Requests[r.Method+" "+r.URL.Path]++
+	raw, _ := io.ReadAll(io.LimitReader(r.Body, 8<<20))
 	var body map[string]any
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	_ = json.Unmarshal(raw, &body)
 	str := func(k string) string { s, _ := body[k].(string); return s }
 	switch {
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/connect/token":
@@ -221,6 +224,9 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/workspace")
+	if f.serveConversations(w, r, c, path, raw) {
+		return
+	}
 	switch {
 	case r.Method == http.MethodGet && path == "/connection":
 		writeJSON(w, http.StatusOK, map[string]any{"data": connectionBody(c)})

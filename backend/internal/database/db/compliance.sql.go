@@ -359,6 +359,25 @@ func (q *Queries) ComplianceContact(ctx context.Context, arg ComplianceContactPa
 	return i, err
 }
 
+const complianceContactLeftovers = `-- name: ComplianceContactLeftovers :one
+SELECT (SELECT count(*) FROM contact_identities ci WHERE ci.organization_id=$1 AND ci.contact_id=$2)
+     + (SELECT count(*) FROM conversations c WHERE c.organization_id=$1 AND c.contact_id=$2) AS leftovers
+`
+
+type ComplianceContactLeftoversParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ContactID      int64 `json:"contact_id"`
+}
+
+// Identities and conversations a contact still has after one channel's
+// data went.
+func (q *Queries) ComplianceContactLeftovers(ctx context.Context, arg ComplianceContactLeftoversParams) (int32, error) {
+	row := q.db.QueryRow(ctx, complianceContactLeftovers, arg.OrganizationID, arg.ContactID)
+	var leftovers int32
+	err := row.Scan(&leftovers)
+	return leftovers, err
+}
+
 const complianceConversationAttachments = `-- name: ComplianceConversationAttachments :many
 SELECT a.id, a.uuid, a.organization_id, a.uploaded_by, a.owner_type, a.owner_id, a.filename, a.content_type, a.size_bytes, a.sha256, a.object_key, a.thumb_key, a.scan_status, a.scan_detail, a.scanned_at, a.created_at, a.deleted_at, a.expires_at FROM attachments a WHERE a.organization_id=$1 AND (
 (a.owner_type IN ('conversation','ticket') AND a.owner_id IN(SELECT c.uuid FROM conversations c WHERE c.organization_id=$1 AND c.id=$2))
@@ -630,6 +649,83 @@ func (q *Queries) ComplianceGetRequest(ctx context.Context, arg ComplianceGetReq
 		&i.ReceivedOn,
 	)
 	return i, err
+}
+
+const complianceInstanceConversations = `-- name: ComplianceInstanceConversations :many
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id=$1 AND contact_id=$2 AND channel_instance_id=$3 ORDER BY id FOR UPDATE
+`
+
+type ComplianceInstanceConversationsParams struct {
+	OrganizationID    int64       `json:"organization_id"`
+	ContactID         int64       `json:"contact_id"`
+	ChannelInstanceID pgtype.Int8 `json:"channel_instance_id"`
+}
+
+// MCF-3: a channel deleted one contact; only that inbox's conversations go.
+func (q *Queries) ComplianceInstanceConversations(ctx context.Context, arg ComplianceInstanceConversationsParams) ([]Conversation, error) {
+	rows, err := q.db.Query(ctx, complianceInstanceConversations, arg.OrganizationID, arg.ContactID, arg.ChannelInstanceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Conversation{}
+	for rows.Next() {
+		var i Conversation
+		if err := rows.Scan(
+			&i.ID,
+			&i.Uuid,
+			&i.OrganizationID,
+			&i.Number,
+			&i.ChannelType,
+			&i.ChannelInstanceID,
+			&i.ContactID,
+			&i.CompanyID,
+			&i.Subject,
+			&i.Status,
+			&i.StatusID,
+			&i.Priority,
+			&i.Source,
+			&i.AssigneeUserID,
+			&i.AssigneeTeamID,
+			&i.CustomFields,
+			&i.ExternalThreadID,
+			&i.SlaPolicyID,
+			&i.FirstResponseDueAt,
+			&i.NextResponseDueAt,
+			&i.ResolutionDueAt,
+			&i.SlaBreachedAt,
+			&i.FirstResponseAt,
+			&i.WaitingSince,
+			&i.SnoozedUntil,
+			&i.ResolvedAt,
+			&i.ClosedAt,
+			&i.LastMessageAt,
+			&i.LastInboundAt,
+			&i.LastOutboundAt,
+			&i.LastMessagePreview,
+			&i.LastMessageDirection,
+			&i.MessageCount,
+			&i.Meta,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.MergedIntoID,
+			&i.MergedAt,
+			&i.AnonymizedAt,
+			&i.BrandID,
+			&i.DepartmentID,
+			&i.DepartmentSource,
+			&i.DepartmentConfidence,
+			&i.DepartmentRoutedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const complianceListRequests = `-- name: ComplianceListRequests :many

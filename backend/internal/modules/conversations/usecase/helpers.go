@@ -72,8 +72,11 @@ func toMessage(m db.Message, conv uuid.UUID, sender model.Sender) model.Message 
 	attrs := decodeJSON(m.ContentAttributes)
 	// Group channels (Slack, Teams, Telegram groups) make the shared chat the
 	// contact; the person who wrote the message travels as author_name.
-	if obj, ok := attrs.(map[string]any); ok && sender.Type == model.SenderContact {
-		if author, _ := obj["author_name"].(string); strings.TrimSpace(author) != "" {
+	// A message another app sent on a shared inbox (MCF-3) carries its
+	// writer the same way ("Messora · Ayşe").
+	if obj, ok := attrs.(map[string]any); ok {
+		external, _ := obj["external_author"].(bool)
+		if author, _ := obj["author_name"].(string); strings.TrimSpace(author) != "" && (sender.Type == model.SenderContact || external) {
 			sender.Name = strings.TrimSpace(author)
 		}
 	}

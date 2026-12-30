@@ -115,3 +115,11 @@ SELECT uuid FROM conversations WHERE organization_id=$1 AND id=$2;
 SELECT uuid FROM messages WHERE organization_id=$1 AND conversation_id=$2;
 -- name: ComplianceAnonymousContact :one
 INSERT INTO contacts(organization_id,name,blocked,erased_at,deleted_at) VALUES($1,'Anonim kişi',true,now(),now()) RETURNING id;
+-- name: ComplianceInstanceConversations :many
+-- MCF-3: a channel deleted one contact; only that inbox's conversations go.
+SELECT * FROM conversations WHERE organization_id=$1 AND contact_id=$2 AND channel_instance_id=$3 ORDER BY id FOR UPDATE;
+-- name: ComplianceContactLeftovers :one
+-- Identities and conversations a contact still has after one channel's
+-- data went.
+SELECT (SELECT count(*) FROM contact_identities ci WHERE ci.organization_id=$1 AND ci.contact_id=$2)
+     + (SELECT count(*) FROM conversations c WHERE c.organization_id=$1 AND c.contact_id=$2) AS leftovers;

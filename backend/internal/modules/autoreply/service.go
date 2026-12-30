@@ -156,6 +156,14 @@ func (s *Service) OnMessage(ctx context.Context, org int64, message uuid.UUID) e
 	if msg.Direction != "in" || msg.SenderType != "contact" || msg.Private {
 		return nil
 	}
+	// A shared inbox turns ClickFix's automations off when the other app
+	// owns them, the conversation is paused or the person opted out (MCF-3).
+	var shared struct {
+		AutomationDisabled bool `json:"automation_disabled"`
+	}
+	if json.Unmarshal(msg.ContentAttributes, &shared) == nil && shared.AutomationDisabled {
+		return nil
+	}
 	conv, err := s.q.GetConversationByID(ctx, db.GetConversationByIDParams{OrganizationID: org, ID: msg.ConversationID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil

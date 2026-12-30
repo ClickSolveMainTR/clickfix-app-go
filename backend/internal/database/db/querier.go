@@ -739,6 +739,9 @@ type Querier interface {
 	ComplianceConsentCount(ctx context.Context, arg ComplianceConsentCountParams) (int64, error)
 	ComplianceConsents(ctx context.Context, arg ComplianceConsentsParams) ([]ContactConsent, error)
 	ComplianceContact(ctx context.Context, arg ComplianceContactParams) (Contact, error)
+	// Identities and conversations a contact still has after one channel's
+	// data went.
+	ComplianceContactLeftovers(ctx context.Context, arg ComplianceContactLeftoversParams) (int32, error)
 	ComplianceConversationAttachments(ctx context.Context, arg ComplianceConversationAttachmentsParams) ([]Attachment, error)
 	ComplianceConversationMessageIDs(ctx context.Context, arg ComplianceConversationMessageIDsParams) ([]uuid.UUID, error)
 	ComplianceConversationPublicID(ctx context.Context, arg ComplianceConversationPublicIDParams) (uuid.UUID, error)
@@ -748,6 +751,8 @@ type Querier interface {
 	ComplianceExpiredExports(ctx context.Context) ([]DataSubjectRequest, error)
 	// Customers only: requests of employees need tenant.work.admin too (TMS-84).
 	ComplianceGetRequest(ctx context.Context, arg ComplianceGetRequestParams) (DataSubjectRequest, error)
+	// MCF-3: a channel deleted one contact; only that inbox's conversations go.
+	ComplianceInstanceConversations(ctx context.Context, arg ComplianceInstanceConversationsParams) ([]Conversation, error)
 	ComplianceListRequests(ctx context.Context, arg ComplianceListRequestsParams) ([]ComplianceListRequestsRow, error)
 	ComplianceLockRequest(ctx context.Context, arg ComplianceLockRequestParams) (DataSubjectRequest, error)
 	ComplianceMessages(ctx context.Context, arg ComplianceMessagesParams) ([]Message, error)
@@ -1092,6 +1097,7 @@ type Querier interface {
 	DeleteMCPOAuthAuthRequest(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteMacro(ctx context.Context, arg DeleteMacroParams) (int64, error)
 	DeleteMemberRoles(ctx context.Context, arg DeleteMemberRolesParams) error
+	DeleteMessoraContact(ctx context.Context, arg DeleteMessoraContactParams) error
 	// Numbers no longer open to the connection lose all visibility.
 	DeleteMessoraNumbersExcept(ctx context.Context, arg DeleteMessoraNumbersExceptParams) error
 	DeleteOAuthAccountByProviderAccount(ctx context.Context, arg DeleteOAuthAccountByProviderAccountParams) error
@@ -1540,10 +1546,15 @@ type Querier interface {
 	GetMessageByExternal(ctx context.Context, arg GetMessageByExternalParams) (Message, error)
 	GetMessageByID(ctx context.Context, arg GetMessageByIDParams) (Message, error)
 	GetMessageByUUID(ctx context.Context, arg GetMessageByUUIDParams) (Message, error)
+	// MCF-3: conversations and contacts.
+	GetMessoraConnectionByInstance(ctx context.Context, arg GetMessoraConnectionByInstanceParams) (MessoraConnection, error)
 	// Webhooks address a connection by its uuid only; the signature is checked
 	// with the connection's own secret afterwards.
 	GetMessoraConnectionByUUID(ctx context.Context, argUuid uuid.UUID) (MessoraConnection, error)
 	GetMessoraConnectionForOrg(ctx context.Context, arg GetMessoraConnectionForOrgParams) (MessoraConnection, error)
+	GetMessoraContactOptedOut(ctx context.Context, arg GetMessoraContactOptedOutParams) (bool, error)
+	GetMessoraConversation(ctx context.Context, arg GetMessoraConversationParams) (MessoraConversation, error)
+	GetMessoraNumberForOrg(ctx context.Context, arg GetMessoraNumberForOrgParams) (MessoraNumber, error)
 	GetMobileSurfacePreferences(ctx context.Context, userID int64) (MobileSurfacePreference, error)
 	GetNotificationByID(ctx context.Context, id int64) (Notification, error)
 	GetNotificationByUUID(ctx context.Context, argUuid uuid.UUID) (Notification, error)
@@ -2735,6 +2746,11 @@ type Querier interface {
 	MergeNetgsmProviderCall(ctx context.Context, arg MergeNetgsmProviderCallParams) error
 	// Mapped visitor attributes (already validated against the definitions).
 	MergeWidgetContactCustomFields(ctx context.Context, arg MergeWidgetContactCustomFieldsParams) error
+	MessoraMessageExists(ctx context.Context, arg MessoraMessageExistsParams) (bool, error)
+	// What a send needs from ClickFix: who wrote the message and the last
+	// Messora message id ClickFix has seen in the conversation (sent as
+	// if_last_message_id, contract v1 §4).
+	MessoraSendContext(ctx context.Context, arg MessoraSendContextParams) (MessoraSendContextRow, error)
 	MetaDeauthorizeInstance(ctx context.Context, arg MetaDeauthorizeInstanceParams) error
 	MetaDeletionComplete(ctx context.Context, code string) error
 	MetaDeletionLink(ctx context.Context, arg MetaDeletionLinkParams) error
@@ -3303,6 +3319,10 @@ type Querier interface {
 	SetMemberSkills(ctx context.Context, arg SetMemberSkillsParams) (int64, error)
 	// The connection's channel instance follows its state (pending = paused).
 	SetMessoraChannelStatus(ctx context.Context, arg SetMessoraChannelStatusParams) error
+	SetMessoraContactOptedOut(ctx context.Context, arg SetMessoraContactOptedOutParams) error
+	// A newer automatic_replies_changed (or our own pause) wins; an older one
+	// arriving late is ignored.
+	SetMessoraConversationPaused(ctx context.Context, arg SetMessoraConversationPausedParams) error
 	SetMessoraSettingsVersion(ctx context.Context, arg SetMessoraSettingsVersionParams) error
 	SetMessoraWebhookEndpoint(ctx context.Context, arg SetMessoraWebhookEndpointParams) error
 	SetNotificationDigestSent(ctx context.Context, userID int64) error
@@ -3567,6 +3587,8 @@ type Querier interface {
 	// Consent creates the connected app or brings a revoked one back with the
 	// scopes of the new consent.
 	UpsertMCPOAuthGrant(ctx context.Context, arg UpsertMCPOAuthGrantParams) (McpOauthGrant, error)
+	// Records which number and contact a Messora conversation belongs to.
+	UpsertMessoraConversation(ctx context.Context, arg UpsertMessoraConversationParams) error
 	UpsertMessoraNumber(ctx context.Context, arg UpsertMessoraNumberParams) (MessoraNumber, error)
 	UpsertMobileSurfacePreferences(ctx context.Context, arg UpsertMobileSurfacePreferencesParams) (MobileSurfacePreference, error)
 	UpsertNotificationPreferences(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error)

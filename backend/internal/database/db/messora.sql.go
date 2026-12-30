@@ -124,6 +124,21 @@ func (q *Queries) DeleteExpiredMessoraOAuthStates(ctx context.Context) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const deleteMessoraContact = `-- name: DeleteMessoraContact :exec
+DELETE FROM messora_contacts WHERE organization_id = $1 AND connection_id = $2 AND contact_id = $3
+`
+
+type DeleteMessoraContactParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ConnectionID   int64     `json:"connection_id"`
+	ContactID      uuid.UUID `json:"contact_id"`
+}
+
+func (q *Queries) DeleteMessoraContact(ctx context.Context, arg DeleteMessoraContactParams) error {
+	_, err := q.db.Exec(ctx, deleteMessoraContact, arg.OrganizationID, arg.ConnectionID, arg.ContactID)
+	return err
+}
+
 const deleteMessoraNumbersExcept = `-- name: DeleteMessoraNumbersExcept :exec
 DELETE FROM messora_numbers WHERE connection_id = $1 AND NOT (phone_number_id = ANY($2::uuid[]))
 `
@@ -206,6 +221,46 @@ func (q *Queries) GetActiveMessoraNumber(ctx context.Context, arg GetActiveMesso
 	return i, err
 }
 
+const getMessoraConnectionByInstance = `-- name: GetMessoraConnectionByInstance :one
+
+SELECT id, uuid, organization_id, channel_instance_id, connection_id, workspace_id, workspace_name, api_base, scopes, status, settings_version, webhook_endpoint_id, disconnect_reason, terms_accepted_at, activated_at, disconnected_at, settings_checked_at, created_by, created_at, updated_at FROM messora_connections
+WHERE organization_id = $1 AND channel_instance_id = $2 AND status = 'active'
+`
+
+type GetMessoraConnectionByInstanceParams struct {
+	OrganizationID    int64 `json:"organization_id"`
+	ChannelInstanceID int64 `json:"channel_instance_id"`
+}
+
+// MCF-3: conversations and contacts.
+func (q *Queries) GetMessoraConnectionByInstance(ctx context.Context, arg GetMessoraConnectionByInstanceParams) (MessoraConnection, error) {
+	row := q.db.QueryRow(ctx, getMessoraConnectionByInstance, arg.OrganizationID, arg.ChannelInstanceID)
+	var i MessoraConnection
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.ChannelInstanceID,
+		&i.ConnectionID,
+		&i.WorkspaceID,
+		&i.WorkspaceName,
+		&i.ApiBase,
+		&i.Scopes,
+		&i.Status,
+		&i.SettingsVersion,
+		&i.WebhookEndpointID,
+		&i.DisconnectReason,
+		&i.TermsAcceptedAt,
+		&i.ActivatedAt,
+		&i.DisconnectedAt,
+		&i.SettingsCheckedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getMessoraConnectionByUUID = `-- name: GetMessoraConnectionByUUID :one
 SELECT id, uuid, organization_id, channel_instance_id, connection_id, workspace_id, workspace_name, api_base, scopes, status, settings_version, webhook_endpoint_id, disconnect_reason, terms_accepted_at, activated_at, disconnected_at, settings_checked_at, created_by, created_at, updated_at FROM messora_connections WHERE uuid = $1
 `
@@ -271,6 +326,82 @@ func (q *Queries) GetMessoraConnectionForOrg(ctx context.Context, arg GetMessora
 		&i.DisconnectedAt,
 		&i.SettingsCheckedAt,
 		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getMessoraContactOptedOut = `-- name: GetMessoraContactOptedOut :one
+SELECT COALESCE((SELECT opted_out FROM messora_contacts
+  WHERE organization_id = $1 AND connection_id = $2 AND contact_id = $3), FALSE)::boolean AS opted_out
+`
+
+type GetMessoraContactOptedOutParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ConnectionID   int64     `json:"connection_id"`
+	ContactID      uuid.UUID `json:"contact_id"`
+}
+
+func (q *Queries) GetMessoraContactOptedOut(ctx context.Context, arg GetMessoraContactOptedOutParams) (bool, error) {
+	row := q.db.QueryRow(ctx, getMessoraContactOptedOut, arg.OrganizationID, arg.ConnectionID, arg.ContactID)
+	var opted_out bool
+	err := row.Scan(&opted_out)
+	return opted_out, err
+}
+
+const getMessoraConversation = `-- name: GetMessoraConversation :one
+SELECT connection_id, conversation_id, organization_id, phone_number_id, contact_id, paused, paused_changed_at, created_at, updated_at FROM messora_conversations
+WHERE organization_id = $1 AND connection_id = $2 AND conversation_id = $3
+`
+
+type GetMessoraConversationParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ConnectionID   int64     `json:"connection_id"`
+	ConversationID uuid.UUID `json:"conversation_id"`
+}
+
+func (q *Queries) GetMessoraConversation(ctx context.Context, arg GetMessoraConversationParams) (MessoraConversation, error) {
+	row := q.db.QueryRow(ctx, getMessoraConversation, arg.OrganizationID, arg.ConnectionID, arg.ConversationID)
+	var i MessoraConversation
+	err := row.Scan(
+		&i.ConnectionID,
+		&i.ConversationID,
+		&i.OrganizationID,
+		&i.PhoneNumberID,
+		&i.ContactID,
+		&i.Paused,
+		&i.PausedChangedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getMessoraNumberForOrg = `-- name: GetMessoraNumberForOrg :one
+SELECT id, connection_id, organization_id, phone_number_id, display_phone_number, verified_name, ai_replies, automations, active, created_at, updated_at FROM messora_numbers
+WHERE organization_id = $1 AND connection_id = $2 AND phone_number_id = $3 AND active
+`
+
+type GetMessoraNumberForOrgParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	ConnectionID   int64     `json:"connection_id"`
+	PhoneNumberID  uuid.UUID `json:"phone_number_id"`
+}
+
+func (q *Queries) GetMessoraNumberForOrg(ctx context.Context, arg GetMessoraNumberForOrgParams) (MessoraNumber, error) {
+	row := q.db.QueryRow(ctx, getMessoraNumberForOrg, arg.OrganizationID, arg.ConnectionID, arg.PhoneNumberID)
+	var i MessoraNumber
+	err := row.Scan(
+		&i.ID,
+		&i.ConnectionID,
+		&i.OrganizationID,
+		&i.PhoneNumberID,
+		&i.DisplayPhoneNumber,
+		&i.VerifiedName,
+		&i.AiReplies,
+		&i.Automations,
+		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -713,6 +844,69 @@ func (q *Queries) LockMessoraConnection(ctx context.Context, id int64) (MessoraC
 	return i, err
 }
 
+const messoraMessageExists = `-- name: MessoraMessageExists :one
+SELECT EXISTS (SELECT 1 FROM messages
+  WHERE organization_id = $1 AND channel_instance_id = $2 AND external_id = $3)::boolean AS found
+`
+
+type MessoraMessageExistsParams struct {
+	OrganizationID    int64       `json:"organization_id"`
+	ChannelInstanceID pgtype.Int8 `json:"channel_instance_id"`
+	ExternalID        pgtype.Text `json:"external_id"`
+}
+
+func (q *Queries) MessoraMessageExists(ctx context.Context, arg MessoraMessageExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, messoraMessageExists, arg.OrganizationID, arg.ChannelInstanceID, arg.ExternalID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const messoraSendContext = `-- name: MessoraSendContext :one
+SELECT m.id, m.sender_type, c.external_thread_id,
+       COALESCE(u.uuid::text, '')::text AS sender_uuid,
+       COALESCE(TRIM(u.name || ' ' || u.surname), '')::text AS sender_name,
+       COALESCE((SELECT p.external_id FROM messages p
+         WHERE p.organization_id = m.organization_id AND p.conversation_id = m.conversation_id
+           AND p.id <> m.id AND p.external_id IS NOT NULL AND p.deleted_at IS NULL AND NOT p.private
+         ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS last_external_id
+FROM messages m
+JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+LEFT JOIN users u ON u.id = m.sender_user_id
+WHERE m.organization_id = $1 AND m.uuid = $2
+`
+
+type MessoraSendContextParams struct {
+	OrganizationID int64     `json:"organization_id"`
+	Uuid           uuid.UUID `json:"uuid"`
+}
+
+type MessoraSendContextRow struct {
+	ID               int64       `json:"id"`
+	SenderType       string      `json:"sender_type"`
+	ExternalThreadID pgtype.Text `json:"external_thread_id"`
+	SenderUuid       string      `json:"sender_uuid"`
+	SenderName       string      `json:"sender_name"`
+	LastExternalID   string      `json:"last_external_id"`
+}
+
+// What a send needs from ClickFix: who wrote the message and the last
+// Messora message id ClickFix has seen in the conversation (sent as
+// if_last_message_id, contract v1 §4).
+func (q *Queries) MessoraSendContext(ctx context.Context, arg MessoraSendContextParams) (MessoraSendContextRow, error) {
+	row := q.db.QueryRow(ctx, messoraSendContext, arg.OrganizationID, arg.Uuid)
+	var i MessoraSendContextRow
+	err := row.Scan(
+		&i.ID,
+		&i.SenderType,
+		&i.ExternalThreadID,
+		&i.SenderUuid,
+		&i.SenderName,
+		&i.LastExternalID,
+	)
+	return i, err
+}
+
 const purgeMessoraWebhookEvents = `-- name: PurgeMessoraWebhookEvents :execrows
 DELETE FROM messora_webhook_events WHERE received_at < $1::timestamptz
 `
@@ -759,6 +953,66 @@ func (q *Queries) SetMessoraChannelStatus(ctx context.Context, arg SetMessoraCha
 	return err
 }
 
+const setMessoraContactOptedOut = `-- name: SetMessoraContactOptedOut :exec
+INSERT INTO messora_contacts (connection_id, contact_id, organization_id, opted_out, opted_changed_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (connection_id, contact_id) DO UPDATE SET
+    opted_out = EXCLUDED.opted_out, opted_changed_at = EXCLUDED.opted_changed_at, updated_at = NOW()
+WHERE messora_contacts.organization_id = EXCLUDED.organization_id
+  AND (messora_contacts.opted_changed_at IS NULL OR messora_contacts.opted_changed_at <= EXCLUDED.opted_changed_at)
+`
+
+type SetMessoraContactOptedOutParams struct {
+	ConnectionID   int64              `json:"connection_id"`
+	ContactID      uuid.UUID          `json:"contact_id"`
+	OrganizationID int64              `json:"organization_id"`
+	OptedOut       bool               `json:"opted_out"`
+	ChangedAt      pgtype.Timestamptz `json:"changed_at"`
+}
+
+func (q *Queries) SetMessoraContactOptedOut(ctx context.Context, arg SetMessoraContactOptedOutParams) error {
+	_, err := q.db.Exec(ctx, setMessoraContactOptedOut,
+		arg.ConnectionID,
+		arg.ContactID,
+		arg.OrganizationID,
+		arg.OptedOut,
+		arg.ChangedAt,
+	)
+	return err
+}
+
+const setMessoraConversationPaused = `-- name: SetMessoraConversationPaused :exec
+INSERT INTO messora_conversations (connection_id, conversation_id, organization_id, phone_number_id, paused, paused_changed_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (connection_id, conversation_id) DO UPDATE SET
+    paused = EXCLUDED.paused, paused_changed_at = EXCLUDED.paused_changed_at, updated_at = NOW()
+WHERE messora_conversations.organization_id = EXCLUDED.organization_id
+  AND (messora_conversations.paused_changed_at IS NULL OR messora_conversations.paused_changed_at <= EXCLUDED.paused_changed_at)
+`
+
+type SetMessoraConversationPausedParams struct {
+	ConnectionID   int64              `json:"connection_id"`
+	ConversationID uuid.UUID          `json:"conversation_id"`
+	OrganizationID int64              `json:"organization_id"`
+	PhoneNumberID  uuid.UUID          `json:"phone_number_id"`
+	Paused         bool               `json:"paused"`
+	ChangedAt      pgtype.Timestamptz `json:"changed_at"`
+}
+
+// A newer automatic_replies_changed (or our own pause) wins; an older one
+// arriving late is ignored.
+func (q *Queries) SetMessoraConversationPaused(ctx context.Context, arg SetMessoraConversationPausedParams) error {
+	_, err := q.db.Exec(ctx, setMessoraConversationPaused,
+		arg.ConnectionID,
+		arg.ConversationID,
+		arg.OrganizationID,
+		arg.PhoneNumberID,
+		arg.Paused,
+		arg.ChangedAt,
+	)
+	return err
+}
+
 const setMessoraSettingsVersion = `-- name: SetMessoraSettingsVersion :exec
 UPDATE messora_connections SET settings_version = $1, settings_checked_at = NOW() WHERE id = $2
 `
@@ -793,6 +1047,35 @@ UPDATE messora_connections SET settings_checked_at = NOW() WHERE id = $1
 
 func (q *Queries) TouchMessoraSettingsChecked(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, touchMessoraSettingsChecked, id)
+	return err
+}
+
+const upsertMessoraConversation = `-- name: UpsertMessoraConversation :exec
+INSERT INTO messora_conversations (connection_id, conversation_id, organization_id, phone_number_id, contact_id)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (connection_id, conversation_id) DO UPDATE SET
+    contact_id = COALESCE(EXCLUDED.contact_id, messora_conversations.contact_id),
+    updated_at = NOW()
+WHERE messora_conversations.organization_id = EXCLUDED.organization_id
+`
+
+type UpsertMessoraConversationParams struct {
+	ConnectionID   int64       `json:"connection_id"`
+	ConversationID uuid.UUID   `json:"conversation_id"`
+	OrganizationID int64       `json:"organization_id"`
+	PhoneNumberID  uuid.UUID   `json:"phone_number_id"`
+	ContactID      pgtype.UUID `json:"contact_id"`
+}
+
+// Records which number and contact a Messora conversation belongs to.
+func (q *Queries) UpsertMessoraConversation(ctx context.Context, arg UpsertMessoraConversationParams) error {
+	_, err := q.db.Exec(ctx, upsertMessoraConversation,
+		arg.ConnectionID,
+		arg.ConversationID,
+		arg.OrganizationID,
+		arg.PhoneNumberID,
+		arg.ContactID,
+	)
 	return err
 }
 
