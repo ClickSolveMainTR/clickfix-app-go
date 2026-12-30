@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
@@ -30,6 +31,9 @@ func (s *Service) AddonCatalog(ctx context.Context, limit, offset int32) ([]db.B
 func (s *Service) CreateAddon(ctx context.Context, in AddonInput) (db.BillingAddon, error) {
 	if !couponCodePattern.MatchString(in.Code) || in.Name == "" || in.Units < 1 || in.Units > 1000000000 || in.AmountMinor < 0 || in.AmountMinor > money.MaxMinor || (in.Currency != "TRY" && in.Currency != "USD" && in.Currency != "EUR") {
 		return db.BillingAddon{}, model.ErrInvalid
+	}
+	if model.NotForSale(in.Feature) {
+		return db.BillingAddon{}, fmt.Errorf("%w: %s cannot be sold", model.ErrInvalid, in.Feature)
 	}
 	return s.repo.Q.BillingSaveAddon(ctx, db.BillingSaveAddonParams{Code: in.Code, Name: in.Name, Key: in.Feature, Units: in.Units, AmountMinor: in.AmountMinor, Currency: in.Currency})
 }

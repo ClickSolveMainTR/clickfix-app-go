@@ -181,6 +181,9 @@ func (v *VersionInput) Validate(features map[string]string) error {
 		for _, t := range p.Tiers {
 			kind, ok := features[t.Feature]
 			prev, exists := ends[t.Feature]
+			if NotForSale(t.Feature) {
+				return fmt.Errorf("%w: %s cannot be priced", ErrInvalid, t.Feature)
+			}
 			if !ok || kind != "limit" || t.Lower < 0 || t.UnitAmount < 0 || (t.Upper != nil && *t.Upper <= t.Lower) || (!exists && t.Lower != 0) || (exists && (prev == nil || *prev != t.Lower)) {
 				return fmt.Errorf("%w: tier range", ErrInvalid)
 			}
@@ -193,6 +196,16 @@ func (v *VersionInput) Validate(features map[string]string) error {
 		}
 	}
 	return nil
+}
+
+// NotForSale reports plan features ClickFix never prices (CF-175, WhatsApp
+// Model A): the customer pays WhatsApp message fees to Meta directly, and
+// the Tech Provider terms forbid reselling the platform. Such a feature can
+// limit a package (number count, monthly sends) but carries no usage tier
+// and no add-on, so no invoice ever has a WhatsApp usage line. Credit
+// packages are limited to AI credits and video minutes by the schema.
+func NotForSale(feature string) bool {
+	return feature == "channels.whatsapp" || strings.HasPrefix(feature, "whatsapp.")
 }
 
 type Feature struct {
