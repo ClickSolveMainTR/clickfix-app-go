@@ -314,3 +314,12 @@ export type WorkCodeModule = Schemas["WorkCodeModule"];
 export type WorkCodeModuleInput = Schemas["WorkCodeModuleInput"];
 export type WorkCodeExtraction = Schemas["WorkCodeExtraction"];
 export type WorkCodeModuleOf = Schemas["WorkCodeModuleOf"];
+
+/** The AI pre-analysis of requests (CF-293); off by default for a project. */
+export type WorkPreAnalysisSettings = Schemas["WorkPreAnalysisSettings"];
+export type WorkPreAnalysis = Schemas["WorkPreAnalysis"];
+export type WorkPreAnalysisEstimate = Schemas["WorkPreAnalysisEstimate"];
+export type WorkPreAnalysisOf = Schemas["WorkPreAnalysisOf"];
+export type WorkPreAnalysisInput = Schemas["WorkPreAnalysisInput"];
+export type WorkTaskPreAnalysis = Schemas["WorkTaskPreAnalysis"];
+export type WorkTaskPreAnalyses = Schemas["WorkTaskPreAnalyses"];
