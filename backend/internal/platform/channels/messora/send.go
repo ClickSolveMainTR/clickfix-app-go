@@ -122,6 +122,12 @@ func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg ch
 			return nil, err
 		}
 		contentType := fileType(f.ContentType, f.Filename)
+		if strings.HasPrefix(contentType, "image/") && contentType != "image/jpeg" && contentType != "image/png" {
+			// WhatsApp takes only JPEG and PNG images; WebP is for stickers
+			// and GIF is refused at upload.
+			_ = body.Close()
+			return nil, channels.Permanent("unsupported_file", Notice("Bu dosya türü WhatsApp'ta gönderilemiyor ("+f.Filename+"). Görselleri JPEG ya da PNG olarak gönderin."))
+		}
 		id, err := api.UploadMedia(ctx, sc.PhoneNumberID, f.Filename, contentType, body)
 		_ = body.Close()
 		if err != nil {
@@ -143,8 +149,8 @@ func (a *Adapter) requests(ctx context.Context, api *API, sc SendContext, msg ch
 	return out, nil
 }
 
-// mediaType is the Messora message type of a file. A reply cannot be a
-// sticker: WebP images go as images.
+// mediaType is the Messora message type of a file (images are JPEG or PNG
+// by then).
 func mediaType(contentType string) string {
 	switch ct := strings.ToLower(contentType); {
 	case strings.HasPrefix(ct, "image/"):

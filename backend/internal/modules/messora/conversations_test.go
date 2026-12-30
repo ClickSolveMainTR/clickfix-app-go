@@ -426,26 +426,32 @@ func TestSendFiles(t *testing.T) {
 	_, err := e.postFiles(c, conv.ID, "agent", "Fatura ekte", nil, []channels.OutboundAttachment{
 		file("foto.jpg", "application/octet-stream"),
 		file("fatura.pdf", "application/pdf"),
-		file("cikartma.webp", "image/webp"),
 	})
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	sent := e.fake.Sent()
-	if len(sent) != 3 {
+	if len(sent) != 2 {
 		t.Fatalf("sends = %d", len(sent))
 	}
-	img, doc, webp := sent[0].Request, sent[1].Request, sent[2].Request
+	img, doc := sent[0].Request, sent[1].Request
 	if img.Type != "image" || img.Media.Filename != "" || img.Media.Caption != "Fatura ekte" {
 		t.Fatalf("image = %+v", img.Media)
 	}
 	if doc.Type != "document" || doc.Media.Filename != "fatura.pdf" || doc.Media.Caption != "" {
 		t.Fatalf("document = %+v", doc.Media)
 	}
-	if webp.Type != "image" {
-		t.Fatalf("webp = %s", webp.Type)
-	}
 	if sent[0].IdempotencyKey == sent[1].IdempotencyKey {
 		t.Fatal("files share an Idempotency-Key")
+	}
+	// WhatsApp takes only JPEG and PNG images: WebP and GIF are refused
+	// before anything is uploaded.
+	for _, f := range []channels.OutboundAttachment{file("cikartma.webp", "image/webp"), file("animasyon.gif", "")} {
+		if _, err := e.postFiles(c, conv.ID, "agent", "", nil, []channels.OutboundAttachment{f}); sendCode(err) != "unsupported_file" || !strings.Contains(err.Error(), "JPEG ya da PNG") {
+			t.Fatalf("%s: %v", f.Filename, err)
+		}
+	}
+	if got := len(e.fake.Sent()); got != 2 {
+		t.Fatalf("refused files were sent: %d", got)
 	}
 }

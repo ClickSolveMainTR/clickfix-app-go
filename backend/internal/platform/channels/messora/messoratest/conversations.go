@@ -248,6 +248,10 @@ func (f *Fake) serveConversations(w http.ResponseWriter, r *http.Request, c *Con
 			writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "phone_number_id and the file's real Content-Type are required")
 			return true
 		}
+		if ct == "image/gif" {
+			writeErr(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "unsupported media type")
+			return true
+		}
 		id := uuid.NewString()
 		st.media[id] = storedMedia{data: raw, mimeType: r.Header.Get("Content-Type"), stored: true}
 		writeJSON(w, http.StatusCreated, map[string]any{"data": map[string]any{"id": id}})
