@@ -60,6 +60,15 @@ type MorningSummaryRequest struct {
 	Project      MorningSummaryProject       `json:"project"`
 	Analysis     *MorningSummaryAnalysis     `json:"analysis"`
 	PullRequests []MorningSummaryPullRequest `json:"pull_requests"`
+	// NightAgent is the night agent's run on the request (CF-295), if any.
+	NightAgent *MorningSummaryNightAgent `json:"night_agent"`
+}
+
+// MorningSummaryNightAgent is what the night agent did with a request.
+type MorningSummaryNightAgent struct {
+	Status         string `json:"status"`
+	Reason         string `json:"reason,omitempty"`
+	PullRequestURL string `json:"pull_request_url,omitempty"`
 }
 
 // MorningSummaryCounts are what the notification says.

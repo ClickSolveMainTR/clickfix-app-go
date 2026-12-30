@@ -31,10 +31,68 @@ const DefaultAPI = "https://api.github.com"
 // that one repository and to the permissions asked for (contents: read to read
 // code). It is never stored; it ends within an hour.
 func (s *Service) RepositoryAccess(ctx context.Context, repository string, permissions map[string]string) (string, error) {
+	owner, name, err := splitRepository(repository)
+	if err != nil {
+		return "", err
+	}
+	signed, err := s.appJWT(ctx)
+	if err != nil {
+		return "", err
+	}
+	inst, err := s.installation(ctx, signed, owner, name)
+	if err != nil {
+		return "", err
+	}
+	var tok struct {
+		Token string `json:"token"`
+	}
+	body := map[string]any{"repositories": []string{name}, "permissions": permissions}
+	if _, err := s.githubCall(ctx, http.MethodPost, "/app/installations/"+strconv.FormatInt(inst.ID, 10)+"/access_tokens", signed, body, &tok); err != nil {
+		return "", err
+	}
+	if tok.Token == "" {
+		return "", errors.New("github returned no installation token")
+	}
+	return tok.Token, nil
+}
+
+// InstallationPermissions are what the owner of the repository granted the
+// App when installing it (CF-295): a token never gets more than these.
+func (s *Service) InstallationPermissions(ctx context.Context, repository string) (map[string]string, error) {
+	owner, name, err := splitRepository(repository)
+	if err != nil {
+		return nil, err
+	}
+	signed, err := s.appJWT(ctx)
+	if err != nil {
+		return nil, err
+	}
+	inst, err := s.installation(ctx, signed, owner, name)
+	if err != nil {
+		return nil, err
+	}
+	if inst.Permissions == nil {
+		inst.Permissions = map[string]string{}
+	}
+	return inst.Permissions, nil
+}
+
+type appInstallation struct {
+	ID          int64             `json:"id"`
+	Permissions map[string]string `json:"permissions"`
+}
+
+func splitRepository(repository string) (string, string, error) {
 	owner, name, ok := strings.Cut(repository, "/")
 	if !ok || owner == "" || name == "" || strings.Contains(name, "/") {
-		return "", ErrInvalidRequest
+		return "", "", ErrInvalidRequest
 	}
+	return owner, name, nil
+}
+
+// appJWT signs the App's own short token, which only asks for installation
+// tokens.
+func (s *Service) appJWT(ctx context.Context) (string, error) {
 	row, err := s.q.GetGitHubAppSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotConfigured
@@ -55,37 +113,24 @@ func (s *Service) RepositoryAccess(ctx context.Context, repository string, permi
 		return "", fmt.Errorf("github app private key: %w", err)
 	}
 	now := s.clock()
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
+	return jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
 		// GitHub allows 60 seconds of clock drift backwards and at most ten minutes.
 		IssuedAt:  jwt.NewNumericDate(now.Add(-60 * time.Second)),
 		ExpiresAt: jwt.NewNumericDate(now.Add(9 * time.Minute)),
 		Issuer:    appID,
 	}).SignedString(key)
-	if err != nil {
-		return "", err
-	}
+}
 
-	var inst struct {
-		ID int64 `json:"id"`
-	}
+func (s *Service) installation(ctx context.Context, signed, owner, name string) (appInstallation, error) {
+	var inst appInstallation
 	path := "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name) + "/installation"
 	if status, err := s.githubCall(ctx, http.MethodGet, path, signed, nil, &inst); err != nil {
 		if status == http.StatusNotFound {
-			return "", ErrAppNotInstalled
+			return inst, ErrAppNotInstalled
 		}
-		return "", err
+		return inst, err
 	}
-	var tok struct {
-		Token string `json:"token"`
-	}
-	body := map[string]any{"repositories": []string{name}, "permissions": permissions}
-	if _, err := s.githubCall(ctx, http.MethodPost, "/app/installations/"+strconv.FormatInt(inst.ID, 10)+"/access_tokens", signed, body, &tok); err != nil {
-		return "", err
-	}
-	if tok.Token == "" {
-		return "", errors.New("github returned no installation token")
-	}
-	return tok.Token, nil
+	return inst, nil
 }
 
 func (s *Service) clock() time.Time {
@@ -133,6 +178,9 @@ func (s *Service) githubCall(ctx context.Context, method, path, bearer string, b
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return res.StatusCode, fmt.Errorf("github %s %s: %d", method, path, res.StatusCode)
+	}
+	if out == nil || len(raw) == 0 {
+		return res.StatusCode, nil
 	}
 	return res.StatusCode, json.Unmarshal(raw, out)
 }

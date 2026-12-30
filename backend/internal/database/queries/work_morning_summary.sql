@@ -53,16 +53,19 @@ LIMIT 1;
 -- name: ListWorkMorningRequests :many
 -- The requests that came in a window to the given projects and that the
 -- viewer also sees in the inbox (the rule of ListWorkRequests), with their
--- pre-analysis (CF-293).
+-- pre-analysis (CF-293) and night agent run (CF-295).
 SELECT c.uuid, c.number, c.subject, c.created_at,
        p.uuid AS project_uuid, p.name AS project_name, p.privacy AS project_privacy,
        COALESCE(a.status, '')::text AS analysis_status, COALESCE(a.reason, '')::text AS analysis_reason,
        COALESCE(cardinality(a.questions), 0)::int AS analysis_questions,
-       COALESCE(cardinality(a.acceptance), 0)::int AS analysis_acceptance
+       COALESCE(cardinality(a.acceptance), 0)::int AS analysis_acceptance,
+       COALESCE(n.status, '')::text AS night_status, COALESCE(n.reason, '')::text AS night_reason,
+       COALESCE(n.pull_request_url, '')::text AS night_pull_request_url
 FROM work_requests r
 JOIN conversations c ON c.organization_id = r.organization_id AND c.id = r.conversation_id AND c.deleted_at IS NULL AND c.merged_into_id IS NULL
 JOIN work_projects p ON p.organization_id = r.organization_id AND p.id = r.project_id AND p.archived_at IS NULL
 LEFT JOIN work_pre_analyses a ON a.organization_id = r.organization_id AND a.conversation_id = r.conversation_id
+LEFT JOIN work_night_agent_runs n ON n.organization_id = r.organization_id AND n.conversation_id = r.conversation_id
 WHERE r.organization_id = sqlc.arg(organization_id)
   AND r.project_id = ANY(sqlc.arg(project_ids)::bigint[])
   AND c.created_at >= sqlc.arg(window_start) AND c.created_at < sqlc.arg(window_end)

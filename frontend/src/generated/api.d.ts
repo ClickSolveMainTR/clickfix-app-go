@@ -3715,6 +3715,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/night-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the night agent settings of a project
+         * @description CF-295. Needs `can_view` on the project. Off by default. `reasons` lists what keeps the agent from running (platform_off, pre_analysis_off, no_repository, app_not_installed, app_unavailable, no_write_permission, ai_disabled, ai_project_disabled, no_customer_data, provider_not_approved); empty when it can run.
+         */
+        get: operations["getWorkNightAgentSettings"];
+        /**
+         * Change the night agent settings of a project
+         * @description CF-295. Needs `can_manage`; the change is in the audit log of the project. On, outside the organization's working hours (the morning summary's hours, 9 to 18 by default) the agent takes the project's requests whose pre-analysis is ready: in the linked repository it opens a new branch and a draft pull request, never merges or deploys, and writes the outcome to the request's tasks. `anthropic` runs on Anthropic Managed Agents, another approved provider in the customer's own GitHub Actions. The limits stop a night's runs (`max_runs`) and each run (`max_minutes`, `max_cost_cents`). Turning it on while `reasons` is not empty answers 409 `WORK_NIGHT_AGENT_UNAVAILABLE`.
+         */
+        put: operations["putWorkNightAgentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/night-agent/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the night agent runs of a project
+         * @description CF-295. Needs `can_view` on the project. The latest 50 runs, newest first. Summary and tests come from the agent and, through the request, partly from the customer: show them as text.
+         */
+        get: operations["listWorkNightAgentRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/night-agent/runs/{uuid}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a night agent run from GitHub Actions
+         * @description CF-295. For the customer's GitHub Actions workflow only: `Authorization: Bearer <callback_token>` of the run's repository_dispatch payload. A token works once, while the run is running. A `succeeded` report must name an open draft pull request of the run's repository; otherwise the run fails with `not_draft`.
+         */
+        post: operations["reportWorkNightAgentRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/projects/{uuid}/pre-analysis": {
         parameters: {
             query?: never;
@@ -37584,6 +37648,74 @@ export interface components {
             data: components["schemas"]["WorkCodeModuleOf"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        WorkNightAgentSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "anthropic" | "openai";
+            /** @enum {string} */
+            runner: "managed_agents" | "github_actions";
+            max_runs: number;
+            max_minutes: number;
+            max_cost_cents: number;
+            reasons: string[];
+            can_manage: boolean;
+        };
+        WorkNightAgentSettingsInput: {
+            enabled?: boolean;
+            /** @enum {string} */
+            provider?: "anthropic" | "openai";
+            max_runs?: number;
+            max_minutes?: number;
+            max_cost_cents?: number;
+        };
+        WorkNightAgentRun: {
+            /** Format: uuid */
+            uuid: string;
+            request: {
+                /** Format: uuid */
+                uuid: string;
+                /** Format: int64 */
+                number: number;
+                subject: string;
+            };
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed";
+            reason: string;
+            /** @enum {string} */
+            runner: "managed_agents" | "github_actions";
+            provider: string;
+            branch: string;
+            pull_request_url: string;
+            preview_url: string;
+            summary: string;
+            tests: string;
+            cost_cents: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+        };
+        WorkNightAgentResult: {
+            /** @enum {string} */
+            status: "succeeded" | "failed";
+            reason?: string;
+            pull_request_url?: string;
+            preview_url?: string;
+            summary?: string;
+            tests?: string;
+        };
+        EnvelopeWorkNightAgentSettings: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkNightAgentSettings"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkNightAgentRuns: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkNightAgentRun"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         WorkPreAnalysisSettings: {
             enabled: boolean;
             can_manage: boolean;
@@ -37706,6 +37838,13 @@ export interface components {
                 private: boolean;
             };
             analysis: components["schemas"]["WorkMorningSummaryAnalysis"] | null;
+            /** @description The night agent's run on the request (CF-295), or null. */
+            night_agent: {
+                /** @enum {string} */
+                status: "running" | "succeeded" | "failed";
+                reason?: string;
+                pull_request_url?: string;
+            } | null;
             pull_requests: {
                 title: string;
                 url: string;
@@ -49221,6 +49360,132 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkNightAgentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkNightAgentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWorkNightAgentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkNightAgentSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkNightAgentSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkNightAgentRuns: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkNightAgentRuns"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reportWorkNightAgentRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkNightAgentResult"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
         };
     };
     getWorkPreAnalysisSettings: {

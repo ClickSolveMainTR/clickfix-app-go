@@ -99,6 +99,9 @@ func Register(cfg config.Config, scheduler queue.ScheduleRegistrar) error {
 	if err := queue.RegisterWorkMorningSummarySchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
+	if err := queue.RegisterWorkNightAgentSchedule(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
 	if err := queue.RegisterWorkOverdueSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}

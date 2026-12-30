@@ -334,4 +334,11 @@ export type WorkMorningSummary = Schemas["WorkMorningSummary"];
 export type WorkMorningSummaryOf = Schemas["WorkMorningSummaryOf"];
 export type WorkMorningSummaryRequest = Schemas["WorkMorningSummaryRequest"];
 export type WorkMorningSummaryAnalysis = Schemas["WorkMorningSummaryAnalysis"];
+export type WorkMorningSummaryNightAgent = NonNullable<
+  WorkMorningSummaryRequest["night_agent"]
+>;
+export type WorkNightAgentSettings = Schemas["WorkNightAgentSettings"];
+export type WorkNightAgentSettingsInput =
+  Schemas["WorkNightAgentSettingsInput"];
+export type WorkNightAgentRun = Schemas["WorkNightAgentRun"];
 export type WorkMorningSummaryCounts = Schemas["WorkMorningSummaryCounts"];

@@ -305,6 +305,8 @@ WITH projects AS (
     UPDATE work_pre_analyses x SET edited_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.edited_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), morning_settings AS (
     UPDATE work_morning_summary_settings x SET updated_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.updated_by = sqlc.arg(user_id)::bigint RETURNING 1
+), night_settings AS (
+    UPDATE work_night_agent_settings x SET updated_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.updated_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), overdue_settings AS (
     UPDATE work_overdue_settings x SET updated_by = sqlc.arg(anonymous_id)::bigint WHERE x.organization_id = sqlc.arg(organization_id) AND x.updated_by = sqlc.arg(user_id)::bigint RETURNING 1
 ), threads AS (
@@ -324,7 +326,7 @@ SELECT ((SELECT count(*) FROM projects) + (SELECT count(*) FROM members) + (SELE
       + (SELECT count(*) FROM pages) + (SELECT count(*) FROM page_versions)
       + (SELECT count(*) FROM code_settings) + (SELECT count(*) FROM code_repositories) + (SELECT count(*) FROM task_modules) + (SELECT count(*) FROM request_modules)
       + (SELECT count(*) FROM pre_settings) + (SELECT count(*) FROM pre_analyses)
-      + (SELECT count(*) FROM morning_settings) + (SELECT count(*) FROM overdue_settings))::bigint AS moved;
+      + (SELECT count(*) FROM morning_settings) + (SELECT count(*) FROM night_settings) + (SELECT count(*) FROM overdue_settings))::bigint AS moved;
 
 -- name: ScrubDepartedWorkActivity :exec
 -- The copy of the audit log in activity_events may change, and does.

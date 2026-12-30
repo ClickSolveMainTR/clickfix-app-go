@@ -80,6 +80,8 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_pre_analysis_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_pre_analyses", Columns: []string{"summary", "acceptance", "questions", "edited_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_morning_summary_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_night_agent_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_night_agent_runs", Columns: []string{"summary", "tests"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
 	{Table: "work_overdue_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_privacy_reads", Columns: []string{"user_id", "contact_id", "read_at"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
 }

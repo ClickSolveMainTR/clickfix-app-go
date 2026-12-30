@@ -1972,6 +1972,9 @@ paths:
   "/v1/work/code-modules/{uuid}": {"patch": {"operationId": "updateWorkCodeModule", "summary": "Replace a module of the code map", "description": "CF-292. Needs `can_manage` on its project. An extracted module becomes edited: extracting again keeps it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModule"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "delete": {"operationId": "deleteWorkCodeModule", "summary": "Delete a module of the code map", "description": "CF-292. Needs `can_manage`. Tasks and requests filed under it lose it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkGitDeleted"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/tasks/{uuid}/code-module": {"get": {"operationId": "getWorkTaskCodeModule", "summary": "Get the module of a task", "description": "CF-292. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkTaskCodeModule", "summary": "Set the module of a task", "description": "CF-292. Needs edit access to the task. The module must be of the task's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleChoice"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/requests/{uuid}/code-module": {"get": {"operationId": "getWorkRequestCodeModule", "summary": "Get the module of a request", "description": "CF-292. Needs the inbox too: a request is a conversation. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "setWorkRequestCodeModule", "summary": "Set the module of a request", "description": "CF-292. Needs `can_edit` on the project and tenant.conversations.manage. The module must be of the request's project; null clears it. `404 WORK_CODE_MAP_DISABLED` while the organization has the code map off.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkCodeModuleChoice"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkCodeModuleOf"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
+  "/v1/work/projects/{uuid}/night-agent": {"get": {"operationId": "getWorkNightAgentSettings", "summary": "Get the night agent settings of a project", "description": "CF-295. Needs `can_view` on the project. Off by default. `reasons` lists what keeps the agent from running (platform_off, pre_analysis_off, no_repository, app_not_installed, app_unavailable, no_write_permission, ai_disabled, ai_project_disabled, no_customer_data, provider_not_approved); empty when it can run.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkNightAgentSettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "putWorkNightAgentSettings", "summary": "Change the night agent settings of a project", "description": "CF-295. Needs `can_manage`; the change is in the audit log of the project. On, outside the organization's working hours (the morning summary's hours, 9 to 18 by default) the agent takes the project's requests whose pre-analysis is ready: in the linked repository it opens a new branch and a draft pull request, never merges or deploys, and writes the outcome to the request's tasks. `anthropic` runs on Anthropic Managed Agents, another approved provider in the customer's own GitHub Actions. The limits stop a night's runs (`max_runs`) and each run (`max_minutes`, `max_cost_cents`). Turning it on while `reasons` is not empty answers 409 `WORK_NIGHT_AGENT_UNAVAILABLE`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkNightAgentSettingsInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkNightAgentSettings"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  "/v1/work/projects/{uuid}/night-agent/runs": {"get": {"operationId": "listWorkNightAgentRuns", "summary": "List the night agent runs of a project", "description": "CF-295. Needs `can_view` on the project. The latest 50 runs, newest first. Summary and tests come from the agent and, through the request, partly from the customer: show them as text.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkNightAgentRuns"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
+  "/v1/work/night-agent/runs/{uuid}/result": {"post": {"operationId": "reportWorkNightAgentRun", "summary": "Report a night agent run from GitHub Actions", "description": "CF-295. For the customer's GitHub Actions workflow only: `Authorization: Bearer <callback_token>` of the run's repository_dispatch payload. A token works once, while the run is running. A `succeeded` report must name an open draft pull request of the run's repository; otherwise the run fails with `not_draft`.", "tags": ["Work"], "security": [], "parameters": [{"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkNightAgentResult"}}}}, "responses": {"204": {"description": "Taken"}, "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   "/v1/work/projects/{uuid}/pre-analysis": {"get": {"operationId": "getWorkPreAnalysisSettings", "summary": "Get the pre-analysis setting of a project", "description": "CF-293. Needs `can_view` on the project. Off by default.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisSettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "put": {"operationId": "putWorkPreAnalysisSettings", "summary": "Turn the pre-analysis of a project on or off", "description": "CF-293. Needs `can_manage`; the change is in the audit log of the project. On, AI writes a pre-analysis for each request that comes into the project, under the AI rules of the organization and the project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPreAnalysisSettingsInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisSettings"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/requests/{uuid}/pre-analysis": {"get": {"operationId": "getWorkRequestPreAnalysis", "summary": "Get the pre-analysis of a request", "description": "CF-293. Needs the inbox too: a request is a conversation. `analysis` is null when there is none.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysisOf"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}}}, "post": {"operationId": "generateWorkRequestPreAnalysis", "summary": "Make the pre-analysis of a request again", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage; waits for the model. `409 WORK_PRE_ANALYSIS_DISABLED` while the project has it off, `409 WORK_PRE_ANALYSIS_RUNNING` while one is being made. When the AI rules do not allow it, the analysis is `failed` with the error code as `reason`.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}, "patch": {"operationId": "editWorkRequestPreAnalysis", "summary": "Edit the pre-analysis of a request", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage. Only a `ready` analysis is edited; the module must be of the request's project.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPreAnalysisInput"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
   "/v1/work/requests/{uuid}/pre-analysis/reject": {"post": {"operationId": "rejectWorkRequestPreAnalysis", "summary": "Reject the pre-analysis of a request", "description": "CF-293. Needs `can_edit` on the project and tenant.conversations.manage. It can be made again.", "tags": ["Work"], "security": [{"bearerAuth": []}], "parameters": [{"$ref": "#/components/parameters/XOrganization"}, {"name": "uuid", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnvelopeWorkPreAnalysis"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/TenantForbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "400": {"$ref": "#/components/responses/BadRequest"}, "409": {"$ref": "#/components/responses/Conflict"}}}}
@@ -69858,6 +69861,74 @@ components:
         success: { type: boolean, enum: [true] }
         data: { $ref: "#/components/schemas/WorkCodeModuleOf" }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
+    WorkNightAgentSettings:
+      type: object
+      required: [enabled, provider, runner, max_runs, max_minutes, max_cost_cents, reasons, can_manage]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [anthropic, openai] }
+        runner: { type: string, enum: [managed_agents, github_actions] }
+        max_runs: { type: integer, minimum: 1, maximum: 20 }
+        max_minutes: { type: integer, minimum: 5, maximum: 120 }
+        max_cost_cents: { type: integer, minimum: 50, maximum: 5000 }
+        reasons: { type: array, items: { type: string } }
+        can_manage: { type: boolean }
+    WorkNightAgentSettingsInput:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [anthropic, openai] }
+        max_runs: { type: integer, minimum: 1, maximum: 20 }
+        max_minutes: { type: integer, minimum: 5, maximum: 120 }
+        max_cost_cents: { type: integer, minimum: 50, maximum: 5000 }
+    WorkNightAgentRun:
+      type: object
+      required: [uuid, request, status, reason, runner, provider, branch, pull_request_url, preview_url, summary, tests, cost_cents, created_at, finished_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        request:
+          type: object
+          required: [uuid, number, subject]
+          properties:
+            uuid: { type: string, format: uuid }
+            number: { type: integer, format: int64 }
+            subject: { type: string }
+        status: { type: string, enum: [running, succeeded, failed] }
+        reason: { type: string }
+        runner: { type: string, enum: [managed_agents, github_actions] }
+        provider: { type: string }
+        branch: { type: string }
+        pull_request_url: { type: string }
+        preview_url: { type: string }
+        summary: { type: string }
+        tests: { type: string }
+        cost_cents: { type: integer }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+    WorkNightAgentResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [succeeded, failed] }
+        reason: { type: string, maxLength: 100 }
+        pull_request_url: { type: string }
+        preview_url: { type: string }
+        summary: { type: string }
+        tests: { type: string }
+    EnvelopeWorkNightAgentSettings:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/WorkNightAgentSettings" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+    EnvelopeWorkNightAgentRuns:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { type: array, items: { $ref: "#/components/schemas/WorkNightAgentRun" } }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
     WorkPreAnalysisSettings:
       type: object
       required: [enabled, can_manage]
@@ -69989,7 +70060,7 @@ components:
         end_hour: { type: integer, minimum: 1, maximum: 24 }
     WorkMorningSummaryRequest:
       type: object
-      required: [uuid, number, subject, created_at, project, analysis, pull_requests]
+      required: [uuid, number, subject, created_at, project, analysis, pull_requests, night_agent]
       properties:
         uuid: { type: string, format: uuid }
         number: { type: integer, format: int64 }
@@ -70003,6 +70074,16 @@ components:
             name: { type: string }
             private: { type: boolean }
         analysis: { oneOf: [{ $ref: "#/components/schemas/WorkMorningSummaryAnalysis" }, { type: "null" }] }
+        night_agent:
+          description: The night agent's run on the request (CF-295), or null.
+          oneOf:
+            - type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [running, succeeded, failed] }
+                reason: { type: string }
+                pull_request_url: { type: string }
+            - type: "null"
         pull_requests:
           type: array
           items:
