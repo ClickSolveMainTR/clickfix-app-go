@@ -127,6 +127,31 @@ type Exec struct {
 	// Secrets are the secret values of this apply (generated or typed by
 	// the user in the card); empty during reads and dry runs.
 	Secrets map[string]string
+	// Connection is the MCP connection of the call; nil on the other
+	// surfaces.
+	Connection *Connection
+}
+
+// CallRecord is one MCP tools/call as the tool's module records it in its own
+// audit log (the work audit log, TMS-65). Arguments are already masked.
+type CallRecord struct {
+	OrgID, UserID int64
+	Tool          string
+	// Outcome is ok, error, not_allowed, invalid_arguments or
+	// approval_required; Code is the error code ("" on success).
+	Outcome, Code string
+	Connection    Connection
+	Arguments     any
+	DurationMS    int64
+}
+
+// Connection is the MCP connection a tool runs for (TMS-65): approvals given
+// in the panel are bound to its token family, which stays the same when the
+// access token is refreshed.
+type Connection struct {
+	TokenFamily uuid.UUID
+	GrantUUID   uuid.UUID
+	ClientID    string
 }
 
 // En reports whether the result should be in English.
@@ -150,7 +175,15 @@ type Capability struct {
 	Surfaces []string
 	// Permission the caller must hold (tenant.*); "" = any member.
 	Permission string
-	Kind       Kind
+	// Scope is the OAuth scope an MCP token must carry for the tool besides
+	// mcp:read / mcp:write ("" = none), e.g. work:read (TMS-65). A token
+	// without it neither lists nor calls the tool.
+	Scope string
+	// Sensitive (MCP): the call runs only after a person approves it in the
+	// panel (TMS-66). Apply enforces the approval; MCP marks the tool
+	// destructive for the client.
+	Sensitive bool
+	Kind      Kind
 	// Input is the JSON schema of the params (an object). Every property
 	// should carry "title" (form label) and "description".
 	Input   map[string]any

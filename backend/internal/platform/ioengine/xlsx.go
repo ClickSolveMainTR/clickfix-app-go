@@ -35,7 +35,11 @@ func EncodeXLSX(ds Dataset, locale string, lh *Letterhead) ([]byte, error) {
 	for ri, row := range ds.Rows {
 		for ci, c := range ds.Columns {
 			cell, _ := excelize.CoordinatesToCellName(ci+1, rowStart+1+ri)
-			_ = f.SetCellValue(sheet, cell, formatCell(row[c.Key], c, loc))
+			var v any = formatCell(row[c.Key], c, loc)
+			if c.Type == ColumnTypeNumber {
+				v = row[c.Key]
+			}
+			_ = f.SetCellValue(sheet, cell, v)
 		}
 	}
 	var buf bytes.Buffer

@@ -462,5 +462,10 @@
   "header.resolved_toast": "#{{number}} resolved",
   "header.reopened_toast": "#{{number}} reopened",
   "composer.send_hint_ctrl": "Ctrl + Enter to send",
-  "composer.mention_list": "Agent to mention"
+  "composer.mention_list": "Agent to mention",
+  "links.unlink_confirm_title": "Remove this link?",
+  "links.unlink_confirm_description": "The link between the two conversations goes; neither conversation is deleted.",
+  "links.unlinked": "Link removed.",
+  "links.load_failed": "Could not load the links",
+  "links.search_failed": "Could not search conversations"
 }

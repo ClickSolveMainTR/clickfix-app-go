@@ -13,6 +13,8 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mcpauth/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/jwt"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
 )
 
 // RegisterPublicRoutes mounts the public OAuth endpoints (no session; per-IP
@@ -62,4 +64,25 @@ func RegisterSessionRoutes(
 	mux.Handle("GET /v1/mcp/grants", staff(c.ListGrants(staffActor)))
 	mux.Handle("DELETE /v1/mcp/grants/{uuid}", staff(c.RevokeGrant(staffActor)))
 
+}
+
+// RegisterTenantRoutes mounts the connected apps of an organization (TMS-71):
+// a member lists, reads the agent history of and revokes their own
+// connections; an admin (rbac.PermTenantMCPAdmin) every member's. Members who
+// may connect an MCP client (tenant.mcp.connect) reach them.
+func RegisterTenantRoutes(mux *http.ServeMux, svc *usecase.Service, tokens *jwt.Manager, loader middleware.IdentityLoader, resolver orgctx.Resolver, log *slog.Logger) {
+	if resolver == nil {
+		return
+	}
+	c := handler.NewConsent(svc, handler.New(svc, log))
+	route := func(pattern string, fn http.HandlerFunc) {
+		mux.Handle(pattern, middleware.Chain(fn,
+			middleware.Authenticate(tokens, loader),
+			middleware.RequireOrganization(resolver),
+			middleware.RequireTenantPermission(rbac.PermTenantMCPConnect),
+		))
+	}
+	route("GET /v1/tenant/mcp/connections", c.OrganizationGrants)
+	route("GET /v1/tenant/mcp/connections/{uuid}/activity", c.GrantActivity)
+	route("DELETE /v1/tenant/mcp/connections/{uuid}", c.RevokeOrganizationGrant)
 }

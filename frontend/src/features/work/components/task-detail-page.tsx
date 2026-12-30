@@ -19,12 +19,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { TaskSummary } from "@/features/work/components/ai-summary";
+import { TaskCodeModuleCard } from "@/features/work/components/code-module-select";
 import { TaskActivity } from "@/features/work/components/task-activity";
 import { TaskAttachmentsCard } from "@/features/work/components/task-attachments-card";
 import { TaskComments } from "@/features/work/components/task-comments";
 import { TaskDependenciesCard } from "@/features/work/components/task-dependencies-card";
 import { TaskDispatchesCard } from "@/features/work/components/task-dispatches-card";
 import { TaskRequestsCard } from "@/features/work/components/task-requests-card";
+import { TaskPreAnalysesCard } from "@/features/work/components/pre-analysis";
 import { TaskFieldsCard } from "@/features/work/components/task-fields-card";
 import { TaskSubtasksCard } from "@/features/work/components/task-subtasks-card";
 import { TASK_LINK } from "@/features/work/components/task-markdown";
@@ -66,6 +68,7 @@ function TaskBody({ task }: { task: WorkTaskDetail }) {
         <div className="flex min-w-0 flex-col gap-4">
           <TaskTextCard task={task} />
           <TaskRequestsCard task={task.uuid} />
+          <TaskPreAnalysesCard task={task.uuid} />
           <TaskGitCard task={task.uuid} />
           {task.source ? (
             <Link
@@ -121,6 +124,11 @@ function TaskBody({ task }: { task: WorkTaskDetail }) {
         </div>
         <div className="order-first flex min-w-0 flex-col gap-4 lg:order-none">
           <TaskFieldsCard task={task} project={project} />
+          <TaskCodeModuleCard
+            task={task.uuid}
+            project={task.via_dispatch ? "" : task.project.uuid}
+            archived={archived}
+          />
           <TaskDispatchesCard task={task} project={project} />
         </div>
       </div>

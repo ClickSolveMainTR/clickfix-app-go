@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
@@ -31,11 +32,27 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q, ok := listQuery(w, r, model.TaskSorts...)
+	f, ok := taskFilter(w, r)
 	if !ok {
 		return
 	}
-	f := model.TaskFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
+	org, user := caller(r)
+	items, total, err := h.svc.List(r.Context(), org, user, id, f)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, f.Limit, f.Offset))
+}
+
+// taskFilter reads the filters and the order of the list and the export; on a
+// bad one it answers and returns false.
+func taskFilter(w http.ResponseWriter, r *http.Request) (f model.TaskFilter, ok bool) {
+	q, ok := listQuery(w, r, model.TaskSorts...)
+	if !ok {
+		return f, false
+	}
+	f = model.TaskFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
 	if len(q.Sort) > 0 {
 		f.Sort, f.SortDesc = q.Sort[0].Field, q.Sort[0].Desc
 	}
@@ -59,7 +76,7 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 			v, err := uuid.Parse(raw)
 			if err != nil || len(*p.dst) == model.MaxTaskFilterValues || (p.name == "parent" && len(parents) == 1) {
 				response.ValidationError(w, r, []response.Detail{{Field: p.name, Message: p.name + " must be a uuid, or a list of them where the list allows it", Code: "invalid"}})
-				return
+				return f, false
 			}
 			*p.dst = append(*p.dst, v)
 		}
@@ -67,13 +84,7 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 	if len(parents) > 0 {
 		f.Parent = &parents[0]
 	}
-	org, user := caller(r)
-	items, total, err := h.svc.List(r.Context(), org, user, id, f)
-	if err != nil {
-		writeTaskError(w, r, err)
-		return
-	}
-	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+	return f, true
 }
 
 // ListRefs serves GET /v1/work/task-refs.
@@ -96,6 +107,35 @@ func (h *Tasks) ListMessageTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
+}
+
+// AddGitLink serves POST /v1/work/tasks/{uuid}/git-links (CF-294).
+func (h *Tasks) AddGitLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	var in model.TaskGitLinkInput
+	if !decode(w, r, &in) {
+		return
+	}
+	org, user := caller(r)
+	out, added, err := h.svc.AddGitLink(r.Context(), org, user, id, in)
+	if errors.Is(err, model.ErrGitRepositoryNotLinked) {
+		response.RecordFailure(w, err)
+		response.Error(w, r, http.StatusUnprocessableEntity, "WORK_GIT_REPOSITORY_NOT_LINKED", err.Error())
+		return
+	}
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	status := http.StatusOK
+	if added {
+		status = http.StatusCreated
+		h.record(r, "git_link_added", id, usecase.GitLinkPayload(out))
+	}
+	response.JSON(w, r, status, out)
 }
 
 // ListGitLinks serves GET /v1/work/tasks/{uuid}/git-links (TMS-55).
@@ -272,6 +312,40 @@ func (h *Tasks) ListDispatched(w http.ResponseWriter, r *http.Request) {
 	}
 	org, user := caller(r)
 	items, total, err := h.svc.Dispatched(r.Context(), org, user, q.Limit, q.Offset)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+}
+
+// ListAssigned serves GET /v1/work/my-tasks (CF-289).
+func (h *Tasks) ListAssigned(w http.ResponseWriter, r *http.Request) {
+	q, ok := listQuery(w, r)
+	if !ok {
+		return
+	}
+	values := r.URL.Query()
+	f := model.AssignedFilter{Limit: q.Limit, Offset: q.Offset}
+	if raw := values.Get("project_uuid"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			response.ValidationError(w, r, []response.Detail{{Field: "project_uuid", Message: "project_uuid must be a uuid", Code: "invalid"}})
+			return
+		}
+		f.Project = &id
+	}
+	for _, raw := range apiquery.SplitCSV(values.Get("category")) {
+		if !slices.Contains(model.TaskCategories, raw) {
+			response.ValidationError(w, r, []response.Detail{{Field: "category", Message: "category must be one of todo, in_progress, in_review, done, cancelled", Code: "invalid"}})
+			return
+		}
+		if !slices.Contains(f.Categories, raw) {
+			f.Categories = append(f.Categories, raw)
+		}
+	}
+	org, user := caller(r)
+	items, total, err := h.svc.Assigned(r.Context(), org, user, f)
 	if err != nil {
 		writeTaskError(w, r, err)
 		return

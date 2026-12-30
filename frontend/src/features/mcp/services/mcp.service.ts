@@ -56,6 +56,12 @@ export type McpGrant = {
 
 type Page<T> = { items: T[]; total: number; limit: number; offset: number };
 
+/** `GET /v1/tenant/mcp/connections` row (TMS-71): a member's connected app. */
+export type McpConnection = components["schemas"]["MCPOrganizationGrant"];
+
+/** `GET /v1/tenant/mcp/connections/{uuid}/activity` row: one tool call. */
+export type McpActivity = components["schemas"]["MCPGrantActivity"];
+
 export const mcpService = {
   /** Organization-scoped; needs `tenant.settings.read` (the MCP connect permission). */
   guide: (slug: string) =>
@@ -79,6 +85,35 @@ export const mcpService = {
       }),
     );
   },
+
+  /**
+   * Connected apps of the organization (TMS-71): the member's own, or with
+   * `all` every member's (organization admins only).
+   */
+  connections: (slug: string, view: "mine" | "all", limit = 100, offset = 0) =>
+    tenantRequest<Page<McpConnection>>(
+      slug,
+      "GET",
+      "/v1/tenant/mcp/connections",
+      { query: { view, limit, offset }, silent: true },
+    ),
+
+  /** What the agent of a connection did, newest first. */
+  activity: (slug: string, uuid: string, limit = 50, offset = 0) =>
+    tenantRequest<Page<McpActivity>>(
+      slug,
+      "GET",
+      `/v1/tenant/mcp/connections/${encodeURIComponent(uuid)}/activity`,
+      { query: { limit, offset }, silent: true },
+    ),
+
+  /** Disconnects a connection of the organization (own, or any as admin). */
+  revokeConnection: (slug: string, uuid: string) =>
+    tenantRequest<void>(
+      slug,
+      "DELETE",
+      `/v1/tenant/mcp/connections/${encodeURIComponent(uuid)}`,
+    ),
 
   async consent(uuid: string) {
     return unwrap<McpConsent>(
@@ -104,5 +139,9 @@ export const mcpService = {
 export const mcpKeys = {
   guide: (org: string) => ["tenant", org, "mcp", "guide"] as const,
   grants: (user: string) => ["mcp", "grants", user] as const,
+  connections: (org: string, view: string) =>
+    ["tenant", org, "mcp", "connections", view] as const,
+  activity: (org: string, uuid: string, offset: number) =>
+    ["tenant", org, "mcp", "activity", uuid, offset] as const,
   consent: (uuid: string) => ["mcp", "consent", uuid] as const,
 };

@@ -3,6 +3,7 @@
 import {
   BookOpen,
   CalendarDays,
+  ChartColumn,
   ClipboardCheck,
   KeyRound,
   ScrollText,
@@ -14,6 +15,7 @@ import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import {
   EntityActions,
@@ -35,7 +37,9 @@ import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useDepartmentOptions } from "@/features/departments";
 import { BreakGlassBanner } from "@/features/work/components/break-glass-banner";
+import { NeedsDepartmentState } from "@/features/work/components/needs-department-state";
 import { useProjectsColumns } from "@/features/work/components/projects-columns";
+import { WorkExportMenu } from "@/features/work/components/work-export-menu";
 import { useMayReadAudit } from "@/features/work/hooks/use-audit";
 import { useProjectsList } from "@/features/work/hooks/use-projects";
 import { useWorkOverview } from "@/features/work/hooks/use-work";
@@ -92,6 +96,15 @@ export function WorkPage() {
       : archived
         ? "empty_archived"
         : "empty";
+  // No project at all and no filter: say what to do next instead of an empty
+  // table (CF-291). Without a department nobody can open a project, so that
+  // comes first; otherwise offer "New project" or say why it is not offered.
+  const firstRun =
+    empty === "empty" &&
+    !listQuery.isLoading &&
+    !listQuery.isError &&
+    listQuery.data?.total === 0 &&
+    !overview.isLoading;
 
   return (
     <EntityPage
@@ -114,6 +127,12 @@ export function WorkPage() {
             <Link href={routes.cms.workCalendar}>
               <CalendarDays className="size-4" />
               {t("work.calendar.page_title")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={routes.cms.workDashboard}>
+              <ChartColumn className="size-4" />
+              {t("work.dashboard.page_title")}
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">
@@ -172,82 +191,120 @@ export function WorkPage() {
       }
     >
       <BreakGlassBanner />
-      <EntityTable
-        columns={columns}
-        data={listQuery.data?.items ?? []}
-        getRowId={(row) => row.uuid}
-        onRowClick={(row) => router.push(routes.cms.workProject(row.uuid))}
-        isLoading={listQuery.isLoading}
-        isError={listQuery.isError}
-        errorDescription={t("work.projects.load_failed")}
-        onRetry={() => void listQuery.refetch()}
-        emptyTitle={t(`work.projects.${empty}_title`)}
-        emptyDescription={t(`work.projects.${empty}_description`)}
-        total={listQuery.data?.total ?? 0}
-        state={listState.tableState}
-        features={{
-          persistKey: "tenant-work-projects-v1",
-          viewMode: true,
-          columnFilters: false,
-          rowSelection: false,
-        }}
-        toolbarExtra={
-          <>
-            <Select
-              value={status}
-              onValueChange={(next) => {
-                setStatus(next as "active" | "archived");
-                firstPage();
-              }}
-            >
-              <SelectTrigger
-                className="h-8 w-auto"
-                aria-label={t("work.projects.filter.status")}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">
-                  {t("work.projects.filter.active")}
-                </SelectItem>
-                <SelectItem value="archived">
-                  {t("work.projects.filter.archived")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            {departments.length ? (
+      {firstRun && overview.data?.needs_department ? (
+        <NeedsDepartmentState />
+      ) : firstRun ? (
+        <EmptyState
+          title={t("work.projects.empty_title")}
+          description={t(
+            overview.data?.can_create_projects
+              ? "work.projects.empty_can_create"
+              : overview.data?.can_manage_roles
+                ? "work.projects.create_needs_role"
+                : "work.projects.empty_cannot_create",
+          )}
+          action={
+            overview.data?.can_create_projects ? (
+              <EntityCreateButton
+                onClick={() => router.push(routes.cms.workProjectCreate)}
+                label={t("work.projects.actions.create")}
+              />
+            ) : overview.data?.can_manage_roles ? (
+              <Button variant="outline" asChild>
+                <Link href={`${routes.cms.workAccess}?tab=roles`}>
+                  {t("work.access.tabs.roles")}
+                </Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <EntityTable
+          columns={columns}
+          data={listQuery.data?.items ?? []}
+          getRowId={(row) => row.uuid}
+          onRowClick={(row) => router.push(routes.cms.workProject(row.uuid))}
+          isLoading={listQuery.isLoading}
+          isError={listQuery.isError}
+          errorDescription={t("work.projects.load_failed")}
+          onRetry={() => void listQuery.refetch()}
+          emptyTitle={t(`work.projects.${empty}_title`)}
+          emptyDescription={t(`work.projects.${empty}_description`)}
+          total={listQuery.data?.total ?? 0}
+          state={listState.tableState}
+          features={{
+            persistKey: "tenant-work-projects-v1",
+            viewMode: true,
+            columnFilters: false,
+            rowSelection: false,
+          }}
+          toolbarExtra={
+            <>
               <Select
-                value={department}
+                value={status}
                 onValueChange={(next) => {
-                  setDepartment(next);
+                  setStatus(next as "active" | "archived");
                   firstPage();
                 }}
               >
                 <SelectTrigger
                   className="h-8 w-auto"
-                  aria-label={t("work.projects.columns.owner_department")}
+                  aria-label={t("work.projects.filter.status")}
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL}>
-                    {t("work.projects.filter.all_departments")}
+                  <SelectItem value="active">
+                    {t("work.projects.filter.active")}
                   </SelectItem>
-                  {departments.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="archived">
+                    {t("work.projects.filter.archived")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
-            ) : null}
-            <EntityToolbar
-              onRefresh={() => void listQuery.refetch()}
-              refreshDisabled={listQuery.isFetching}
-            />
-          </>
-        }
-      />
+              {departments.length ? (
+                <Select
+                  value={department}
+                  onValueChange={(next) => {
+                    setDepartment(next);
+                    firstPage();
+                  }}
+                >
+                  <SelectTrigger
+                    className="h-8 w-auto"
+                    aria-label={t("work.projects.columns.owner_department")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>
+                      {t("work.projects.filter.all_departments")}
+                    </SelectItem>
+                    {departments.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+              <WorkExportMenu
+                path="/v1/work/projects/export"
+                query={{
+                  q: listParams.q,
+                  department: listParams.department,
+                  archived: archived ? "true" : undefined,
+                }}
+                total={listQuery.data?.total}
+              />
+              <EntityToolbar
+                onRefresh={() => void listQuery.refetch()}
+                refreshDisabled={listQuery.isFetching}
+              />
+            </>
+          }
+        />
+      )}
     </EntityPage>
   );
 }

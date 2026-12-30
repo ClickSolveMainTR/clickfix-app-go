@@ -462,5 +462,10 @@
   "header.resolved_toast": "#{{number}} çözüldü",
   "header.reopened_toast": "#{{number}} yeniden açıldı",
   "composer.send_hint_ctrl": "Ctrl + Enter gönderir",
-  "composer.mention_list": "Bahsedilecek temsilci"
+  "composer.mention_list": "Bahsedilecek temsilci",
+  "links.unlink_confirm_title": "Bağlantı kaldırılsın mı?",
+  "links.unlink_confirm_description": "İki konuşma arasındaki bağ kalkar; konuşmalar silinmez.",
+  "links.unlinked": "Bağlantı kaldırıldı.",
+  "links.load_failed": "Bağlantılar yüklenemedi",
+  "links.search_failed": "Konuşmalar aranamadı"
 }

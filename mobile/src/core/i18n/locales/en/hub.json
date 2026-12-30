@@ -61,6 +61,8 @@
   "more.reports_hint": "Volume, first response, resolution, CSAT, SLA",
   "more.engineering": "Product requests",
   "more.engineering_hint": "Bug reports and feature requests from conversations",
+  "more.my_tasks": "My tasks",
+  "more.work_projects": "Projects",
   "more.incidents": "Incidents",
   "more.incidents_hint": "Status page incidents and updates",
   "more.knowledge": "Knowledge base",
@@ -168,5 +170,8 @@
   "dashboard.pending_incidents_other": "{{count}} ongoing incidents",
   "dashboard.load_failed": "This section could not be loaded",
   "more.forum": "Community forum",
-  "more.mcp": "Connect with MCP"
+  "more.mcp": "Connect with MCP",
+  "more.work_summary": "Manager summary",
+  "more.work_dashboards": "Work dashboards",
+  "more.work_approvals": "Approvals"
 }

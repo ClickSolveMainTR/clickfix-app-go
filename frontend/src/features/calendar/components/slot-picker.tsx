@@ -5,6 +5,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppointmentSlots } from "@/features/calendar/hooks/use-calendar";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,13 @@ export function SlotPicker({
               <Skeleton key={i} className="h-8" />
             ))}
           </div>
+        ) : slots.isError ? (
+          <ErrorState
+            className="py-6"
+            title={t("common.error_generic")}
+            onRetry={() => void slots.refetch()}
+            retryLabel={t("common.retry")}
+          />
         ) : items.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             {t("appointments.book.no_slots")}

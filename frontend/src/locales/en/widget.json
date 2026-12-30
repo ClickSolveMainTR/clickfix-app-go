@@ -550,5 +550,6 @@
   "app_keys.headers": "The app adds these headers to every widget request (the visitor token and user_hash work exactly as in the browser):",
   "app_keys.core_hint": "Ready-made client: the @getclickfix/visitor-core package sends these headers itself with mode: \"app\".",
   "toast.app_key_created": "App key created",
-  "toast.app_key_revoked": "App key revoked"
+  "toast.app_key_revoked": "App key revoked",
+  "f.prechat_form_failed": "Could not load the forms"
 }

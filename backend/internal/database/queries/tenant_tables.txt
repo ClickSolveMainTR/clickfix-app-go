@@ -458,9 +458,23 @@ work_access_review_people
 # TMS-64 reviews of work channels
 work_chat_reviews
 
+# TMS-66, TMS-70 panel approvals of MCP tool calls
+work_mcp_approvals
+
 # TMS-50 waiting box
 work_waiting_requests
 
 # TMS-51 tasks of requests and where they are opened
 work_request_tasks
 work_request_targets
+# TMS-78 reports
+work_report_daily
+# CF-292: code map of projects.
+work_code_settings
+work_code_repositories
+work_code_modules
+work_task_code_modules
+work_request_code_modules
+# CF-293: pre-analysis of requests.
+work_pre_analysis_settings
+work_pre_analyses

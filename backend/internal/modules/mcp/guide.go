@@ -23,6 +23,9 @@ type GuideTool struct {
 	// Available: the member's permissions in this organization include the
 	// tool (the same check tools/list runs on every request).
 	Available bool `json:"available"`
+	// Scope is the OAuth scope the client has to ask for besides mcp:read /
+	// mcp:write ("" = none), e.g. work:read (TMS-65).
+	Scope string `json:"scope,omitempty"`
 }
 
 // Guide is what the "Connect with MCP" pages show (CF-173): where a client
@@ -52,7 +55,7 @@ type Addresses interface {
 // holder gets it. Write tools count as available when the member could grant
 // mcp:write; without that permission they are listed as unavailable.
 func (c *Catalog) Guide(scope orgctx.Scope, urls Addresses) Guide {
-	p := Principal{Layer: model.LayerBusiness, Scope: &scope, CanWrite: scope.Has(rbac.PermTenantMCPWrite)}
+	p := Principal{Layer: model.LayerBusiness, Scope: &scope, CanWrite: scope.Has(rbac.PermTenantMCPWrite), Scopes: model.Scopes}
 	out := Guide{
 		ResourceURL:         urls.ResourceURL(model.ResourceBusiness),
 		AuthorizationServer: urls.Issuer(),
@@ -61,7 +64,7 @@ func (c *Catalog) Guide(scope orgctx.Scope, urls Addresses) Guide {
 		Tools:               make([]GuideTool, 0, len(c.tools)),
 	}
 	for _, t := range c.tools {
-		out.Tools = append(out.Tools, GuideTool{Name: t.Name, Description: t.Description, Write: t.Write, Available: c.Allowed(p, t)})
+		out.Tools = append(out.Tools, GuideTool{Name: t.Name, Description: t.Description, Write: t.Write, Available: c.Allowed(p, t), Scope: t.Scope})
 	}
 	return out
 }

@@ -230,8 +230,11 @@ func (s *seeder) fill(ctx context.Context, refresh bool) (int, error) {
 			{"retention", func(ctx context.Context) error { return s.seedRetention(ctx, tx) }},
 			{"access reviews", func(ctx context.Context) error { return s.seedAccessReviews(ctx, tx) }},
 			{"chat reviews", func(ctx context.Context) error { return s.seedChatReviews(ctx, tx) }},
+			{"mcp approvals", s.seedMCPApprovals},
 			{"conversations", func(ctx context.Context) error { return s.seedConversations(ctx, tx) }},
 			{"requests", s.seedRequests},
+			// After everything that changes a task or a time entry.
+			{"work reports", func(ctx context.Context) error { return s.seedReports(ctx, tx) }},
 			{"macros", s.seedMacros},
 			{"views", s.seedViews},
 			{"surveys", s.seedSurveys},

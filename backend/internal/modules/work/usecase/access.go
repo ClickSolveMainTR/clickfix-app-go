@@ -47,6 +47,14 @@ func (s *Access) May(ctx context.Context, scope orgctx.Scope, user int64) (creat
 	return createProjects, manageRoles, err
 }
 
+// NeedsDepartment tells whether the organization has no department yet.
+// Projects always belong to a department, so without one nobody may open a
+// project, whatever role they hold (CF-291).
+func (s *Access) NeedsDepartment(ctx context.Context, org int64) (bool, error) {
+	n, err := s.q.CountDepartments(ctx, db.CountDepartmentsParams{OrganizationID: org})
+	return n == 0, err
+}
+
 // Member returns the projects a person can view and why. Everybody may ask
 // about themselves, tenant.work.admin about anybody. A private project the
 // caller cannot view is left out, of the total too.

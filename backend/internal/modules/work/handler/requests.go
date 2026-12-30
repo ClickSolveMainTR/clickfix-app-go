@@ -38,27 +38,37 @@ func (h *Requests) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q, ok := listQuery(w, r)
+	f, ok := requestFilter(w, r)
 	if !ok {
 		return
-	}
-	f := model.RequestFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
-	for name, dst := range map[string]*[]uuid.UUID{"status": &f.Statuses, "category": &f.Categories} {
-		for _, raw := range apiquery.SplitCSV(r.URL.Query().Get(name)) {
-			v, err := uuid.Parse(raw)
-			if err != nil || len(*dst) == model.MaxTaskFilterValues {
-				response.ValidationError(w, r, []response.Detail{{Field: name, Message: name + " must be a list of uuids", Code: "invalid"}})
-				return
-			}
-			*dst = append(*dst, v)
-		}
 	}
 	items, total, err := h.svc.List(r.Context(), requestCaller(r), id, f)
 	if err != nil {
 		writeRequestsError(w, r, err)
 		return
 	}
-	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, f.Limit, f.Offset))
+}
+
+// requestFilter reads the filters of the list and the export; on a bad one it
+// answers and returns false.
+func requestFilter(w http.ResponseWriter, r *http.Request) (f model.RequestFilter, ok bool) {
+	q, ok := listQuery(w, r)
+	if !ok {
+		return f, false
+	}
+	f = model.RequestFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
+	for name, dst := range map[string]*[]uuid.UUID{"status": &f.Statuses, "category": &f.Categories} {
+		for _, raw := range apiquery.SplitCSV(r.URL.Query().Get(name)) {
+			v, err := uuid.Parse(raw)
+			if err != nil || len(*dst) == model.MaxTaskFilterValues {
+				response.ValidationError(w, r, []response.Detail{{Field: name, Message: name + " must be a list of uuids", Code: "invalid"}})
+				return f, false
+			}
+			*dst = append(*dst, v)
+		}
+	}
+	return f, true
 }
 
 // Create serves POST /v1/work/projects/{uuid}/requests.

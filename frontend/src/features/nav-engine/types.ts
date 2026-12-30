@@ -82,6 +82,12 @@ export type NavItemDef = {
 export type NavGroupDef = {
   id: string;
   labelKey: string;
+  /**
+   * i18n key of a section heading shared by consecutive groups (e.g. the
+   * settings sub-groups under "Settings"). The engine prints it once above
+   * the first of them while any of them has a permitted item.
+   */
+  sectionKey?: string;
   /** Icon used as the collapsed (icon-mode) accordion trigger. */
   icon?: LucideIcon;
   defaultOpen?: boolean;

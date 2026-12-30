@@ -27,6 +27,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	}
 	route("GET /v1/work/projects/{uuid}/tasks", h.List)
 	route("POST /v1/work/projects/{uuid}/tasks", h.Create)
+	route("GET /v1/work/projects/{uuid}/tasks/export", h.Export)
 	route("POST /v1/work/projects/{uuid}/tasks/bulk", h.Bulk)
 	route("GET /v1/work/projects/{uuid}/task-views", h.ListViews)
 	route("POST /v1/work/projects/{uuid}/task-views", h.CreateView)
@@ -42,6 +43,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	route("PUT /v1/work/tasks/{uuid}/dispatches/{department_uuid}", h.PutDispatch)
 	route("DELETE /v1/work/tasks/{uuid}/dispatches/{department_uuid}", h.DeleteDispatch)
 	route("GET /v1/work/dispatched-tasks", h.ListDispatched)
+	route("GET /v1/work/my-tasks", h.ListAssigned)
 	route("GET /v1/work/tasks/{uuid}/activity", h.ListActivity)
 	route("GET /v1/work/tasks/{uuid}/comments", h.ListComments)
 	route("POST /v1/work/tasks/{uuid}/comments", h.CreateComment)
@@ -49,6 +51,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	route("DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}", h.DeleteComment)
 	route("GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits", h.ListCommentEdits)
 	route("GET /v1/work/tasks/{uuid}/git-links", h.ListGitLinks)
+	route("POST /v1/work/tasks/{uuid}/git-links", h.AddGitLink)
 	route("GET /v1/work/tasks/{uuid}/attachments", h.ListAttachments)
 	route("POST /v1/work/tasks/{uuid}/attachments", h.CreateAttachment)
 	route("POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url", h.CreateAttachmentURL)

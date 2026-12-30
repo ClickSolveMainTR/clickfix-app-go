@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
 import { AppointmentsUpcomingWidget } from "@/features/calendar";
+import { InboxOverview } from "@/features/inbox";
 import { SetupChecklistCard } from "@/features/onboarding";
 import { useActiveOrganization } from "@/features/organizations";
 import { useAuth } from "@/providers/auth-provider";
@@ -15,7 +16,9 @@ import { useLocale } from "@/providers/locale-provider";
 
 /**
  * Workspace home: greeting for the active organization, its set-up
- * checklist while it is open, or the way to open a first organization.
+ * checklist while it is open, the inbox counts (or the no-conversation
+ * hint while there is none) and upcoming appointments, or the way to open
+ * a first organization.
  */
 export default function CmsHomePage() {
   const { t } = useLocale();
@@ -37,11 +40,15 @@ export default function CmsHomePage() {
       {active ? (
         <>
           <SetupChecklistCard />
-          <AppointmentsUpcomingWidget />
-          <EmptyState
-            title={t("cms.home.empty_title")}
-            description={t("cms.home.empty_description")}
+          <InboxOverview
+            empty={
+              <EmptyState
+                title={t("cms.home.empty_title")}
+                description={t("cms.home.empty_description")}
+              />
+            }
           />
+          <AppointmentsUpcomingWidget />
         </>
       ) : (
         <EmptyState

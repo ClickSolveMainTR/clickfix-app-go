@@ -255,7 +255,7 @@ export function SetupWizardPage() {
 
   if (isError && !data) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {header}
         <ErrorState
           title={t("common.error_generic")}

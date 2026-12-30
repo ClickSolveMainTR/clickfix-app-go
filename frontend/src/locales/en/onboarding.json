@@ -316,5 +316,6 @@
   "wizard.skip_confirm_body": "The step stays on the setup list; you can come back and finish it any time.",
   "wizard.checked": "Status updated.",
   "wizard.check_failed": "The status could not be fetched. Try again.",
-  "setup.team.invalid_skipped": "Invalid addresses: {{count}}. They are not sent until fixed."
+  "setup.team.invalid_skipped": "Invalid addresses: {{count}}. They are not sent until fixed.",
+  "load_failed": "Could not load the setup steps"
 }

@@ -16,4 +16,7 @@ type Overview struct {
 	CanCreateProjects bool `json:"can_create_projects"`
 	// CanManageRoles: the caller manages the roles of some scope.
 	CanManageRoles bool `json:"can_manage_roles"`
+	// NeedsDepartment: the organization has no department yet, so nobody can
+	// open a project until one is created (CF-291).
+	NeedsDepartment bool `json:"needs_department"`
 }

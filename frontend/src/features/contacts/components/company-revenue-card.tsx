@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMinor, parseMajorToMinor } from "@/features/billing/lib/money";
 import { cn } from "@/lib/utils";
@@ -92,6 +93,13 @@ export function CompanyRevenueCard({
       </header>
       {q.isLoading ? (
         <Skeleton className="h-16 rounded-lg" />
+      ) : q.isError ? (
+        <ErrorState
+          className="py-6"
+          title={t("common.error_generic")}
+          onRetry={() => void q.refetch()}
+          retryLabel={t("common.retry")}
+        />
       ) : editing ? (
         <RevenueForm
           companyUuid={companyUuid}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/apibridge"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
@@ -26,6 +27,9 @@ const (
 	ClientWeb    = "web"
 	ClientMobile = "mobile"
 	ClientWorker = "worker"
+	// ClientMCP: an MCP connection, directly or through the API bridge
+	// (TMS-65).
+	ClientMCP = "mcp"
 )
 
 // Actor is who did it. The zero value is the system.
@@ -98,16 +102,22 @@ type clientKey struct{}
 // it is a hint, not proof.
 func WithClient(r *http.Request) *http.Request {
 	name := ClientWeb
-	if strings.HasPrefix(r.UserAgent(), "ClickFixMobile/") {
+	if caller, ok := apibridge.Caller(r.Context()); ok && caller == ClientMCP {
+		name = ClientMCP
+	} else if strings.HasPrefix(r.UserAgent(), "ClickFixMobile/") {
 		name = ClientMobile
 	}
 	return r.WithContext(context.WithValue(r.Context(), clientKey{}, name))
 }
 
-// client is ClientWorker outside of a request.
+// client is ClientWorker outside of a request, and ClientMCP for code that
+// runs on behalf of an MCP connection.
 func client(ctx context.Context) string {
 	if name, ok := ctx.Value(clientKey{}).(string); ok {
 		return name
+	}
+	if caller, ok := apibridge.Caller(ctx); ok && caller == ClientMCP {
+		return ClientMCP
 	}
 	return ClientWorker
 }

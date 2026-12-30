@@ -170,5 +170,9 @@
   "marketing.sources_direct": "Direct / unknown",
   "marketing.sources_empty": "No organization was opened in this range.",
   "marketing.sources_by_source": "By source",
-  "marketing.sources_by_campaign": "By campaign"
+  "marketing.sources_by_campaign": "By campaign",
+  "marketing.og_remove_confirm_title": "Remove the share image?",
+  "marketing.og_remove_confirm_description": "Shared links no longer show this image. It is deleted for good.",
+  "remove_logo_confirm_title": "Remove the logo?",
+  "remove_logo_confirm_description": "The logo is deleted for good. Upload it again to show it."
 }

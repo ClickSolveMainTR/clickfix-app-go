@@ -42,7 +42,7 @@ return audit.Append(ctx, q, org, audit.Entry{
 - En son yazılır, çünkü commit'e kadar organizasyonun zincirini kilitler ve diğer yazanlar bekler.
 - Birden çok organizasyona yazan bir iş, organizasyonları artan sırada yazar.
 - Aktörler: `audit.User`, `audit.Agent`, `audit.Customer` (portal hesabı), `audit.System`.
-- İstek id'si, istemci (`web`, `mobile`, `worker`), destek erişimi ve başkası adına oturum context'ten gelir. İstemci bilgisi isteğin kendi beyanıdır.
+- İstek id'si, istemci (`web`, `mobile`, `worker`, `mcp`), destek erişimi ve başkası adına oturum context'ten gelir. `web` ve `mobile` isteğin kendi beyanıdır; `mcp`, MCP sunucusunun API köprüsüne koyduğu bağlam işaretinden gelir ve istemci taklit edemez ([mcp.md](mcp.md)).
 
 ## Kişisel veri (KVKK)
 
@@ -62,6 +62,8 @@ Satırlar sonradan temizlenemez. Bu yüzden payload'a yalnız uuid, rol, alan ad
 | `GET /v1/work/audit/verify` | Zinciri baştan hesaplar; bozuksa ilk bozuk sıra `broken_seq`'tir. Bozuk sonuç, kendi kaydı yazılamasa da döner |
 
 Okumak, doğrulamak ve dışa aktarmak da kaydedilir (`work.audit.read`, `work.audit.verified`, `work.audit.exported`); uygulanan filtreler payload'dadır. `facets` kaydedilmez, çünkü hiçbir kaydı göstermez. Sayfalar kaymasın diye ilk sayfadaki en büyük `seq`, sonraki sayfalarda `max_seq` olarak gönderilir.
+
+Liste ve rapor aktarmaları da kaydedilir (TMS-80): `work.projects.exported`, `work.tasks.exported`, `work.requests.exported`, `work.reports.exported`. Payload'da biçim, filtreler, satır ve toplam sayısı vardır. Arama metni yazılmaz, yalnız arama yapıldığı (`searched`) yazılır.
 
 Filtreler: `actor`, `resource`, `action` (virgülle birden çok), `from`, `to`, `hide_reads` ve `max_seq`. Metin araması bilerek yoktur: aranan metin silinemeyen deftere yazılırdı. Aynı nedenle `resource` ve `action` yalnız `work.` ile başlayan slug kabul eder.
 

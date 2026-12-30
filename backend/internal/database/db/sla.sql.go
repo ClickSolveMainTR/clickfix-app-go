@@ -1275,6 +1275,105 @@ func (q *Queries) ListSLAPolicyTargetsFor(ctx context.Context, arg ListSLAPolicy
 	return items, nil
 }
 
+const listSLARecipients = `-- name: ListSLARecipients :many
+WITH conv AS (
+    SELECT c.organization_id, c.id, c.assignee_user_id, c.assignee_team_id,
+           COALESCE(c.department_id, p.owner_department_id, t.department_id) AS department_id
+    FROM conversations c
+    LEFT JOIN teams t ON t.organization_id = c.organization_id AND t.id = c.assignee_team_id
+    LEFT JOIN work_requests r ON r.organization_id = c.organization_id AND r.conversation_id = c.id
+    LEFT JOIN work_projects p ON p.organization_id = r.organization_id AND p.id = r.project_id
+    WHERE c.organization_id = $1 AND c.id = $2
+), given AS (
+    SELECT w.subject_type, w.subject_id
+    FROM work_relation_tuples w
+    JOIN conv c ON c.organization_id = w.organization_id AND c.department_id = w.object_id
+    WHERE w.object_type = 'department' AND w.relation = 'manager'
+      AND (w.expires_at IS NULL OR (w.starts_at <= now() AND w.expires_at > now()))
+), people AS (
+    SELECT false AS manager, tm.user_id
+    FROM conv c
+    JOIN team_members tm ON tm.organization_id = c.organization_id AND tm.role = 'lead'
+    JOIN teams t ON t.organization_id = tm.organization_id AND t.id = tm.team_id
+    WHERE t.id = c.assignee_team_id
+       OR (c.assignee_team_id IS NULL AND (c.department_id IS NULL OR t.department_id = c.department_id)
+           AND EXISTS (SELECT 1 FROM team_members a
+                       WHERE a.organization_id = t.organization_id AND a.team_id = t.id AND a.user_id = c.assignee_user_id))
+    UNION
+    SELECT true, g.subject_id FROM given g WHERE g.subject_type = 'user'
+    UNION
+    SELECT true, tm.user_id FROM given g
+    JOIN team_members tm ON tm.organization_id = $1 AND tm.team_id = g.subject_id
+    WHERE g.subject_type = 'team'
+    UNION
+    SELECT true, dm.user_id FROM given g
+    JOIN department_members dm ON dm.organization_id = $1 AND dm.department_id = g.subject_id
+    WHERE g.subject_type = 'department'
+    UNION
+    SELECT true, tm.user_id FROM given g
+    JOIN teams t ON t.organization_id = $1 AND t.department_id = g.subject_id
+    JOIN team_members tm ON tm.organization_id = t.organization_id AND tm.team_id = t.id
+    WHERE g.subject_type = 'department'
+), readers AS (
+    SELECT om.user_id, bool_or(p.slug = 'tenant.conversations.read_all') AS see_all
+    FROM organization_members om
+    JOIN users u ON u.id = om.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+    JOIN organization_member_roles mr ON mr.organization_id = om.organization_id AND mr.member_id = om.id
+    JOIN role_permissions rp ON rp.role_id = mr.role_id
+    JOIN permissions p ON p.id = rp.permission_id AND p.slug IN ('tenant.conversations.read', 'tenant.conversations.read_all')
+    WHERE om.organization_id = $1
+    GROUP BY om.user_id
+)
+SELECT x.user_id::bigint AS user_id, x.manager::boolean AS manager
+FROM people x
+JOIN readers rd ON rd.user_id = x.user_id
+CROSS JOIN conv c
+WHERE rd.see_all
+   OR x.user_id = c.assignee_user_id
+   OR (c.assignee_user_id IS NULL AND c.assignee_team_id IS NULL)
+   OR EXISTS (SELECT 1 FROM team_members vt
+              WHERE vt.organization_id = c.organization_id AND vt.team_id = c.assignee_team_id AND vt.user_id = x.user_id)
+   OR EXISTS (SELECT 1 FROM conversation_participants vp
+              WHERE vp.organization_id = c.organization_id AND vp.conversation_id = c.id AND vp.user_id = x.user_id)
+ORDER BY x.manager, x.user_id
+`
+
+type ListSLARecipientsParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+type ListSLARecipientsRow struct {
+	UserID  int64 `json:"user_id"`
+	Manager bool  `json:"manager"`
+}
+
+// TMS-53: who besides the assignee is told that a conversation is about to
+// miss its SLA or did. lead: leads of its team or, without a team, of the
+// assignee's teams in its department. manager: who holds the manager role on
+// its department in work management; that is the department of the
+// conversation, else of its project, else of its team. Only active members who
+// may see the conversation, by the rule of ConversationVisibleTo.
+func (q *Queries) ListSLARecipients(ctx context.Context, arg ListSLARecipientsParams) ([]ListSLARecipientsRow, error) {
+	rows, err := q.db.Query(ctx, listSLARecipients, arg.OrganizationID, arg.ConversationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSLARecipientsRow{}
+	for rows.Next() {
+		var i ListSLARecipientsRow
+		if err := rows.Scan(&i.UserID, &i.Manager); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markConversationSLABreached = `-- name: MarkConversationSLABreached :exec
 UPDATE conversations SET sla_breached_at = COALESCE(sla_breached_at, $1::timestamptz)
 WHERE organization_id = $2 AND id = $3

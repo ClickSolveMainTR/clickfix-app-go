@@ -229,6 +229,7 @@ func mapOrganizationSummary(row db.ListOrganizationsWithStatsRow, now time.Time)
 		Status: row.Status, AccessStartsAt: row.AccessStartsAt, AccessEndsAt: row.AccessEndsAt,
 		Settings: row.Settings, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		Timezone: row.Timezone, Locale: row.Locale, Currency: row.Currency, CountryCode: row.CountryCode,
+		VerifiedAt: row.VerifiedAt, VerifiedByUserID: row.VerifiedByUserID,
 	})
 	out := orgmodel.OrganizationSummary{
 		Organization: org, MemberCount: row.MemberCount, PendingInvitationCount: row.PendingInvitationCount,
@@ -241,6 +242,9 @@ func mapOrganizationSummary(row db.ListOrganizationsWithStatsRow, now time.Time)
 	}
 	if id, err := uuid.Parse(row.OwnerUuid); err == nil {
 		out.Owner = &orgmodel.OwnerRef{UUID: id, Email: row.OwnerEmail, Name: row.OwnerName, Surname: row.OwnerSurname}
+	}
+	if id, err := uuid.Parse(row.VerifiedByUuid); err == nil && org.Verified {
+		out.VerifiedBy = &orgmodel.UserRef{UUID: id, Email: row.VerifiedByEmail, Name: row.VerifiedByName, Surname: row.VerifiedBySurname}
 	}
 	return out
 }

@@ -79,6 +79,9 @@ type Deps struct {
 	Bus           events.ReliableBus
 	// Capabilities is the shared capability registry (assistant + MCP).
 	Capabilities *capability.Registry
+	// MCPRecorders write the MCP calls of a module's tools to its own audit
+	// log, by capability module (work, TMS-65).
+	MCPRecorders map[string]mcp.CallRecorder
 }
 type Runtime struct {
 	Engineering *enguc.Service
@@ -150,8 +153,9 @@ func Mount(d Deps) (*Runtime, error) {
 	if !internalRouter && d.Resolver != nil {
 		mcpauth.RegisterPublicRoutes(d.Router, oauth, d.Log)
 		mcpauth.RegisterSessionRoutes(d.Router, oauth, d.Tokens, d.Loader, d.Log)
+		mcpauth.RegisterTenantRoutes(d.Router, oauth, d.Tokens, d.Loader, d.Resolver, d.Log)
 		mcp.RegisterGuideRoute(d.Router, catalog, oauth, d.Tokens, d.Loader, d.Resolver)
-		mcp.RegisterRoutes(d.Router, mcp.New(mcp.Config{Tokens: oauth, Principals: resolver, Catalog: catalog, Bridge: &mcp.Bridge{API: bridge}, Limiter: limiter, Activity: d.Activity, Log: d.Log}))
+		mcp.RegisterRoutes(d.Router, mcp.New(mcp.Config{Tokens: oauth, Principals: resolver, Catalog: catalog, Bridge: &mcp.Bridge{API: bridge}, Limiter: limiter, Activity: d.Activity, Recorders: d.MCPRecorders, Log: d.Log}))
 	}
 	if d.Bus != nil && d.Resolver != nil {
 		auto.Register(d.Bus)

@@ -284,6 +284,11 @@ type SMTPConfig struct {
 	// DialTimeout bounds the TCP connect; SendTimeout the whole session.
 	DialTimeout time.Duration
 	SendTimeout time.Duration
+	// AllowInsecure (SMTP_ALLOW_INSECURE) lets starttls mode send in plain
+	// text when the server offers no STARTTLS (CF-279). Off by default: a
+	// message is then not sent. Only for local MailHog; ignored when
+	// APP_ENV=production.
+	AllowInsecure bool
 }
 
 type LogConfig struct {
@@ -398,6 +403,8 @@ func Load() (Config, error) {
 			FallbackPort: getInt("SMTP_FALLBACK_PORT", 0),
 			DialTimeout:  getDuration("SMTP_DIAL_TIMEOUT", 10*time.Second),
 			SendTimeout:  getDuration("SMTP_SEND_TIMEOUT", 30*time.Second),
+			// Production never sends mail without TLS (CF-279).
+			AllowInsecure: getBool("SMTP_ALLOW_INSECURE", false) && getEnv("APP_ENV", "development") != "production",
 		},
 		Queue: QueueConfig{
 			Enabled:           getBool("QUEUE_ENABLED", true),

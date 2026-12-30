@@ -283,6 +283,10 @@ func (f *fakeRepo) SetOrganizationStatus(_ context.Context, params db.SetOrganiz
 	return org, nil
 }
 
+func (f *fakeRepo) SetOrganizationVerification(context.Context, db.SetOrganizationVerificationParams) (db.Organization, error) {
+	return db.Organization{}, nil
+}
+
 func (f *fakeRepo) SetOrganizationAccessWindow(context.Context, db.SetOrganizationAccessWindowParams) (db.Organization, error) {
 	return db.Organization{}, nil
 }

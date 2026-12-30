@@ -240,3 +240,72 @@ WITH c AS (
 UPDATE mcp_oauth_tokens SET revoked_at = NOW()
 WHERE mcp_oauth_tokens.client_id = sqlc.arg(client_id) AND revoked_at IS NULL;
 
+
+-- name: ListMCPOAuthOrganizationGrants :many
+-- The connected apps of an organization (TMS-71): with user_id those of one
+-- member, else every member's (the admin view). Newest use first.
+SELECT g.id, g.uuid, g.client_id, c.client_name, g.resource, g.scopes, g.last_used_at, g.created_at,
+       u.uuid AS user_uuid, u.name AS user_name, u.surname AS user_surname, u.email AS user_email
+FROM mcp_oauth_grants g
+JOIN mcp_oauth_clients c ON c.client_id = g.client_id
+JOIN users u ON u.id = g.user_id
+WHERE g.organization_id = sqlc.arg(organization_id)
+  AND (sqlc.narg(user_id)::bigint IS NULL OR g.user_id = sqlc.narg(user_id)::bigint)
+  AND g.revoked_at IS NULL AND c.revoked_at IS NULL
+ORDER BY g.last_used_at DESC NULLS LAST, g.id DESC
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountMCPOAuthOrganizationGrants :one
+SELECT count(*)
+FROM mcp_oauth_grants g
+JOIN mcp_oauth_clients c ON c.client_id = g.client_id
+WHERE g.organization_id = sqlc.arg(organization_id)
+  AND (sqlc.narg(user_id)::bigint IS NULL OR g.user_id = sqlc.narg(user_id)::bigint)
+  AND g.revoked_at IS NULL AND c.revoked_at IS NULL;
+
+-- name: GetMCPOAuthOrganizationGrant :one
+-- One grant of the organization, revoked ones too (their history stays
+-- readable); with user_id only that member's.
+SELECT g.id, g.uuid, g.user_id, g.client_id, c.client_name, g.resource, g.revoked_at
+FROM mcp_oauth_grants g
+JOIN mcp_oauth_clients c ON c.client_id = g.client_id
+WHERE g.organization_id = sqlc.arg(organization_id) AND g.uuid = sqlc.arg(uuid)
+  AND (sqlc.narg(user_id)::bigint IS NULL OR g.user_id = sqlc.narg(user_id)::bigint);
+
+-- name: RevokeMCPOAuthOrganizationGrant :one
+-- Disconnects an app of the organization: with user_id only that member's (a
+-- member's own), else any (an admin). No row when missing or revoked.
+UPDATE mcp_oauth_grants g
+SET revoked_at = NOW()
+FROM mcp_oauth_clients c
+WHERE g.uuid = sqlc.arg(uuid) AND g.organization_id = sqlc.arg(organization_id)
+  AND (sqlc.narg(user_id)::bigint IS NULL OR g.user_id = sqlc.narg(user_id)::bigint)
+  AND g.revoked_at IS NULL AND c.client_id = g.client_id
+RETURNING g.id, g.uuid, g.user_id, g.client_id, c.client_name, g.resource, g.organization_id;
+
+-- name: ListMCPGrantActivity :many
+-- What an agent did over one connection (TMS-71): the work tools from the
+-- work audit log (TMS-65), the other tools from the activity log. Arguments
+-- were masked when they were written.
+SELECT x.source::text AS source, x.created_at::timestamptz AS created_at, x.payload::jsonb AS payload FROM (
+    SELECT 'work' AS source, e.created_at, e.payload
+    FROM work_audit_events e
+    WHERE e.organization_id = sqlc.arg(organization_id) AND e.action = 'work.mcp.tool_called'
+      AND e.resource_uuid = sqlc.arg(grant_uuid)
+    UNION ALL
+    SELECT 'mcp', a.created_at, a.payload
+    FROM activity_events a
+    WHERE a.organization_id = sqlc.arg(organization_id) AND a.action = 'mcp.tool_called'
+      AND a.resource_uuid = sqlc.arg(grant_uuid) AND a.payload->>'tool' NOT LIKE 'work\_%'
+) x
+ORDER BY x.created_at DESC
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountMCPGrantActivity :one
+SELECT (
+    (SELECT count(*) FROM work_audit_events e
+     WHERE e.organization_id = sqlc.arg(organization_id) AND e.action = 'work.mcp.tool_called' AND e.resource_uuid = sqlc.arg(grant_uuid))
+  + (SELECT count(*) FROM activity_events a
+     WHERE a.organization_id = sqlc.arg(organization_id) AND a.action = 'mcp.tool_called'
+       AND a.resource_uuid = sqlc.arg(grant_uuid) AND a.payload->>'tool' NOT LIKE 'work\_%')
+)::bigint AS total;

@@ -27,6 +27,7 @@ import {
   FlaskConical,
   Keyboard,
   LayoutGrid,
+  PanelRight,
   Redo2,
   Rocket,
   Save,
@@ -55,11 +56,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Permission } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useActiveOrganization } from "@/features/organizations";
+import { useIsLg } from "@/hooks/use-mobile";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -242,6 +245,13 @@ function Editor({ initial }: { initial: Workflow }) {
   const validation = useMemo(() => validateGraph(graph), [graph]);
   const dirty = serialize(name, graph) !== saved;
   const selected = nodes.find((n) => n.selected) ?? null;
+  // Below lg the side panel is a sheet: opened by its button, or by selecting
+  // a node until that node's sheet is closed (CF-287).
+  const isLg = useIsLg();
+  const [panelShown, setPanelShown] = useState(false);
+  const [panelDismissed, setPanelDismissed] = useState<string | null>(null);
+  const panelOpen =
+    panelShown || (selected !== null && panelDismissed !== selected.id);
   const versions = useWorkflowVersions(uuid);
 
   // History holds whole graph snapshots; selection and measuring never enter it.
@@ -603,6 +613,81 @@ function Editor({ initial }: { initial: Workflow }) {
   const hasTrigger = graph.nodes.some((n) => n.type === "trigger");
   const traceActive = Object.keys(trace).length > 0;
 
+  const panel = (
+    <Tabs
+      value={tab}
+      onValueChange={(v) => setTab(v as PanelTab)}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <TabsList className="m-2 grid grid-cols-4">
+        <TabsTrigger value="node">{t("workflows.tabs.node")}</TabsTrigger>
+        <TabsTrigger value="issues">
+          {t("workflows.tabs.issues")}
+          {validation.count + (serverError ? 1 : 0) > 0 && (
+            <span className="bg-destructive text-destructive-foreground ml-1 rounded-full px-1.5 text-[10px]">
+              {validation.count + (serverError ? 1 : 0)}
+            </span>
+          )}
+        </TabsTrigger>
+        <TabsTrigger value="versions">
+          {t("workflows.tabs.versions")}
+        </TabsTrigger>
+        <TabsTrigger value="runs">{t("workflows.tabs.runs")}</TabsTrigger>
+      </TabsList>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        <TabsContent value="node">
+          {selected ? (
+            <NodePanel
+              key={selected.id}
+              node={selected.data.node}
+              issues={validation.nodes[selected.id] ?? []}
+              readOnly={readOnly}
+              onChange={updateNode}
+              onDelete={() =>
+                void flow.deleteElements({ nodes: [{ id: selected.id }] })
+              }
+            />
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              {t("workflows.editor.select_node")}
+            </p>
+          )}
+        </TabsContent>
+        <TabsContent value="issues">
+          <IssuesList
+            validation={validation}
+            serverError={serverError}
+            label={label}
+            onSelect={(id) => {
+              setNodes((ns) =>
+                ns.map((n) => ({ ...n, selected: n.id === id })),
+              );
+              const n = nodes.find((x) => x.id === id);
+              if (n)
+                void flow.setCenter(n.position.x + 112, n.position.y + 30, {
+                  zoom: 1.1,
+                  duration: 200,
+                });
+              setTab("node");
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="versions">
+          <VersionsPanel
+            uuid={uuid}
+            draft={graph}
+            publishedVersion={meta.published_version}
+            readOnly={readOnly}
+            onRestore={restore}
+          />
+        </TabsContent>
+        <TabsContent value="runs">
+          <RunsPanel uuid={uuid} onHighlight={setTrace} />
+        </TabsContent>
+      </div>
+    </Tabs>
+  );
+
   return (
     <div className="bg-background -mx-4 -mb-6 flex h-[calc(100svh-4.5rem)] min-h-[520px] flex-col overflow-hidden border-t md:-mx-6">
       <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
@@ -678,6 +763,19 @@ function Editor({ initial }: { initial: Workflow }) {
             </>
           )}
           <ShortcutsHelp />
+          {!isLg && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPanelShown(true)}
+              aria-label={t("workflows.editor.panel")}
+            >
+              <PanelRight className="size-4" />
+              <span className="hidden sm:inline">
+                {t("workflows.editor.panel")}
+              </span>
+            </Button>
+          )}
           {traceActive && (
             <Button size="sm" variant="ghost" onClick={() => setTrace({})}>
               <Eraser className="size-4" />
@@ -849,84 +947,28 @@ function Editor({ initial }: { initial: Workflow }) {
           )}
         </div>
 
-        <aside className="flex w-80 shrink-0 flex-col border-l xl:w-96">
-          <Tabs
-            value={tab}
-            onValueChange={(v) => setTab(v as PanelTab)}
-            className="flex min-h-0 flex-1 flex-col"
+        {isLg ? (
+          <aside className="flex w-80 shrink-0 flex-col border-l xl:w-96">
+            {panel}
+          </aside>
+        ) : (
+          // Below lg the canvas keeps the width and the panel opens as a sheet,
+          // by the panel button or on its own when a node is selected (CF-287).
+          <Sheet
+            open={panelOpen}
+            onOpenChange={(open) => {
+              setPanelShown(open);
+              if (!open) setPanelDismissed(selected?.id ?? null);
+            }}
           >
-            <TabsList className="m-2 grid grid-cols-4">
-              <TabsTrigger value="node">{t("workflows.tabs.node")}</TabsTrigger>
-              <TabsTrigger value="issues">
-                {t("workflows.tabs.issues")}
-                {validation.count + (serverError ? 1 : 0) > 0 && (
-                  <span className="bg-destructive text-destructive-foreground ml-1 rounded-full px-1.5 text-[10px]">
-                    {validation.count + (serverError ? 1 : 0)}
-                  </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="versions">
-                {t("workflows.tabs.versions")}
-              </TabsTrigger>
-              <TabsTrigger value="runs">{t("workflows.tabs.runs")}</TabsTrigger>
-            </TabsList>
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-              <TabsContent value="node">
-                {selected ? (
-                  <NodePanel
-                    key={selected.id}
-                    node={selected.data.node}
-                    issues={validation.nodes[selected.id] ?? []}
-                    readOnly={readOnly}
-                    onChange={updateNode}
-                    onDelete={() =>
-                      void flow.deleteElements({ nodes: [{ id: selected.id }] })
-                    }
-                  />
-                ) : (
-                  <p className="text-muted-foreground py-8 text-center text-sm">
-                    {t("workflows.editor.select_node")}
-                  </p>
-                )}
-              </TabsContent>
-              <TabsContent value="issues">
-                <IssuesList
-                  validation={validation}
-                  serverError={serverError}
-                  label={label}
-                  onSelect={(id) => {
-                    setNodes((ns) =>
-                      ns.map((n) => ({ ...n, selected: n.id === id })),
-                    );
-                    const n = nodes.find((x) => x.id === id);
-                    if (n)
-                      void flow.setCenter(
-                        n.position.x + 112,
-                        n.position.y + 30,
-                        {
-                          zoom: 1.1,
-                          duration: 200,
-                        },
-                      );
-                    setTab("node");
-                  }}
-                />
-              </TabsContent>
-              <TabsContent value="versions">
-                <VersionsPanel
-                  uuid={uuid}
-                  draft={graph}
-                  publishedVersion={meta.published_version}
-                  readOnly={readOnly}
-                  onRestore={restore}
-                />
-              </TabsContent>
-              <TabsContent value="runs">
-                <RunsPanel uuid={uuid} onHighlight={setTrace} />
-              </TabsContent>
-            </div>
-          </Tabs>
-        </aside>
+            <SheetContent className="flex w-[min(24rem,100vw)] flex-col gap-0 p-0 pt-10 sm:max-w-sm">
+              <SheetTitle className="sr-only">
+                {t("workflows.editor.panel")}
+              </SheetTitle>
+              {panel}
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       {testing && (

@@ -8,16 +8,20 @@ import { useTenant } from "@/features/tenant/components/tenant-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 import { ConnectedApps } from "./connected-apps";
+import { OrganizationConnections } from "./organization-connections";
 
 /**
  * MCP connection settings (CF-173): the MCP clients the member approved, with
- * the way to end one's access. Shown to members who may connect
- * (`tenant.settings.read`, the API's MCP connect permission).
+ * the way to end one's access and, per connection, what its agent did
+ * (TMS-71). Shown to members who may connect (`tenant.settings.read`, the
+ * API's MCP connect permission); organization admins (`tenant.settings.write`)
+ * also see every member's connections.
  */
 export function McpAppsPage() {
   const { t } = useLocale();
   const { slug, permissions } = useTenant();
   const canConnect = permissions.includes(Permission.TenantSettingsRead);
+  const isAdmin = permissions.includes(Permission.TenantSettingsWrite);
   return (
     <div className="space-y-6">
       <PageHeader
@@ -28,7 +32,10 @@ export function McpAppsPage() {
       {!slug ? null : !canConnect ? (
         <p className="text-muted-foreground text-sm">{t("mcp.forbidden")}</p>
       ) : (
-        <ConnectedApps />
+        <>
+          <ConnectedApps slug={slug} />
+          {isAdmin ? <OrganizationConnections slug={slug} /> : null}
+        </>
       )}
     </div>
   );

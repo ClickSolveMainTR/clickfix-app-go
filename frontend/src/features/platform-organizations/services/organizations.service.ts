@@ -64,6 +64,14 @@ export const organizationsService = {
     });
   },
 
+  setVerification(uuid: string, verified: boolean) {
+    return platformRequest<OrganizationSummary>(
+      "POST",
+      `${BASE}/${uuid}/verification`,
+      { body: { verified } },
+    );
+  },
+
   activity(uuid: string, params: { limit: number; offset: number }) {
     return platformRequest<OrganizationActivityPage>(
       "GET",

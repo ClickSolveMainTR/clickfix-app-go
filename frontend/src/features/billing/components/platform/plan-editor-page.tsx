@@ -119,7 +119,7 @@ function VersionsWorkspace({
       : t("billing.versions.version", { version: current?.version ?? 0 });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="space-y-2">
         <div className="-mx-1 overflow-x-auto px-1 pb-1">
           <ul

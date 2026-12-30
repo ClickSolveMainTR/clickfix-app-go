@@ -150,6 +150,7 @@ func main() {
 
 	queries := database.NewQueries(pool)
 	mailer := mail.NewSMTPSender(cfg.SMTP)
+	mailer.SetLogger(log)
 	provs := []providers.Provider{
 		providers.InappProvider{},
 		providers.EmailProvider{Mail: mailer, AppURL: cfg.Auth.FrontendURL, DeliverReserved: cfg.App.Env == "development"},
@@ -214,6 +215,11 @@ func main() {
 	// The inbox is built later; SetInbox gives it.
 	workOutages := workusecase.NewOutages(workusecase.NewProjects(pool, queries, workAccess, workAccess),
 		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
+	// CF-293: the consumer reads requests and asks AI; it needs no inbox.
+	workPreProjects := workusecase.NewProjects(pool, queries, workAccess, workAccess)
+	workPreAnalyses := workusecase.NewPreAnalyses(workusecase.NewAI(workPreProjects, aiCore.AI),
+		workusecase.NewCode(workPreProjects, nil, workusecase.NewRequests(workPreProjects, nil), nil),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	consumerReg, err := eventconsumers.New(eventconsumers.Deps{
 		Oncall: oncallSvc, Reports: reportsSvc,
 		ChannelStatus:       channelStatus,
@@ -236,8 +242,9 @@ func main() {
 		WorkAutomations: workusecase.NewAutomationRunner(
 			workusecase.NewAutomations(workusecase.NewTasks(workusecase.NewProjects(pool, queries, workAccess, workAccess))),
 			workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), notifSvc),
-		WorkOutages: workOutages,
-		WorkSearch:  workSearch,
+		WorkOutages:     workOutages,
+		WorkPreAnalyses: workPreAnalyses,
+		WorkSearch:      workSearch,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)
@@ -356,6 +363,8 @@ func main() {
 	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
 	// Alarms from the audit log of work management (TMS-86).
 	workAlerts := workusecase.NewAlertScan(pool, queries, activityRec)
+	// Daily numbers of the work management reports (TMS-78).
+	workReports := workusecase.NewReports(workusecase.NewProjects(pool, queries, workAccess, workAccess))
 	// Destroys work management data whose period has ended (TMS-83).
 	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
 	// Quarterly access reviews of work management (TMS-88).
@@ -435,6 +444,7 @@ func main() {
 		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
 		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
 		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
+		Handle(queue.TaskWorkReportRefresh, queue.WorkReportHandler(workReports.Refresh, log)).
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
 		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).

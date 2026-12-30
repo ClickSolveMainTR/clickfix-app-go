@@ -19,6 +19,7 @@ import { RequestCreateDialog } from "@/features/work/components/request-create-d
 import { TaskProgressBadge } from "@/features/work/components/request-tasks";
 import { ItemChip } from "@/features/work/components/task-parts";
 import { ProjectWaitingRequests } from "@/features/work/components/waiting-requests";
+import { WorkExportMenu } from "@/features/work/components/work-export-menu";
 import { useWorkConfig } from "@/features/work/hooks/use-config";
 import { useRequestsList } from "@/features/work/hooks/use-requests";
 import type {
@@ -224,6 +225,12 @@ export function ProjectRequestsTab({
                 {t("work.requests.create")}
               </Button>
             ) : null}
+            <WorkExportMenu
+              path="/v1/work/projects/{uuid}/requests/export"
+              uuid={project.uuid}
+              query={filters}
+              total={query.data?.total}
+            />
             <EntityToolbar
               onRefresh={() => void query.refetch()}
               refreshDisabled={query.isFetching}

@@ -206,7 +206,7 @@ function Panel({ data }: { data: AIKnowledgePanel }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
       <Section title={t("ai_settings.insights.cache")} state={data.cache}>
-        <dl className="grid grid-cols-3 gap-2">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat
             label={t("ai_settings.insights.hit_rate")}
             value={percent(data.cache.hit_rate, locale)}
@@ -222,7 +222,7 @@ function Panel({ data }: { data: AIKnowledgePanel }) {
         </dl>
       </Section>
       <Section title={t("ai_settings.insights.usage")} state={data.ai_usage}>
-        <dl className="mb-3 grid grid-cols-3 gap-2">
+        <dl className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat
             label={t("ai_settings.insights.calls")}
             value={n(data.ai_usage.calls)}
@@ -248,7 +248,7 @@ function Panel({ data }: { data: AIKnowledgePanel }) {
         </ul>
       </Section>
       <Section title={t("ai_settings.insights.handoff")} state={data.handoff}>
-        <dl className="grid grid-cols-3 gap-2">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat
             label={t("ai_settings.insights.handoff_rate")}
             value={percent(data.handoff.rate, locale)}
@@ -303,7 +303,7 @@ function Panel({ data }: { data: AIKnowledgePanel }) {
         title={t("ai_settings.insights.categories")}
         state={data.categories}
       >
-        <dl className="mb-3 grid grid-cols-3 gap-2">
+        <dl className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat
             label={t("ai_settings.insights.classified")}
             value={n(data.categories.classified)}

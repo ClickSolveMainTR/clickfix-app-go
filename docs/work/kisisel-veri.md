@@ -32,9 +32,11 @@ Verinin ne kadar saklandığı ve ayrılan kişilerin anonimleştirilmesi: [sakl
 
 Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır. Amaçlar ve hukuki sebepler taslaktır; hukuk danışmanı doğrulamalıdır.
 
-**Yeni bir `work_` tablosu eklerken** onu bu dosyaya yazın: kişisel veri varsa `privacyInventory`'ye, yoksa `withoutPersonalData`'ya. `TestPrivacyInventoryIsComplete` yazılmamış tabloyu ve kişiye bağlı olup listelenmemiş kolonu yakalar. Serbest metin kolonlarını test göremez; onları siz ekleyin.
+**Yeni bir `work_` tablosu eklerken** onu bu dosyaya yazın: kişisel veri varsa `privacyInventory`'ye, yoksa `withoutPersonalData`'ya. `TestPrivacyInventoryIsComplete` yazılmamış tabloyu ve kişiye bağlı olup listelenmemiş kolonu yakalar. Serbest metin kolonlarını test göremez; onları siz ekleyin. Örnek: `work_mcp_approvals.arguments` (MCP aracının maskelenmiş argümanları, [mcp.md](mcp.md)) ve `decision_reason`; satırlar kişinin üyeliğiyle silinir.
 
 Görev, proje, wiki sayfası, **kişisel not** ve iş kanalı mesajı metinlerinin (ilk 4000 karakter) ve taleplerin konu ile müşteri adının bir kopyası arama indeksindedir ([yetki.md](yetki.md#arama)). Silinen veya imha edilen kaydın belgesi olayla birlikte, olay yazmayan silmelerde her gece çalışan temizlikle indeksten kalkar.
+
+Pano (TMS-79) görevlerden kişi başına iş yükünü hesaplayıp gösterir (yeni tablo ya da kayıt yoktur). Projeyi ya da departmanı yönetmeyen yalnız kendi satırını görür ([raporlar.md](raporlar.md#panolar-tms-79)).
 
 ## Çalışan başvuruları (TMS-84)
 

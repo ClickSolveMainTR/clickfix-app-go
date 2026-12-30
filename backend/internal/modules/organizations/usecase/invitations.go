@@ -21,6 +21,7 @@ import (
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/password"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -415,7 +416,7 @@ func (m *Management) sendInvitation(ctx context.Context, orgID int64, actor Acto
 	}
 	roleNames := make([]string, 0, len(inv.Roles))
 	for _, r := range inv.Roles {
-		roleNames = append(roleNames, r.Name)
+		roleNames = append(roleNames, invitationRoleName(r, lang))
 	}
 	inviter := strings.TrimSpace(actor.Name)
 	if inviter == "" {
@@ -438,6 +439,31 @@ func (m *Management) sendInvitation(ctx context.Context, orgID int64, actor Acto
 	}); err != nil {
 		m.log.WarnContext(ctx, "organization_invitation_email_failed", "error", err)
 	}
+}
+
+// templateRoleNamesTR are the Turkish names of the template roles, as the
+// panel shows them (frontend/src/locales/tr/tenant.json, roles.*). The roles
+// table stores the English names.
+var templateRoleNamesTR = map[string]string{
+	"owner":       "Sahip",
+	"admin":       "Yönetici",
+	"member":      "Üye",
+	"supervisor":  "Süpervizör",
+	"agent":       "Temsilci",
+	"light_agent": "Sınırlı temsilci",
+	"billing":     "Faturalama",
+	"viewer":      "Görüntüleyici",
+}
+
+// invitationRoleName is the role name in the language of the e-mail. Custom
+// roles keep the name the organization gave them.
+func invitationRoleName(role orgmodel.TenantRoleRef, lang string) string {
+	if role.IsTemplate && lang == "tr" {
+		if name, ok := templateRoleNamesTR[role.Key]; ok {
+			return name
+		}
+	}
+	return role.Name
 }
 
 func istanbul() *time.Location {
@@ -740,6 +766,8 @@ func (m *Management) RegisterAndAccept(ctx context.Context, token string, in org
 	}
 	if utf8.RuneCountInString(in.Password) < 8 || len(in.Password) > 128 {
 		ve.add("password", "too_short", "password must be 8-128 characters")
+	} else if password.ValidatePassword(in.Password) != nil {
+		ve.add("password", "weak", "password must include upper, lower, and digit characters")
 	}
 	if err := ve.orNil(); err != nil {
 		return orgmodel.AcceptInvitationResult{}, err

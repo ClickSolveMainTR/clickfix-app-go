@@ -127,6 +127,15 @@ func newRetention(t *testing.T) *retention {
 	f.exec("INSERT INTO work_project_customers (organization_id, project_id, email, token_hash, expires_at, invited_by) VALUES ($1, $2, $3, $4, now() + interval '1 day', $5)", org, p.ID, "c-"+suffix+"@example.test", uuid.NewString(), gone)
 	conversation := f.count("INSERT INTO conversations (organization_id, number, contact_id, channel_type, source) VALUES ($1, 1, $2, 'email', 'inbound') RETURNING id", org, contact)
 	f.exec("INSERT INTO work_requests (conversation_id, organization_id, project_id, linked_by) VALUES ($1, $2, $3, $4)", conversation, org, p.ID, gone)
+	// The code map (CF-292).
+	f.exec("INSERT INTO work_code_settings (organization_id, enabled, updated_by) VALUES ($1, true, $2)", org, gone)
+	f.exec("INSERT INTO work_code_repositories (organization_id, project_id, provider, repository, created_by) VALUES ($1, $2, 'github', 'acme/shop', $3)", org, p.ID, gone)
+	module := f.count("INSERT INTO work_code_modules (organization_id, project_id, name, source) VALUES ($1, $2, 'Faturalama', 'manual') RETURNING id", org, p.ID)
+	f.exec("INSERT INTO work_task_code_modules (organization_id, task_id, module_id, set_by) SELECT $1, id, $2, $3 FROM work_tasks WHERE organization_id = $1", org, module, gone)
+	f.exec("INSERT INTO work_request_code_modules (organization_id, conversation_id, module_id, set_by) VALUES ($1, $2, $3, $4)", org, conversation, module, gone)
+	// The pre-analysis (CF-293).
+	f.exec("INSERT INTO work_pre_analysis_settings (organization_id, project_id, enabled, updated_by) VALUES ($1, $2, true, $3)", org, p.ID, gone)
+	f.exec("INSERT INTO work_pre_analyses (organization_id, conversation_id, project_id, status, edited_by) VALUES ($1, $2, $3, 'ready', $4)", org, conversation, p.ID, gone)
 	f.exec("INSERT INTO work_alerts (organization_id, rule, broken_seq, acknowledged_at, acknowledged_by) VALUES ($1, 'broken_chain', 1, now(), $2)", org, gone)
 
 	f.exec(`WITH v AS (INSERT INTO work_access_reviews (organization_id, period, created_at, due_at) VALUES ($1, '2026-01-01', now() - interval '14 days', now()) RETURNING organization_id, id)
@@ -416,7 +425,8 @@ func TestRetentionAnonymizes(t *testing.T) {
 	}
 	for name, ok := range filled {
 		// These go with the membership.
-		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id", "work_pages.owner_user_id"}, name) {
+		if !ok && !slices.Contains([]string{"work_project_members.user_id", "work_tasks.assignee_user_id", "work_access_requests.user_id", "work_access_review_people.user_id", "work_task_views.owner_user_id", "work_pages.owner_user_id",
+			"work_mcp_approvals.requested_by", "work_mcp_approvals.decided_by"}, name) {
 			t.Errorf("%s is new: add it to AnonymizeWorkRecords and to newRetention", name)
 		}
 	}

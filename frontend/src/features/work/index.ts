@@ -25,5 +25,6 @@ export type {
   WorkProject,
 } from "./types";
 export { WorkCalendarPage } from "./components/work-calendar-page";
+export { WorkDashboardPage } from "./components/dashboard-page";
 export { GoalsPage } from "./components/goals-page";
 export { WorkPagesPage } from "./components/work-pages-page";
