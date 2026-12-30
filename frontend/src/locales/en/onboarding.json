@@ -84,6 +84,7 @@
   "create.plan_clear": "Continue with the default trial",
   "create.error_price": "The selected plan is no longer sold. You can continue with the default trial.",
   "setup.aside_title": "Let's set up your organization together",
+  "setup.step_of": "Step {{n}} of {{total}}: {{name}}",
   "setup.aside_body": "We get to know your business and prepare teams, SLAs, canned replies, the knowledge base and the AI agent for you. You see everything before it is applied.",
   "setup.back": "Back",
   "setup.progress": "Progress",
