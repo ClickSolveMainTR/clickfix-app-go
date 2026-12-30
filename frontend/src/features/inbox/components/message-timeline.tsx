@@ -18,6 +18,7 @@ import {
   Split,
 } from "lucide-react";
 
+import { BrandLogo } from "@/components/brand-logos";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -252,6 +253,10 @@ const MessageItem = memo(function MessageItem({
   const { t, locale } = useLocale();
   if (m.kind === "event") return <TimelineEvent message={m} />;
   const mine = m.direction === "out";
+  // Written in Messora's panel or sent as a Messora campaign (MCF-5): the
+  // avatar is Messora's icon, the name "Messora · Ayşe".
+  const fromMessora =
+    m.attributes?.external_author === true && m.attributes?.messora != null;
   const note = m.direction === "internal";
   const time = new Date(m.created_at).toLocaleTimeString(
     locale === "tr" ? "tr-TR" : "en-US",
@@ -273,15 +278,21 @@ const MessageItem = memo(function MessageItem({
           <div
             className={cn(
               "flex size-7 items-center justify-center rounded-full text-[10px] font-semibold",
-              mine
-                ? "bg-ink text-paper"
-                : note
-                  ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"
-                  : "bg-muted text-muted-foreground",
+              fromMessora
+                ? "bg-transparent"
+                : mine
+                  ? "bg-ink text-paper"
+                  : note
+                    ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"
+                    : "bg-muted text-muted-foreground",
             )}
             title={m.sender.name}
           >
-            {initials(m.sender.name)}
+            {fromMessora ? (
+              <BrandLogo slug="messora" decorative className="size-5" />
+            ) : (
+              initials(m.sender.name)
+            )}
           </div>
         )}
       </div>

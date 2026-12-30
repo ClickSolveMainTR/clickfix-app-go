@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { BrandLogo } from "@/components/brand-logos";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +87,10 @@ export function MessoraSection({ canManage }: { canManage: boolean }) {
     <Card className="mb-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <ChannelIcon type="whatsapp" className="size-5" />
+          <span className="flex items-center gap-1">
+            <BrandLogo slug="messora" decorative className="size-5" />
+            <ChannelIcon type="whatsapp" className="size-5" />
+          </span>
           {t("channels.messora.title")}
         </CardTitle>
         <CardDescription>
