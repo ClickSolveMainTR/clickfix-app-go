@@ -18,6 +18,16 @@ import {
   tenantRequest,
 } from "@/lib/api/tenant-request";
 
+/** The reasons the cancel dialog offers (CF-270 B5); the API keeps the choice. */
+export const CANCEL_REASONS = [
+  "price",
+  "missing_feature",
+  "not_using",
+  "switching",
+  "other",
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
 export type BillingProfile = components["schemas"]["BillingProfileInput"];
 export type PlanChangePreview =
   components["schemas"]["BillingPlanChangePreview"];
@@ -233,12 +243,12 @@ export const tenantBillingService = {
       `${B}/subscriptions/${subscription}/trial-invoice`,
     );
   },
-  cancel(slug: string, subscription: string) {
+  cancel(slug: string, subscription: string, reason?: CancelReason) {
     return tenantRequest<BillingSubscription>(
       slug,
       "POST",
       `${B}/subscriptions/${subscription}/cancel`,
-      { body: { immediate: false } },
+      { body: { immediate: false, reason } },
     );
   },
   /** Public catalog (`GET /v1/public/pricing`) for plan comparison. */

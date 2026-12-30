@@ -8,6 +8,7 @@ import {
   type BillingProfile,
   type CreditPurchaseInvoice,
   type TenantWalletSettingsInput,
+  type CancelReason,
 } from "@/features/billing/services/tenant-billing.service";
 import type {
   BillingInvoiceSummary,
@@ -415,7 +416,13 @@ export function useCancelSubscription() {
   const { t } = useLocale();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (subscription: string) => api.cancel(slug, subscription),
+    mutationFn: ({
+      subscription,
+      reason,
+    }: {
+      subscription: string;
+      reason?: CancelReason;
+    }) => api.cancel(slug, subscription, reason),
     onSuccess: () => {
       appToast.success(t("billing.portal.cancel.scheduled_toast"));
       invalidate();

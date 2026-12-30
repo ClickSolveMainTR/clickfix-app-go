@@ -53635,6 +53635,11 @@ export interface operations {
             content: {
                 "application/json": {
                     immediate?: boolean;
+                    /**
+                     * @description CF-270: why the customer cancels, as chosen in the cancel dialog. Optional; kept in the audit record of billing.subscription_canceled.
+                     * @enum {string}
+                     */
+                    reason?: "price" | "missing_feature" | "not_using" | "switching" | "other";
                 };
             };
         };

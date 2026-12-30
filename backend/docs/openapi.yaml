@@ -4138,7 +4138,16 @@ paths:
                       "schema":
                         {
                           "type": "object",
-                          "properties": { "immediate": { "type": "boolean" } },
+                          "properties":
+                            {
+                              "immediate": { "type": "boolean" },
+                              "reason":
+                                {
+                                  "type": "string",
+                                  "enum": ["price", "missing_feature", "not_using", "switching", "other"],
+                                  "description": "CF-270: why the customer cancels, as chosen in the cancel dialog. Optional; kept in the audit record of billing.subscription_canceled.",
+                                },
+                            },
                         },
                     },
                 },
