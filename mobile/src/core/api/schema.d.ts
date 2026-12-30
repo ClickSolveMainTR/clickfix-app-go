@@ -2439,6 +2439,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the project list
+         * @description The projects `GET /v1/work/projects` lists for the caller, with the same filters; at most 10 000 rows. A CSV (UTF-8 with BOM; text that starts like a formula is neutralised) or XLSX attachment (TMS-80). Every export is recorded as `work.projects.exported`; without the record there is no file.
+         */
+        get: operations["exportWorkProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/tasks/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the task list
+         * @description The tasks `GET /v1/work/projects/{uuid}/tasks` lists, with the same filters and order; at most 10 000 rows. A CSV (UTF-8 with BOM; text that starts like a formula is neutralised) or XLSX attachment (TMS-80). Every export is recorded as `work.tasks.exported`; without the record there is no file.
+         */
+        get: operations["exportWorkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/requests/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the requests of a project
+         * @description Only the requests the caller also sees in the inbox; at most 10 000 rows. Needs `tenant.work.access` and `tenant.conversations.read`. A CSV (UTF-8 with BOM; text that starts like a formula is neutralised) or XLSX attachment (TMS-80). Every export is recorded as `work.requests.exported`; without the record there is no file.
+         */
+        get: operations["exportWorkRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/projects/{uuid}/dashboard/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the dashboard of a project
+         * @description For who sees the project. The numbers of the report and dashboard; who does not manage it gets only their own workload row. A CSV (UTF-8 with BOM; text that starts like a formula is neutralised) or XLSX attachment (TMS-80). Every export is recorded as `work.reports.exported`; without the record there is no file.
+         */
+        get: operations["exportWorkProjectDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/dashboard/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the dashboard of a department
+         * @description Over the projects the department owns that the caller sees. The numbers of the report and dashboard; who does not manage it gets only their own workload row. A CSV (UTF-8 with BOM; text that starts like a formula is neutralised) or XLSX attachment (TMS-80). Every export is recorded as `work.reports.exported`; without the record there is no file.
+         */
+        get: operations["exportWorkDepartmentDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/sprints/{uuid}": {
         parameters: {
             query?: never;
@@ -45306,6 +45406,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeWorkDashboard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportWorkProjects: {
+        parameters: {
+            query: {
+                /** @description As in the list. */
+                q?: string;
+                /** @description As in the list. */
+                department?: string;
+                /** @description As in the list. */
+                archived?: boolean;
+                format: "csv" | "xlsx";
+                /** @description Language of the headings. */
+                locale?: "tr" | "en";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportWorkTasks: {
+        parameters: {
+            query: {
+                /** @description As in the list. */
+                q?: string;
+                /** @description As in the list. */
+                status?: string;
+                /** @description As in the list. */
+                priority?: string;
+                /** @description As in the list. */
+                label?: string;
+                /** @description As in the list. */
+                assignee?: string;
+                /** @description As in the list. */
+                parent?: string;
+                /** @description As in the list. */
+                sort?: string;
+                format: "csv" | "xlsx";
+                /** @description Language of the headings. */
+                locale?: "tr" | "en";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportWorkRequests: {
+        parameters: {
+            query: {
+                /** @description As in the list. */
+                q?: string;
+                /** @description As in the list. */
+                status?: string;
+                /** @description As in the list. */
+                category?: string;
+                format: "csv" | "xlsx";
+                /** @description Language of the headings. */
+                locale?: "tr" | "en";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportWorkProjectDashboard: {
+        parameters: {
+            query: {
+                /** @description One file holds one table. */
+                section: "summary" | "trend" | "sla" | "workload";
+                /** @description For every section but `summary`. */
+                days?: 7 | 30 | 90;
+                format: "csv" | "xlsx";
+                /** @description Language of the headings. */
+                locale?: "tr" | "en";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportWorkDepartmentDashboard: {
+        parameters: {
+            query: {
+                /** @description One file holds one table. */
+                section: "summary" | "trend" | "sla" | "workload";
+                /** @description For every section but `summary`. */
+                days?: 7 | 30 | 90;
+                format: "csv" | "xlsx";
+                /** @description Language of the headings. */
+                locale?: "tr" | "en";
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -1656,5 +1656,12 @@
   "mcp_approvals.confirm.reject_sensitive_tool": "{{client}}, {{tool}} işlemini çalıştırmayacak. Yeniden isteyebilir.",
   "mcp_approvals.toast.approved": "İstek onaylandı.",
   "projects.health.outage_requests.disable_confirm_title": "Kesintide talep açma kapatılsın mı?",
-  "projects.health.outage_requests.disable_confirm_description": "Bir kesinti olduğunda bu proje için artık otomatik talep açılmaz. Ayarı istediğiniz zaman yeniden açabilirsiniz."
+  "projects.health.outage_requests.disable_confirm_description": "Bir kesinti olduğunda bu proje için artık otomatik talep açılmaz. Ayarı istediğiniz zaman yeniden açabilirsiniz.",
+  "export.menu": "Dışa aktar",
+  "export.failed": "Dışa aktarılamadı.",
+  "export.truncated": "Yalnız ilk 10.000 satır aktarıldı.",
+  "export.section.summary": "Özet",
+  "export.section.trend": "Görev trendi",
+  "export.section.sla": "SLA uyumu",
+  "export.section.workload": "İş yükü"
 }

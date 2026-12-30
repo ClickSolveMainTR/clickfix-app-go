@@ -39,3 +39,20 @@ Departman ve proje özetleri (TMS-78) ve onları gösteren pano: `/work/dashboar
 - **SLA uyumu:** projeye bağlı taleplerin ilk yanıt ve çözüm süreleri. Süre, ihlal edildiği ya da tamamlandığı anda sayılır; ihlal edilmişse geç tamamlansa da ihlaldir. Devam eden süre ve silinmiş talep sayılmaz. Sonraki yanıt süresi yalnız son turu sakladığı için sayılmaz. Yüzde aşağı yuvarlanır; sonuçlanan süre yoksa `null`'dır.
 - **İş yükü:** bitmemiş (`done` ve `cancelled` dışındaki) görevler, atanan kişiye göre; gecikmiş, bitiş tarihi bugünden önce olandır. Projeyi ya da departmanı **yöneten** (`can_manage`) herkesi görür (`workload_scope: all`), diğerleri yalnız kendi satırını (`own`). Süzme sunucudadır.
 - Hedefler ve burndown kendi uçlarından okunur (TMS-34, TMS-32).
+
+## Dışa aktarma (TMS-80)
+
+Görev listesi, proje listesi, proje talepleri ve pano CSV ya da Excel (`xlsx`) olarak indirilir. Ayrı bir izin yoktur: dosyada yalnız kullanıcının ekranda gördüğü kayıtlar bulunur, çünkü satırlar ekranın kullandığı usecase'lerden gelir.
+
+| Uç | İçerik |
+| --- | --- |
+| `GET /v1/work/projects/export` | Proje listesi, listenin filtreleriyle |
+| `GET /v1/work/projects/{uuid}/tasks/export` | Görev listesi, filtre ve sıralamasıyla |
+| `GET /v1/work/projects/{uuid}/requests/export` | Gelen kutusunda da görülen talepler (`tenant.conversations.read` gerekir) |
+| `GET /v1/work/{projects,departments}/{uuid}/dashboard/export?section=…` | `summary`, `trend`, `sla` ya da `workload`; dosya tek tablodur |
+
+- `format` (`csv`, `xlsx`) zorunludur; `locale` (`tr`, `en`) başlıkların dilidir.
+- Liste dosyası en çok 10.000 satırdır; aşılırsa arayüz uyarır.
+- CSV'de formül gibi başlayan metinlerin önüne `'` konur.
+- Her aktarma denetim kaydına yazılır ([denetim.md](denetim.md)); kayıt yazılamazsa dosya verilmez.
+- Hedefler ve burndown dışa aktarılmaz.

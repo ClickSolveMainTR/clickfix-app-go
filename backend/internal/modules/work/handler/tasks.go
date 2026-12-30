@@ -32,11 +32,27 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q, ok := listQuery(w, r, model.TaskSorts...)
+	f, ok := taskFilter(w, r)
 	if !ok {
 		return
 	}
-	f := model.TaskFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
+	org, user := caller(r)
+	items, total, err := h.svc.List(r.Context(), org, user, id, f)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, f.Limit, f.Offset))
+}
+
+// taskFilter reads the filters and the order of the list and the export; on a
+// bad one it answers and returns false.
+func taskFilter(w http.ResponseWriter, r *http.Request) (f model.TaskFilter, ok bool) {
+	q, ok := listQuery(w, r, model.TaskSorts...)
+	if !ok {
+		return f, false
+	}
+	f = model.TaskFilter{Limit: q.Limit, Offset: q.Offset, Q: q.Q}
 	if len(q.Sort) > 0 {
 		f.Sort, f.SortDesc = q.Sort[0].Field, q.Sort[0].Desc
 	}
@@ -60,7 +76,7 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 			v, err := uuid.Parse(raw)
 			if err != nil || len(*p.dst) == model.MaxTaskFilterValues || (p.name == "parent" && len(parents) == 1) {
 				response.ValidationError(w, r, []response.Detail{{Field: p.name, Message: p.name + " must be a uuid, or a list of them where the list allows it", Code: "invalid"}})
-				return
+				return f, false
 			}
 			*p.dst = append(*p.dst, v)
 		}
@@ -68,13 +84,7 @@ func (h *Tasks) List(w http.ResponseWriter, r *http.Request) {
 	if len(parents) > 0 {
 		f.Parent = &parents[0]
 	}
-	org, user := caller(r)
-	items, total, err := h.svc.List(r.Context(), org, user, id, f)
-	if err != nil {
-		writeTaskError(w, r, err)
-		return
-	}
-	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+	return f, true
 }
 
 // ListRefs serves GET /v1/work/task-refs.
