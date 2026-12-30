@@ -325,6 +325,8 @@ export type WorkTaskPreAnalysis = Schemas["WorkTaskPreAnalysis"];
 export type WorkTaskPreAnalyses = Schemas["WorkTaskPreAnalyses"];
 
 /** The morning summary (CF-296); off by default for the organization. */
+export type WorkOverdueSettings = Schemas["WorkOverdueSettings"];
+export type WorkOverdueSettingsInput = Schemas["WorkOverdueSettingsInput"];
 export type WorkMorningSummarySettings = Schemas["WorkMorningSummarySettings"];
 export type WorkMorningSummarySettingsInput =
   Schemas["WorkMorningSummarySettingsInput"];

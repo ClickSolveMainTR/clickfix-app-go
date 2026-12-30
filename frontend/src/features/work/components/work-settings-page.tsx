@@ -21,6 +21,7 @@ import { CodeMapSettingsCard } from "@/features/work/components/code-map-setting
 import { ConfigEditor } from "@/features/work/components/config-editor";
 import { EstimationCard } from "@/features/work/components/estimation-card";
 import { MorningSummarySettingsCard } from "@/features/work/components/morning-summary-settings-card";
+import { OverdueSettingsCard } from "@/features/work/components/overdue-settings-card";
 import { useLocale } from "@/providers/locale-provider";
 
 const COMPANY = "company";
@@ -74,6 +75,7 @@ export function WorkSettingsPage() {
         <>
           <CodeMapSettingsCard />
           <MorningSummarySettingsCard />
+          <OverdueSettingsCard />
         </>
       ) : (
         <EstimationCard department={selected} />

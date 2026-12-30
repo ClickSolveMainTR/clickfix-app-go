@@ -5287,6 +5287,13 @@ type WorkOutageSetting struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkOverdueSetting struct {
+	OrganizationID int64              `json:"organization_id"`
+	Enabled        bool               `json:"enabled"`
+	UpdatedBy      pgtype.Int8        `json:"updated_by"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkPage struct {
 	ID             int64              `json:"id"`
 	Uuid           uuid.UUID          `json:"uuid"`
@@ -5704,6 +5711,13 @@ type WorkTaskMention struct {
 	OrganizationID int64 `json:"organization_id"`
 	TaskID         int64 `json:"task_id"`
 	UserID         int64 `json:"user_id"`
+}
+
+type WorkTaskOverdueNotice struct {
+	OrganizationID int64              `json:"organization_id"`
+	TaskID         int64              `json:"task_id"`
+	DueDate        pgtype.Date        `json:"due_date"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
 type WorkTaskSource struct {

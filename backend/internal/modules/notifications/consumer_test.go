@@ -137,6 +137,34 @@ func TestMorningSummaryNotice(t *testing.T) {
 	}
 }
 
+// An overdue task (CF-297) goes to the managers who still see it, once per
+// due date; the push carries no title.
+func TestOverdueNotice(t *testing.T) {
+	task := uuid.New()
+	ev, err := events.NewDomain(events.WorkTaskOverdue, 1, events.WorkTaskOverduePayload{TaskUUID: task, DueDate: "2027-01-03", UserIDs: []int64{4, 5, 4, 6}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{task: {Title: "Gizli başlık", ProjectName: "Portal"}}, canView: map[int64]bool{4: true, 6: true}}
+	in, err := notifyInput(context.Background(), fakeLookup{}, lookup, ev)
+	if err != nil || in == nil || !slices.Equal(in.UserIDs, []int64{4, 6}) || in.ActionURL != "/work/tasks/"+task.String() || in.DedupeKey != ev.Name+":"+task.String()+":2027-01-03" {
+		t.Fatalf("input = %+v, %v", in, err)
+	}
+	for _, lang := range []string{"tr", "en"} {
+		m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+		if !ok || len(m.Actions) != 1 || m.Push.Title == "" || strings.Contains(m.Push.Title+m.Push.Body, "Gizli") || !slices.ContainsFunc(m.Details, func(d content.Detail) bool { return d.Value == "2027-01-03" }) {
+			t.Errorf("%s: message = %+v", lang, m)
+		}
+	}
+	// Nobody who may see it: nothing.
+	if in, err := notifyInput(context.Background(), fakeLookup{}, fakeTaskLookup{tasks: lookup.tasks, canView: map[int64]bool{}}, ev); err != nil || in != nil {
+		t.Fatalf("unseen = %+v, %v", in, err)
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkTaskOverdue) {
+		t.Error("the consumer does not listen")
+	}
+}
+
 func TestBreakGlassNotice(t *testing.T) {
 	ev, err := events.NewDomain(events.WorkBreakGlassStarted, 1, events.WorkPayload{EntityUUID: uuid.New()})
 	if err != nil {

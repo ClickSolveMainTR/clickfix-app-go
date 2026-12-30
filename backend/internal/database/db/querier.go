@@ -679,6 +679,10 @@ type Querier interface {
 	ClaimScheduledAutomationRules(ctx context.Context) ([]AutomationRule, error)
 	// As ClaimAutomationExecution: a finished one is not claimed again.
 	ClaimWorkAutomationExecution(ctx context.Context, arg ClaimWorkAutomationExecutionParams) (AutomationExecution, error)
+	// The unfinished tasks of active projects whose due date passed before today
+	// (in the organization's time zone) and that were not told for that date;
+	// claiming them records the notice, so a task is told once per date.
+	ClaimWorkOverdueTasks(ctx context.Context, arg ClaimWorkOverdueTasksParams) ([]ClaimWorkOverdueTasksRow, error)
 	CleanupMCPOAuthAuthRequests(ctx context.Context) (int64, error)
 	// Registrations nobody ever connected (abandoned or duplicate DCR attempts):
 	// no grant, token or pending request, older than created_before.
@@ -1638,6 +1642,8 @@ type Querier interface {
 	GetWorkOutageMonitor(ctx context.Context, arg GetWorkOutageMonitorParams) (GetWorkOutageMonitorRow, error)
 	// Requests opened for outages (TMS-59).
 	GetWorkOutageSetting(ctx context.Context, arg GetWorkOutageSettingParams) (GetWorkOutageSettingRow, error)
+	// CF-297: the managers hear of an overdue task at once.
+	GetWorkOverdueSettings(ctx context.Context, organizationID int64) (bool, error)
 	GetWorkPage(ctx context.Context, arg GetWorkPageParams) (WorkPage, error)
 	GetWorkPageDraft(ctx context.Context, arg GetWorkPageDraftParams) ([]byte, error)
 	GetWorkPageVersion(ctx context.Context, arg GetWorkPageVersionParams) (GetWorkPageVersionRow, error)
@@ -2436,6 +2442,12 @@ type Querier interface {
 	ListWorkMorningSummaryOrganizations(ctx context.Context) ([]ListWorkMorningSummaryOrganizationsRow, error)
 	// Who an announcement can be for; the caller keeps those of its channel.
 	ListWorkOrganizationMemberIDs(ctx context.Context, organizationID int64) ([]int64, error)
+	// The managers of a project: its own and those of its owner department, as
+	// the access tuples give them (a person, a team, a department), active now.
+	// The caller checks that each may still see the project.
+	ListWorkOverdueManagers(ctx context.Context, arg ListWorkOverdueManagersParams) ([]int64, error)
+	// Platform-wide job: the organizations that turned it on.
+	ListWorkOverdueOrganizations(ctx context.Context) ([]ListWorkOverdueOrganizationsRow, error)
 	// The page and everything below it, the trash included (TMS-77).
 	ListWorkPageBranch(ctx context.Context, arg ListWorkPageBranchParams) ([]uuid.UUID, error)
 	// Notes and wiki pages of work management (TMS-38). The three ids of a space
@@ -3133,6 +3145,7 @@ type Querier interface {
 	SaveWorkCodeRepository(ctx context.Context, arg SaveWorkCodeRepositoryParams) (WorkCodeRepository, error)
 	SaveWorkCodeSettings(ctx context.Context, arg SaveWorkCodeSettingsParams) (bool, error)
 	SaveWorkMorningSummarySettings(ctx context.Context, arg SaveWorkMorningSummarySettingsParams) (SaveWorkMorningSummarySettingsRow, error)
+	SaveWorkOverdueSettings(ctx context.Context, arg SaveWorkOverdueSettingsParams) (bool, error)
 	// No row when the page was deleted meanwhile.
 	SaveWorkPageDraft(ctx context.Context, arg SaveWorkPageDraftParams) (int64, error)
 	SaveWorkPageText(ctx context.Context, arg SaveWorkPageTextParams) error

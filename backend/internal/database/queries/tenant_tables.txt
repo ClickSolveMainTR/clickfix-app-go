@@ -481,3 +481,6 @@ work_pre_analyses
 # CF-296: the morning summary.
 work_morning_summary_settings
 work_morning_summaries
+# CF-297: overdue task notices.
+work_overdue_settings
+work_task_overdue_notices

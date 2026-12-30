@@ -1808,5 +1808,11 @@
   "morning_summary.settings.enabled_toast": "Sabah özeti açıldı",
   "morning_summary.settings.disabled_toast": "Sabah özeti kapatıldı",
   "morning_summary.settings.saved_toast": "Mesai saatleri kaydedildi",
-  "morning_summary.errors.invalid_hours": "Mesai başlangıcı, bitişinden önce olmalı."
+  "morning_summary.errors.invalid_hours": "Mesai başlangıcı, bitişinden önce olmalı.",
+  "overdue.settings.title": "Geciken görev bildirimi",
+  "overdue.settings.description": "Varsayılan olarak kapalıdır. Açıldığında bir görevin teslim tarihi organizasyonun saat diliminde geçtiğinde ve görev bitmemişse, projenin ve proje departmanının yöneticilerine anında bildirim gider. Her teslim tarihi için bir kez gider; bildirimi yalnızca görevi görebilen yöneticiler alır.",
+  "overdue.settings.enabled": "Geciken görevleri yöneticilere bildir",
+  "overdue.settings.admin_only": "Bunu yalnızca iş yönetimi yöneticileri değiştirebilir.",
+  "overdue.settings.enabled_toast": "Geciken görev bildirimi açıldı",
+  "overdue.settings.disabled_toast": "Geciken görev bildirimi kapatıldı"
 }

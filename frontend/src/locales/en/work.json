@@ -1808,5 +1808,11 @@
   "morning_summary.settings.enabled_toast": "Morning summary turned on",
   "morning_summary.settings.disabled_toast": "Morning summary turned off",
   "morning_summary.settings.saved_toast": "Working hours saved",
-  "morning_summary.errors.invalid_hours": "The working day must start before it ends."
+  "morning_summary.errors.invalid_hours": "The working day must start before it ends.",
+  "overdue.settings.title": "Overdue task notices",
+  "overdue.settings.description": "Off by default. When on, once a task's due date has passed in the organization's time zone and it is not finished, the managers of its project and of the project's department are told at once. Each due date is told once, and only managers who can see the task hear of it.",
+  "overdue.settings.enabled": "Tell managers about overdue tasks",
+  "overdue.settings.admin_only": "Only work management admins can change this.",
+  "overdue.settings.enabled_toast": "Overdue task notices turned on",
+  "overdue.settings.disabled_toast": "Overdue task notices turned off"
 }
