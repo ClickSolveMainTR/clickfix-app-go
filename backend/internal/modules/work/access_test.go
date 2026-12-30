@@ -253,4 +253,21 @@ func TestOverviewFlags(t *testing.T) {
 	expect("custom role", "agent", "a/member", true, false)
 	e.call(200, "admin", "a/admin", "PUT", e.role("team", e.team.Uuid.String(), "manager", "keeper"), nil)
 	expect("team manager", "keeper", "a/member", false, true)
+
+	// tenant.work.admin needs a role to open a project, an owner does not. The
+	// owner's project is in the audit log and no role on the department is stored.
+	project := obj{"name": "SA", "key": "SA", "privacy": "private", "owner_department_uuid": e.ops}
+	e.call(403, "admin", "a/admin", "POST", "projects", project)
+	e.exec(`INSERT INTO organization_member_roles (organization_id, member_id, role_id)
+		SELECT om.organization_id, om.id, r.id FROM organization_members om, roles r
+		WHERE om.organization_id = $1 AND om.user_id = $2 AND r.slug = 'owner' AND r.scope = 'tenant' AND r.organization_id IS NULL`, e.a.ID, e.users["admin"].ID)
+	expect("owner without a role", "admin", "a/member", true, false)
+	made := e.call(201, "admin", "a/member", "POST", "projects", project)
+	var logged, stored int
+	if err := e.pool.QueryRow(context.Background(), `SELECT
+		(SELECT count(*) FROM work_audit_events WHERE organization_id = $1 AND resource_uuid = $2 AND action = 'work.projects.created'),
+		(SELECT count(*) FROM work_relation_tuples WHERE organization_id = $1 AND object_type = 'department' AND subject_type = 'user' AND subject_id = $3)`,
+		e.a.ID, made["uuid"], e.users["admin"].ID).Scan(&logged, &stored); err != nil || logged != 1 || stored != 0 {
+		t.Errorf("owner's project: %d audit records, %d department roles, %v", logged, stored, err)
+	}
 }

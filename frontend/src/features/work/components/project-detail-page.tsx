@@ -21,6 +21,7 @@ import { ConfigEditor } from "@/features/work/components/config-editor";
 import { ProjectCustomersTab } from "@/features/work/components/project-customers-tab";
 import { ProjectRepositoriesCard } from "@/features/work/components/project-repositories-card";
 import { ProjectCodeMapCard } from "@/features/work/components/project-code-map-card";
+import { ProjectPreAnalysisCard } from "@/features/work/components/pre-analysis";
 import { ProjectEnvironmentsTab } from "@/features/work/components/project-environments-tab";
 import { ProjectHealthTab } from "@/features/work/components/project-health-tab";
 import { ProjectForm } from "@/features/work/components/project-form";
@@ -346,6 +347,10 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
                 />
               ) : null}
               <ProjectCodeMapCard project={project.uuid} archived={archived} />
+              <ProjectPreAnalysisCard
+                project={project.uuid}
+                archived={archived}
+              />
               <ProjectEnvironmentsTab
                 project={project}
                 canManage={canEditSettings}
