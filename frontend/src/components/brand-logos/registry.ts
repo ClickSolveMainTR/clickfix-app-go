@@ -38,6 +38,7 @@ import { GoogleChatLogo } from "./google-chat";
 import { InstagramLogo } from "./instagram";
 import { IyzicoLogo } from "./iyzico";
 import { MessengerLogo } from "./messenger";
+import { MessoraLogo } from "./messora";
 import { MetaLogo } from "./meta";
 import { MicrosoftTeamsLogo } from "./microsoft-teams";
 import { NetgsmLogo } from "./netgsm";
@@ -59,6 +60,7 @@ export const BRAND_LOGOS = {
   whatsapp: WhatsAppLogo,
   instagram: InstagramLogo,
   messenger: MessengerLogo,
+  messora: MessoraLogo,
   telegram: TelegramLogo,
   google_chat: GoogleChatLogo,
   facebook: FacebookLogo,

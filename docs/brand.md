@@ -26,17 +26,19 @@ There is no drawn wordmark in the kit. The name is **typeset**: lowercase
 The kit uses exactly three colours: signal green `#03FF13`, black `#000000` and
 white `#FFFFFF`.
 
-| File (`src/assets/brand/`)      | Artboard  | Art                        | Used for                                                                                      |
-| ------------------------------- | --------- | -------------------------- | --------------------------------------------------------------------------------------------- |
-| `clickfix-tile-green.svg`       | 2050 tile | Black cursor on green tile | **Hero / app icon**: `app/icon.svg`, `apple-icon.tsx`, `AppLogo variant="icon"`               |
-| `clickfix-tile-ink.svg`         | 2050 tile | Green cursor on black tile | Dark-only placements of the app icon (store art, dark docs)                                   |
-| `clickfix-tile-green-white.svg` | 2050 tile | White cursor on green tile | Reserved (single-colour print); not used in the app                                           |
-| `clickfix-tile-ink-white.svg`   | 2050 tile | White cursor on black tile | Reserved (mono / grayscale contexts)                                                          |
-| `clickfix-circle-ink.svg`       | 1832 disc | Green cursor on black disc | **In-product mark**: `AppMark` (sidebar, auth, landing nav, footer, wordmark lockup)          |
-| `clickfix-circle-green.svg`     | 1832 disc | Black cursor on green disc | Avatars / badges on dark surfaces                                                             |
-| `clickfix-circle-ink-white.svg` | 1832 disc | White cursor on black disc | Mono contexts                                                                                 |
-| `clickfix-mark-green.svg`       | 1280x744  | Bare green cursor          | Green cursor on black or dark surfaces                                                        |
-| `clickfix-mark-ink.svg`         | 1280x744  | Bare black cursor          | Black cursor on light surfaces; `AppMark glyph="cursor"` uses this geometry in `currentColor` |
+| File (`src/assets/brand/`)      | Artboard  | Art                                          | Used for                                                                                                       |
+| ------------------------------- | --------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `clickfix-tile-green.svg`       | 2050 tile | Black cursor on green tile                   | **Hero / app icon**: `app/icon.svg`, `apple-icon.tsx`, `AppLogo variant="icon"`                                |
+| `clickfix-tile-ink.svg`         | 2050 tile | Green cursor on black tile                   | Dark-only placements of the app icon (store art, dark docs)                                                    |
+| `clickfix-tile-green-white.svg` | 2050 tile | White cursor on green tile                   | Reserved (single-colour print); not used in the app                                                            |
+| `clickfix-tile-ink-white.svg`   | 2050 tile | White cursor on black tile                   | Reserved (mono / grayscale contexts)                                                                           |
+| `clickfix-circle-ink.svg`       | 1832 disc | Green cursor on black disc                   | **In-product mark**: `AppMark` (sidebar, auth, landing nav, footer, wordmark lockup)                           |
+| `clickfix-circle-green.svg`     | 1832 disc | Black cursor on green disc                   | Avatars / badges on dark surfaces                                                                              |
+| `clickfix-circle-ink-white.svg` | 1832 disc | White cursor on black disc                   | Mono contexts                                                                                                  |
+| `clickfix-mark-green.svg`       | 1280x744  | Bare green cursor                            | Green cursor on black or dark surfaces                                                                         |
+| `clickfix-mark-ink.svg`         | 1280x744  | Bare black cursor                            | Black cursor on light surfaces; `AppMark glyph="cursor"` uses this geometry in `currentColor`                  |
+| `clickfix-logo-light.svg`       | 480.8x120 | Ink disc + `clickfix` in ink (text outlined) | Horizontal logo for partners on light surfaces (Messora, [entegrasyon-ikonlari.md](./entegrasyon-ikonlari.md)) |
+| `clickfix-logo-dark.svg`        | 480.8x120 | Ink disc (white 20% ring) + white `clickfix` | The same on dark surfaces                                                                                      |
 
 Where the art appears in the app:
 
