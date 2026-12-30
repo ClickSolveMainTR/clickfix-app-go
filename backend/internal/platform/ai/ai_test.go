@@ -137,7 +137,7 @@ func TestFailoverDoesNotBypassSafetyOrAmbiguousFailure(t *testing.T) {
 	for _, err := range []error{ErrRefused, ErrUnavailable, &Rejected{Status: 429}} {
 		primary := &fakeProvider{err: err}
 		secondary := &fakeProvider{result: Result{Text: "ok"}}
-		f := &Failover{Primary: primary, Secondary: secondary, SecondaryModel: "fake"}
+		f := &Failover{Primary: primary, Fallbacks: []Fallback{{Provider: secondary, Model: "fake"}}}
 		_, _ = f.Generate(context.Background(), Request{})
 		want := 0
 		if canFailover(err) {
