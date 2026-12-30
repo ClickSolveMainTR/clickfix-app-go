@@ -123,6 +123,11 @@ x-backend-environment: &backend-environment
   META_RECONCILE_INTERVAL: ${META_RECONCILE_INTERVAL:-1m}
   META_RECONCILE_WINDOW: ${META_RECONCILE_WINDOW:-3h}
   TELEGRAM_CHANNEL_ENABLED: ${TELEGRAM_CHANNEL_ENABLED:-true}
+  MESSORA_CHANNEL_ENABLED: ${MESSORA_CHANNEL_ENABLED:-false}
+  MESSORA_BASE_URL: ${MESSORA_BASE_URL:-https://app.messora.tech}
+  MESSORA_CLIENT_ID: ${MESSORA_CLIENT_ID:-clickfix}
+  MESSORA_CLIENT_SECRET: ${MESSORA_CLIENT_SECRET:-}
+  MESSORA_REDIRECT_URI: ${MESSORA_REDIRECT_URI:-}
   CHANNEL_HEALTH_INTERVAL: ${CHANNEL_HEALTH_INTERVAL:-15m}
   # --- Billing (CF-18..CF-42). Without the seller identity no invoice can be
   # issued, so trial checkout, havale/EFT and renewals all fail. ---

@@ -484,3 +484,8 @@ work_morning_summaries
 # CF-297: overdue task notices.
 work_overdue_settings
 work_task_overdue_notices
+
+# Messora WhatsApp channel (MCF-2)
+messora_connections
+messora_numbers
+messora_oauth_states

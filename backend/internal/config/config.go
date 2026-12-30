@@ -66,6 +66,7 @@ type ChannelsConfig struct {
 	PublicAPIURL string
 	Meta         MetaChannelsConfig
 	Email        EmailChannelConfig
+	Messora      MessoraChannelConfig
 	// TelegramEnabled registers the Telegram bot channel.
 	TelegramEnabled    bool
 	SlackClientID      string
@@ -93,6 +94,19 @@ type MetaChannelsConfig struct {
 	// Meta app (its own id and secret).
 	InstagramAppID     string
 	InstagramAppSecret string
+}
+
+// MessoraChannelConfig is the Messora channel (MCF-2): WhatsApp through
+// Messora. Off by default (MESSORA_CHANNEL_ENABLED); the direct WhatsApp
+// channel is unchanged. The client secret lives only in the environment.
+type MessoraChannelConfig struct {
+	Enabled      bool
+	BaseURL      string
+	ClientID     string
+	ClientSecret string
+	// RedirectURI is the registered callback; empty = FRONTEND_URL +
+	// /api/v1/channels/messora/oauth/callback.
+	RedirectURI string
 }
 
 // EmailChannelConfig is the Resend receiving / sending setup.
@@ -514,6 +528,13 @@ func Load() (Config, error) {
 				ResendAPIKey:  getEnv("RESEND_API_KEY", ""),
 				WebhookSecret: getEnv("RESEND_WEBHOOK_SECRET", ""),
 				ResendBaseURL: getEnv("RESEND_BASE_URL", ""),
+			},
+			Messora: MessoraChannelConfig{
+				Enabled:      getBool("MESSORA_CHANNEL_ENABLED", false),
+				BaseURL:      getEnv("MESSORA_BASE_URL", "https://app.messora.tech"),
+				ClientID:     getEnv("MESSORA_CLIENT_ID", "clickfix"),
+				ClientSecret: getEnv("MESSORA_CLIENT_SECRET", ""),
+				RedirectURI:  getEnv("MESSORA_REDIRECT_URI", ""),
 			},
 			TelegramEnabled:    getBool("TELEGRAM_CHANNEL_ENABLED", true),
 			SlackClientID:      getEnv("SLACK_CHANNEL_CLIENT_ID", ""),

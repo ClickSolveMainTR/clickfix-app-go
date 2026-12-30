@@ -140,11 +140,18 @@ func (s *Service) WithConnectHook(h ConnectHook) *Service { s.onConnect = h; ret
 // Registry returns the adapter registry.
 func (s *Service) Registry() *channels.Registry { return s.registry }
 
+// messoraType is messora.Type; the channels usecase does not import the
+// adapter package for one constant.
+const messoraType = "messora"
+
 // Types lists the registered channel types.
 func (s *Service) Types() []TypeInfo {
 	out := []TypeInfo{}
 	for _, t := range s.registry.Types() {
 		if t == channels.TypePortal { // nobody connects it (TMS-47)
+			continue
+		}
+		if t == messoraType { // connected through its own OAuth flow (MCF-2)
 			continue
 		}
 		a, _ := s.registry.Get(t)

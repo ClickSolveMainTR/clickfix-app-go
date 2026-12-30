@@ -158,3 +158,25 @@ WorkExpireRoles                     platform expiry worker over every organizati
 WorkExpireBreakGlass                platform expiry worker over every organization; rows carry organization_id
 GetWorkGitRepositoryForWebhook      the link uuid and its secret identify the organization (TMS-54)
 GetWorkUptimeWebhookForDelivery     the webhook uuid and its secret identify the organization (TMS-58)
+
+# Messora channel (MCF-2). The OAuth state is found by the hash of an
+# unguessable single-use value and then checked against the signed-in user;
+# the webhook address names a connection by public uuid (signature verified
+# with that connection's secret). Every other query takes the internal id of
+# a connection already loaded with its organization, or is the sweep worker.
+ClaimMessoraOAuthState          state hash of an unguessable single-use value; caller checks the user and takes the org from the row
+DeleteExpiredMessoraOAuthStates sweep worker, platform-wide expiry
+GetMessoraConnectionByUUID      webhook address; unguessable uuid, signature verified with the connection secret, org taken from the row
+LockMessoraConnection           internal id of a connection already loaded with its organization
+ListStaleMessoraPending         sweep worker, platform-wide
+ListMessoraSettingsDue          sweep worker, platform-wide
+SetMessoraWebhookEndpoint       internal id of a connection already loaded with its organization
+SetMessoraSettingsVersion       internal id of a connection already loaded with its organization
+TouchMessoraSettingsChecked     internal id of a connection already loaded with its organization
+ActivateMessoraConnection       internal id of a connection already loaded with its organization
+DisconnectMessoraConnection     internal id of a connection already loaded with its organization
+DeleteMessoraNumbersExcept      connection id of a connection already loaded with its organization
+ActivateMessoraNumbers          connection id of a loaded connection; the other-connection check must see every organization (a number is open to one connection)
+DeactivateMessoraNumbers        connection id of a connection already loaded with its organization
+ListMessoraNumbers              connection id of a connection already loaded with its organization
+GetActiveMessoraNumber          webhook routing by provider phone number id, unique among active numbers; org taken from the row

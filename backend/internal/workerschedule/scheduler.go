@@ -72,6 +72,11 @@ func Register(cfg config.Config, scheduler queue.ScheduleRegistrar) error {
 	if err := queue.RegisterSupportSchedules(scheduler); err != nil {
 		return err
 	}
+	if cfg.Channels.Messora.Enabled {
+		if err := queue.RegisterMessoraSchedule(scheduler); err != nil {
+			return fmt.Errorf("worker schedule registration: %w", err)
+		}
+	}
 	if err := queue.RegisterDigestSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}

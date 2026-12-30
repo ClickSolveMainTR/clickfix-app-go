@@ -3391,6 +3391,60 @@ type MessageMention struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type MessoraConnection struct {
+	ID                int64              `json:"id"`
+	Uuid              uuid.UUID          `json:"uuid"`
+	OrganizationID    int64              `json:"organization_id"`
+	ChannelInstanceID int64              `json:"channel_instance_id"`
+	ConnectionID      uuid.UUID          `json:"connection_id"`
+	WorkspaceID       uuid.UUID          `json:"workspace_id"`
+	WorkspaceName     string             `json:"workspace_name"`
+	ApiBase           string             `json:"api_base"`
+	Scopes            []string           `json:"scopes"`
+	Status            string             `json:"status"`
+	SettingsVersion   int64              `json:"settings_version"`
+	WebhookEndpointID pgtype.UUID        `json:"webhook_endpoint_id"`
+	DisconnectReason  string             `json:"disconnect_reason"`
+	TermsAcceptedAt   pgtype.Timestamptz `json:"terms_accepted_at"`
+	ActivatedAt       pgtype.Timestamptz `json:"activated_at"`
+	DisconnectedAt    pgtype.Timestamptz `json:"disconnected_at"`
+	SettingsCheckedAt pgtype.Timestamptz `json:"settings_checked_at"`
+	CreatedBy         pgtype.Int8        `json:"created_by"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MessoraNumber struct {
+	ID                 int64              `json:"id"`
+	ConnectionID       int64              `json:"connection_id"`
+	OrganizationID     int64              `json:"organization_id"`
+	PhoneNumberID      uuid.UUID          `json:"phone_number_id"`
+	DisplayPhoneNumber string             `json:"display_phone_number"`
+	VerifiedName       string             `json:"verified_name"`
+	AiReplies          string             `json:"ai_replies"`
+	Automations        string             `json:"automations"`
+	Active             bool               `json:"active"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MessoraOauthState struct {
+	StateHash       []byte             `json:"state_hash"`
+	OrganizationID  int64              `json:"organization_id"`
+	UserID          int64              `json:"user_id"`
+	TermsAcceptedAt pgtype.Timestamptz `json:"terms_accepted_at"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	UsedAt          pgtype.Timestamptz `json:"used_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
+type MessoraWebhookEvent struct {
+	EventID      uuid.UUID          `json:"event_id"`
+	ConnectionID int64              `json:"connection_id"`
+	EventType    string             `json:"event_type"`
+	ReceivedAt   pgtype.Timestamptz `json:"received_at"`
+}
+
 type MetaDeletionLink struct {
 	ID             int64              `json:"id"`
 	OrganizationID int64              `json:"organization_id"`

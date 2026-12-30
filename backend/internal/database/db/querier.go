@@ -168,6 +168,10 @@ type Querier interface {
 	AccountDeletionSoleOwner(ctx context.Context, arg AccountDeletionSoleOwnerParams) (bool, error)
 	// No row: unknown, or acknowledged before.
 	AcknowledgeWorkAlert(ctx context.Context, arg AcknowledgeWorkAlertParams) (WorkAlert, error)
+	ActivateMessoraConnection(ctx context.Context, id int64) (MessoraConnection, error)
+	// A number already open to another active connection stays closed here
+	// (the unique index guards the race between two transactions).
+	ActivateMessoraNumbers(ctx context.Context, connectionID int64) (int64, error)
 	// Participants, reads, mentions -------------------------------------------------
 	AddConversationParticipant(ctx context.Context, arg AddConversationParticipantParams) (int64, error)
 	AddConversationTag(ctx context.Context, arg AddConversationTagParams) (int64, error)
@@ -673,6 +677,9 @@ type Querier interface {
 	// pending (the provider accepted it but recording failed) is never sent
 	// again automatically.
 	ClaimMessageForSend(ctx context.Context, arg ClaimMessageForSendParams) (Message, error)
+	// Single use: the first callback with the state takes it.
+	ClaimMessoraOAuthState(ctx context.Context, stateHash []byte) (MessoraOauthState, error)
+	ClaimMessoraWebhookEvent(ctx context.Context, arg ClaimMessoraWebhookEventParams) (int64, error)
 	ClaimMissedNetgsmCall(ctx context.Context, arg ClaimMissedNetgsmCallParams) ([]int64, error)
 	ClaimOutboundDeliveries(ctx context.Context) ([]OutboundWebhookDelivery, error)
 	ClaimOutboxEvents(ctx context.Context, arg ClaimOutboxEventsParams) ([]OutboxEvent, error)
@@ -1027,6 +1034,7 @@ type Querier interface {
 	CurrentWorkPrivacyNotice(ctx context.Context, arg CurrentWorkPrivacyNoticeParams) (WorkPrivacyNotice, error)
 	CustomFieldsOfCompany(ctx context.Context, arg CustomFieldsOfCompanyParams) (CustomFieldsOfCompanyRow, error)
 	CustomFieldsOfContact(ctx context.Context, arg CustomFieldsOfContactParams) (CustomFieldsOfContactRow, error)
+	DeactivateMessoraNumbers(ctx context.Context, connectionID int64) error
 	// Self-service account deletion: keep every row, mark the user disabled.
 	DeactivateUser(ctx context.Context, arg DeactivateUserParams) (User, error)
 	// No row: somebody else decided first.
@@ -1070,6 +1078,7 @@ type Querier interface {
 	DeleteCustomObjectRecord(ctx context.Context, arg DeleteCustomObjectRecordParams) (int64, error)
 	DeleteDepartment(ctx context.Context, arg DeleteDepartmentParams) (int64, error)
 	DeleteDepartmentShare(ctx context.Context, arg DeleteDepartmentShareParams) (int64, error)
+	DeleteExpiredMessoraOAuthStates(ctx context.Context) (int64, error)
 	DeleteExpiredWidgetDiagnostic(ctx context.Context, arg DeleteExpiredWidgetDiagnosticParams) error
 	DeleteExpiredWorkPortalSessions(ctx context.Context, arg DeleteExpiredWorkPortalSessionsParams) error
 	DeleteLiveActivityToken(ctx context.Context, arg DeleteLiveActivityTokenParams) (int64, error)
@@ -1079,6 +1088,8 @@ type Querier interface {
 	DeleteMCPOAuthAuthRequest(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteMacro(ctx context.Context, arg DeleteMacroParams) (int64, error)
 	DeleteMemberRoles(ctx context.Context, arg DeleteMemberRolesParams) error
+	// Numbers no longer open to the connection lose all visibility.
+	DeleteMessoraNumbersExcept(ctx context.Context, arg DeleteMessoraNumbersExceptParams) error
 	DeleteOAuthAccountByProviderAccount(ctx context.Context, arg DeleteOAuthAccountByProviderAccountParams) error
 	DeleteOAuthAccountByUserProvider(ctx context.Context, arg DeleteOAuthAccountByUserProviderParams) error
 	// Personal data erasure; accepted ones go with the account.
@@ -1154,6 +1165,7 @@ type Querier interface {
 	// iOS hands out one push-to-start token per activity type and device; a new
 	// one replaces the previous token.
 	DisableSupersededPushToStartTokens(ctx context.Context, arg DisableSupersededPushToStartTokensParams) error
+	DisconnectMessoraConnection(ctx context.Context, arg DisconnectMessoraConnectionParams) (MessoraConnection, error)
 	DismissUnknownCustomFieldKey(ctx context.Context, arg DismissUnknownCustomFieldKeyParams) (int64, error)
 	// Tasks dispatched to other departments (TMS-61). Closing or deleting a task
 	// ends its dispatches by trigger (migration 000271).
@@ -1397,6 +1409,7 @@ type Querier interface {
 	// A live token of a live grant and client, with the grant subject and its
 	// current state (user status, the identity's current phone).
 	GetActiveMCPOAuthToken(ctx context.Context, arg GetActiveMCPOAuthTokenParams) (GetActiveMCPOAuthTokenRow, error)
+	GetActiveMessoraNumber(ctx context.Context, arg GetActiveMessoraNumberParams) (MessoraNumber, error)
 	GetActiveOTPByEmailType(ctx context.Context, arg GetActiveOTPByEmailTypeParams) (OtpCode, error)
 	GetActiveRefreshTokenByUUIDForUser(ctx context.Context, arg GetActiveRefreshTokenByUUIDForUserParams) (RefreshToken, error)
 	GetActiveSupportGrant(ctx context.Context, organizationID int64) (SupportAccessGrant, error)
@@ -1521,6 +1534,10 @@ type Querier interface {
 	GetMessageByExternal(ctx context.Context, arg GetMessageByExternalParams) (Message, error)
 	GetMessageByID(ctx context.Context, arg GetMessageByIDParams) (Message, error)
 	GetMessageByUUID(ctx context.Context, arg GetMessageByUUIDParams) (Message, error)
+	// Webhooks address a connection by its uuid only; the signature is checked
+	// with the connection's own secret afterwards.
+	GetMessoraConnectionByUUID(ctx context.Context, argUuid uuid.UUID) (MessoraConnection, error)
+	GetMessoraConnectionForOrg(ctx context.Context, arg GetMessoraConnectionForOrgParams) (MessoraConnection, error)
 	GetMobileSurfacePreferences(ctx context.Context, userID int64) (MobileSurfacePreference, error)
 	GetNotificationByID(ctx context.Context, id int64) (Notification, error)
 	GetNotificationByUUID(ctx context.Context, argUuid uuid.UUID) (Notification, error)
@@ -1838,6 +1855,9 @@ type Querier interface {
 	InsertMessage(ctx context.Context, arg InsertMessageParams) (Message, error)
 	InsertMessageEdit(ctx context.Context, arg InsertMessageEditParams) (MessageEdit, error)
 	InsertMessageMention(ctx context.Context, arg InsertMessageMentionParams) (int64, error)
+	InsertMessoraConnection(ctx context.Context, arg InsertMessoraConnectionParams) (MessoraConnection, error)
+	// MCF-2: Messora channel connections.
+	InsertMessoraOAuthState(ctx context.Context, arg InsertMessoraOAuthStateParams) error
 	InsertNotificationDigestItem(ctx context.Context, arg InsertNotificationDigestItemParams) error
 	InsertNotificationHistory(ctx context.Context, arg InsertNotificationHistoryParams) (NotificationHistory, error)
 	InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventParams) (OutboxEvent, error)
@@ -2195,6 +2215,15 @@ type Querier interface {
 	// Oldest first: previous_content of the first row is the original text.
 	ListMessageEdits(ctx context.Context, arg ListMessageEditsParams) ([]ListMessageEditsRow, error)
 	ListMessageMentions(ctx context.Context, arg ListMessageMentionsParams) ([]ListMessageMentionsRow, error)
+	ListMessoraConnections(ctx context.Context, organizationID int64) ([]MessoraConnection, error)
+	ListMessoraConnectionsToRevoke(ctx context.Context, organizationID int64) ([]MessoraConnection, error)
+	ListMessoraNumbers(ctx context.Context, connectionID int64) ([]MessoraNumber, error)
+	ListMessoraNumbersForOrg(ctx context.Context, organizationID int64) ([]MessoraNumber, error)
+	// The organization's other active connections to the same workspace: an
+	// activated reconnect replaces them (contract §1).
+	ListMessoraReplaced(ctx context.Context, arg ListMessoraReplacedParams) ([]MessoraConnection, error)
+	// Contract §5: GET /connection once an hour.
+	ListMessoraSettingsDue(ctx context.Context, before pgtype.Timestamptz) ([]MessoraConnection, error)
 	ListNotificationsForUser(ctx context.Context, arg ListNotificationsForUserParams) ([]Notification, error)
 	ListOAuthAccountsByUserID(ctx context.Context, userID int64) ([]ListOAuthAccountsByUserIDRow, error)
 	ListOAuthAccountsForUserIDs(ctx context.Context, userIds []int64) ([]ListOAuthAccountsForUserIDsRow, error)
@@ -2276,6 +2305,8 @@ type Querier interface {
 	ListSharedKeys(ctx context.Context, keys []string) ([]string, error)
 	ListSideConversationMessages(ctx context.Context, arg ListSideConversationMessagesParams) ([]ListSideConversationMessagesRow, error)
 	ListSideConversations(ctx context.Context, arg ListSideConversationsParams) ([]ListSideConversationsRow, error)
+	// Contract §2: a connection not activated within 30 minutes is dropped.
+	ListStaleMessoraPending(ctx context.Context, before pgtype.Timestamptz) ([]MessoraConnection, error)
 	ListStorageActivity(ctx context.Context, arg ListStorageActivityParams) ([]ListStorageActivityRow, error)
 	ListStorageLinksByKey(ctx context.Context, objectKey string) ([]StorageLink, error)
 	ListStorageSharesByKey(ctx context.Context, objectKey string) ([]ListStorageSharesByKeyRow, error)
@@ -2555,6 +2586,7 @@ type Querier interface {
 	LockAttachmentQuota(ctx context.Context, lockKey int64) error
 	LockConversation(ctx context.Context, arg LockConversationParams) (Conversation, error)
 	LockInvitationByTokenHash(ctx context.Context, tokenHash string) (OrganizationInvitation, error)
+	LockMessoraConnection(ctx context.Context, id int64) (MessoraConnection, error)
 	LockNetgsmInstance(ctx context.Context, arg LockNetgsmInstanceParams) error
 	LockOrganizationRow(ctx context.Context, id int64) (Organization, error)
 	LockSideConversation(ctx context.Context, arg LockSideConversationParams) (SideConversation, error)
@@ -2887,6 +2919,7 @@ type Querier interface {
 	// retention worker deletes expired context only, after matching attachment removal in the same organization
 	PurgeExpiredWidgetDiagnosticContext(ctx context.Context) error
 	PurgeIntegrationRequests(ctx context.Context) error
+	PurgeMessoraWebhookEvents(ctx context.Context, before pgtype.Timestamptz) (int64, error)
 	// Devices, preferences, inbox (every organization's notices to the person)
 	// and starred or shared files.
 	PurgeUserPersonalData(ctx context.Context, userID int64) error
@@ -2951,6 +2984,7 @@ type Querier interface {
 	RefreshWorkReports(ctx context.Context, arg RefreshWorkReportsParams) (int64, error)
 	RejectWorkPreAnalysis(ctx context.Context, arg RejectWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	ReleaseMessageClaim(ctx context.Context, arg ReleaseMessageClaimParams) error
+	ReleaseMessoraWebhookEvent(ctx context.Context, eventID uuid.UUID) error
 	RemoteSupportActivate(ctx context.Context, arg RemoteSupportActivateParams) (RemoteSupportSession, error)
 	// A wrong code charged to the pending session that owns its lookup prefix.
 	RemoteSupportCodeAttempt(ctx context.Context, arg RemoteSupportCodeAttemptParams) (int32, error)
@@ -3247,6 +3281,10 @@ type Querier interface {
 	SetMemberPrimaryRole(ctx context.Context, arg SetMemberPrimaryRoleParams) error
 	SetMemberSIP(ctx context.Context, arg SetMemberSIPParams) (int64, error)
 	SetMemberSkills(ctx context.Context, arg SetMemberSkillsParams) (int64, error)
+	// The connection's channel instance follows its state (pending = paused).
+	SetMessoraChannelStatus(ctx context.Context, arg SetMessoraChannelStatusParams) error
+	SetMessoraSettingsVersion(ctx context.Context, arg SetMessoraSettingsVersionParams) error
+	SetMessoraWebhookEndpoint(ctx context.Context, arg SetMessoraWebhookEndpointParams) error
 	SetNotificationDigestSent(ctx context.Context, userID int64) error
 	SetOrganizationAccessWindow(ctx context.Context, arg SetOrganizationAccessWindowParams) (Organization, error)
 	SetOrganizationLogo(ctx context.Context, arg SetOrganizationLogoParams) (Organization, error)
@@ -3374,6 +3412,7 @@ type Querier interface {
 	// Last use of the token and its grant (connected apps list).
 	TouchMCPOAuthToken(ctx context.Context, id int64) error
 	TouchMacro(ctx context.Context, arg TouchMacroParams) error
+	TouchMessoraSettingsChecked(ctx context.Context, id int64) error
 	TouchSideConversation(ctx context.Context, arg TouchSideConversationParams) (SideConversation, error)
 	// last_used_at is rewritten at most every five minutes (busy apps).
 	TouchWidgetAppKey(ctx context.Context, id int64) error
@@ -3507,6 +3546,7 @@ type Querier interface {
 	// Consent creates the connected app or brings a revoked one back with the
 	// scopes of the new consent.
 	UpsertMCPOAuthGrant(ctx context.Context, arg UpsertMCPOAuthGrantParams) (McpOauthGrant, error)
+	UpsertMessoraNumber(ctx context.Context, arg UpsertMessoraNumberParams) (MessoraNumber, error)
 	UpsertMobileSurfacePreferences(ctx context.Context, arg UpsertMobileSurfacePreferencesParams) (MobileSurfacePreference, error)
 	UpsertNotificationPreferences(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error)
 	// Mobile push devices (Expo) and their pending push tickets.

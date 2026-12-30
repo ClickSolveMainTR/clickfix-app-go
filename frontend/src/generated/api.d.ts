@@ -10517,6 +10517,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/channels/messora/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Messora connections (MCF-2)
+         * @description The organization's Messora connections (WhatsApp through Messora) with the numbers each one opens and their automatic reply owners. Disconnected connections stay listed for 30 days. `enabled: false` when the Messora channel is off (MESSORA_CHANNEL_ENABLED). Requires `tenant.channels.read`.
+         */
+        get: operations["listMessoraConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/channels/messora/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting Messora
+         * @description After the member accepts ClickFix's terms (`accept_terms: true`), returns Messora's consent page URL (OAuth code + PKCE S256) with a random single-use state bound to the member and organization (30 minutes). The browser returns to `/api/v1/channels/messora/oauth/callback`. `404 CHANNEL_NOT_AVAILABLE` while the channel is off. Requires `tenant.channels.manage`.
+         */
+        post: operations["startMessoraConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messora/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messora connect callback
+         * @description Messora's redirect target (through the panel's same-origin proxy). Claims the state, exchanges the code for the connection key (stored encrypted), registers the webhook endpoint, reads `GET /connection` and asks for `webhook.test`; the connection is `pending` until the signed test event arrives. Always answers 200 with the panel path to return to: `/channels?messora=pending&connection=<uuid>` or `/channels?messora_error=<code>` (`state`, `access_denied`, `invalid_grant`, `invalid_client`, `number_in_use`, `unavailable`).
+         */
+        get: operations["messoraOAuthCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/channels/messora/connections/{uuid}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a Messora connection
+         * @description Requires `tenant.channels.read`.
+         */
+        get: operations["getMessoraConnection"];
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a Messora connection
+         * @description Calls Messora's `POST /connect/revoke` and stops the channel. Conversations stay under the standard retention. Requires `tenant.channels.manage`.
+         */
+        delete: operations["revokeMessoraConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenant/channels/messora/connections/{uuid}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a Messora connection's settings again
+         * @description Reads `GET /connection` (numbers, automatic reply owners); while pending it also asks for `webhook.test` again. A 401 from Messora marks the connection disconnected. `502 MESSORA_CONNECT_FAILED` carries Messora's code. Requires `tenant.channels.manage`.
+         */
+        post: operations["refreshMessoraConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/channels/messora/{instance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Messora webhook delivery for one connection
+         * @description Signed with `Messora-Signature: t=<unix>,v1=<hex>` (HMAC-SHA256 of `"<t>.<raw body>"` with the connection's secret; five minute window; any `v1` may match). Events are deduplicated by envelope `id`. `webhook.test` activates a pending connection; `connection.updated` applies a newer `settings_version`; `connection.revoked` disconnects. `410` once the connection has ended (Messora closes the endpoint).
+         */
+        post: operations["receiveMessoraWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/channels/{type}/{instance}": {
         parameters: {
             query?: never;
@@ -30262,6 +30394,74 @@ export interface components {
             success: true;
             data: {
                 items: components["schemas"]["WhatsAppTemplate"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        MessoraNumber: {
+            /** Format: uuid */
+            phone_number_id: string;
+            display_phone_number: string;
+            verified_name: string;
+            /** @enum {string} */
+            ai_replies: "messora" | "clickfix" | "off";
+            /** @enum {string} */
+            automations: "messora" | "clickfix" | "off";
+            /** @description Open to this connection (a number is open to at most one active connection). */
+            active: boolean;
+        };
+        MessoraConnection: {
+            /** Format: uuid */
+            uuid: string;
+            /**
+             * Format: uuid
+             * @description The channel instance (inbox) of the connection.
+             */
+            channel_uuid: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "disconnected";
+            workspace: {
+                id: string;
+                name: string;
+            };
+            numbers: components["schemas"]["MessoraNumber"][];
+            /** @description disconnected, uninstalled, replaced, plan (Messora), unauthorized (401), revoked (from ClickFix), expired (not activated in 30 minutes); empty while connected. */
+            disconnect_reason: string;
+            /** Format: date-time */
+            activated_at: string | null;
+            /** Format: date-time */
+            disconnected_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        EnvelopeMessoraConnection: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["MessoraConnection"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeMessoraConnectionList: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                enabled: boolean;
+                connections: components["schemas"]["MessoraConnection"][];
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeMessoraConnectStart: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                /** Format: uri */
+                url: string;
+            };
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeMessoraCallback: {
+            /** @enum {boolean} */
+            success: true;
+            data: {
+                redirect_to: string;
             };
             meta: components["schemas"]["ResponseMeta"];
         };
@@ -62887,6 +63087,231 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    listMessoraConnections: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMessoraConnectionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startMessoraConnect: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accept_terms: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Consent URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMessoraConnectStart"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    messoraOAuthCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+                iss?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the browser goes next */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMessoraCallback"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getMessoraConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMessoraConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    revokeMessoraConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMessoraConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refreshMessoraConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMessoraConnection"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadRequest"];
+        };
+    };
+    receiveMessoraWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Received */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            /** @description The connection has ended */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
         };
     };
     challengeChannelWebhook: {
