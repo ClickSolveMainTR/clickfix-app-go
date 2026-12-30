@@ -36,6 +36,8 @@ Liste `usecase/privacy_inventory.go`'dadır ve her organizasyon için aynıdır.
 
 Görev, proje, wiki sayfası, **kişisel not** ve iş kanalı mesajı metinlerinin (ilk 4000 karakter) ve taleplerin konu ile müşteri adının bir kopyası arama indeksindedir ([yetki.md](yetki.md#arama)). Silinen veya imha edilen kaydın belgesi olayla birlikte, olay yazmayan silmelerde her gece çalışan temizlikle indeksten kalkar.
 
+Pano (TMS-79) görevlerden kişi başına iş yükünü hesaplayıp gösterir (yeni tablo ya da kayıt yoktur). Projeyi ya da departmanı yönetmeyen yalnız kendi satırını görür ([raporlar.md](raporlar.md#panolar-tms-79)).
+
 ## Çalışan başvuruları (TMS-84)
 
 Çalışanın KVKK başvurusunu yönetici kaydeder (`/work/privacy?tab=requests`). `tenant.work.admin` ve `tenant.settings.write` birlikte gerekir. Müşteri başvuruları Ayarlar > Gizlilik'te kalır; iki liste birbirini göstermez. Kayıtlar aynı tablodadır (`data_subject_requests`), işi aynı kuyruk ve günlük süpürme yapar.

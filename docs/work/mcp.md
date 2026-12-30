@@ -150,7 +150,7 @@ Geçmişin kaynağı: iş araçları için `work_audit_events` (`work.mcp.tool_c
 
 ## Raporlar ve sonraya kalanlar
 
-Rapor araçları yalnız bugün var olan veriyi verir: proje zaman özeti, sprint burndown, proje ilerlemesi (sprint ve milestone listeleri). TMS-79 (panolar) bitmediği için şunlar sonraya kaldı: departman performansı, SLA uyumu, kişi başı iş yükü, organizasyon geneli hedef ilerlemesi ve projeler arası panolar.
+Rapor araçları yalnız bugün var olan veriyi verir: proje zaman özeti, sprint burndown, proje ilerlemesi (sprint ve milestone listeleri). Panolarda (TMS-79) gösterilen departman performansı, SLA uyumu ve kişi başı iş yükü için henüz araç yoktur; organizasyon geneli hedef ilerlemesi ve projeler arası panolar da sonraya kaldı.
 
 ## Sınırlar
 

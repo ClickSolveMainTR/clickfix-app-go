@@ -54,10 +54,7 @@ func (s *Reports) Project(ctx context.Context, org, user int64, id uuid.UUID) (m
 // Department sums the projects a department owns, leaving out archived ones and
 // those the caller does not see.
 func (s *Reports) Department(ctx context.Context, org, user int64, id uuid.UUID) (model.DepartmentReport, error) {
-	d, err := s.projects.q.GetDepartmentByUUID(ctx, db.GetDepartmentByUUIDParams{OrganizationID: org, Uuid: id})
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = model.ErrReportDepartmentNotFound
-	}
+	d, err := s.department(ctx, org, id)
 	if err != nil {
 		return model.DepartmentReport{}, err
 	}
@@ -70,6 +67,15 @@ func (s *Reports) Department(ctx context.Context, org, user int64, id uuid.UUID)
 		return model.DepartmentReport{}, err
 	}
 	return model.DepartmentReport{UUID: d.Uuid, Name: d.Name, ReportTotals: sumReports(projects), Projects: projects}, nil
+}
+
+// department returns a department of the organization.
+func (s *Reports) department(ctx context.Context, org int64, id uuid.UUID) (db.Department, error) {
+	d, err := s.projects.q.GetDepartmentByUUID(ctx, db.GetDepartmentByUUIDParams{OrganizationID: org, Uuid: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = model.ErrReportDepartmentNotFound
+	}
+	return d, err
 }
 
 // read returns the reports of the projects, by key.

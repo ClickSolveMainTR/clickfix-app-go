@@ -538,9 +538,9 @@ func (t *mcpTools) supportTools() []workTool {
 	}
 }
 
-// reportTools: the report data the work module has now (TMS-69). The
-// dashboards of TMS-79 (department performance, SLA compliance, workload per
-// person, goal progress across the organization) are not here yet.
+// reportTools: the report data of the work module (TMS-69). The numbers of the
+// dashboards (TMS-79: department performance, SLA compliance, workload per
+// person) have no tool yet.
 func (t *mcpTools) reportTools() []workTool {
 	return []workTool{
 		{

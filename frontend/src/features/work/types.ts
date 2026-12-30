@@ -204,6 +204,11 @@ export type WorkSprintDetail = Schemas["WorkSprintDetail"];
 export type WorkSprintCreate = Schemas["WorkSprintCreate"];
 export type WorkSprintPatch = Schemas["WorkSprintPatch"];
 export type WorkSprintCloseResult = Schemas["WorkSprintCloseResult"];
+
+export type WorkProjectReport = Schemas["WorkProjectReport"];
+export type WorkDepartmentReport = Schemas["WorkDepartmentReport"];
+export type WorkDashboard = Schemas["WorkDashboard"];
+export type WorkDashboardDays = 7 | 30 | 90;
 export type WorkAuditEvent = Schemas["WorkAuditEvent"];
 export type WorkAuditPage = Schemas["WorkAuditPage"];
 export type WorkAuditVerification = Schemas["WorkAuditVerification"];

@@ -156,6 +156,7 @@ export const routes = {
     work: "/work",
     workChannels: "/work/channels",
     workCalendar: "/work/calendar",
+    workDashboard: "/work/dashboard",
     workGoals: "/work/goals",
     workPages: "/work/pages",
     workProjectCreate: "/work/projects/create",
