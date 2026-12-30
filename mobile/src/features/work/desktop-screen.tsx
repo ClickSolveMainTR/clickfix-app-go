@@ -12,7 +12,7 @@ import { useWorkAvailable } from './api';
 import { desktopPath } from './core';
 
 /**
- * A work link with no mobile screen (projects, approvals, channels; CF-290):
+ * A work link with no mobile screen (boards, approvals, channels; CF-290):
  * the push still opens the app, says the record is on the desktop panel and
  * links there instead of doing nothing.
  */

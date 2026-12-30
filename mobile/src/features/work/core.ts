@@ -11,6 +11,10 @@ export type TaskCategory = (typeof TASK_CATEGORIES)[number];
 export type CategoryFilter = 'open' | TaskCategory;
 export const CATEGORY_FILTERS: CategoryFilter[] = ['open', ...TASK_CATEGORIES];
 
+/** Who the tasks of a project are assigned to; `me` and `none` are the API's own values. */
+export const ASSIGNEE_FILTERS = ['all', 'me', 'none'] as const;
+export type AssigneeFilter = (typeof ASSIGNEE_FILTERS)[number];
+
 export type Tone = 'neutral' | 'progress' | 'done' | 'problem';
 
 /** How a status reads by its category. */

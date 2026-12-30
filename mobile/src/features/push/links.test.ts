@@ -71,7 +71,7 @@ test('panel links to records open their mobile screens', () => {
   assert.equal(appRoute('/companies/not-a-uuid'), null);
 });
 
-test('work links open my tasks, the task or the desktop notice', () => {
+test('work links open my tasks, the task, the projects, a project or the desktop notice', () => {
   const task = '0b7c9f2e-1a2b-4c3d-8e9f-001122334455';
   assert.equal(appRoute(`/work/tasks/${task}`), `/task/${task}`);
   assert.equal(appRoute(`https://app.clickfix.io/work/tasks/${task}`), `/task/${task}`);
@@ -80,8 +80,12 @@ test('work links open my tasks, the task or the desktop notice', () => {
   assert.equal(appRoute('/work/tasks/not-a-uuid'), null);
   assert.equal(appRoute(`/work/tasks/${task}/x`), null);
   const desktop = (path: string) => `/desktop?path=${encodeURIComponent(path)}`;
-  assert.equal(appRoute(`/work/projects/${task}`), desktop(`/work/projects/${task}`));
+  assert.equal(appRoute('/work/projects'), '/more/work-projects');
+  assert.equal(appRoute(`/work/projects/${task}`), `/work-project/${task}`);
+  assert.equal(appRoute(`/work/projects/${task}?tab=tasks`), `/work-project/${task}`);
   assert.equal(appRoute(`/work/projects/${task}?tab=board`), desktop(`/work/projects/${task}?tab=board`));
+  assert.equal(appRoute(`/work/projects/${task}/settings`), desktop(`/work/projects/${task}/settings`));
+  assert.equal(appRoute('/work/projects/not-a-uuid'), desktop('/work/projects/not-a-uuid'));
   assert.equal(appRoute('/work/approvals'), desktop('/work/approvals'));
   assert.equal(appRoute('/work/channels'), desktop('/work/channels'));
   assert.equal(appRoute(`/work/channels/${task}`), desktop(`/work/channels/${task}`));

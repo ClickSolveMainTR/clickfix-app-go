@@ -5,12 +5,14 @@ import { orgKey, useOrgSlug } from '@/core/api/org';
 import type { components } from '@/core/api/schema';
 import { P, useCan } from '@/core/auth/permissions';
 
-import type { CategoryFilter } from './core';
+import type { AssigneeFilter, CategoryFilter } from './core';
 
 /**
- * Work management on mobile (CF-289): my tasks and one task. The panel keeps
- * everything else (projects, boards, approvals, channels). Same endpoints as
- * the web: `/v1/work/my-tasks`, `/v1/work/tasks/{uuid}` and what hangs below.
+ * Work management on mobile (CF-289, TMS-90): projects, the tasks of a
+ * project, my tasks and one task with its comments. The panel keeps the rest
+ * (boards, approvals, channels, settings). Same endpoints as the web:
+ * `/v1/work/projects`, `/v1/work/projects/{uuid}/tasks`, `/v1/work/my-tasks`,
+ * `/v1/work/tasks/{uuid}` and what hangs below.
  */
 export type MyTask = components['schemas']['WorkDispatchedTask'];
 export type WorkTask = components['schemas']['WorkTaskDetail'];
@@ -18,12 +20,20 @@ export type WorkStatus = components['schemas']['WorkConfigItem'];
 export type WorkComment = components['schemas']['WorkComment'];
 export type WorkActivity = components['schemas']['WorkTaskActivity'];
 export type WorkAttachment = components['schemas']['WorkTaskAttachment'];
+export type WorkProject = components['schemas']['WorkProject'];
+export type WorkProjectDetail = components['schemas']['WorkProjectDetail'];
+export type ProjectTask = components['schemas']['WorkTask'];
 
 const PAGE = 30;
 export const workKeys = {
   all: (org: string) => orgKey(org, 'work'),
   overview: (org: string) => [...workKeys.all(org), 'overview'] as const,
   projects: (org: string) => [...workKeys.all(org), 'projects'] as const,
+  projectList: (org: string, q: string, archived: boolean) =>
+    [...workKeys.all(org), 'projects', 'list', q, archived] as const,
+  project: (org: string, uuid: string) => [...workKeys.all(org), 'project', uuid] as const,
+  projectTasks: (org: string, uuid: string, assignee: AssigneeFilter, q: string) =>
+    [...workKeys.all(org), 'project', uuid, 'tasks', assignee, q] as const,
   mine: (org: string, category: CategoryFilter, project: string | null) =>
     [...workKeys.all(org), 'mine', category, project] as const,
   task: (org: string, uuid: string) => [...workKeys.all(org), 'task', uuid] as const,
@@ -88,6 +98,77 @@ export function useWorkProjects() {
     enabled: !!org && can(P.workAccess),
     staleTime: 5 * 60_000,
     queryFn: () => unwrap(api.GET('/v1/work/projects', { params: { header: orgHeader(), query: { limit: 100 } } })),
+  });
+}
+
+type ProjectPage = { items: WorkProject[]; total: number; limit: number; offset: number };
+
+/** The projects screen: those the member sees, by name; `q` searches name and key. */
+export function useProjectList(q: string, archived: boolean) {
+  const org = useOrgSlug();
+  const can = useCan();
+  return useInfiniteQuery({
+    queryKey: workKeys.projectList(org, q, archived),
+    enabled: !!org && can(P.workAccess),
+    initialPageParam: 0,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+    queryFn: ({ pageParam }): Promise<ProjectPage> =>
+      unwrap(
+        api.GET('/v1/work/projects', {
+          params: {
+            header: orgHeader(),
+            query: { limit: PAGE, offset: pageParam, ...(q ? { q } : {}), ...(archived ? { archived: true } : {}) },
+          },
+        }),
+      ),
+    getNextPageParam: (last: ProjectPage) =>
+      last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
+  });
+}
+
+/** One project; `404` when the member may not see it. */
+export function useWorkProject(uuid: string) {
+  const org = useOrgSlug();
+  const can = useCan();
+  return useQuery({
+    queryKey: workKeys.project(org, uuid),
+    enabled: !!org && !!uuid && can(P.workAccess),
+    staleTime: 60_000,
+    queryFn: () => unwrap(api.GET('/v1/work/projects/{uuid}', { params: { header: orgHeader(), path: { uuid } } })),
+  });
+}
+
+type ProjectTaskPage = { items: ProjectTask[]; total: number; limit: number; offset: number };
+
+/** The tasks of a project, subtasks included, by status category (open ones first). */
+export function useProjectTasks(uuid: string, assignee: AssigneeFilter, q: string) {
+  const org = useOrgSlug();
+  const can = useCan();
+  return useInfiniteQuery({
+    queryKey: workKeys.projectTasks(org, uuid, assignee, q),
+    enabled: !!org && !!uuid && can(P.workAccess),
+    initialPageParam: 0,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+    queryFn: ({ pageParam }): Promise<ProjectTaskPage> =>
+      unwrap(
+        api.GET('/v1/work/projects/{uuid}/tasks', {
+          params: {
+            header: orgHeader(),
+            path: { uuid },
+            query: {
+              limit: PAGE,
+              offset: pageParam,
+              sort: 'status',
+              ...(assignee === 'all' ? {} : { assignee }),
+              ...(q ? { q } : {}),
+            },
+          },
+        }),
+      ),
+    getNextPageParam: (last: ProjectTaskPage) =>
+      last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
   });
 }
 

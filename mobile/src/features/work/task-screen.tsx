@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -138,7 +138,12 @@ function Header({ task }: { task: WorkTask }) {
   const { t } = useTranslation('work');
   return (
     <View className="gap-2">
-      <Text variant="footnote" tone="muted">
+      {/* A task dispatched to the member's department hides the rest of its project. */}
+      <Text
+        variant="footnote"
+        tone="muted"
+        accessibilityRole={task.via_dispatch ? undefined : 'link'}
+        onPress={task.via_dispatch ? undefined : () => router.push(`/work-project/${task.project.uuid}`)}>
         {`${task.code} · ${task.project.name}`}
       </Text>
       <Text variant="title" selectable>
