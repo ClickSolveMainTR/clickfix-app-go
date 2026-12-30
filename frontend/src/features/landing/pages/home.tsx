@@ -30,6 +30,11 @@ export async function renderPage({ searchParams }: Props) {
     fetchPricing(),
   ]);
   return (
-    <LandingPage locale={locale} signupOpen={signupOpen} pricing={pricing} />
+    <LandingPage
+      locale={locale}
+      signupOpen={signupOpen}
+      pricing={pricing}
+      messora={process.env.MESSORA_CHANNEL_ENABLED === "true"}
+    />
   );
 }

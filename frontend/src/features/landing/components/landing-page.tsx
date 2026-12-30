@@ -20,6 +20,7 @@ import { HowItWorks } from "./how-it-works";
 import { JsonLd } from "./json-ld";
 import { LandingProvider } from "./landing-context";
 import { LandingNav } from "./landing-nav";
+import { MessoraBand } from "./messora-band";
 import { Platform, TrustBand } from "./platform";
 import { Pricing } from "./pricing";
 import { ProductTour } from "./product-tour";
@@ -34,10 +35,13 @@ export function LandingPage({
   locale,
   signupOpen,
   pricing,
+  messora = false,
 }: {
   locale: AppLocale;
   signupOpen: boolean;
   pricing: PricingCatalog;
+  /** WhatsApp through Messora is on (MESSORA_CHANNEL_ENABLED, MCF-4). */
+  messora?: boolean;
 }) {
   const t = (key: string) => translate(locale, key);
   const organization = {
@@ -133,6 +137,7 @@ export function LandingPage({
           <Hero />
           <ProductTour />
           <ChannelStrip />
+          {messora ? <MessoraBand /> : null}
           <Platform />
           <HowItWorks />
           <Audience />

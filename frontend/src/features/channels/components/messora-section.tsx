@@ -1,9 +1,9 @@
 "use client";
 
-import { Loader2, RefreshCw, Unplug } from "lucide-react";
+import { ExternalLink, Loader2, RefreshCw, Unplug, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { BrandLogo } from "@/components/brand-logos";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
@@ -20,6 +20,14 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChannelIcon } from "@/features/channels/components/channel-icon";
+import {
+  campaignHintSeen,
+  dismissPitch,
+  markCampaignHintSeen,
+  pitchDismissed,
+  subscribePitch,
+} from "@/features/channels/lib/messora-pitch";
+import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import {
   useConnectMessora,
   useMessoraConnections,
@@ -44,6 +52,9 @@ const CALLBACK_ERRORS = new Set([
   "session",
   "unavailable",
 ]);
+
+/** Messora's app; campaigns are sent there (MCF-4). */
+const MESSORA_APP_URL = "https://app.messora.tech";
 
 /** Why a connection ended (`disconnect_reason`). */
 const REASONS = new Set([
@@ -76,12 +87,50 @@ export function MessoraSection({ canManage }: { canManage: boolean }) {
   const revoke = useRevokeMessora();
   const [accepted, setAccepted] = useState(false);
   const [revoking, setRevoking] = useState<MessoraConnection | null>(null);
+  const org = useActiveOrganization().active?.slug ?? "";
+  // The browser's storage: "pending" on the server and before hydration.
+  const pitch = useSyncExternalStore(
+    subscribePitch,
+    () => (org && pitchDismissed(org) ? "hidden" : "shown"),
+    () => "pending",
+  );
+  const [reopened, setReopened] = useState(false);
   useCallbackNotice();
 
   const data = query.data;
-  if (!data?.enabled) return null;
-  const connections = data.connections;
+  const connections = data?.connections ?? [];
   const live = connections.filter((c) => c.status !== "disconnected");
+  const firstActive = live.find((c) => c.status === "active")?.uuid ?? "";
+  // After connecting, the campaign hint shows until it is closed or used
+  // (MCF-4).
+  const hintSeen = useSyncExternalStore(
+    subscribePitch,
+    () => !firstActive || campaignHintSeen(firstActive),
+    () => true,
+  );
+  const showHint = canManage && !hintSeen;
+  const snoozed = pitch === "hidden" && !reopened;
+
+  if (!data?.enabled) return null;
+  // Cross-sell rules (MCF-4): the pitch is for admins only, never while
+  // connected, and a dismissal hides it for 90 days.
+  if (live.length === 0 && connections.length === 0) {
+    if (!canManage || pitch === "pending") return null;
+    if (snoozed) {
+      // The pitch is hidden; connecting stays one click away.
+      return (
+        <div className="mb-6 flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm">
+          <span className="flex items-center gap-2">
+            <BrandLogo slug="messora" decorative className="size-4" />
+            {t("channels.messora.title")}
+          </span>
+          <Button variant="outline" size="sm" onClick={() => setReopened(true)}>
+            {t("channels.messora.connect")}
+          </Button>
+        </div>
+      );
+    }
+  }
 
   return (
     <Card className="mb-6">
@@ -98,6 +147,23 @@ export function MessoraSection({ canManage }: { canManage: boolean }) {
             ? t("channels.messora.pitch")
             : t("channels.messora.description")}
         </CardDescription>
+        {canManage && live.length === 0 && connections.length === 0 ? (
+          <CardAction>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t("channels.messora.pitch_dismiss")}
+              title={t("channels.messora.pitch_dismiss")}
+              onClick={() => {
+                setReopened(false);
+                dismissPitch(org);
+              }}
+            >
+              <X className="size-4" />
+            </Button>
+          </CardAction>
+        ) : null}
         {canManage && live.length > 0 ? (
           <CardAction>
             <Button
@@ -112,6 +178,30 @@ export function MessoraSection({ canManage }: { canManage: boolean }) {
         ) : null}
       </CardHeader>
       <CardContent className="space-y-4">
+        {showHint ? (
+          <Alert>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{t("channels.messora.campaign_hint")}</span>
+              <span className="flex items-center gap-1">
+                <Button asChild size="sm" variant="outline">
+                  <a href={MESSORA_APP_URL} target="_blank" rel="noreferrer">
+                    {t("channels.messora.open_in_messora")}
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={t("common.close")}
+                  onClick={() => markCampaignHintSeen(firstActive)}
+                >
+                  <X className="size-4" />
+                </Button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {connections.map((c) => (
           <ConnectionRow
             key={c.uuid}
