@@ -12397,6 +12397,172 @@ paths:
   "/v1/webhooks/meta/instagram/deauthorize": {"post": {"operationId": "metaInstagramDeauthorize", "tags": ["Channels"], "summary": "Meta instagram deauthorize callback", "description": "Public callback authenticated by app-specific HMAC-SHA256 signed_request. Unknown subjects receive the same valid confirmation. Deletion uses the CF-127 erasure queue; deauthorization disables instances and clears tokens. Response is the Meta top-level JSON contract.", "security": [], "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {"schema": {"$ref": "#/components/schemas/MetaSignedRequest"}}}}, "responses": {"200": {"description": "Callback accepted", "content": {"application/json": {"schema": {"type": "object", "required": ["status"], "properties": {"status": {"type": "string", "enum": ["ok"]}}}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "503": {"description": "Callback configuration or persistence unavailable; retry"}}}}
   "/v1/public/meta/data-deletion/{code}": {"get": {"operationId": "metaDataDeletionStatus", "tags": ["Channels"], "summary": "Look up a Meta deletion confirmation", "description": "Capability-based public status. No subject identifiers or counts are returned.", "security": [], "parameters": [{"name": "code", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}], "responses": {"200": {"description": "Deletion status", "content": {"application/json": {"schema": {"type": "object", "required": ["success", "data", "meta"], "properties": {"success": {"type": "boolean"}, "meta": {"type": "object", "additionalProperties": true}, "data": {"$ref": "#/components/schemas/MetaDeletionStatus"}}}}}}, "404": {"$ref": "#/components/responses/NotFound"}, "503": {"description": "Persistence unavailable; retry"}}}}
 
+  /v1/tenant/channels/messora/connections:
+    get:
+      tags: [Tenant]
+      operationId: listMessoraConnections
+      summary: List Messora connections (MCF-2)
+      description: |
+        The organization's Messora connections (WhatsApp through Messora) with the numbers each one opens and their automatic reply owners. Disconnected connections stay listed for 30 days. `enabled: false` when the Messora channel is off (MESSORA_CHANNEL_ENABLED). Requires `tenant.channels.read`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessoraConnectionList"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/tenant/channels/messora/connect:
+    post:
+      tags: [Tenant]
+      operationId: startMessoraConnect
+      summary: Start connecting Messora
+      description: |
+        After the member accepts ClickFix's terms (`accept_terms: true`), returns Messora's consent page URL (OAuth code + PKCE S256) with a random single-use state bound to the member and organization (30 minutes). The browser returns to `/api/v1/channels/messora/oauth/callback`. `404 CHANNEL_NOT_AVAILABLE` while the channel is off. Requires `tenant.channels.manage`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [accept_terms]
+              properties:
+                accept_terms: { type: boolean }
+      responses:
+        "200":
+          description: Consent URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessoraConnectStart"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/channels/messora/oauth/callback:
+    get:
+      tags: [Tenant]
+      operationId: messoraOAuthCallback
+      summary: Messora connect callback
+      description: |
+        Messora's redirect target (through the panel's same-origin proxy). Claims the state, exchanges the code for the connection key (stored encrypted), registers the webhook endpoint, reads `GET /connection` and asks for `webhook.test`; the connection is `pending` until the signed test event arrives. Always answers 200 with the panel path to return to: `/channels?messora=pending&connection=<uuid>` or `/channels?messora_error=<code>` (`state`, `access_denied`, `invalid_grant`, `invalid_client`, `number_in_use`, `unavailable`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+        - { name: iss, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Where the browser goes next
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessoraCallback"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /v1/tenant/channels/messora/connections/{uuid}:
+    parameters:
+      - $ref: "#/components/parameters/XOrganization"
+      - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Tenant]
+      operationId: getMessoraConnection
+      summary: Get a Messora connection
+      description: Requires `tenant.channels.read`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessoraConnection"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Tenant]
+      operationId: revokeMessoraConnection
+      summary: Disconnect a Messora connection
+      description: Calls Messora's `POST /connect/revoke` and stops the channel. Conversations stay under the standard retention. Requires `tenant.channels.manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessoraConnection"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/tenant/channels/messora/connections/{uuid}/refresh:
+    post:
+      tags: [Tenant]
+      operationId: refreshMessoraConnection
+      summary: Read a Messora connection's settings again
+      description: Reads `GET /connection` (numbers, automatic reply owners); while pending it also asks for `webhook.test` again. A 401 from Messora marks the connection disconnected. `502 MESSORA_CONNECT_FAILED` carries Messora's code. Requires `tenant.channels.manage`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessoraConnection"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/BadRequest" }
+
+  /v1/webhooks/channels/messora/{instance}:
+    post:
+      tags: [Tenant]
+      security: []
+      operationId: receiveMessoraWebhook
+      summary: Messora webhook delivery for one connection
+      description: |
+        Signed with `Messora-Signature: t=<unix>,v1=<hex>` (HMAC-SHA256 of `"<t>.<raw body>"` with the connection's secret; five minute window; any `v1` may match). Events are deduplicated by envelope `id`. `webhook.test` activates a pending connection; `connection.updated` applies a newer `settings_version`; `connection.revoked` disconnects. `410` once the connection has ended (Messora closes the endpoint).
+      parameters:
+        - { name: instance, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { description: Received }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { description: The connection has ended }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /v1/webhooks/channels/{type}/{instance}:
     parameters:
       - name: type
@@ -60541,6 +60707,87 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/WhatsAppTemplate" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    MessoraNumber:
+      type: object
+      required: [phone_number_id, display_phone_number, verified_name, ai_replies, automations, active]
+      properties:
+        phone_number_id: { type: string, format: uuid }
+        display_phone_number: { type: string }
+        verified_name: { type: string }
+        ai_replies: { type: string, enum: [messora, clickfix, "off"] }
+        automations: { type: string, enum: [messora, clickfix, "off"] }
+        active: { type: boolean, description: Open to this connection (a number is open to at most one active connection). }
+
+    MessoraConnection:
+      type: object
+      required: [uuid, channel_uuid, status, workspace, numbers, disconnect_reason, activated_at, disconnected_at, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        channel_uuid: { type: string, format: uuid, description: The channel instance (inbox) of the connection. }
+        status: { type: string, enum: [pending, active, disconnected] }
+        workspace:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        numbers:
+          type: array
+          items: { $ref: "#/components/schemas/MessoraNumber" }
+        disconnect_reason:
+          type: string
+          description: "disconnected, uninstalled, replaced, plan (Messora), unauthorized (401), revoked (from ClickFix), expired (not activated in 30 minutes); empty while connected."
+        activated_at: { type: [string, "null"], format: date-time }
+        disconnected_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    EnvelopeMessoraConnection:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/MessoraConnection" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeMessoraConnectionList:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [enabled, connections]
+          properties:
+            enabled: { type: boolean }
+            connections:
+              type: array
+              items: { $ref: "#/components/schemas/MessoraConnection" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeMessoraConnectStart:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [url]
+          properties:
+            url: { type: string, format: uri }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    EnvelopeMessoraCallback:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [redirect_to]
+          properties:
+            redirect_to: { type: string }
         meta: { $ref: "#/components/schemas/ResponseMeta" }
 
     EnvelopeChannelOAuthStart:

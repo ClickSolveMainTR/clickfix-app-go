@@ -145,6 +145,7 @@ import (
 	macrosusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/macros/usecase"
 	marketingmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/marketing"
 	mcpmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mcp"
+	messoramodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/messora"
 	mobileextmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext"
 	mobileexthandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext/handler"
 	notifmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications"
@@ -214,8 +215,8 @@ import (
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/codemap"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
-	worknightagent "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/nightagent"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worknightagent "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/nightagent"
 	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
@@ -444,7 +445,10 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	if !billingService.SellerConfigured() {
 		log.Warn("billing_seller_not_configured", "hint", "set BILLING_SELLER_JSON; first invoices of an organization fail with BILLING_SELLER_NOT_CONFIGURED")
 	}
-	orgSvc := orgusecase.New(orgrepository.NewPostgres(deps.DB, deps.Queries), billingusecase.TrialHooks{Service: billingService})
+	// MCF-2: a deleted organization revokes its Messora connections; the
+	// service is set once the inbox is built (nil while the channel is off).
+	messoraHooks := &messoramodule.Hooks{}
+	orgSvc := orgusecase.New(orgrepository.NewPostgres(deps.DB, deps.Queries), orgusecase.ChainHooks{billingusecase.TrialHooks{Service: billingService}, messoraHooks})
 	// Support access (CF-14): staff with platform.support.access enter an
 	// organization that granted access; /me lists those organizations too.
 	supportSvc := supportaccess.NewService(deps.Queries)
@@ -700,6 +704,15 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		return ok
 	}
 	channelsmodule.RegisterRoutes(mux, channelsHandler, tokens, loader, tenantResolver)
+	// MCF-2: WhatsApp through Messora, behind MESSORA_CHANNEL_ENABLED.
+	var messoraSvc *messoramodule.Service
+	if a := inboxCore.Adapters.Messora; a != nil {
+		messoraSvc = messoramodule.New(deps.DB, deps.Queries, a.Client, inboxCore.Vault, inboxCore.Channels, messoramodule.Config{
+			PublicAPIURL: cfg.Channels.PublicAPIURL, FrontendURL: cfg.Auth.FrontendURL, Key: cfg.Encryption.Key,
+		}, log)
+		messoraHooks.Service = messoraSvc
+	}
+	messoramodule.RegisterRoutes(mux, messoramodule.NewHandler(messoraSvc, activityRec, log), tokens, loader, tenantResolver)
 	aiCore := aisystem.New(deps.DB, billingRepository, entitlementService, cfg.Search)
 	workAI := workusecase.NewAI(workProjects, aiCore.AI)
 	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workAI, activityRec), tokens, loader, tenantResolver)
@@ -1051,6 +1064,12 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 				return errors.Join(videoSvc.PurgeExpired(ctx), remoteSupportSvc.PurgeRecordings(ctx))
 			}).
 			Handle(queue.TaskRemoteSupportSweep, func(ctx context.Context, _ *asynq.Task) error { return remoteSupportSvc.Sweep(ctx) }).
+			Handle(queue.TaskMessoraSweep, func(ctx context.Context, _ *asynq.Task) error {
+				if messoraSvc == nil {
+					return nil
+				}
+				return messoraSvc.Sweep(ctx)
+			}).
 			Handle(queue.TaskReportsSweep, func(ctx context.Context, _ *asynq.Task) error { return reportsSvc.Sweep(ctx) }).
 			Handle(retention.Task, func(ctx context.Context, _ *asynq.Task) error {
 				return (retention.Service{Q: deps.Queries, Store: deps.Storage}).Purge(ctx)

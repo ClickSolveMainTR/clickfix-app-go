@@ -15,6 +15,7 @@ import {
   ChannelCard,
   type ChannelCardActions,
 } from "@/features/channels/components/channel-card";
+import { MessoraSection } from "@/features/channels/components/messora-section";
 import { ChannelSettingsDialog } from "@/features/channels/components/channel-settings-dialog";
 import { WhatsAppTemplatesDialog } from "@/features/channels/components/whatsapp-templates-dialog";
 import {
@@ -61,7 +62,8 @@ export function ChannelsPage() {
     onDelete: setDeleting,
   };
   const busy = check.isPending || reconnect.isPending || update.isPending;
-  const items = channels.data ?? [];
+  // Messora inboxes are managed in their own section (MCF-2).
+  const items = (channels.data ?? []).filter((c) => c.type !== "messora");
 
   return (
     <EntityPage
@@ -77,6 +79,7 @@ export function ChannelsPage() {
         ) : null
       }
     >
+      <MessoraSection canManage={canManage} />
       {channels.isError ? (
         <ErrorState
           title={t("channels.error")}
