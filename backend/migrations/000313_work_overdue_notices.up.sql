@@ -20,3 +20,7 @@ CREATE TABLE work_task_overdue_notices (
     CONSTRAINT fk_work_task_overdue_notices_task FOREIGN KEY (organization_id, task_id)
         REFERENCES work_tasks (organization_id, id) ON DELETE CASCADE
 );
+
+-- The job looks for the unfinished tasks whose due date passed.
+CREATE INDEX idx_work_tasks_due ON work_tasks (organization_id, due_date)
+    WHERE deleted_at IS NULL AND due_date IS NOT NULL;
