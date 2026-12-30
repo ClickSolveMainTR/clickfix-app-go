@@ -21,7 +21,10 @@ export function buildNavPageItems(
   for (const catalog of catalogs) {
     for (const group of catalog.groups) {
       if (!isNavEntryVisible(group, access)) continue;
-      const groupLabel = t(group.labelKey);
+      // Sub-groups name their section too ("Settings · Business", CF-302).
+      const groupLabel = group.sectionKey
+        ? `${t(group.sectionKey)} · ${t(group.labelKey)}`
+        : t(group.labelKey);
       for (const item of group.items) {
         if (!isNavEntryVisible(item, access)) continue;
         if (item.Visible && !visibleIds?.has(item.id)) continue;
