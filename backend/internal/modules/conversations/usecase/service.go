@@ -104,6 +104,7 @@ type Service struct {
 	notifier  Notifier
 	files     AttachmentStore
 	limiter   SendLimiter
+	quota     SendQuota
 	registry  *channels.Registry
 	presence  PresenceStore
 	mentions  MentionNotifier

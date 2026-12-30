@@ -191,6 +191,7 @@ type Querier interface {
 	AddWorkRequestTask(ctx context.Context, arg AddWorkRequestTaskParams) (int64, error)
 	AddWorkTaskDependency(ctx context.Context, arg AddWorkTaskDependencyParams) (int64, error)
 	AddWorkWaitingRequest(ctx context.Context, arg AddWorkWaitingRequestParams) error
+	AdjustWhatsAppSendCount(ctx context.Context, arg AdjustWhatsAppSendCountParams) error
 	AnalyticsBackfillIDs(ctx context.Context, arg AnalyticsBackfillIDsParams) ([]int64, error)
 	AnalyticsDashboard(ctx context.Context, arg AnalyticsDashboardParams) ([]byte, error)
 	AnalyticsTimezone(ctx context.Context, id int64) (string, error)
@@ -878,6 +879,8 @@ type Querier interface {
 	CountUnreadInappForUser(ctx context.Context, userID pgtype.Int8) (int64, error)
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersWithRole(ctx context.Context, roleSlug string) (int64, error)
+	// Moves a reservation to counted once the provider accepted the message.
+	CountWhatsAppSendReservation(ctx context.Context, arg CountWhatsAppSendReservationParams) (CountWhatsAppSendReservationRow, error)
 	CountWidgetDiagnostics(ctx context.Context, arg CountWidgetDiagnosticsParams) (int64, error)
 	CountWorkAccessRequests(ctx context.Context, arg CountWorkAccessRequestsParams) (int64, error)
 	CountWorkAlerts(ctx context.Context, arg CountWorkAlertsParams) (int64, error)
@@ -1243,6 +1246,8 @@ type Querier interface {
 	// First device registration opts the user into push (the OS permission
 	// prompt is the consent). An existing preference row is left untouched.
 	EnsureNotificationPreferencesPushDefault(ctx context.Context, userID int64) error
+	// CF-175: monthly sending limit per WhatsApp number (migration 000314).
+	EnsureWhatsAppSendCount(ctx context.Context, arg EnsureWhatsAppSendCountParams) error
 	EraseConversationReplaySessions(ctx context.Context, arg EraseConversationReplaySessionsParams) error
 	// What belongs to the person alone goes; free text about them is emptied. The
 	// hours stay, and so does everything they wrote for the organization.
@@ -1590,6 +1595,8 @@ type Querier interface {
 	GetValidWidgetToken(ctx context.Context, tokenHash string) (GetValidWidgetTokenRow, error)
 	GetWebAuthnCredentialByCredentialID(ctx context.Context, credentialID string) (WebauthnCredential, error)
 	GetWebAuthnCredentialByUUID(ctx context.Context, arg GetWebAuthnCredentialByUUIDParams) (WebauthnCredential, error)
+	GetWhatsAppSendCount(ctx context.Context, arg GetWhatsAppSendCountParams) (int64, error)
+	GetWhatsAppSendReservation(ctx context.Context, arg GetWhatsAppSendReservationParams) (WhatsappSendReservation, error)
 	// The visitor API looks the key up by its hash; the caller checks the
 	// instance, the package name and revoked_at (a revoked key must fail the
 	// same way as an unknown one).
@@ -2562,6 +2569,7 @@ type Querier interface {
 	// Serializes changes of the organization's team tree until the transaction
 	// ends, so two concurrent moves cannot build a cycle.
 	LockTeamTree(ctx context.Context, organizationID int64) error
+	LockWhatsAppSendCount(ctx context.Context, arg LockWhatsAppSendCountParams) (LockWhatsAppSendCountRow, error)
 	LockWidgetDiagnosticQuota(ctx context.Context, organizationID int64) error
 	LockWidgetSession(ctx context.Context, arg LockWidgetSessionParams) (WidgetSession, error)
 	// One decision at a time, so exactly one of them completes the review.
@@ -2951,6 +2959,10 @@ type Querier interface {
 	RefreshWorkReports(ctx context.Context, arg RefreshWorkReportsParams) (int64, error)
 	RejectWorkPreAnalysis(ctx context.Context, arg RejectWorkPreAnalysisParams) (WorkPreAnalysis, error)
 	ReleaseMessageClaim(ctx context.Context, arg ReleaseMessageClaimParams) error
+	// Gives back a reservation or a counted message (failed send, rejected by
+	// Meta later). Returns the state it had, so the caller fixes the right column;
+	// a second release finds no row and changes nothing.
+	ReleaseWhatsAppSendReservation(ctx context.Context, arg ReleaseWhatsAppSendReservationParams) (ReleaseWhatsAppSendReservationRow, error)
 	RemoteSupportActivate(ctx context.Context, arg RemoteSupportActivateParams) (RemoteSupportSession, error)
 	// A wrong code charged to the pending session that owns its lookup prefix.
 	RemoteSupportCodeAttempt(ctx context.Context, arg RemoteSupportCodeAttemptParams) (int32, error)
@@ -3521,6 +3533,7 @@ type Querier interface {
 	UpsertTeamMember(ctx context.Context, arg UpsertTeamMemberParams) error
 	UpsertUserTOTPSetup(ctx context.Context, arg UpsertUserTOTPSetupParams) (UserTotp, error)
 	UpsertWebphoneEvent(ctx context.Context, arg UpsertWebphoneEventParams) error
+	UpsertWhatsAppSendReservation(ctx context.Context, arg UpsertWhatsAppSendReservationParams) error
 	UpsertWidgetDraft(ctx context.Context, arg UpsertWidgetDraftParams) (WidgetDraft, error)
 	UpsertWorkTaskGitLink(ctx context.Context, arg UpsertWorkTaskGitLinkParams) (bool, error)
 	// Marking the code used is the claim; an expired or used code returns no row.

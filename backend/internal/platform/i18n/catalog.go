@@ -181,6 +181,7 @@ var trCatalog = map[string]string{
 	"billing.plan_name":                             "Plan adı",
 	"billing.errors.ENTITLEMENT_REQUIRED":           "Planınız bu özelliği içermiyor. Devam etmek için planınızı yükseltin.",
 	"billing.errors.PLAN_LIMIT_EXCEEDED":            "Plan kotası aşıldı. Devam etmek için planınızı yükseltin.",
+	"billing.errors.WHATSAPP_SEND_LIMIT_REACHED":    "Bu WhatsApp numarasının aylık mesaj sınırı doldu. Yeni konuşma başlatan şablonlar gönderilemez; 24 saat içindeki yanıtlar gitmeye devam eder. Daha fazlası için paketinizi yükseltin.",
 	"billing.errors.SUBSCRIPTION_READ_ONLY":         "Abonelik salt okunur durumda. Faturalama sayfasından devam edin.",
 
 	"users.uuid": "UUID", "users.email": "E-posta", "users.name": "Ad",
@@ -364,6 +365,7 @@ var enCatalog = map[string]string{
 	"billing.plan_name":                             "Plan name",
 	"billing.errors.ENTITLEMENT_REQUIRED":           "Your plan does not include this feature. Upgrade to continue.",
 	"billing.errors.PLAN_LIMIT_EXCEEDED":            "Plan limit exceeded. Upgrade to continue.",
+	"billing.errors.WHATSAPP_SEND_LIMIT_REACHED":    "This WhatsApp number has reached its monthly message limit. Templates that start a new conversation cannot be sent; replies within 24 hours still go out. Upgrade your package for more.",
 	"billing.errors.SUBSCRIPTION_READ_ONLY":         "Subscription is read only. Open billing to continue.",
 
 	"users.uuid": "UUID", "users.email": "Email", "users.name": "First name",

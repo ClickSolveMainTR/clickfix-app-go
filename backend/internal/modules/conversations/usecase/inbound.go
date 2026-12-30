@@ -301,6 +301,12 @@ func (s *Service) ApplyStatus(ctx context.Context, inst channels.Instance, st ch
 	if err != nil {
 		return false, err
 	}
+	if st.Status == channels.StatusFailed {
+		// Meta rejected a message it had accepted: it does not count (CF-175).
+		if err := s.releaseSend(ctx, inst.OrganizationID, row.ID); err != nil {
+			s.log.Warn("whatsapp_send_limit_release_failed", "message", row.Uuid, "error", err)
+		}
+	}
 	conv, err := s.store.Q().GetConversationByID(ctx, db.GetConversationByIDParams{OrganizationID: inst.OrganizationID, ID: row.ConversationID})
 	if err != nil {
 		return true, nil

@@ -6,6 +6,11 @@
 package inbox
 
 import (
+	"os"
+
+	billingrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/billing/repository"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/entitlements"
+
 	"context"
 	"io"
 	"log/slog"
@@ -217,6 +222,11 @@ func New(deps Deps) (*Inbox, error) {
 			finder = searchFinder{c: deps.SearchClient}
 		}
 		conv.WithSearch(searchHook{ix: deps.Search}, finder)
+	}
+	// CF-175: monthly sending limit per WhatsApp number, off unless the
+	// CHANNELS_WHATSAPP_LIMIT flag is on (the same flag as the number limit).
+	if os.Getenv("CHANNELS_WHATSAPP_LIMIT") == "true" {
+		conv.WithSendQuota(entitlements.New(billingrepo.New(deps.DB, deps.Queries), deps.Redis, deps.Config.App.Env))
 	}
 	if deps.Redis != nil {
 		conv.WithLimiter(sendLimiter{l: ratelimit.New(deps.Redis, deps.Config.App.Env)})

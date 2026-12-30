@@ -7,6 +7,8 @@ import { Toaster, toast, type ExternalToast } from "sonner";
 import { ApiError, setGlobalApiErrorHandler } from "@/lib/api";
 import { useLocale } from "@/providers/locale-provider";
 
+const SELF_EXPLAINING_FORBIDDEN = new Set(["WHATSAPP_SEND_LIMIT_REACHED"]);
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { theme } = useTheme();
   const { t } = useLocale();
@@ -21,6 +23,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (error.isForbidden) {
+        // A few refusals explain themselves (CF-175: a full WhatsApp number);
+        // every other 403 keeps the generic text.
+        if (SELF_EXPLAINING_FORBIDDEN.has(error.code)) {
+          toast.error(t(`errors.codes.${error.code}`), { id });
+          return;
+        }
         toast.error(t("common.error_forbidden"), { id });
         return;
       }

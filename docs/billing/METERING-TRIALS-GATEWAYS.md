@@ -116,7 +116,12 @@ required activity translations only; no product UI was added.
 The customer pays WhatsApp message fees to Meta directly. ClickFix sells only the package: the WhatsApp number count and the monthly send limit are plan features. ClickFix sells no message credit, charges no per-message fee, and carries nothing over between months.
 
 - `channels.whatsapp` (gauge) is the number limit and has been in the catalog since CF-21. Enforcement is off by default. With `CHANNELS_WHATSAPP_LIMIT=true`, connecting a WhatsApp number (panel or Embedded Signup) needs room in both `channels` and `channels.whatsapp`. A removed number frees its place.
-- `whatsapp.templates` (sum, month) counts paid template messages (`sent`, `billable`) and is the monthly send limit.
+- `whatsapp.templates` (sum, month) counts the organization's paid template messages (`sent`, `billable`) from Meta's webhooks. It is a report, not the send limit.
+- `whatsapp.messages_per_number` (limit, month; migration 000314) is the monthly send limit of **each** WhatsApp number (decisions of 31 Dec, issue #35). It is unlimited in the catalog until the platform admin sets a value on a plan version or an organization override; no number is hard-coded. With `CHANNELS_WHATSAPP_LIMIT=true`:
+  - every outgoing WhatsApp message counts against the number it is sent from (agent replies, templates, AI agent, auto-replies, automations, API, mobile), replies inside the 24-hour window included;
+  - when the number is full, only business-initiated messages (outside the window) stop: the panel, API and mobile get `403 WHATSAPP_SEND_LIMIT_REACHED` before the message is stored, and a message stopped at delivery fails with `whatsapp_send_limit`. Replies inside the window still go out and count. Inbound messages are never blocked;
+  - a send reserves a slot first (`whatsapp_send_reservations`, row lock on `whatsapp_send_counts`), so concurrent sends cannot pass the limit. The slot counts once the provider accepted the message and is given back when the send failed or Meta rejected it later (a `failed` status webhook). The reservation's state makes a retry or a repeated webhook count once;
+  - the month is the calendar month in Turkey time and starts at zero, with no carry-over.
 - No WhatsApp feature may carry a price: `model.NotForSale` rejects usage tiers in plan versions and add-ons for `whatsapp.*` and `channels.whatsapp`. Credit packages are already limited to `ai_credits` and `video_minutes` by the schema. As a result, no invoice has a WhatsApp usage line.
 - The remaining items are still open and are tracked in the issue:
   - which messages count;

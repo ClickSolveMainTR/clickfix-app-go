@@ -14,6 +14,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/activity"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/authctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
 	"github.com/furkanmeclis/clickfix-app-go/backend/pkg/apiquery"
@@ -656,6 +657,9 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, usecase.ErrInvalid):
 		invalid(w, r, strings.TrimPrefix(err.Error(), usecase.ErrInvalid.Error()+": "))
 	default:
+		if entitlement.WriteError(w, r, err) {
+			return
+		}
 		response.InternalErr(w, r, err, "")
 	}
 }

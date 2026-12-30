@@ -86,5 +86,6 @@
   "codes.WORK_AI_PROJECT_DISABLED": "AI is turned off for this project.",
   "codes.WORK_AI_CUSTOMER_DATA_DISABLED": "Sending customer messages to AI is turned off for work management.",
   "codes.WORK_AI_PROVIDER_NOT_APPROVED": "No AI provider is approved for work management.",
-  "codes.SUBJECT_IS_MEMBER": "This person is still a member of the organization. Remove them first."
+  "codes.SUBJECT_IS_MEMBER": "This person is still a member of the organization. Remove them first.",
+  "codes.WHATSAPP_SEND_LIMIT_REACHED": "This WhatsApp number has reached its monthly message limit. Templates that start a new conversation cannot be sent; replies within 24 hours still go out. Upgrade your package for more."
 }

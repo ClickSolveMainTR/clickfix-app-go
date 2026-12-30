@@ -86,5 +86,6 @@
   "codes.WORK_AI_PROJECT_DISABLED": "Bu projede yapay zekâ kapalı.",
   "codes.WORK_AI_CUSTOMER_DATA_DISABLED": "İş Yönetimi'nde müşteri mesajlarının yapay zekâya gönderilmesi kapalı.",
   "codes.WORK_AI_PROVIDER_NOT_APPROVED": "İş Yönetimi için onaylanmış bir yapay zekâ sağlayıcısı yok.",
-  "codes.SUBJECT_IS_MEMBER": "Bu kişi hâlâ organizasyonun üyesi. Önce organizasyondan çıkarın."
+  "codes.SUBJECT_IS_MEMBER": "Bu kişi hâlâ organizasyonun üyesi. Önce organizasyondan çıkarın.",
+  "codes.WHATSAPP_SEND_LIMIT_REACHED": "Bu WhatsApp numarasının aylık mesaj sınırı doldu. Yeni konuşma başlatan şablonlar gönderilemez; 24 saat içindeki yanıtlar gitmeye devam eder. Daha fazlası için paketinizi yükseltin."
 }

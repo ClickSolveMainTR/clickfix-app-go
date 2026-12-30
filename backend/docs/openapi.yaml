@@ -15421,6 +15421,16 @@ paths:
         `none`; left out, the caller's last pick (else the default) is
         appended to replies. An explicit value is remembered as the caller's
         pick. Template messages and notes never get one.
+
+        WhatsApp sending limit (CF-175, when the platform turned it on):
+        every outgoing WhatsApp message counts against the monthly limit of
+        the number it is sent from. When the number is full, a template that
+        starts a conversation outside the 24-hour window is refused with
+        `403` and code `WHATSAPP_SEND_LIMIT_REACHED` (details name the
+        feature `whatsapp.messages_per_number` and `upgrade_path`); replies
+        inside the window still go out and count. A message stopped at
+        delivery fails with error `whatsapp_send_limit`. A failed send, or
+        one Meta rejects later, does not count.
       security:
         - bearerAuth: []
       parameters:

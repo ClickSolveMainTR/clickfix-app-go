@@ -73,6 +73,11 @@ func (s *Service) Post(ctx context.Context, in PostInput) (Posted, error) {
 	if !in.Private && !conv.ChannelInstanceID.Valid {
 		return Posted{}, ErrNoChannel
 	}
+	if !in.Private && in.Template != nil {
+		if err := s.checkSendLimit(ctx, conv); err != nil {
+			return Posted{}, err
+		}
+	}
 	var replyTo int64
 	if in.ReplyToUUID != uuid.Nil {
 		ref, err := s.store.Q().GetMessageByUUID(ctx, db.GetMessageByUUIDParams{OrganizationID: in.OrganizationID, Uuid: in.ReplyToUUID})
@@ -333,6 +338,18 @@ func (s *Service) Deliver(ctx context.Context, orgID, messageID int64, attempt D
 			return s.queueSend(ctx, orgID, m.ID, wait)
 		}
 	}
+	if s.sendLimitApplies(inst) {
+		initiated := !channels.WindowOpen(caps, conv.LastInboundAt.Time, s.now())
+		if err := s.reserveSend(ctx, m, inst.ID, initiated); err != nil {
+			if isSendLimit(err) {
+				return s.fail(ctx, m, conv, failSendLimit, err)
+			}
+			if err := s.release(ctx, m, ""); err != nil {
+				return err
+			}
+			return fmt.Errorf("%w: %w", ErrRetry, err)
+		}
+	}
 	automatic := m.SenderType == model.SenderBot
 	if automatic && inst.Type == channels.TypeEmail {
 		n, err := q.CountAutomaticMessagesToContact(ctx, db.CountAutomaticMessagesToContactParams{
@@ -415,6 +432,11 @@ func (s *Service) Deliver(ctx context.Context, orgID, messageID int64, attempt D
 			if err != nil {
 				return err
 			}
+			if s.quota != nil {
+				if err := countSend(ctx, tx, orgID, m.ID); err != nil {
+					return err
+				}
+			}
 			if res.Usage != nil && res.Usage.Quantity > 0 && s.outbox != nil {
 				key := "channel-send:" + m.Uuid.String()
 				ev := events.New(events.BillingUsageRecorded).WithTenant(orgID).WithIdempotencyKey("usage:" + key).WithPayload(map[string]any{
@@ -448,10 +470,16 @@ func (s *Service) Deliver(ctx context.Context, orgID, messageID int64, attempt D
 
 // release hands a claimed message back to the queue.
 func (s *Service) release(ctx context.Context, m db.Message, reason string) error {
+	if err := s.releaseSend(ctx, m.OrganizationID, m.ID); err != nil {
+		s.log.Warn("whatsapp_send_limit_release_failed", "message", m.Uuid, "error", err)
+	}
 	return s.store.Q().ReleaseMessageClaim(ctx, db.ReleaseMessageClaimParams{Error: reason, OrganizationID: m.OrganizationID, ID: m.ID})
 }
 
 func (s *Service) fail(ctx context.Context, m db.Message, conv db.Conversation, code string, cause error) error {
+	if err := s.releaseSend(ctx, m.OrganizationID, m.ID); err != nil {
+		s.log.Warn("whatsapp_send_limit_release_failed", "message", m.Uuid, "error", err)
+	}
 	reason := code
 	if cause != nil {
 		reason = code + ": " + cause.Error()

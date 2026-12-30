@@ -4735,6 +4735,25 @@ type WebauthnCredential struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WhatsappSendCount struct {
+	OrganizationID    int64              `json:"organization_id"`
+	ChannelInstanceID int64              `json:"channel_instance_id"`
+	PeriodStart       pgtype.Date        `json:"period_start"`
+	Used              int32              `json:"used"`
+	Reserved          int32              `json:"reserved"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WhatsappSendReservation struct {
+	MessageID         int64              `json:"message_id"`
+	OrganizationID    int64              `json:"organization_id"`
+	ChannelInstanceID int64              `json:"channel_instance_id"`
+	PeriodStart       pgtype.Date        `json:"period_start"`
+	State             string             `json:"state"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WidgetAppKey struct {
 	ID                int64              `json:"id"`
 	Uuid              uuid.UUID          `json:"uuid"`
