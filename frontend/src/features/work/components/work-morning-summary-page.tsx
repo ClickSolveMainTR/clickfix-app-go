@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { useMorningSummary } from "@/features/work/hooks/use-morning-summary";
+import { nightAgentReasonKey } from "@/features/work/hooks/use-night-agent";
 import { preAnalysisReasonKey } from "@/features/work/hooks/use-pre-analysis";
 import {
   formatDay,
@@ -23,6 +24,7 @@ import {
 import type {
   WorkMorningSummary,
   WorkMorningSummaryAnalysis,
+  WorkMorningSummaryNightAgent,
   WorkMorningSummaryRequest,
 } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
@@ -253,6 +255,9 @@ function RequestRow({
           {t(preAnalysisReasonKey(request.analysis.reason ?? null))}
         </p>
       ) : null}
+      {request.night_agent ? (
+        <NightAgentLine night={request.night_agent} />
+      ) : null}
       {request.pull_requests.length ? (
         <ul className="space-y-1">
           {request.pull_requests.map((pr) => (
@@ -321,5 +326,39 @@ function AnalysisBadges({
         </Badge>
       ) : null}
     </>
+  );
+}
+
+/** What the night agent did with the request (CF-295). */
+function NightAgentLine({ night }: { night: WorkMorningSummaryNightAgent }) {
+  const { t } = useLocale();
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <span className="text-muted-foreground">
+        {t("work.night_agent.title")}:
+      </span>
+      <Badge
+        variant={night.status === "failed" ? "danger" : "secondary"}
+        className="font-normal"
+      >
+        {t(`work.night_agent.status.${night.status}`)}
+      </Badge>
+      {night.status === "failed" ? (
+        <span className="text-muted-foreground">
+          {t(nightAgentReasonKey(night.reason))}
+        </span>
+      ) : null}
+      {night.pull_request_url && isWebUrl(night.pull_request_url) ? (
+        <a
+          href={night.pull_request_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+        >
+          {t("work.night_agent.draft_pull_request")}
+          <ExternalLink className="size-3" />
+        </a>
+      ) : null}
+    </p>
   );
 }

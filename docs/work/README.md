@@ -49,6 +49,7 @@ Kod haritası (projeye kod deposu ve modül haritası, varsayılan kapalı): [ko
 
 Talep ön analizi (AI önerisi, proje bazında varsayılan kapalı): [on-analiz.md](on-analiz.md).
 Sabah özeti (gece gelenler, organizasyon ayarı, varsayılan kapalı): [sabah-ozeti.md](sabah-ozeti.md).
+Gece ajanı (ön analizi hazır talepler için taslak PR, proje bazında varsayılan kapalı): [gece-ajani.md](gece-ajani.md).
 Geciken görev bildirimi (yöneticiye anlık, organizasyon ayarı, varsayılan kapalı): [geciken-gorev.md](geciken-gorev.md).
 
 ## Çalışma akışı

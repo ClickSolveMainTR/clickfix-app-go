@@ -209,6 +209,7 @@ func (s *MorningSummaries) requestsOf(ctx context.Context, c Caller, projects []
 			row.PullRequests = []model.MorningSummaryPullRequest{}
 		}
 		m.Counts.PullRequests += len(row.PullRequests)
+		attention := false
 		if r.AnalysisStatus != "" {
 			a := &model.MorningSummaryAnalysis{Status: r.AnalysisStatus, Reason: r.AnalysisReason, Questions: int(r.AnalysisQuestions), Acceptance: int(r.AnalysisAcceptance)}
 			row.Analysis = a
@@ -216,8 +217,17 @@ func (s *MorningSummaries) requestsOf(ctx context.Context, c Caller, projects []
 				m.Counts.Ready++
 			}
 			if a.Status == model.PreAnalysisFailed || (a.Status == model.PreAnalysisReady && a.Questions > 0) {
-				m.Counts.Attention++
+				attention = true
 			}
+		}
+		if r.NightStatus != "" {
+			row.NightAgent = &model.MorningSummaryNightAgent{Status: r.NightStatus, Reason: r.NightReason, PullRequestURL: r.NightPullRequestUrl}
+			if r.NightStatus == model.NightAgentFailed {
+				attention = true
+			}
+		}
+		if attention {
+			m.Counts.Attention++
 		}
 		m.Requests = append(m.Requests, row)
 	}
