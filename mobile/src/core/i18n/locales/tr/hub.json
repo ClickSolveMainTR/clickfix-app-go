@@ -170,5 +170,8 @@
   "dashboard.pending_incidents_other": "Süren {{count}} olay",
   "dashboard.load_failed": "Bu bölüm yüklenemedi",
   "more.forum": "Topluluk forumu",
-  "more.mcp": "MCP ile bağlan"
+  "more.mcp": "MCP ile bağlan",
+  "more.work_summary": "Yönetici özeti",
+  "more.work_dashboards": "İş panoları",
+  "more.work_approvals": "Onaylar"
 }

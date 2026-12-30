@@ -76,6 +76,9 @@ export function MoreScreen() {
       items: [
         { key: 'my_tasks', icon: 'checklist', to: '/more/my-tasks', show: workAvailable },
         { key: 'work_projects', icon: 'package', to: '/more/work-projects', show: workAvailable },
+        { key: 'work_summary', icon: 'home', to: '/more/work-summary', show: workAvailable },
+        { key: 'work_dashboards', icon: 'chart', to: '/more/work-dashboards', show: workAvailable },
+        { key: 'work_approvals', icon: 'confirm', to: '/more/work-approvals', show: workAvailable },
         { key: 'reports', icon: 'chart', to: '/more/reports', show: can(P.conversationsReadAll) },
         { key: 'engineering', icon: 'bug', to: '/more/engineering', show: can(P.ticketsRead) },
         { key: 'incidents', icon: 'megaphone', to: '/more/incidents', show: can(P.conversationsRead) },
