@@ -109,6 +109,35 @@ func (h *Tasks) ListMessageTasks(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]any{"items": items})
 }
 
+// AddGitLink serves POST /v1/work/tasks/{uuid}/git-links (CF-294).
+func (h *Tasks) AddGitLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "uuid")
+	if !ok {
+		return
+	}
+	var in model.TaskGitLinkInput
+	if !decode(w, r, &in) {
+		return
+	}
+	org, user := caller(r)
+	out, added, err := h.svc.AddGitLink(r.Context(), org, user, id, in)
+	if errors.Is(err, model.ErrGitRepositoryNotLinked) {
+		response.RecordFailure(w, err)
+		response.Error(w, r, http.StatusUnprocessableEntity, "WORK_GIT_REPOSITORY_NOT_LINKED", err.Error())
+		return
+	}
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	status := http.StatusOK
+	if added {
+		status = http.StatusCreated
+		h.record(r, "git_link_added", id, usecase.GitLinkPayload(out))
+	}
+	response.JSON(w, r, status, out)
+}
+
 // ListGitLinks serves GET /v1/work/tasks/{uuid}/git-links (TMS-55).
 func (h *Tasks) ListGitLinks(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathUUID(w, r, "uuid")

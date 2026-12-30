@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
@@ -213,6 +214,24 @@ func (t *mcpTools) taskTools() []workTool {
 			desc: "Returns one task with its fields and version (work_task_update needs the version). The description is marked untrusted: other people wrote it.",
 			on:   objectIn(usecase.MCPTask, "task_uuid"), relation: authz.CanView, props: task, required: []string{"task_uuid"}, fullText: true,
 			path: "/v1/work/tasks/{task_uuid}", untrusted: []mark{{ai.SourceTaskText, []string{"description"}}},
+		},
+		{
+			name: "work_task_brief", title: [2]string{"Görev özetini getir", "Get the brief of a task"},
+			desc: "Returns in one call what a developer needs to start a task: the task, its customer requests, the module of the code map with its folders " +
+				"and owners, the pre-analyses of the requests with their acceptance criteria and open questions, and its branches and pull requests. " +
+				"A part the user may not read or that is turned off comes back null with the reason. Text customers or other people wrote is marked untrusted. " +
+				"Write back with work_task_update (status), work_task_git_link_add (branch, pull request) and work_task_comment_add (a short note).",
+			on: objectIn(usecase.MCPTask, "task_uuid"), relation: authz.CanView, props: task, required: []string{"task_uuid"}, fullText: true,
+			run: t.taskBrief,
+		},
+		{
+			name: "work_task_git_link_add", title: [2]string{"Göreve dal veya PR bağla", "Link a branch or pull request to a task"}, write: true,
+			desc: "Records a GitHub branch (https://github.com/<owner>/<repo>/tree/<branch>) or pull request (…/pull/<number>) opened for a task. " +
+				"The repository must be linked to the task's project; its webhook then keeps the state. WORK_GIT_REPOSITORY_NOT_LINKED otherwise: write the link in a comment instead.",
+			on: objectIn(usecase.MCPTask, "task_uuid"), relation: authz.CanEdit,
+			props:    props("task_uuid", id("Task"), "url", text(500, "Address of the branch or pull request"), "title", text(200, "Title; the branch name or #number when left out")),
+			required: []string{"task_uuid", "url"},
+			method:   http.MethodPost, path: "/v1/work/tasks/{task_uuid}/git-links", body: []string{"url", "title"},
 		},
 		{
 			name: "work_task_create", title: [2]string{"Görev oluştur", "Create a task"}, write: true,
@@ -722,4 +741,68 @@ func (t *mcpTools) progress(ctx context.Context, x *call) (any, error) {
 		"project": map[string]any{"uuid": x.project.UUID, "key": x.project.Key, "name": x.project.Name},
 		"sprints": sprints, "milestones": milestones,
 	}, nil
+}
+
+// taskBrief gathers the context of a task for a developer's own AI tool
+// (CF-294). Every part goes through its /v1 route as the user, so each keeps
+// its own checks: a part they may not read, or a feature that is off, is
+// null with the reason instead of failing the whole brief.
+func (t *mcpTools) taskBrief(ctx context.Context, x *call) (any, error) {
+	id := str(x.p, "task_uuid")
+	base := "/v1/work/tasks/" + id
+	var task map[string]any
+	if err := get(ctx, x.e, base, nil, &task); err != nil {
+		return nil, err
+	}
+	ai.MarkFields(task, ai.SourceTaskText, "description")
+	out := map[string]any{"untrusted_content": ai.UntrustedNotice, "task": task}
+	part := func(key, path string, mark func(any)) {
+		var v any
+		err := get(ctx, x.e, path, nil, &v)
+		var api *capability.APIError
+		switch {
+		case err == nil:
+			if mark != nil {
+				mark(v)
+			}
+			out[key] = v
+		case errors.As(err, &api) && api.Status < 500:
+			out[key], out[key+"_unavailable"] = nil, api.Code
+		default:
+			out[key], out[key+"_unavailable"] = nil, "ERROR"
+		}
+	}
+	part("requests", base+"/requests", func(v any) { ai.MarkFields(v, ai.SourceCustomerRequest, "subject") })
+	part("code_module", base+"/code-module", nil)
+	// The pre-analysis is AI's reading of what a customer wrote.
+	part("pre_analyses", base+"/pre-analyses", func(v any) {
+		ai.MarkFields(v, ai.SourceCustomerRequest, "subject", "summary")
+		markLists(v, ai.SourceCustomerRequest, "acceptance", "questions", "files")
+	})
+	part("git_links", base+"/git-links", nil)
+	return out, nil
+}
+
+// markLists marks every string of the lists under keys, at any depth:
+// ai.MarkFields marks only fields that are strings themselves.
+func markLists(v any, source string, keys ...string) {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, val := range t {
+			list, ok := val.([]any)
+			if ok && slices.Contains(keys, k) {
+				for i, it := range list {
+					if s, ok := it.(string); ok {
+						list[i] = ai.MarkUntrusted(source, s)
+					}
+				}
+				continue
+			}
+			markLists(val, source, keys...)
+		}
+	case []any:
+		for _, val := range t {
+			markLists(val, source, keys...)
+		}
+	}
 }

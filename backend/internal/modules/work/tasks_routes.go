@@ -51,6 +51,7 @@ func RegisterTaskRoutes(mux *http.ServeMux, svc *usecase.Service, h *handler.Tas
 	route("DELETE /v1/work/tasks/{uuid}/comments/{comment_uuid}", h.DeleteComment)
 	route("GET /v1/work/tasks/{uuid}/comments/{comment_uuid}/edits", h.ListCommentEdits)
 	route("GET /v1/work/tasks/{uuid}/git-links", h.ListGitLinks)
+	route("POST /v1/work/tasks/{uuid}/git-links", h.AddGitLink)
 	route("GET /v1/work/tasks/{uuid}/attachments", h.ListAttachments)
 	route("POST /v1/work/tasks/{uuid}/attachments", h.CreateAttachment)
 	route("POST /v1/work/tasks/{uuid}/attachments/{attachment_uuid}/signed-url", h.CreateAttachmentURL)
