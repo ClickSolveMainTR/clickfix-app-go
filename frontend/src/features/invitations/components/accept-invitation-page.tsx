@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { routes } from "@/config/routes";
 import { AuthCard } from "@/features/auth/components/auth-card";
 import { AuthShell } from "@/features/auth/components/auth-shell";
+import { passwordPolicySchema } from "@/features/auth/schemas";
 import { useActiveOrganizationStore } from "@/features/organizations";
 import { maskEmail } from "@/features/invitations/lib/mask-email";
 import { invitationAcceptService } from "@/features/invitations/services/invitations.service";
@@ -43,10 +44,10 @@ function createRegisterSchema(t: Translate) {
       .string()
       .trim()
       .min(1, t("invitations.accept.validation.surname")),
-    password: z
-      .string()
-      .min(8, t("invitations.accept.validation.password"))
-      .max(128, t("invitations.accept.validation.password")),
+    password: passwordPolicySchema(t).max(
+      128,
+      t("invitations.accept.validation.password"),
+    ),
   });
 }
 
