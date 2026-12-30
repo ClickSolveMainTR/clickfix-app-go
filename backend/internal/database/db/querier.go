@@ -2235,6 +2235,13 @@ type Querier interface {
 	ListSLAPolicies(ctx context.Context, organizationID int64) ([]SlaPolicy, error)
 	ListSLAPolicyTargets(ctx context.Context, organizationID int64) ([]SlaPolicyTarget, error)
 	ListSLAPolicyTargetsFor(ctx context.Context, arg ListSLAPolicyTargetsForParams) ([]SlaPolicyTarget, error)
+	// TMS-53: who besides the assignee is told that a conversation is about to
+	// miss its SLA or did. lead: leads of its team or, without a team, of the
+	// assignee's teams in its department. manager: who holds the manager role on
+	// its department in work management; that is the department of the
+	// conversation, else of its project, else of its team. Only active members who
+	// may see the conversation, by the rule of ConversationVisibleTo.
+	ListSLARecipients(ctx context.Context, arg ListSLARecipientsParams) ([]ListSLARecipientsRow, error)
 	ListSharedKeys(ctx context.Context, keys []string) ([]string, error)
 	ListSideConversationMessages(ctx context.Context, arg ListSideConversationMessagesParams) ([]ListSideConversationMessagesRow, error)
 	ListSideConversations(ctx context.Context, arg ListSideConversationsParams) ([]ListSideConversationsRow, error)
