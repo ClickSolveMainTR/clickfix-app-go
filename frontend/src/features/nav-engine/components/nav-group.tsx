@@ -170,7 +170,8 @@ function NavGroupView({
       onOpenChange={onOpenChange}
       className="group/collapsible"
     >
-      <SidebarGroup>
+      {/* Closed groups stack tightly so a long catalog fits without scrolling. */}
+      <SidebarGroup className={open ? undefined : "py-0"}>
         <SidebarGroupLabel asChild>
           <CollapsibleTrigger className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground w-full cursor-pointer">
             {label}

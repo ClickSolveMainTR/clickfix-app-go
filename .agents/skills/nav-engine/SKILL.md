@@ -122,6 +122,8 @@ Expanded sidebar: info icon → popover. Icon-collapsed flyout: compact summary 
 - Expanded: accordion. Open state in `localStorage` (`app.nav.groups.v1:<catalogId>`).
 - Icon-collapsed: 2+ items → flyout with group `icon`; 1 item → direct link.
 - Empty after permission filter → group is hidden.
+- `sectionKey` (i18n key) on consecutive groups prints one section heading above them (the CMS settings sub-groups under "Settings"); the heading hides when none of those groups has a permitted item, and the command palette describes their pages as "Section · Group".
+- Closed collapsible groups drop their vertical padding so long catalogs fit without scrolling.
 - New shell: add a catalog with a unique `id` and pass it to `<NavEngine catalog={…} homeHref={…} />`.
 
 Do not reimplement accordion, flyout, badges, or info in layout components.
