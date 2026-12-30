@@ -168,6 +168,8 @@
   "whatsapp.signup": "Connect WhatsApp with Meta",
   "whatsapp.signup_hint": "Pick your business account and number in the Meta window. You can connect several numbers.",
   "whatsapp.signup_failed": "The WhatsApp connection could not be completed.",
+  "whatsapp.meta_billing": "Meta bills WhatsApp message fees separately. You add the payment method to your Meta Business account; the ClickFix invoice has no WhatsApp message fees.",
+  "whatsapp.missing_waba": "Meta did not send the WhatsApp Business Account. This usually happens when the setup continues with previous settings. Connect again and choose the WhatsApp Business Account and number explicitly.",
   "error": "Something went wrong. Try again.",
   "types.slack": "Slack",
   "types.teams": "Microsoft Teams",

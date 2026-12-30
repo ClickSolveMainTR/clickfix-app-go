@@ -46,6 +46,7 @@ import type {
   OAuthChannelType,
 } from "@/features/channels/types";
 import { useTenant } from "@/features/tenant/components/tenant-provider";
+import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
@@ -112,6 +113,21 @@ function Field({
  * coming back to `/channels/connect/{type}`. SMS, voice, Teams, Google
  * Chat and API channels end on a step with the webhook URL to paste into the provider.
  */
+/**
+ * The message of a failed WhatsApp signup (CF-175): a missing account says
+ * what to do, a reached number limit carries the server's own (translated)
+ * explanation, anything else the generic text.
+ */
+function signupErrorMessage(err: unknown, t: (key: string) => string) {
+  if (isApiError(err)) {
+    if (err.details.some((d) => d.code === "missing_waba")) {
+      return t("channels.whatsapp.missing_waba");
+    }
+    if (err.isForbidden && err.message) return err.message;
+  }
+  return t("channels.whatsapp.signup_failed");
+}
+
 export function AddChannelDialog({
   open,
   onOpenChange,
@@ -202,6 +218,12 @@ export function AddChannelDialog({
     setBusy(true);
     try {
       const res = await runEmbeddedSignup(signup.data);
+      // Meta can finish without the account ("continue with previous
+      // settings"): say what to do instead of failing on the server.
+      if (!res.wabaId) {
+        appToast.error(t("channels.whatsapp.missing_waba"));
+        return;
+      }
       const { items } = await channelsService.whatsappSignup(slug, {
         code: res.code,
         waba_id: res.wabaId,
@@ -215,7 +237,7 @@ export function AddChannelDialog({
       close(false);
     } catch (err) {
       if (err instanceof Error && err.message === "cancelled") return;
-      appToast.error(t("channels.whatsapp.signup_failed"));
+      appToast.error(signupErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -231,6 +253,9 @@ export function AddChannelDialog({
           <div className="space-y-3">
             <p className="text-muted-foreground text-sm">
               {t("channels.whatsapp.signup_hint")}
+            </p>
+            <p className="text-muted-foreground text-sm">
+              {t("channels.whatsapp.meta_billing")}
             </p>
             <Button
               type="button"

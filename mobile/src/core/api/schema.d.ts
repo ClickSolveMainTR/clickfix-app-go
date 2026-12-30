@@ -10070,7 +10070,7 @@ export interface paths {
         put?: never;
         /**
          * Complete WhatsApp Embedded Signup
-         * @description Exchanges the code for the business token, subscribes the app to the WABA, registers the number(s) and connects one channel per number. Requires `tenant.channels.manage`.
+         * @description Exchanges the code for the business token, subscribes the app to the WABA, registers the number(s) and connects one channel per number. A code without `waba_id` (Meta finished without the account, for example after "continue with previous settings") answers 400 with detail code `missing_waba` on `waba_id`. A reached WhatsApp number limit answers the entitlement 403. Requires `tenant.channels.manage`.
          */
         post: operations["completeWhatsAppSignup"];
         delete?: never;
