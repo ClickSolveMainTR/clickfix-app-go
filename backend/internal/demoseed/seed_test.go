@@ -80,6 +80,7 @@ func TestRunIsIdempotent(t *testing.T) {
 		pendingChatReviews, endedChatReviews, pendingMCPApprovals                                          int
 		activeSprints, sprintTasks, timeEntries, monitorLinks                                              int
 		pages, pageVersions                                                                                int
+		projectsWithoutReport, reportedTasks                                                               int
 	}
 	read := func() counts {
 		var c counts
@@ -150,8 +151,11 @@ func TestRunIsIdempotent(t *testing.T) {
 			       (SELECT count(*) FROM work_time_entries WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_environment_monitors WHERE organization_id = o.id),
 			       (SELECT count(*) FROM work_pages WHERE organization_id = o.id),
-			       (SELECT count(*) FROM work_page_versions WHERE organization_id = o.id)
-			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pendingMCPApprovals, &c.activeSprints, &c.sprintTasks, &c.timeEntries, &c.monitorLinks, &c.pages, &c.pageVersions)
+			       (SELECT count(*) FROM work_page_versions WHERE organization_id = o.id),
+			       (SELECT count(*) FROM work_projects p WHERE p.organization_id = o.id AND p.archived_at IS NULL
+			          AND (SELECT count(*) FROM work_report_daily r WHERE r.organization_id = o.id AND r.project_id = p.id) <> 5),
+			       (SELECT sum(tasks) FROM work_report_daily WHERE organization_id = o.id)::bigint
+			FROM o`, OrgSlug).Scan(&c.conversations, &c.messages, &c.contacts, &c.members, &c.published, &c.versions, &c.ratings, &c.views, &c.notes, &c.analytics, &c.invalidNotes, &c.appointments, &c.appointmentTypes, &c.appointmentMonths, &c.departments, &c.directMembers, &c.teamDepth, &c.projects, &c.archivedProjects, &c.projectMembers, &c.projectTuples, &c.environments, &c.portalAccounts, &c.projectCustomers, &c.labels, &c.projectStatuses, &c.workDefaults, &c.auditEvents, &c.tasks, &c.subtasks, &c.taskLabels, &c.dependencies, &c.dispatches, &c.breakGlass, &c.accessRequests, &c.comments, &c.commentMentions, &c.commentEdits, &c.taskViews, &c.automations, &c.requests, &c.mailboxes, &c.requestTasks, &c.privacyNotices, &c.privacyReads, &c.subjectRequests, &c.alerts, &c.openAlerts, &c.retentionPolicies, &c.destructionReports, &c.openReviews, &c.completedReviews, &c.pendingChatReviews, &c.endedChatReviews, &c.pendingMCPApprovals, &c.activeSprints, &c.sprintTasks, &c.timeEntries, &c.monitorLinks, &c.pages, &c.pageVersions, &c.projectsWithoutReport, &c.reportedTasks)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -237,6 +241,9 @@ func TestRunIsIdempotent(t *testing.T) {
 	}
 	if a.pendingChatReviews != 1 || a.endedChatReviews != 1 {
 		t.Fatalf("unexpected chat reviews: %+v", a)
+	}
+	if a.projectsWithoutReport != 0 || a.reportedTasks == 0 {
+		t.Fatalf("unexpected work reports: %+v", a)
 	}
 	if a.pages != len(demoPages) || a.pageVersions != len(demoPages)+2 {
 		t.Fatalf("unexpected pages: %+v", a)

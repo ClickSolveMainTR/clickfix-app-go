@@ -99,3 +99,11 @@ func (s *seeder) seedPlanning(ctx context.Context, tx pgx.Tx) error {
 		ResourceUUID: sprint.Uuid, Payload: map[string]any{},
 	})
 }
+
+// seedReports writes today's numbers, so that reports open filled (TMS-78).
+func (s *seeder) seedReports(ctx context.Context) error {
+	_, err := s.q.RefreshWorkReports(ctx, db.RefreshWorkReportsParams{
+		Day: pgtype.Date{Time: time.Now().UTC(), Valid: true}, OrganizationID: i8(s.org.ID),
+	})
+	return err
+}

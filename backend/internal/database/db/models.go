@@ -5427,6 +5427,17 @@ type WorkRelationTuple struct {
 	RoleID          pgtype.Int8        `json:"role_id"`
 }
 
+type WorkReportDaily struct {
+	OrganizationID int64              `json:"organization_id"`
+	ProjectID      int64              `json:"project_id"`
+	Day            pgtype.Date        `json:"day"`
+	Category       string             `json:"category"`
+	Tasks          int64              `json:"tasks"`
+	Points         int64              `json:"points"`
+	Seconds        int64              `json:"seconds"`
+	RefreshedAt    pgtype.Timestamptz `json:"refreshed_at"`
+}
+
 type WorkRequest struct {
 	ConversationID int64              `json:"conversation_id"`
 	OrganizationID int64              `json:"organization_id"`

@@ -467,3 +467,5 @@ work_waiting_requests
 # TMS-51 tasks of requests and where they are opened
 work_request_tasks
 work_request_targets
+# TMS-78 reports
+work_report_daily

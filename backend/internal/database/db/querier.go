@@ -2433,6 +2433,10 @@ type Querier interface {
 	ListWorkProjectMembers(ctx context.Context, arg ListWorkProjectMembersParams) ([]ListWorkProjectMembersRow, error)
 	// ids are the projects the caller may see (authz ListObjects).
 	ListWorkProjects(ctx context.Context, arg ListWorkProjectsParams) ([]ListWorkProjectsRow, error)
+	// The newest day of each of the projects, one row per category, or one row
+	// without one before the first refresh. With department_id only the projects
+	// that department owns and that are not archived.
+	ListWorkReportRows(ctx context.Context, arg ListWorkReportRowsParams) ([]ListWorkReportRowsRow, error)
 	ListWorkRequestTargets(ctx context.Context, arg ListWorkRequestTargetsParams) ([]ListWorkRequestTargetsRow, error)
 	// The tasks of a request, in the order they were added.
 	ListWorkRequestTasks(ctx context.Context, arg ListWorkRequestTasksParams) ([]ListWorkRequestTasksRow, error)
@@ -2878,6 +2882,11 @@ type Querier interface {
 	RecordUnknownCustomFieldKey(ctx context.Context, arg RecordUnknownCustomFieldKeyParams) error
 	// Rebuilds the counters a message move changes from the messages left.
 	RecountConversation(ctx context.Context, arg RecountConversationParams) (Conversation, error)
+	// Reports of work management (TMS-78).
+	// Writes the day of every project that is not archived, or of those of one
+	// organization. All five categories get a row, so an emptied one reads zero.
+	// Deleted tasks and running timers do not count.
+	RefreshWorkReports(ctx context.Context, arg RefreshWorkReportsParams) (int64, error)
 	ReleaseMessageClaim(ctx context.Context, arg ReleaseMessageClaimParams) error
 	RemoteSupportActivate(ctx context.Context, arg RemoteSupportActivateParams) (RemoteSupportSession, error)
 	// A wrong code charged to the pending session that owns its lookup prefix.
