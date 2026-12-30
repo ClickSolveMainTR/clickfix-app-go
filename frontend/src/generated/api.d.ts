@@ -2359,6 +2359,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/projects/{uuid}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report of a project
+         * @description Tasks by status category with their points or time, from the numbers refreshed every hour (`refreshed_at`, null before the first refresh). Deleted tasks and running timers are not counted. `points` is null unless the project counts story points, `seconds` unless it counts time; neither is turned into the other.
+         */
+        get: operations["getWorkProjectReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/departments/{uuid}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report of a department
+         * @description Sums the projects the department owns that the caller sees, archived ones left out; two people may get different totals. Points come from the projects that count story points, time from those that count time.
+         */
+        get: operations["getWorkDepartmentReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/sprints/{uuid}": {
         parameters: {
             query?: never;
@@ -37739,6 +37779,45 @@ export interface components {
             story_points: number | null;
             assignee: components["schemas"]["WorkTaskPerson"] | null;
         };
+        WorkReportCategory: {
+            /** @enum {string} */
+            category: "todo" | "in_progress" | "in_review" | "done" | "cancelled";
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            points: number | null;
+            /** Format: int64 */
+            seconds: number | null;
+        };
+        WorkProjectReport: {
+            project: components["schemas"]["WorkProjectRef"];
+            /** @enum {string} */
+            measure: "none" | "story_points" | "time_tracking";
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            points: number | null;
+            /** Format: int64 */
+            seconds: number | null;
+            categories: components["schemas"]["WorkReportCategory"][];
+            /** Format: date-time */
+            refreshed_at: string | null;
+        };
+        WorkDepartmentReport: {
+            /** Format: uuid */
+            uuid: string;
+            name: string;
+            /** Format: int64 */
+            tasks: number;
+            /** Format: int64 */
+            points: number | null;
+            /** Format: int64 */
+            seconds: number | null;
+            categories: components["schemas"]["WorkReportCategory"][];
+            /** Format: date-time */
+            refreshed_at: string | null;
+            projects: components["schemas"]["WorkProjectReport"][];
+        };
         WorkBurndownDay: {
             /** Format: date */
             date: string;
@@ -37796,6 +37875,18 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["WorkSprintList"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkProjectReport: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkProjectReport"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        EnvelopeWorkDepartmentReport: {
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["WorkDepartmentReport"];
             meta: components["schemas"]["ResponseMeta"];
         };
         EnvelopeWorkSprintDetail: {
@@ -45004,6 +45095,70 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getWorkProjectReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkProjectReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkDepartmentReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDepartmentReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getWorkSprint: {

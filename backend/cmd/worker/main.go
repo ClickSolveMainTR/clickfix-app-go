@@ -357,6 +357,8 @@ func main() {
 	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
 	// Alarms from the audit log of work management (TMS-86).
 	workAlerts := workusecase.NewAlertScan(pool, queries, activityRec)
+	// Daily numbers of the work management reports (TMS-78).
+	workReports := workusecase.NewReports(workusecase.NewProjects(pool, queries, workAccess, workAccess))
 	// Destroys work management data whose period has ended (TMS-83).
 	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
 	// Quarterly access reviews of work management (TMS-88).
@@ -436,6 +438,7 @@ func main() {
 		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
 		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
 		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
+		Handle(queue.TaskWorkReportRefresh, queue.WorkReportHandler(workReports.Refresh, log)).
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
 		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).

@@ -43,6 +43,8 @@ Her görev şunlarla biter; issue'larda tekrar yazılmaz:
 
 500 kullanıcılık yük testi, bağımlılık taraması, sızma testi kontrol listesi ve bulgular: [tms-89-test-raporu.md](tms-89-test-raporu.md).
 
+Raporlar (departman ve proje özetleri): [raporlar.md](raporlar.md).
+
 ## Çalışma akışı
 
 1. Panodan (ClickFix projesi, `tms` etiketi) bağımlılıkları bitmiş bir issue seçin, kendinize atayın, Status'u **In Progress** yapın.
