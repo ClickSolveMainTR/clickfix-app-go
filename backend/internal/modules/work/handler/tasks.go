@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
@@ -272,6 +273,40 @@ func (h *Tasks) ListDispatched(w http.ResponseWriter, r *http.Request) {
 	}
 	org, user := caller(r)
 	items, total, err := h.svc.Dispatched(r.Context(), org, user, q.Limit, q.Offset)
+	if err != nil {
+		writeTaskError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, apiquery.NewPage(items, total, q.Limit, q.Offset))
+}
+
+// ListAssigned serves GET /v1/work/my-tasks (CF-289).
+func (h *Tasks) ListAssigned(w http.ResponseWriter, r *http.Request) {
+	q, ok := listQuery(w, r)
+	if !ok {
+		return
+	}
+	values := r.URL.Query()
+	f := model.AssignedFilter{Limit: q.Limit, Offset: q.Offset}
+	if raw := values.Get("project_uuid"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			response.ValidationError(w, r, []response.Detail{{Field: "project_uuid", Message: "project_uuid must be a uuid", Code: "invalid"}})
+			return
+		}
+		f.Project = &id
+	}
+	for _, raw := range apiquery.SplitCSV(values.Get("category")) {
+		if !slices.Contains(model.TaskCategories, raw) {
+			response.ValidationError(w, r, []response.Detail{{Field: "category", Message: "category must be one of todo, in_progress, in_review, done, cancelled", Code: "invalid"}})
+			return
+		}
+		if !slices.Contains(f.Categories, raw) {
+			f.Categories = append(f.Categories, raw)
+		}
+	}
+	org, user := caller(r)
+	items, total, err := h.svc.Assigned(r.Context(), org, user, f)
 	if err != nil {
 		writeTaskError(w, r, err)
 		return

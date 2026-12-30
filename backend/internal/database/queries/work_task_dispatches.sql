@@ -33,3 +33,32 @@ JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.proje
 WHERE t.organization_id = sqlc.arg(organization_id) AND t.id = ANY(sqlc.arg(ids)::bigint[]) AND t.deleted_at IS NULL
 ORDER BY t.id DESC
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: PageAssignedWorkTasks :many
+-- Tasks assigned to the user (CF-289). projects are those the user sees and
+-- tasks those dispatched to them (authz ListObjects), so a task of a project
+-- they lost stays out. Archived projects and deleted tasks are left out; the
+-- nearest due date comes first, tasks without one last.
+SELECT t.id, t.number, p.id AS project_id, p.uuid AS project_uuid, p.key AS project_key, p.name AS project_name
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id
+WHERE t.organization_id = sqlc.arg(organization_id) AND t.assignee_user_id = sqlc.arg(user_id) AND t.deleted_at IS NULL
+  AND p.archived_at IS NULL
+  AND (t.project_id = ANY(sqlc.arg(projects)::bigint[]) OR t.id = ANY(sqlc.arg(tasks)::bigint[]))
+  AND (sqlc.narg(project)::uuid IS NULL OR p.uuid = sqlc.narg(project)::uuid)
+  AND s.category::text = ANY(sqlc.arg(categories)::text[])
+ORDER BY t.due_date ASC NULLS LAST, p.key, t.number
+LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
+
+-- name: CountAssignedWorkTasks :one
+-- Same filters as PageAssignedWorkTasks.
+SELECT COUNT(*)::bigint
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id
+WHERE t.organization_id = sqlc.arg(organization_id) AND t.assignee_user_id = sqlc.arg(user_id) AND t.deleted_at IS NULL
+  AND p.archived_at IS NULL
+  AND (t.project_id = ANY(sqlc.arg(projects)::bigint[]) OR t.id = ANY(sqlc.arg(tasks)::bigint[]))
+  AND (sqlc.narg(project)::uuid IS NULL OR p.uuid = sqlc.narg(project)::uuid)
+  AND s.category::text = ANY(sqlc.arg(categories)::text[]);

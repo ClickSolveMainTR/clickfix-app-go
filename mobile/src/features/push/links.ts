@@ -3,8 +3,9 @@
  * of what they are about (`data.url`, backend `notifications/usecase/expo.go`):
  * a conversation is `/inbox?c={uuid}` (mentions, assignments); the QR sign-in
  * page is `{panel}/login/qr/{session_id}`. Contacts, companies, knowledge
- * articles, billing, channels and team status open their mobile screens. Kept free of app imports so it runs
- * under `node --test`.
+ * articles, billing, channels and team status open their mobile screens; work
+ * tasks open my tasks or the task, other work pages a "desktop panel" notice.
+ * Kept free of app imports so it runs under `node --test`.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** QR session ids: 43 URL-safe characters (OpenAPI `QRSessionID`). */
@@ -42,6 +43,14 @@ export function appRoute(link: unknown): string | null {
   if (parts[0] === 'billing' && parts.length === 1) return '/more/billing';
   if (parts[0] === 'channels') return '/more/channels';
   if (parts[0] === 'team-status' && parts.length === 1) return '/more/team';
+  // Work management (CF-290): my tasks and a task open on mobile; the rest
+  // (projects, approvals, channels, ...) is on the panel, so the app says so
+  // and links there instead of ignoring the link.
+  if (parts[0] === 'work') {
+    if (parts.length === 1 || (parts[1] === 'tasks' && parts.length === 2)) return '/more/my-tasks';
+    if (parts[1] === 'tasks') return uuidAt(2) ? `/task/${parts[2]}` : null;
+    return `/desktop?path=${encodeURIComponent(url.pathname + url.search)}`;
+  }
   if (parts[0] === 'login' && parts[1] === 'qr' && parts[2] && parts.length === 3) {
     const id = decodeURIComponent(parts[2]);
     return SESSION_ID.test(id) ? `/qr-login/${id}` : null;

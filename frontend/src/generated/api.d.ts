@@ -3681,6 +3681,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work/my-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks assigned to me
+         * @description Tasks assigned to the caller in the projects they see, and tasks dispatched to their departments (CF-289). The nearest due date comes first, tasks without one last. Archived projects are left out; without `category` only open tasks (todo, in progress, in review) are listed. `parent`, `subtasks` and `open_blockers` are left empty for a project the caller does not see. Needs `tenant.work.access`.
+         */
+        get: operations["listWorkMyTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/work/dispatched-tasks": {
         parameters: {
             query?: never;
@@ -48205,6 +48225,43 @@ export interface operations {
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkMyTasks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Only the tasks of this project. */
+                project_uuid?: string;
+                /** @description Status categories separated by commas: todo, in_progress, in_review, done, cancelled. Defaults to todo, in_progress and in_review. */
+                category?: string;
+            };
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeWorkDispatchedTaskPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkDispatchedTasks: {

@@ -84,3 +84,19 @@ type TaskBulkFailure struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
+
+// TaskCategories are the status categories in their order; OpenTaskCategories
+// those of tasks that are not finished.
+var (
+	TaskCategories     = []string{CategoryTodo, CategoryInProgress, CategoryInReview, CategoryDone, CategoryCancelled}
+	OpenTaskCategories = []string{CategoryTodo, CategoryInProgress, CategoryInReview}
+)
+
+// AssignedFilter narrows the tasks assigned to the caller (CF-289).
+type AssignedFilter struct {
+	Limit, Offset int32
+	// Project keeps the tasks of one project.
+	Project *uuid.UUID
+	// Categories are status categories; empty means OpenTaskCategories.
+	Categories []string
+}

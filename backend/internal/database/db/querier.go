@@ -800,6 +800,8 @@ type Querier interface {
 	CountAllImportJobs(ctx context.Context) (int64, error)
 	CountAppLogs(ctx context.Context, arg CountAppLogsParams) (int64, error)
 	CountAppLogsByLevel(ctx context.Context) ([]CountAppLogsByLevelRow, error)
+	// Same filters as PageAssignedWorkTasks.
+	CountAssignedWorkTasks(ctx context.Context, arg CountAssignedWorkTasksParams) (int64, error)
 	CountAttachments(ctx context.Context, arg CountAttachmentsParams) (int64, error)
 	// What bots sent a contact from one inbox since a time, over all its
 	// conversations: an autoresponder may open a new one each time (TMS-49).
@@ -2788,6 +2790,11 @@ type Querier interface {
 	// Platform health (CF-14): platform-wide aggregates for staff. These read
 	// across organizations on purpose (platform.organizations.read).
 	OutboxHealth(ctx context.Context) (OutboxHealthRow, error)
+	// Tasks assigned to the user (CF-289). projects are those the user sees and
+	// tasks those dispatched to them (authz ListObjects), so a task of a project
+	// they lost stays out. Archived projects and deleted tasks are left out; the
+	// nearest due date comes first, tasks without one last.
+	PageAssignedWorkTasks(ctx context.Context, arg PageAssignedWorkTasksParams) ([]PageAssignedWorkTasksRow, error)
 	// ids are the tasks dispatched to the caller (authz ListObjects); newest first.
 	PageDispatchedWorkTasks(ctx context.Context, arg PageDispatchedWorkTasksParams) ([]PageDispatchedWorkTasksRow, error)
 	PendingAutomationExecutions(ctx context.Context, arg PendingAutomationExecutionsParams) ([]uuid.UUID, error)
