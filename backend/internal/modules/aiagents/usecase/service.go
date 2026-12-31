@@ -610,9 +610,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	if err != nil {
 		return err
 	}
-	asksPerson := widgetFlags.HandoffRequested || slices.ContainsFunc(cfg.HandoffKeywords, func(keyword string) bool {
-		return strings.Contains(strings.ToLower(msg.Content), strings.ToLower(keyword))
-	})
+	asksPerson := widgetFlags.HandoffRequested || asksForPerson(cfg.HandoffKeywords, msg.Content)
 	// CF-257: once the customer was told that a person takes over, "when will
 	// the agent get back to me?" is a question, not a new request for a person:
 	// the keywords no longer keep the model from answering it.

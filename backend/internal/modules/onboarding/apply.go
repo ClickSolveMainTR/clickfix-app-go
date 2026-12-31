@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	aiagentsmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
 	knowledgemodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/model"
 	orgmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/organizations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
@@ -619,6 +620,25 @@ func (a *Applier) applyWidget(ctx context.Context, st *applyState) (result, erro
 	return result{status: ItemUpdated, id: w.ID, uuid: w.Uuid, previous: prev}, nil
 }
 
+// maxHandoffKeywords is the limit aiagents/model.Config.Validate enforces.
+const maxHandoffKeywords = 30
+
+// mergeHandoffKeywords adds the plan's keywords to the agent's (MCF-6): the
+// words that ask for a person ("temsilci") must survive the setup. current is
+// the stored value; without one the agent's defaults apply.
+func mergeHandoffKeywords(current any, plan []string) []string {
+	words := aiagentsmodel.DefaultConfig().HandoffKeywords
+	if stored, ok := current.([]any); ok {
+		words = nil
+		for _, value := range stored {
+			if word, ok := value.(string); ok {
+				words = append(words, word)
+			}
+		}
+	}
+	return cleanList(append(words, plan...), maxHandoffKeywords, 100)
+}
+
 func (a *Applier) applyPersona(ctx context.Context, st *applyState) (result, error) {
 	type agentConfig = map[string]any
 	cfg := agentConfig{}
@@ -632,17 +652,14 @@ func (a *Applier) applyPersona(ctx context.Context, st *applyState) (result, err
 		prev = []byte(`{"config":null}`)
 		// Same defaults as aiagents/model.DefaultConfig (mode stays off).
 		cfg = agentConfig{"mode": "off", "locale": "tr", "confidence_threshold": 0.85,
-			"channels": []string{}, "categories": []string{}, "business_hours_only": false,
-			"handoff_keywords": []string{"insan", "temsilci", "human", "agent"}}
+			"channels": []string{}, "categories": []string{}, "business_hours_only": false}
 	default:
 		return result{}, err
 	}
 	ag := st.plan.AIAgent
 	cfg["persona"] = ag.Persona
 	cfg["locale"] = st.plan.Summary.Locale
-	if len(ag.HandoffKeywords) > 0 {
-		cfg["handoff_keywords"] = ag.HandoffKeywords
-	}
+	cfg["handoff_keywords"] = mergeHandoffKeywords(cfg["handoff_keywords"], ag.HandoffKeywords)
 	// CF-243: the agent covers the organization's connected channel types
 	// (kept with any type already listed), so turning it on later needs no
 	// extra channel step.
