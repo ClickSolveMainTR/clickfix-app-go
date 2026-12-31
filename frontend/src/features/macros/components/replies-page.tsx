@@ -46,6 +46,30 @@ const VARIABLES = [
   "{{conversation.number}}",
 ];
 
+/** Turkish letters have a plain form; without it "Şifre" would lose its Ş. */
+const PLAIN: Record<string, string> = {
+  ç: "c",
+  Ç: "c",
+  ğ: "g",
+  Ğ: "g",
+  ı: "i",
+  İ: "i",
+  ö: "o",
+  Ö: "o",
+  ş: "s",
+  Ş: "s",
+  ü: "u",
+  Ü: "u",
+};
+
+function toShortcut(value: string) {
+  return value
+    .replace(/[çÇğĞıİöÖşŞüÜ]/g, (c) => PLAIN[c])
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9_-]/g, "");
+}
+
 /** Canned responses and macros (CF-48). */
 export function RepliesPage() {
   const { t } = useLocale();
@@ -254,9 +278,7 @@ function CannedDialog({
                 onChange={(e) =>
                   setForm((f) => ({
                     ...f,
-                    shortcut: e.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9_-]/g, ""),
+                    shortcut: toShortcut(e.target.value),
                   }))
                 }
               />
@@ -338,6 +360,7 @@ function CannedDialog({
           <ConfirmDialog
             open={deleting}
             title={t("macros.delete_title")}
+            description={t("macros.delete_description")}
             variant="destructive"
             isPending={m.remove.isPending}
             onCancel={() => setDeleting(false)}
@@ -363,13 +386,24 @@ const PRIORITY_VALUES = ["low", "normal", "high", "urgent"];
 
 function MacroActions({ actions }: { actions: MacroAction[] }) {
   const { t } = useLocale();
+  // Stored values are codes ("urgent", "me"); tag names are shown as typed.
+  const label = (a: MacroAction) => {
+    if (a.type === "status") return t(`inbox.status.${a.value}`);
+    if (a.type === "priority") return t(`inbox.priority.${a.value}`);
+    if (a.type === "assign") {
+      return a.value === "me" ? t("macros.assign_me") : t("macros.unassign");
+    }
+    return a.value;
+  };
   return (
     <span className="flex flex-wrap gap-1">
       {actions.map((a, i) => (
         <span key={i} className="bg-muted rounded px-1.5 py-0.5 text-[11px]">
           {t(`macros.actions.${a.type}`)}
-          {a.type !== "reply" && a.type !== "note" && a.value
-            ? `: ${a.value}`
+          {a.type !== "reply" &&
+          a.type !== "note" &&
+          (a.value || a.type === "assign")
+            ? `: ${label(a)}`
             : ""}
         </span>
       ))}
@@ -668,6 +702,8 @@ function MacroDialog({
               disabled={
                 !name.trim() ||
                 actions.length === 0 ||
+                // Only "assign" may be empty: that unassigns.
+                actions.some((a) => a.type !== "assign" && !a.value.trim()) ||
                 m.create.isPending ||
                 m.update.isPending
               }
@@ -680,6 +716,7 @@ function MacroDialog({
           <ConfirmDialog
             open={deleting}
             title={t("macros.delete_title")}
+            description={t("macros.delete_description")}
             variant="destructive"
             isPending={m.remove.isPending}
             onCancel={() => setDeleting(false)}

@@ -6,6 +6,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Permission } from "@/config/permissions";
 import { useActiveOrganization } from "@/features/organizations";
 import { useAppMutation } from "@/lib/query/mutation";
+import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import {
   macrosService,
@@ -52,46 +54,52 @@ export function useMacros() {
   });
 }
 
+/** Refetch the list, then confirm the change with a short toast. */
+function useDone(queryKey: readonly unknown[]) {
+  const qc = useQueryClient();
+  const { t } = useLocale();
+  return (message: string) => () => {
+    void qc.invalidateQueries({ queryKey });
+    appToast.success(t(message));
+  };
+}
+
 export function useCannedMutations() {
   const { org } = useMacrosScope();
-  const qc = useQueryClient();
-  const done = () =>
-    void qc.invalidateQueries({ queryKey: macrosKeys.canned(org) });
+  const done = useDone(macrosKeys.canned(org));
   return {
     create: useAppMutation({
       mutationFn: (b: CannedInput) => macrosService.createCanned(b),
-      onSuccess: done,
+      onSuccess: done("macros.toast.canned_created"),
     }),
     update: useAppMutation({
       mutationFn: (v: { uuid: string; body: CannedInput }) =>
         macrosService.updateCanned(v.uuid, v.body),
-      onSuccess: done,
+      onSuccess: done("macros.toast.canned_saved"),
     }),
     remove: useAppMutation({
       mutationFn: (uuid: string) => macrosService.deleteCanned(uuid),
-      onSuccess: done,
+      onSuccess: done("macros.toast.canned_deleted"),
     }),
   };
 }
 
 export function useMacroMutations() {
   const { org } = useMacrosScope();
-  const qc = useQueryClient();
-  const done = () =>
-    void qc.invalidateQueries({ queryKey: macrosKeys.macros(org) });
+  const done = useDone(macrosKeys.macros(org));
   return {
     create: useAppMutation({
       mutationFn: (b: MacroInput) => macrosService.createMacro(b),
-      onSuccess: done,
+      onSuccess: done("macros.toast.macro_created"),
     }),
     update: useAppMutation({
       mutationFn: (v: { uuid: string; body: MacroInput }) =>
         macrosService.updateMacro(v.uuid, v.body),
-      onSuccess: done,
+      onSuccess: done("macros.toast.macro_saved"),
     }),
     remove: useAppMutation({
       mutationFn: (uuid: string) => macrosService.deleteMacro(uuid),
-      onSuccess: done,
+      onSuccess: done("macros.toast.macro_deleted"),
     }),
   };
 }
