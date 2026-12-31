@@ -30692,7 +30692,7 @@ export interface components {
             assignee: components["schemas"]["InboxRef"] | null;
             team: components["schemas"]["InboxRef"] | null;
             /**
-             * @description Who answers the conversation: nobody yet, a person or the AI (MCF-13). Not recorded yet, always none.
+             * @description Who answers the conversation: nobody yet, a person or the AI (MCF-13). Recorded on every change; the AI does not decide by it yet.
              * @enum {string}
              */
             readonly owner_type: "none" | "human" | "ai";

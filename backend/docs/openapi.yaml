@@ -60978,7 +60978,7 @@ components:
         source: { type: string, enum: [inbound, outbound] }
         assignee: { oneOf: [{ $ref: "#/components/schemas/InboxRef" }, { type: "null" }] }
         team: { oneOf: [{ $ref: "#/components/schemas/InboxRef" }, { type: "null" }] }
-        owner_type: { type: string, enum: [none, human, ai], readOnly: true, description: "Who answers the conversation: nobody yet, a person or the AI (MCF-13). Not recorded yet, always none." }
+        owner_type: { type: string, enum: [none, human, ai], readOnly: true, description: "Who answers the conversation: nobody yet, a person or the AI (MCF-13). Recorded on every change; the AI does not decide by it yet." }
         tag_uuids: { type: array, items: { type: string, format: uuid } }
         custom_fields: { type: object, additionalProperties: true }
         unread_count: { type: integer }

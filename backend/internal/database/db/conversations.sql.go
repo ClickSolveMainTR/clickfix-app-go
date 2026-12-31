@@ -304,6 +304,70 @@ func (q *Queries) AttachToMessage(ctx context.Context, arg AttachToMessageParams
 	return result.RowsAffected(), nil
 }
 
+const backfillConversationOwners = `-- name: BackfillConversationOwners :one
+WITH candidates AS (
+    SELECT c.id, CASE
+        WHEN c.assignee_user_id IS NOT NULL OR EXISTS (
+            SELECT 1 FROM messages m WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+              AND m.direction = 'out' AND m.sender_type = 'agent' AND m.deleted_at IS NULL) THEN 'human'
+        WHEN c.status NOT IN ('resolved', 'closed') AND EXISTS (
+            SELECT 1 FROM messages m WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+              AND m.direction = 'out' AND m.sender_type = 'bot' AND m.deleted_at IS NULL
+              AND m.status IN ('sent', 'delivered', 'read')
+              AND m.content_attributes ? 'ai_trigger_message_uuid') THEN 'ai'
+        ELSE 'none' END AS owner_type
+    FROM conversations c
+    WHERE c.organization_id = $1 AND c.id >= $2 AND c.id <= $3
+      AND c.owner_changed_at IS NULL AND c.anonymized_at IS NULL AND c.deleted_at IS NULL
+), written AS (
+    UPDATE conversations c SET owner_type = k.owner_type, owner_changed_at = now()
+    FROM candidates k
+    WHERE $4::boolean AND k.owner_type <> 'none'
+      AND c.organization_id = $1 AND c.id = k.id AND c.owner_changed_at IS NULL
+    RETURNING c.id
+)
+SELECT COUNT(*) FILTER (WHERE owner_type = 'human') AS human,
+       COUNT(*) FILTER (WHERE owner_type = 'ai') AS ai,
+       COUNT(*) FILTER (WHERE owner_type = 'none') AS nobody,
+       (SELECT COUNT(*) FROM written) AS written
+FROM candidates
+`
+
+type BackfillConversationOwnersParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	FirstID        int64 `json:"first_id"`
+	LastID         int64 `json:"last_id"`
+	Apply          bool  `json:"apply"`
+}
+
+type BackfillConversationOwnersRow struct {
+	Human   int64 `json:"human"`
+	Ai      int64 `json:"ai"`
+	Nobody  int64 `json:"nobody"`
+	Written int64 `json:"written"`
+}
+
+// One batch of ids. Only rows nobody recorded an owner for; the WHERE of the
+// UPDATE is checked again on a row another transaction just changed, so a
+// live write always wins. A conversation nobody answered stays 'none' without
+// a date. apply = false only counts.
+func (q *Queries) BackfillConversationOwners(ctx context.Context, arg BackfillConversationOwnersParams) (BackfillConversationOwnersRow, error) {
+	row := q.db.QueryRow(ctx, backfillConversationOwners,
+		arg.OrganizationID,
+		arg.FirstID,
+		arg.LastID,
+		arg.Apply,
+	)
+	var i BackfillConversationOwnersRow
+	err := row.Scan(
+		&i.Human,
+		&i.Ai,
+		&i.Nobody,
+		&i.Written,
+	)
+	return i, err
+}
+
 const claimMessageForSend = `-- name: ClaimMessageForSend :one
 UPDATE messages SET status = 'pending'
 WHERE organization_id = $1 AND id = $2 AND status = 'queued' AND deleted_at IS NULL
@@ -422,6 +486,64 @@ func (q *Queries) ConversationInboxCounts(ctx context.Context, arg ConversationI
 		&i.Unassigned,
 		&i.Snoozed,
 		&i.Breached,
+	)
+	return i, err
+}
+
+const conversationOwnerBackfillRange = `-- name: ConversationOwnerBackfillRange :one
+SELECT COALESCE(MIN(id), 0)::bigint AS first_id, COALESCE(MAX(id), 0)::bigint AS last_id, COUNT(*) AS conversations
+FROM conversations WHERE organization_id = $1 AND owner_changed_at IS NULL
+  AND anonymized_at IS NULL AND deleted_at IS NULL
+`
+
+type ConversationOwnerBackfillRangeRow struct {
+	FirstID       int64 `json:"first_id"`
+	LastID        int64 `json:"last_id"`
+	Conversations int64 `json:"conversations"`
+}
+
+// The id range of an organization's conversations without a recorded owner.
+func (q *Queries) ConversationOwnerBackfillRange(ctx context.Context, organizationID int64) (ConversationOwnerBackfillRangeRow, error) {
+	row := q.db.QueryRow(ctx, conversationOwnerBackfillRange, organizationID)
+	var i ConversationOwnerBackfillRangeRow
+	err := row.Scan(&i.FirstID, &i.LastID, &i.Conversations)
+	return i, err
+}
+
+const conversationOwnerCheck = `-- name: ConversationOwnerCheck :one
+SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
+ (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
+ EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
+  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
+FROM conversations c WHERE c.organization_id=$1 AND c.id=$2
+`
+
+type ConversationOwnerCheckParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+type ConversationOwnerCheckRow struct {
+	Uuid        uuid.UUID `json:"uuid"`
+	OwnerType   string    `json:"owner_type"`
+	Recorded    bool      `json:"recorded"`
+	Status      string    `json:"status"`
+	Assigned    bool      `json:"assigned"`
+	PersonWrote bool      `json:"person_wrote"`
+}
+
+// What the old rule and the recorded owner say about a conversation, in one
+// snapshot (MCF-14).
+func (q *Queries) ConversationOwnerCheck(ctx context.Context, arg ConversationOwnerCheckParams) (ConversationOwnerCheckRow, error) {
+	row := q.db.QueryRow(ctx, conversationOwnerCheck, arg.OrganizationID, arg.ID)
+	var i ConversationOwnerCheckRow
+	err := row.Scan(
+		&i.Uuid,
+		&i.OwnerType,
+		&i.Recorded,
+		&i.Status,
+		&i.Assigned,
+		&i.PersonWrote,
 	)
 	return i, err
 }
@@ -3297,6 +3419,83 @@ type ResolveClosedConversationParams struct {
 func (q *Queries) ResolveClosedConversation(ctx context.Context, arg ResolveClosedConversationParams) error {
 	_, err := q.db.Exec(ctx, resolveClosedConversation, arg.OrganizationID, arg.ID)
 	return err
+}
+
+const setConversationOwner = `-- name: SetConversationOwner :one
+UPDATE conversations SET owner_type = $1, owner_changed_at = now(),
+    owner_changed_by = $2
+WHERE organization_id = $3 AND id = $4
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
+`
+
+type SetConversationOwnerParams struct {
+	OwnerType      string      `json:"owner_type"`
+	ChangedBy      pgtype.Int8 `json:"changed_by"`
+	OrganizationID int64       `json:"organization_id"`
+	ID             int64       `json:"id"`
+}
+
+// MCF-14: the caller holds the row lock and took owner_type from
+// aiagents/ownership.Next.
+func (q *Queries) SetConversationOwner(ctx context.Context, arg SetConversationOwnerParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, setConversationOwner,
+		arg.OwnerType,
+		arg.ChangedBy,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Number,
+		&i.ChannelType,
+		&i.ChannelInstanceID,
+		&i.ContactID,
+		&i.CompanyID,
+		&i.Subject,
+		&i.Status,
+		&i.StatusID,
+		&i.Priority,
+		&i.Source,
+		&i.AssigneeUserID,
+		&i.AssigneeTeamID,
+		&i.CustomFields,
+		&i.ExternalThreadID,
+		&i.SlaPolicyID,
+		&i.FirstResponseDueAt,
+		&i.NextResponseDueAt,
+		&i.ResolutionDueAt,
+		&i.SlaBreachedAt,
+		&i.FirstResponseAt,
+		&i.WaitingSince,
+		&i.SnoozedUntil,
+		&i.ResolvedAt,
+		&i.ClosedAt,
+		&i.LastMessageAt,
+		&i.LastInboundAt,
+		&i.LastOutboundAt,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.MessageCount,
+		&i.Meta,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
+		&i.AnonymizedAt,
+		&i.BrandID,
+		&i.DepartmentID,
+		&i.DepartmentSource,
+		&i.DepartmentConfidence,
+		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
+	)
+	return i, err
 }
 
 const setConversationReadMarker = `-- name: SetConversationReadMarker :exec

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/ownership"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/access"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
@@ -844,6 +845,18 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (db.Conversation, 
 			if err := s.emit(ctx, tx, ch.name, in.OrganizationID, in.Actor.ID, out, payload); err != nil {
 				return err
 			}
+		}
+		if next.AssigneeUserID != cur.AssigneeUserID {
+			var owner []db.Message
+			if next.AssigneeUserID.Valid {
+				out, owner, err = tx.Own(ctx, out, ownership.AssignedUser, in.Actor.ID)
+			} else {
+				out, owner, err = tx.Disown(ctx, out, in.Actor.ID)
+			}
+			if err != nil {
+				return err
+			}
+			timeline = append(timeline, owner...)
 		}
 		return after(ctx, tx)
 	})

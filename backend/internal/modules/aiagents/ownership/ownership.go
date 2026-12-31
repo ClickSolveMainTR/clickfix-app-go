@@ -44,6 +44,9 @@ const (
 	AgentReplied Event = "agent_replied"
 	// AssignedUser: the conversation was assigned to a person.
 	AssignedUser Event = "assigned_user"
+	// Unassigned: a person's assignment was removed and no person ever wrote
+	// to the customer (the caller checks), so nobody answers now.
+	Unassigned Event = "unassigned"
 	// HandToAI: a teammate gave the conversation to the AI.
 	HandToAI Event = "hand_to_ai"
 	// Reopened and Closed follow the conversation's status.
@@ -72,6 +75,10 @@ func Next(s State, e Event) (State, error) {
 	case AgentReplied, AssignedUser:
 		// Also in a closed conversation: a person may write in it.
 		next.Owner = Human
+	case Unassigned:
+		if s.Owner == Human {
+			next.Owner = None
+		}
 	case HandToAI:
 		if s.Closed {
 			return s, invalid(s, e)

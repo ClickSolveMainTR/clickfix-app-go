@@ -596,6 +596,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	// The customer asked for a person: say so even when the agent never
 	// spoke in this conversation.
 	requestedHuman := func(reason string) error { return stepAside(handoffRequested, reason) }
+	s.checkOwner(ctx, org, conv.ID)
 	if conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
 		return handoff("Human owns the conversation or conversation is closed")
 	}

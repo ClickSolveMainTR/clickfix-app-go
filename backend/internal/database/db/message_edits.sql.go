@@ -166,7 +166,7 @@ WHERE c.organization_id = $2 AND c.id = $3
   AND NOT EXISTS (
     SELECT 1 FROM messages m
     WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
-      AND m.id > $4 AND m.deleted_at IS NULL
+      AND m.id > $4 AND m.deleted_at IS NULL AND m.direction <> 'internal'
   )
 `
 
@@ -178,7 +178,7 @@ type SetConversationPreviewIfLatestParams struct {
 }
 
 // The inbox list shows the edited text when the edited message is still
-// the newest one of the conversation.
+// the newest one of the conversation (notes and events never are the preview).
 func (q *Queries) SetConversationPreviewIfLatest(ctx context.Context, arg SetConversationPreviewIfLatestParams) error {
 	_, err := q.db.Exec(ctx, setConversationPreviewIfLatest,
 		arg.Preview,
