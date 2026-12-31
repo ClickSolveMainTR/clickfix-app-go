@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -107,6 +108,8 @@ type Props = {
 const GROUPS: SectionGroup[] = ["design", "content", "behaviour", "security"];
 const AUTOSAVE_MS = 1200;
 
+type EditorMode = "basic" | "advanced";
+
 export function WidgetEditor(props: Props) {
   const { t } = useLocale();
   const config = useQuery({
@@ -117,6 +120,10 @@ export function WidgetEditor(props: Props) {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
+  // Held here: the editor below remounts after publish and rollback, and
+  // must not throw the reader back to the first section.
+  const [section, setSection] = useState<SectionId>("appearance");
+  const [mode, setMode] = useState<EditorMode | null>(null);
   if (config.isLoading || !config.data)
     return (
       <div className="text-muted-foreground flex items-center gap-2 p-6 text-sm">
@@ -129,6 +136,12 @@ export function WidgetEditor(props: Props) {
       key={`${props.widget.uuid}:${config.data.version}:${config.data.draft ? "draft" : "live"}`}
       {...props}
       config={config.data}
+      section={section}
+      setSection={setSection}
+      // Basic (three-step first set-up) until the widget is published once;
+      // the advanced editor stays one click away (CF-198).
+      mode={mode ?? (config.data.version === 0 ? "basic" : "advanced")}
+      setMode={setMode}
     />
   );
 }
@@ -140,7 +153,17 @@ function Editor({
   onInstanceSave,
   flushRef,
   config,
-}: Props & { config: WidgetConfig }) {
+  section,
+  setSection,
+  mode,
+  setMode,
+}: Props & {
+  config: WidgetConfig;
+  section: SectionId;
+  setSection: (section: SectionId) => void;
+  mode: EditorMode;
+  setMode: (mode: EditorMode) => void;
+}) {
   const { confirm } = useDialogs();
   const { t } = useLocale();
   const queryClient = useQueryClient();
@@ -165,12 +188,9 @@ function Editor({
   const [savedAt, setSavedAt] = useState<string | null>(
     config.draft?.updated_at ?? null,
   );
-  const [section, setSection] = useState<SectionId>("appearance");
-  // Basic (three-step first set-up) until the widget is published once;
-  // the advanced editor stays one click away (CF-198).
-  const [mode, setMode] = useState<"basic" | "advanced">(
-    config.version === 0 ? "basic" : "advanced",
-  );
+  const sectionRef = useRef<HTMLDivElement>(null);
+  // Some fields keep their own text, so a revert remounts them.
+  const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [publishOpen, setPublishOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -292,6 +312,13 @@ function Editor({
   const discard = useMutation({
     mutationFn: () => widgetConfigService.discardDraft(widget.uuid),
     onSuccess: async () => {
+      // The cached config may not know the draft yet, so revert here too.
+      setSettings(published);
+      setSaved(fingerprint(published));
+      setSavedAt(null);
+      setSaveState("idle");
+      setServerIssues([]);
+      setRevision((r) => r + 1);
       appToast.success(t("widget.toast.discarded"));
       await refresh();
     },
@@ -384,7 +411,7 @@ function Editor({
             />
             {t("widget.fields.active")}
           </label>
-          <div className="w-52">
+          <div className="w-64 max-w-full">
             <BrandSelect
               id={`widget-brand-${widget.uuid}`}
               value={widget.brand_id ?? null}
@@ -418,7 +445,7 @@ function Editor({
               <History className="size-4" />
               {t("widget.editor.history")}
             </Button>
-            {canManage && config.draft ? (
+            {canManage && savedAt ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -479,6 +506,7 @@ function Editor({
         {mode === "basic" ? (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.9fr)]">
             <BasicSetup
+              key={revision}
               widgetId={widget.uuid}
               hasSecret={Boolean(widget.credential_hints?.identity_secret)}
               issues={issues}
@@ -527,7 +555,18 @@ function Editor({
                           key={s.id}
                           type="button"
                           aria-current={section === s.id ? "page" : undefined}
-                          onClick={() => setSection(s.id)}
+                          onClick={() => {
+                            setSection(s.id);
+                            // Below xl the fields sit under this list.
+                            if (
+                              !window.matchMedia("(min-width: 80rem)").matches
+                            )
+                              requestAnimationFrame(() =>
+                                sectionRef.current?.scrollIntoView({
+                                  behavior: "smooth",
+                                }),
+                              );
+                          }}
                           className={cn(
                             "hover:bg-accent flex w-full items-center justify-between rounded-md px-2 py-1.5 text-start text-sm",
                             section === s.id && "bg-accent font-medium",
@@ -553,7 +592,8 @@ function Editor({
             </nav>
 
             <div
-              className="min-w-0 space-y-4"
+              ref={sectionRef}
+              className="min-w-0 scroll-mt-20 space-y-4"
               data-testid={`section-${section}`}
             >
               <div>
@@ -562,7 +602,7 @@ function Editor({
                   {t(`widget.section_hint.${section}`)}
                 </p>
               </div>
-              {body}
+              <Fragment key={revision}>{body}</Fragment>
             </div>
 
             <div className="xl:sticky xl:top-4 xl:self-start">

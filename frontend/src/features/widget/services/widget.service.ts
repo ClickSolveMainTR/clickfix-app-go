@@ -107,6 +107,8 @@ export const widgetConfigService = {
         params: { header: orgHeader(), path: { uuid } },
         body,
       }),
+      // The editor words the publish errors itself.
+      { silent: true },
     );
   },
 

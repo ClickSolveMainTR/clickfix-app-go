@@ -55,10 +55,9 @@ export function WidgetAdminPage() {
     enabled: Boolean(org) && canRead,
   });
 
+  // API errors are already toasted by the global handler.
   const onError = (error: unknown) => {
-    appToast.error(
-      isApiError(error) ? error.message : t("widget.toast.failed"),
-    );
+    if (!isApiError(error)) appToast.error(t("widget.toast.failed"));
   };
 
   const select = async (uuid: string) => {
