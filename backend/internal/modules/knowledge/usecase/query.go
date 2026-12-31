@@ -12,9 +12,6 @@ const (
 	// lexicalWords is how many words of a query Meilisearch reads; the rest
 	// is ignored.
 	lexicalWords = 10
-	// shortQuestion is the number of search words up to which a message says
-	// too little on its own ("Peki ücreti ne kadar?").
-	shortQuestion = 2
 	// maxQuery bounds the search text in bytes (SearchScoped takes 4000).
 	maxQuery = 4000
 )
@@ -70,9 +67,11 @@ func lexicalQuery(query string) string {
 }
 
 // CustomerQuery is the search text of a reply (MCF-10): the customer's last
-// message, and below it the one before when the last says too little alone
-// ("Peki ücreti ne kadar?"). messages are the customer's own, oldest first;
-// what the AI or an agent wrote is never searched for.
+// message, and below it the one before that has a subject. A customer who goes
+// on with a subject seldom names it again, however long the message is ("I
+// typed it without a space but it gives the same error"); the last message
+// alone lost it, and the reply became a handoff. messages are the customer's
+// own, oldest first; what the AI or an agent wrote is never searched for.
 func CustomerQuery(messages []string) string {
 	own := []string{}
 	for _, m := range messages {
@@ -85,8 +84,11 @@ func CustomerQuery(messages []string) string {
 	}
 	slices.Reverse(own)
 	query := own[0]
-	if len(own) > 1 && len(searchWords(query)) <= shortQuestion {
-		query += "\n" + own[1]
+	for _, before := range own[1:] {
+		if len(searchWords(before)) > 0 { // not "Tamam, teşekkürler"
+			query += "\n" + before
+			break
+		}
 	}
 	for len(query) > maxQuery {
 		_, size := utf8.DecodeLastRuneInString(query)
