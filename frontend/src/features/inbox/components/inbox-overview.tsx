@@ -10,8 +10,10 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
+import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -59,14 +61,26 @@ function inboxHref(view: InboxView) {
  * Dashboard summary of the inbox (CF-301): the caller's assigned,
  * unassigned, open and SLA-breached conversation counts, each linking to
  * its inbox view. With no conversation at all it shows `empty` instead;
- * without inbox access or on an error it shows nothing.
+ * without inbox access it shows nothing, and a failed load can be retried.
  */
 export function InboxOverview({ empty }: { empty: ReactNode }) {
   const { t, locale } = useLocale();
   const { canRead } = useInboxScope();
   const counts = useInboxCounts();
 
-  if (!canRead || counts.isError) return null;
+  if (!canRead) return null;
+
+  // 403: the module is off for this organization, not a failure.
+  if (counts.isError && !counts.data) {
+    if (isApiError(counts.error) && counts.error.status === 403) return null;
+    return (
+      <ErrorState
+        className="py-8"
+        title={t("cms.home.stats_error")}
+        onRetry={() => void counts.refetch()}
+      />
+    );
+  }
 
   if (counts.isLoading || !counts.data) {
     return (
