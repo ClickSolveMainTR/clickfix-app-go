@@ -756,3 +756,106 @@ SELECT ct.uuid AS contact_uuid, ct.external_id AS contact_external_id, ct.verifi
 FROM contacts ct
 LEFT JOIN companies co ON co.organization_id = ct.organization_id AND co.id = sqlc.narg(company_id)::bigint
 WHERE ct.organization_id = sqlc.arg(organization_id) AND ct.id = sqlc.arg(contact_id);
+
+-- name: SetConversationOwner :one
+-- MCF-14: the caller holds the row lock and took owner_type from
+-- aiagents/ownership.Next.
+UPDATE conversations SET owner_type = sqlc.arg(owner_type), owner_changed_at = now(),
+    owner_changed_by = sqlc.narg(changed_by)
+WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id)
+RETURNING *;
+
+-- name: ConversationOwnerCheck :one
+-- What the old rule and the recorded owner say about a conversation, in one
+-- snapshot (MCF-14).
+SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
+ (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
+ EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
+  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
+FROM conversations c WHERE c.organization_id=sqlc.arg(organization_id) AND c.id=sqlc.arg(id);
+
+-- name: ConversationOwnerBackfillRange :one
+-- The id range of an organization's conversations without a recorded owner.
+SELECT COALESCE(MIN(id), 0)::bigint AS first_id, COALESCE(MAX(id), 0)::bigint AS last_id, COUNT(*) AS conversations
+FROM conversations WHERE organization_id = sqlc.arg(organization_id) AND owner_changed_at IS NULL
+  AND anonymized_at IS NULL AND deleted_at IS NULL;
+
+-- name: BackfillConversationOwners :one
+-- One batch of ids. Only rows nobody recorded an owner for; the WHERE of the
+-- UPDATE is checked again on a row another transaction just changed, so a
+-- live write always wins. A conversation nobody answered stays 'none' without
+-- a date. apply = false only counts.
+WITH candidates AS (
+    SELECT c.id, CASE
+        WHEN c.assignee_user_id IS NOT NULL OR EXISTS (
+            SELECT 1 FROM messages m WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+              AND m.direction = 'out' AND m.sender_type = 'agent' AND m.deleted_at IS NULL) THEN 'human'
+        WHEN c.status NOT IN ('resolved', 'closed') AND EXISTS (
+            SELECT 1 FROM messages m WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+              AND m.direction = 'out' AND m.sender_type = 'bot' AND m.deleted_at IS NULL
+              AND m.status IN ('sent', 'delivered', 'read')
+              AND m.content_attributes ? 'ai_trigger_message_uuid') THEN 'ai'
+        ELSE 'none' END AS owner_type
+    FROM conversations c
+    WHERE c.organization_id = sqlc.arg(organization_id) AND c.id >= sqlc.arg(first_id) AND c.id <= sqlc.arg(last_id)
+      AND c.owner_changed_at IS NULL AND c.anonymized_at IS NULL AND c.deleted_at IS NULL
+), written AS (
+    UPDATE conversations c SET owner_type = k.owner_type, owner_changed_at = now()
+    FROM candidates k
+    WHERE sqlc.arg(apply)::boolean AND k.owner_type <> 'none'
+      AND c.organization_id = sqlc.arg(organization_id) AND c.id = k.id AND c.owner_changed_at IS NULL
+    RETURNING c.id
+)
+SELECT COUNT(*) FILTER (WHERE owner_type = 'human') AS human,
+       COUNT(*) FILTER (WHERE owner_type = 'ai') AS ai,
+       COUNT(*) FILTER (WHERE owner_type = 'none') AS nobody,
+       (SELECT COUNT(*) FROM written) AS written
+FROM candidates;
+
+-- name: UnassignConversation :one
+UPDATE conversations SET assignee_user_id = NULL
+WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id)
+RETURNING *;
+
+-- name: LatestUnansweredMessage :one
+-- MCF-15: the customer's last message when nobody answered it. Automatic
+-- notices (receipt, out of hours, handoff) are no answer.
+SELECT m.id, m.uuid FROM messages m
+WHERE m.organization_id = sqlc.arg(organization_id) AND m.conversation_id = sqlc.arg(conversation_id)
+  AND m.direction = 'in' AND m.sender_type = 'contact' AND NOT m.private AND m.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM messages o
+      WHERE o.organization_id = m.organization_id AND o.conversation_id = m.conversation_id AND o.id > m.id
+        AND o.direction = 'out' AND o.deleted_at IS NULL AND NOT o.content_attributes ? 'auto_reply')
+ORDER BY m.id DESC LIMIT 1;
+
+-- name: ArchiveReplyJob :exec
+-- Makes room for a new reply job of the message (MCF-15).
+WITH old AS (
+    DELETE FROM ai_agent_jobs j
+    WHERE j.organization_id = sqlc.arg(organization_id) AND j.message_id = sqlc.arg(message_id) AND j.task = 'reply'
+    RETURNING j.uuid, j.organization_id, j.conversation_id, j.message_id, j.task, j.status, j.run_uuid, j.created_at
+)
+INSERT INTO ai_agent_job_archive (job_uuid, organization_id, conversation_id, message_id, task, status, run_uuid, created_at)
+SELECT * FROM old;
+
+-- name: AIHandedOff :one
+-- The AI left its last message to the team since it owns the conversation.
+SELECT COALESCE((
+    SELECT j.status = 'handoff' AND j.updated_at > c.owner_changed_at
+    FROM ai_agent_jobs j JOIN conversations c ON c.organization_id = j.organization_id AND c.id = j.conversation_id
+    WHERE j.organization_id = sqlc.arg(organization_id) AND j.conversation_id = sqlc.arg(conversation_id) AND j.task = 'reply'
+    ORDER BY j.id DESC LIMIT 1), FALSE)::boolean;
+
+-- name: SetOwnerRule :execrows
+UPDATE ai_agent_configs SET owner_rule = sqlc.arg(owner_rule) WHERE organization_id = sqlc.arg(organization_id);
+
+-- name: ConversationHeldByAI :one
+-- MCF-15: a teammate gave it to the AI and the AI has not handed it off
+-- since, so routing leaves it alone.
+SELECT EXISTS (
+    SELECT 1 FROM conversations c JOIN ai_agent_configs a ON a.organization_id = c.organization_id
+    WHERE c.organization_id = sqlc.arg(organization_id) AND c.id = sqlc.arg(id)
+      AND a.owner_rule AND a.config->>'mode' = 'autonomous' AND c.owner_type = 'ai' AND c.owner_changed_by IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id = c.organization_id AND j.conversation_id = c.id
+                      AND j.task = 'reply' AND j.status = 'handoff' AND j.updated_at > c.owner_changed_at))::boolean;

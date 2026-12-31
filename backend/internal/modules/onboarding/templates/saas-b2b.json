@@ -102,7 +102,7 @@
         "Bilmediğin bir özelliğin var olduğunu söyleme; emin değilsen insan temsilciye devret.",
         "Müşteriden şifre veya tam kart numarası isteme."
       ],
-      "handoff_keywords": ["iptal", "iade", "avukat", "şikayet", "yönetici"],
+      "handoff_keywords": ["avukat", "şikayet", "yönetici"],
       "procedures": [
         { "intent": "password_reset", "title": "Şifre sıfırlama", "steps": ["Müşterinin hesap e-postasını teyit et.", "Şifremi unuttum bağlantısını ve adımlarını paylaş.", "E-posta gelmezse spam klasörünü kontrol etmesini iste; yine gelmezse temsilciye devret."] },
         { "intent": "bug_report", "title": "Hata bildirimi", "steps": ["Hatanın adımlarını, saatini ve ekran görüntüsünü iste.", "Bilinen bir sorunsa bilgi bankası makalesini paylaş.", "Değilse konuşmayı hata etiketiyle L2 ekibine devret."] }

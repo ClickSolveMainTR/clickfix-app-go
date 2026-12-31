@@ -54,6 +54,9 @@ import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 const MAX_BODY_LENGTH = 8000;
+/** The API counts bytes, so Turkish letters take two of the 8000. */
+const tooLong = (text: string) =>
+  new TextEncoder().encode(text.trim()).length > MAX_BODY_LENGTH;
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 function localDayKey(iso: string): string {
@@ -185,7 +188,9 @@ export function ChannelThreadPane({
   const saveEdit = () => {
     if (!editing) return;
     const trimmed = editing.body.trim();
-    if (!trimmed || trimmed.length > MAX_BODY_LENGTH || editMessage.isPending) {
+    if (!trimmed || editMessage.isPending) return;
+    if (tooLong(trimmed)) {
+      appToast.error(t("work.channels.too_long"));
       return;
     }
     editMessage.mutate(
@@ -200,7 +205,10 @@ export function ChannelThreadPane({
   const confirmDelete = () => {
     if (!deletingUuid || deleteMessage.isPending) return;
     deleteMessage.mutate(deletingUuid, {
-      onSuccess: () => setDeletingUuid(null),
+      onSuccess: () => {
+        setDeletingUuid(null);
+        appToast.success(t("work.channels.deleted_toast"));
+      },
       onError: fail,
     });
   };
@@ -339,6 +347,19 @@ export function ChannelThreadPane({
                                 e.preventDefault();
                                 setEditing(null);
                               }
+                              if (
+                                e.key === "Enter" &&
+                                !e.shiftKey &&
+                                !e.nativeEvent.isComposing
+                              ) {
+                                e.preventDefault();
+                                saveEdit();
+                              }
+                            }}
+                            autoFocus
+                            onFocus={(e) => {
+                              const end = e.target.value.length;
+                              e.target.setSelectionRange(end, end);
                             }}
                             rows={2}
                             maxLength={MAX_BODY_LENGTH}
@@ -398,7 +419,7 @@ export function ChannelThreadPane({
                             .join(" · ")}
                         </span>
                         {mine && !isEditing && !m.deleted ? (
-                          <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-within:opacity-100">
+                          <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                             {channel.can_post ? (
                               <button
                                 type="button"
@@ -561,13 +582,14 @@ function ChannelComposer({ uuid }: { uuid: string }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   // A file may go without a text: its name then stands for the message.
-  const ok =
-    Boolean(text.trim() || file) &&
-    text.trim().length <= MAX_BODY_LENGTH &&
-    !send.isPending;
+  const ok = Boolean(text.trim() || file) && !send.isPending;
 
   const submit = () => {
     if (!ok) return;
+    if (tooLong(text)) {
+      appToast.error(t("work.channels.too_long"));
+      return;
+    }
     const fail = (err: unknown) =>
       appToast.error(
         isApiError(err) ? err.message : t("work.channels.action_failed"),
@@ -592,7 +614,7 @@ function ChannelComposer({ uuid }: { uuid: string }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             submit();
           }

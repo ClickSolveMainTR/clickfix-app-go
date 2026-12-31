@@ -131,7 +131,10 @@ export function ContactsPage() {
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 font-medium">
                     <span className="truncate">
-                      {c.name || c.email || c.phone || "—"}
+                      {c.name ||
+                        c.email ||
+                        c.phone ||
+                        t("inbox.contact.unnamed")}
                     </span>
                     <IdentityBadge state={c.identity_state} compact />
                   </p>
@@ -402,6 +405,23 @@ function ContactSheet({
   );
 }
 
+/** The server's rule (contacts usecase validPhone), said before saving. */
+function validPhone(value: string) {
+  const v = value.trim();
+  if (!v) return true;
+  const digits = v.replace(/\D/g, "").length;
+  return /^[0-9+ ()./-]+$/.test(v) && digits >= 5 && digits <= 20;
+}
+
+function PhoneError() {
+  const { t } = useLocale();
+  return (
+    <p role="alert" className="text-destructive text-xs">
+      {t("contacts.phone_invalid")}
+    </p>
+  );
+}
+
 export function ContactForm({
   contact,
   onDeleted,
@@ -431,6 +451,9 @@ export function ContactForm({
     form.notes !== contact.notes ||
     form.external_id !== (contact.external_id ?? "") ||
     company?.uuid !== contact.company?.uuid;
+  // Only a changed number is checked, like on the server.
+  const phoneInvalid =
+    form.phone !== (contact.phone ?? "") && !validPhone(form.phone);
   const field = (key: keyof typeof form, label: string, type = "text") => (
     <div className="grid gap-1.5">
       <Label htmlFor={`contact-${key}`}>{label}</Label>
@@ -459,6 +482,7 @@ export function ContactForm({
         {field("name", t("contacts.fields.name"))}
         {field("email", t("contacts.fields.email"), "email")}
         {field("phone", t("contacts.fields.phone"), "tel")}
+        {phoneInvalid ? <PhoneError /> : null}
         {field("job_title", t("contacts.fields.job_title"))}
         {field("external_id", t("contacts.fields.external_id"))}
         <p className="text-muted-foreground -mt-1.5 text-xs">
@@ -487,7 +511,7 @@ export function ContactForm({
         </div>
         {scope.canWrite && (
           <Button
-            disabled={!dirty || m.update.isPending}
+            disabled={!dirty || phoneInvalid || m.update.isPending}
             onClick={() =>
               m.update.mutate({
                 uuid: contact.uuid,
@@ -637,6 +661,11 @@ function CompanyPicker({
       />
       <CommandList>
         <CommandEmpty>{t("contacts.no_match")}</CommandEmpty>
+        {companies.isError ? (
+          <p role="alert" className="text-destructive px-3 py-2 text-xs">
+            {t("common.error_generic")}
+          </p>
+        ) : null}
         <CommandGroup>
           <CommandItem
             onSelect={() => {
@@ -684,6 +713,8 @@ export function MergeDialog({
   const [from, setFrom] = useState<Contact | null>(null);
   const list = useContactList({ q, limit: 10, offset: 0 });
   const m = useContactMutations();
+  const label = (c: Contact) =>
+    c.name || c.email || c.phone || t("inbox.contact.unnamed");
   const candidates = (list.data?.items ?? []).filter(
     (c) => c.uuid !== into.uuid,
   );
@@ -700,7 +731,7 @@ export function MergeDialog({
           <DialogTitle>{t("contacts.merge_title")}</DialogTitle>
           <DialogDescription>
             {t("contacts.merge_description", {
-              name: into.name || into.email || "",
+              name: label(into),
             })}
           </DialogDescription>
         </DialogHeader>
@@ -708,8 +739,8 @@ export function MergeDialog({
           <div className="flex flex-col gap-4">
             <p className="text-sm">
               {t("contacts.merge_confirm", {
-                from: from.name || from.email || "",
-                into: into.name || into.email || "",
+                from: label(from),
+                into: label(into),
               })}
             </p>
             <DialogFooter>
@@ -745,7 +776,11 @@ export function MergeDialog({
               autoFocus
             />
             <CommandList>
-              <CommandEmpty>{t("contacts.no_match")}</CommandEmpty>
+              <CommandEmpty>
+                {list.isError
+                  ? t("common.error_generic")
+                  : t("contacts.no_match")}
+              </CommandEmpty>
               <CommandGroup>
                 {candidates.map((c) => (
                   <CommandItem
@@ -754,9 +789,7 @@ export function MergeDialog({
                     onSelect={() => setFrom(c)}
                   >
                     <UserRound className="size-4" />
-                    <span className="truncate">
-                      {c.name || c.email || c.phone}
-                    </span>
+                    <span className="truncate">{label(c)}</span>
                     <span className="text-muted-foreground ml-auto truncate text-xs">
                       {c.email ?? c.phone ?? ""}
                     </span>
@@ -817,17 +850,23 @@ function CreateContactDialog({
                 id={`new-${k}`}
                 type={k === "email" ? "email" : k === "phone" ? "tel" : "text"}
                 value={form[k]}
+                aria-invalid={
+                  k === "phone" && !validPhone(form.phone) ? true : undefined
+                }
                 onChange={(e) =>
                   setForm((f) => ({ ...f, [k]: e.target.value }))
                 }
               />
+              {k === "phone" && !validPhone(form.phone) ? <PhoneError /> : null}
             </div>
           ))}
           <DialogFooter>
             <Button
               type="submit"
               disabled={
-                m.create.isPending || !(form.name || form.email || form.phone)
+                m.create.isPending ||
+                !(form.name || form.email || form.phone) ||
+                !validPhone(form.phone)
               }
             >
               {t("contacts.create")}

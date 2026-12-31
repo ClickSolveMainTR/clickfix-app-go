@@ -21,6 +21,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" -o /out/search-reindex ./cmd/search-reindex && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" -o /out/backfill-plan-credits ./cmd/backfill-plan-credits && \
+    go build -trimpath -ldflags="-s -w" -o /out/backfill-conversation-owners ./cmd/backfill-conversation-owners && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" -o /out/seed-demo ./cmd/seed-demo
 
@@ -40,6 +41,7 @@ COPY --from=builder /out/worker /app/worker
 COPY --from=builder /out/create-super-admin /app/create-super-admin
 COPY --from=builder /out/search-reindex /app/search-reindex
 COPY --from=builder /out/backfill-plan-credits /app/backfill-plan-credits
+COPY --from=builder /out/backfill-conversation-owners /app/backfill-conversation-owners
 COPY --from=builder /out/seed-demo /app/seed-demo
 COPY migrations /app/migrations
 COPY deploy/docker/entrypoint.sh /app/entrypoint.sh

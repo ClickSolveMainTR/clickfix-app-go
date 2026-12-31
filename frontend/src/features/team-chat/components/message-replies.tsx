@@ -95,7 +95,7 @@ export function RepliesPanel({
                     onClick={() => onDelete(r.uuid)}
                     aria-label={t("team_chat.delete_reply")}
                     title={t("team_chat.delete_reply")}
-                    className="hover:text-destructive rounded p-0.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100"
+                    className="hover:text-destructive rounded p-0.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                   >
                     <Trash2 className="size-3" />
                   </button>

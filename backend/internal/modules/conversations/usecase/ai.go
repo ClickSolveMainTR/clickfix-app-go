@@ -3,11 +3,13 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	agentmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/ownership"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels"
@@ -50,18 +52,19 @@ func (s *Service) PostAI(ctx context.Context, org int64, trigger uuid.UUID, cont
 		if policy.Revision != revision || cfg.Mode != "autonomous" {
 			return ErrInvalid
 		}
-		if conv.AssigneeUserID.Valid || conv.Status == model.StatusClosed || conv.Status == model.StatusResolved || !conv.ChannelInstanceID.Valid {
+		if conv.Status == model.StatusClosed || conv.Status == model.StatusResolved || !conv.ChannelInstanceID.Valid {
 			return ErrInvalid
 		}
-		human, err := tx.Q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: 0})
+		human, err := ownership.PersonAnswers(policy.OwnerRule, conv.OwnerChangedAt.Valid, ownership.Owner(conv.OwnerType), conv.AssigneeUserID.Valid,
+			func() (bool, error) { return tx.PersonWrote(ctx, conv) })
 		if err != nil {
 			return err
 		}
-		newer, err := tx.Q.AIAgentNewerInbound(ctx, db.AIAgentNewerInboundParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID})
+		superseded, err := tx.Q.AIAgentSuperseded(ctx, db.AIAgentSupersededParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID, WaitLimitSeconds: cfg.ReplyWaitSeconds()})
 		if err != nil {
 			return err
 		}
-		if human || newer {
+		if human || superseded {
 			return fmt.Errorf("%w: conversation changed during AI generation", ErrInvalid)
 		}
 		inst, adapter, err := s.instances.Instance(ctx, org, conv.ChannelInstanceID.Int64)
@@ -81,6 +84,15 @@ func (s *Service) PostAI(ctx context.Context, org int64, trigger uuid.UUID, cont
 		if err != nil || app.Duplicate {
 			return err
 		}
+		owned, timeline, err := tx.Own(ctx, app.Conversation, ownership.AIReplied, 0)
+		if errors.Is(err, ownership.ErrTransition) {
+			// The recorded owner disagrees with the rule that let this answer
+			// through; while it is only recorded, the rule decides (MCF-14).
+			s.log.Warn("ai_owner_mismatch", "organization", org, "conversation", conv.Uuid, "owner", conv.OwnerType, "at", "post")
+		} else if err != nil {
+			return err
+		}
+		app.Conversation, app.Timeline = owned, timeline
 		return s.emit(ctx, tx, events.MessagesSent, org, 0, app.Conversation, map[string]any{"message_uuid": app.Message.Uuid.String(), "ai": true, "trigger_uuid": trigger.String()})
 	})
 	if err != nil {
@@ -91,6 +103,9 @@ func (s *Service) PostAI(ctx context.Context, org int64, trigger uuid.UUID, cont
 			s.log.Error("ai_reply_enqueue_failed", "message_uuid", app.Message.Uuid, "error", err)
 		}
 		s.notify(ctx, org, model.LiveEvent{Type: model.EventMessageCreated, ConversationUUID: app.Conversation.Uuid})
+		if len(app.Timeline) > 0 {
+			s.publishTimeline(ctx, org, app.Conversation, app.Timeline)
+		}
 		s.indexed(ctx, app.Conversation.Uuid, app.Message.Uuid, uuid.Nil)
 	}
 	return app.Message.Uuid, nil

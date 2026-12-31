@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
@@ -47,7 +48,8 @@ export function GoalPanel({
   onEdit: () => void;
 }) {
   const { t } = useLocale();
-  const detail = useGoal(goal.uuid).data;
+  const detailQuery = useGoal(goal.uuid);
+  const detail = detailQuery.data;
   const remove = useDeleteGoal();
   const linkTask = useLinkGoalTask();
   const linkMilestone = useLinkGoalMilestone();
@@ -114,7 +116,15 @@ export function GoalPanel({
       <CardContent className="space-y-4">
         {goal.can_manage ? <GoalLinker goal={goal} /> : null}
         {!detail ? (
-          <Loading label={t("common.loading")} />
+          detailQuery.isError ? (
+            <ErrorState
+              className="py-6"
+              title={t("common.error_generic")}
+              onRetry={() => void detailQuery.refetch()}
+            />
+          ) : (
+            <Loading label={t("common.loading")} />
+          )
         ) : (
           <>
             {detail.tasks.length + detail.milestones.length === 0 ? (

@@ -23,6 +23,7 @@
   "fields.job_title": "Job title",
   "fields.company": "Company",
   "fields.notes": "Notes",
+  "phone_invalid": "Enter a valid phone number.",
   "no_company": "No company",
   "search_company": "Search companies…",
   "no_match": "No results",

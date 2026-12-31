@@ -180,7 +180,14 @@ export function WikiMoveDialog({
         <Button
           type="button"
           disabled={parent === now || move.isPending}
-          onClick={() => move.mutate(parent, { onSuccess: onClose })}
+          onClick={() =>
+            move.mutate(parent, {
+              onSuccess: () => {
+                appToast.success(t("work.wiki.toast.moved"));
+                onClose();
+              },
+            })
+          }
         >
           {t("work.wiki.actions.move")}
         </Button>
@@ -379,7 +386,12 @@ export function WikiTrashDialog({
                   variant="outline"
                   disabled={restore.isPending}
                   onClick={() =>
-                    restore.mutate(one.uuid, { onSuccess: onRestored })
+                    restore.mutate(one.uuid, {
+                      onSuccess: (page) => {
+                        appToast.success(t("work.wiki.toast.restored"));
+                        onRestored(page);
+                      },
+                    })
                   }
                 >
                   {t("work.wiki.actions.restore")}

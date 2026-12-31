@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	aiagentsmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
 	appointmentsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/appointments/usecase"
 	knowledgerepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/repository"
 	knowledgeusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/usecase"
@@ -133,6 +134,14 @@ func TestSetupApplyAndUndoAgainstPostgres(t *testing.T) {
 			var widgetInScope bool
 			if err := pool.QueryRow(ctx, "SELECT COALESCE(config->'channels' ? 'widget', false) FROM ai_agent_configs WHERE organization_id = $1", org.ID).Scan(&widgetInScope); err == nil && !widgetInScope {
 				t.Fatal("agent config channels miss the connected widget type")
+			}
+
+			// MCF-6: the template's handoff keywords join the defaults.
+			for _, word := range append(aiagentsmodel.DefaultConfig().HandoffKeywords, run.Plan.AIAgent.HandoffKeywords...) {
+				var kept bool
+				if err := pool.QueryRow(ctx, "SELECT COALESCE(config->'handoff_keywords' ? $2, false) FROM ai_agent_configs WHERE organization_id = $1", org.ID, word).Scan(&kept); err != nil || !kept {
+					t.Errorf("handoff keyword %q is missing (%v)", word, err)
+				}
 			}
 
 			// A second run of the same template finds everything in place.

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/config"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/dbtx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
@@ -447,5 +448,62 @@ func TestDeliveryTimeline(t *testing.T) {
 	want := eventdispatch.Delivery{OccurredAt: time.Unix(10, 0), EnqueuedAt: time.Unix(11, 0), StartedAt: time.Unix(12, 0)}
 	if got, ok := eventdispatch.DeliveryOf(eventdispatch.WithDelivery(context.Background(), want)); !ok || got != want {
 		t.Fatalf("delivery=%+v", got)
+	}
+}
+
+// MCF-11: a consumer without room for an event gets it back shortly, as often
+// as it asks, without spending retries or leaving a dead letter. The worker is
+// the real one, so its asynq settings are part of the test.
+func TestDeferredEventComesBackWithoutSpendingRetries(t *testing.T) {
+	pool, q := testPool(t)
+	opt := redisOpt(t)
+	suffix := uuid.NewString()[:8]
+	var calls atomic.Int32
+	var finished atomic.Int64
+	reg, err := eventdispatch.NewRegistry(eventdispatch.Consumer{
+		Name: "busy-" + suffix, Events: []string{events.MessageReceived}, MaxRetry: 1, Queue: queue.QueueAI, Detached: true,
+		Handle: func(ctx context.Context, _ events.Event) error {
+			if calls.Add(1) < 5 {
+				if queue.LastAttempt(ctx) {
+					t.Error("a deferral spent a retry")
+				}
+				return &queue.RetryAfterError{After: 200 * time.Millisecond, Reason: "busy"}
+			}
+			finished.Store(time.Now().UnixMilli())
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := asynq.NewClient(opt)
+	inspector := asynq.NewInspector(opt)
+	t.Cleanup(func() {
+		_, _ = inspector.DeleteAllCompletedTasks(queue.QueueAI)
+		_, _ = inspector.DeleteAllArchivedTasks(queue.QueueAI)
+		_ = inspector.Close()
+		_ = client.Close()
+	})
+	cfg := config.Config{Redis: config.RedisConfig{Addr: opt.Addr, Password: opt.Password, DB: opt.DB},
+		Queue: config.QueueConfig{Concurrency: 2, Queues: "ai:1", TaskCheckInterval: 100 * time.Millisecond}}
+	worker := queue.NewWorker(cfg, nil, nil).Handle(eventdispatch.TaskConsume, eventdispatch.NewProcessor(reg, pool, q, nil).ProcessTask)
+	go func() { _ = worker.Start() }()
+	t.Cleanup(worker.Shutdown)
+
+	ev := events.New(events.MessageReceived).WithIdempotencyKey(suffix)
+	cleanup(t, pool, ev.EventID)
+	started := time.Now()
+	if err := eventdispatch.NewDispatcher(reg, client, q, nil).Fanout(context.Background(), ev); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		return count(t, pool, "SELECT count(*) FROM event_consumptions WHERE event_id = $1", ev.EventID) == 1
+	})
+	if n := count(t, pool, "SELECT count(*) FROM event_dead_letters WHERE event_id = $1", ev.EventID); n != 0 || calls.Load() != 5 {
+		t.Fatalf("dead letters %d, calls %d", n, calls.Load())
+	}
+	// Four deferrals; asynq's default check would take up to 5 s for each.
+	if took := time.UnixMilli(finished.Load()).Sub(started); took > 8*time.Second {
+		t.Fatalf("four deferrals took %s", took)
 	}
 }

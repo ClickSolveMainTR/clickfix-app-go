@@ -84,7 +84,11 @@ export function ContactHeader({
   const dsr = useCreateDataSubjectRequest();
   const [dialog, setDialog] = useState<Dialog>(null);
   const { contact, company, tags, sections } = data;
-  const name = contact.name || contact.email || contact.phone || "—";
+  const name =
+    contact.name ||
+    contact.email ||
+    contact.phone ||
+    t("inbox.contact.unnamed");
   const canStart =
     sections.conversations &&
     can(permissions.tenant.conversations.manage) &&

@@ -133,7 +133,7 @@ export function useConversation(uuid: string) {
         .getQueriesData<InfiniteData<ConversationPage>>({ queryKey: inboxKeys.lists(org) })
         .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? [])
         .find((c) => c.uuid === uuid);
-      return row ? { ...row, tags: [], participants: [] } : undefined;
+      return row ? { ...row, tags: [], participants: [], can_hand_to_ai: false } : undefined;
     },
     enabled: !!org && !!uuid,
     staleTime: 10_000,

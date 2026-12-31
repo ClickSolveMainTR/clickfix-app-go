@@ -323,9 +323,9 @@ type replyTrace struct {
 	memory  string
 }
 
-func newReplyTrace(msg db.Message) *replyTrace {
-	t := &replyTrace{started: time.Now(), received: msg.CreatedAt.Time}
-	if !msg.CreatedAt.Valid {
+func newReplyTrace(waiting time.Time) *replyTrace {
+	t := &replyTrace{started: time.Now(), received: waiting}
+	if waiting.IsZero() {
 		t.received = t.started
 	}
 	return t

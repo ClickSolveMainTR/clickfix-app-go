@@ -338,6 +338,21 @@ func (s *Service) UpsertContact(ctx context.Context, orgID int64, in ContactInpu
 	return Contact{}, false, ErrExternalIDExists
 }
 
+// validPhone accepts the usual ways of writing a number: 5 to 20 digits with
+// spaces, +, -, dots, slashes or parentheses.
+func validPhone(p string) bool {
+	digits := 0
+	for _, r := range p {
+		switch {
+		case r >= '0' && r <= '9':
+			digits++
+		case !strings.ContainsRune("+ -()./", r):
+			return false
+		}
+	}
+	return digits >= 5 && digits <= 20
+}
+
 func (s *Service) apply(ctx context.Context, orgID int64, row *db.Contact, in ContactInput) error {
 	if in.Name != nil {
 		n := strings.TrimSpace(*in.Name)
@@ -357,7 +372,13 @@ func (s *Service) apply(ctx context.Context, orgID int64, row *db.Contact, in Co
 		row.Email = text(strings.ToLower(e))
 	}
 	if in.Phone != nil {
-		row.Phone = text(*in.Phone)
+		n := strings.TrimSpace(*in.Phone)
+		// Only a new value is checked: a contact that already has an odd
+		// number (from a channel or an old import) can still be edited.
+		if n != "" && n != row.Phone.String && !validPhone(n) {
+			return fmt.Errorf("%w: phone is invalid", ErrInvalid)
+		}
+		row.Phone = text(n)
 	}
 	if in.JobTitle != nil {
 		t := strings.TrimSpace(*in.JobTitle)

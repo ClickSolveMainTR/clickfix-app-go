@@ -95,11 +95,14 @@ const (
 // New ClickFix code publishes the typed singular names in domain.go
 // (conversation.created, message.received, ...).
 const (
-	ConversationsCreated        = "conversations.created"
-	ConversationsUpdated        = "conversations.updated"
-	ConversationsAssigned       = "conversations.assigned"
-	ConversationsResolved       = "conversations.resolved"
-	ConversationsReopened       = "conversations.reopened"
+	ConversationsCreated  = "conversations.created"
+	ConversationsUpdated  = "conversations.updated"
+	ConversationsAssigned = "conversations.assigned"
+	ConversationsResolved = "conversations.resolved"
+	ConversationsReopened = "conversations.reopened"
+	// ConversationsHandedToAI: a teammate gave the conversation to the AI and
+	// its last customer message (message_uuid) is unanswered (MCF-15).
+	ConversationsHandedToAI     = "conversations.handed_to_ai"
 	MessagesReceived            = "messages.received"
 	MessagesSent                = "messages.sent"
 	MessagesStatusChanged       = "messages.status_changed"
@@ -328,6 +331,7 @@ func legacyCatalogConstants() []string {
 		ConversationsAssigned,
 		ConversationsResolved,
 		ConversationsReopened,
+		ConversationsHandedToAI,
 		MessagesReceived,
 		MessagesSent,
 		MessagesStatusChanged,

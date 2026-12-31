@@ -11542,6 +11542,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/conversations/{uuid}/hand-to-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the conversation to the AI
+         * @description Requires `tenant.conversations.hand_to_ai`. The AI becomes the conversation's owner, the assignee is removed and the team stays. When nobody answered the customer's last message, the AI answers it now. Nothing changes while the AI already has the conversation. `409 AI_UNAVAILABLE` when the AI does not answer customers here: the feature is off for the organization, the agent is not autonomous, or the channel or working hours exclude it. `400` for a resolved or closed conversation. `can_hand_to_ai` of the conversation says beforehand whether this works.
+         */
+        post: operations["handTenantConversationToAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/conversations/{uuid}/tags": {
         parameters: {
             query?: never;
@@ -24056,6 +24076,8 @@ export interface components {
             /** Format: uuid */
             uuid: string;
             body: string;
+            /** @description Set in the comment list. Empty for comments from an external tracker or a deleted user. */
+            author_name?: string;
             source: string;
             /** Format: date-time */
             created_at: string;
@@ -25468,6 +25490,12 @@ export interface components {
             summary: string;
             confidence: number;
             handoff: boolean;
+            /** @description What the customer needs (handoff only, for the team) */
+            need?: string;
+            /** @description What the teammate should do next (handoff only, for the team) */
+            next_step?: string;
+            /** @description Why the AI stopped, in its own words (handoff only, for the team) */
+            handoff_reason?: string;
             /**
              * Format: uuid
              * @description Knowledge unit that answered without a generation call (CF-216)
@@ -26002,6 +26030,11 @@ export interface components {
             business_hours_only: boolean;
             confidence_threshold: number;
             handoff_keywords: string[];
+            /**
+             * @description MCF-7: how long a customer who keeps writing waits at most. Past it the answer being prepared is sent although a newer message arrived; the newer message gets its own answer. 10 to 600; anything else, 0 included, applies the default. Always present in responses.
+             * @default 60
+             */
+            reply_wait_limit_seconds: number;
         };
         AICopilotInput: {
             /** @enum {string} */
@@ -26046,7 +26079,15 @@ export interface components {
             status: "running" | "completed" | "handoff" | "draft" | "skipped" | "unknown";
             /** Format: uuid */
             run_uuid: string | null;
+            /** @description What the job produced. A handed over reply may brief the teammate who takes over; the customer never sees these fields. */
             result: {
+                /** @description What the customer needs. Missing when no model wrote it. */
+                need?: string;
+                /** @description What the teammate should do next. Missing when no model wrote it. */
+                next_step?: string;
+                /** @description Why the AI stopped, in its own words. Missing when no model wrote it. */
+                handoff_reason?: string;
+            } & {
                 [key: string]: unknown;
             };
             reason: string;
@@ -30684,6 +30725,11 @@ export interface components {
             source: "inbound" | "outbound";
             assignee: components["schemas"]["InboxRef"] | null;
             team: components["schemas"]["InboxRef"] | null;
+            /**
+             * @description Who answers the conversation: nobody yet, a person or the AI (MCF-13). Recorded on every change; the AI does not decide by it yet.
+             * @enum {string}
+             */
+            readonly owner_type: "none" | "human" | "ai";
             tag_uuids: string[];
             custom_fields: {
                 [key: string]: unknown;
@@ -30759,6 +30805,8 @@ export interface components {
             role: "watcher" | "collaborator";
         };
         ConversationDetail: components["schemas"]["Conversation"] & {
+            /** @description The conversation can be given to the AI now (`POST /v1/tenant/conversations/{uuid}/hand-to-ai`). Always false while the feature is off for the organization. */
+            can_hand_to_ai: boolean;
             tags: components["schemas"]["Tag"][];
             participants: components["schemas"]["ConversationParticipant"][];
             /** @description Page and events the widget sent with the latest inbound message (CF-197) */
@@ -63723,7 +63771,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                status?: "backlog" | "todo" | "in_progress" | "done" | "canceled";
+                /** @description active returns every status except done and canceled. */
+                status?: "active" | "backlog" | "todo" | "in_progress" | "done" | "canceled";
                 priority?: "low" | "normal" | "high" | "urgent";
                 sort?: "-updated_at";
                 limit?: number;
@@ -65913,6 +65962,41 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    handTenantConversationToAi: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description Resource UUID */
+                uuid: components["parameters"]["ResourceUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeConversationDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
         };
     };

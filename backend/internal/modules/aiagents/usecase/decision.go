@@ -84,6 +84,27 @@ func runFailureReason(err error) string {
 	return model.ReasonUnavailable
 }
 
+// maxBrief bounds each field of a handoff's brief (characters).
+const maxBrief = 300
+
+// handoffBrief keeps the model's brief for the teammate on a job that ended as
+// a handoff and drops it from any other. The run may have put the customer's
+// own values back into the answer (Unmask); the brief is masked again.
+func handoffBrief(answer model.Reply, handedOff bool) model.Reply {
+	masker := ai.NewMasker()
+	for _, field := range []*string{&answer.Need, &answer.NextStep, &answer.HandoffReason} {
+		text := ""
+		if handedOff {
+			text = strings.TrimSpace(masker.Mask(strings.Join(strings.Fields(*field), " ")))
+			if r := []rune(text); len(r) > maxBrief {
+				text = strings.TrimSpace(string(r[:maxBrief-1])) + "…"
+			}
+		}
+		*field = text
+	}
+	return answer
+}
+
 // handoffMessage is the part of the model's reply that may go out with the
 // handoff sentence; "" sends the organization's generic notice.
 func handoffMessage(answer model.Reply, v verdict) string {

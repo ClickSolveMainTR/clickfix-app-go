@@ -79,6 +79,7 @@ type AiAgentConfig struct {
 	UpdatedBy      pgtype.Int8        `json:"updated_by"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	OwnerRule      bool               `json:"owner_rule"`
 }
 
 type AiAgentJob struct {
@@ -94,6 +95,19 @@ type AiAgentJob struct {
 	Reason         string             `json:"reason"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AiAgentJobArchive struct {
+	ID             int64              `json:"id"`
+	JobUuid        uuid.UUID          `json:"job_uuid"`
+	OrganizationID int64              `json:"organization_id"`
+	ConversationID int64              `json:"conversation_id"`
+	MessageID      int64              `json:"message_id"`
+	Task           string             `json:"task"`
+	Status         string             `json:"status"`
+	RunUuid        pgtype.UUID        `json:"run_uuid"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
 }
 
 type AiAnswerCache struct {
@@ -1964,6 +1978,9 @@ type Conversation struct {
 	DepartmentSource     pgtype.Text        `json:"department_source"`
 	DepartmentConfidence pgtype.Float4      `json:"department_confidence"`
 	DepartmentRoutedAt   pgtype.Timestamptz `json:"department_routed_at"`
+	OwnerType            string             `json:"owner_type"`
+	OwnerChangedAt       pgtype.Timestamptz `json:"owner_changed_at"`
+	OwnerChangedBy       pgtype.Int8        `json:"owner_changed_by"`
 }
 
 type ConversationBulkOp struct {

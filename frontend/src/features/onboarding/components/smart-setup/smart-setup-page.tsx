@@ -22,7 +22,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
 import { isApiError } from "@/lib/api";
 import { BRAND_EASE, usePrefersReducedMotion } from "@/lib/motion";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { useOnboarding } from "../../hooks/use-onboarding";
 import {
@@ -159,6 +161,7 @@ export function SmartSetupSkeleton() {
 
 export function SmartSetupPage() {
   const { t, locale } = useLocale();
+  const { confirm } = useDialogs();
   const router = useRouter();
   const params = useSearchParams();
   const reduced = usePrefersReducedMotion();
@@ -252,6 +255,25 @@ export function SmartSetupPage() {
       { uuid: run.uuid, selection },
       { onSuccess: () => go("build"), onError: fail },
     );
+  };
+
+  // Undo deletes what the run created, so it asks first.
+  const onUndo = async (uuid: string) => {
+    const ok = await confirm({
+      title: t("onboarding.setup.build.undo_confirm_title"),
+      description: t("onboarding.setup.build.undo_confirm_body"),
+      confirmLabel: t("onboarding.setup.build.undo"),
+      variant: "destructive",
+    });
+    if (!ok) return;
+    // Pin the run so its "undone" summary stays on screen.
+    setRunUuid(uuid);
+    setChosen("build");
+    undo.mutate(uuid, {
+      onSuccess: () =>
+        appToast.success(t("onboarding.setup.build.title_undone")),
+      onError: fail,
+    });
   };
 
   const brand = run?.plan.branding.primary_color ?? null;
@@ -403,12 +425,7 @@ export function SmartSetupPage() {
               <BuildScreen
                 run={run}
                 undoing={undo.isPending}
-                onUndo={() => {
-                  // Pin the run so its "undone" summary stays on screen.
-                  setRunUuid(run.uuid);
-                  setChosen("build");
-                  undo.mutate(run.uuid, { onError: fail });
-                }}
+                onUndo={() => void onUndo(run.uuid)}
                 onContinue={() => {
                   if (run.status === "undone") {
                     setRunUuid(null);

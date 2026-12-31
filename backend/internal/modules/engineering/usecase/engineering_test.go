@@ -23,6 +23,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/inbox"
 	channelsuc "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/channels/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/access"
+	convmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	conv "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/engineering/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/engineering/repository"
@@ -474,6 +475,9 @@ func TestTwoWaySyncWebhookReplayAndNativeCommentEcho(t *testing.T) {
 	if err != nil || len(comments) != 2 {
 		t.Fatalf("comments %+v %v", comments, err)
 	}
+	if comments[0]["author_name"] != "Test Agent" || comments[1]["author_name"] != "" {
+		t.Fatalf("comment authors %+v", comments)
+	}
 	if err = e.svc.SyncSweep(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -556,5 +560,58 @@ func TestApprovedFollowupTemplateSelection(t *testing.T) {
 	}
 	if _, err := followupTemplate([]byte(`{"engineering_followup":{"resolution_template":"INVALID NAME"}}`), "done:1", "copy"); !errors.Is(err, ErrInvalid) {
 		t.Fatal("invalid provider template accepted")
+	}
+}
+
+func TestListActiveSkipsDoneAndCanceled(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	for _, status := range []string{"backlog", "todo", "in_progress", "done", "canceled"} {
+		if _, err := e.svc.Create(ctx, e.org, e.user, model.CreateInput{Title: status, Status: status}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The newest rows are done and canceled, so a first page of two would be
+	// empty if they were dropped after paging.
+	page, err := e.svc.List(ctx, e.org, apiquery.Query{Limit: 2}, "active", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 3 || len(page.Items) != 2 {
+		t.Fatalf("active: total=%d items=%d, want 3 and 2", page.Total, len(page.Items))
+	}
+	for _, issue := range page.Items {
+		if issue.Status == "done" || issue.Status == "canceled" {
+			t.Fatalf("active list has a %s request", issue.Status)
+		}
+	}
+	if all, err := e.svc.List(ctx, e.org, apiquery.Query{Limit: 20}, "", ""); err != nil || all.Total != 5 {
+		t.Fatalf("all: total=%d err=%v, want 5", all.Total, err)
+	}
+}
+
+// The title reaches the customer in the resolution message, so an internal
+// note (such as an unsent AI draft) must not become the default title.
+func TestDefaultTitleSkipsInternalNotes(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	c := e.conversation(t, "note")
+	if _, err := e.svc.Inbox.Post(ctx, conv.PostInput{OrganizationID: e.org, ConversationUUID: c, AuthorID: e.user, AuthorName: "Agent", Content: "**Draft, not sent**", Private: true, ClientID: uuid.New()}); err != nil {
+		t.Fatal(err)
+	}
+	issue, err := e.svc.Create(ctx, e.org, e.user, model.CreateInput{Conversation: &c})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issue.Title != "Broken export note" {
+		t.Fatalf("title %q, want the customer's message", issue.Title)
+	}
+	note := convmodel.Message{Direction: convmodel.DirectionInternal, Kind: convmodel.KindNote, Private: true, Content: "secret"}
+	reply := convmodel.Message{Direction: convmodel.DirectionOut, Kind: convmodel.KindText, Content: "Hello"}
+	if got := titleFromMessages([]convmodel.Message{reply, note}, 7); got != "Hello" {
+		t.Fatalf("reply fallback %q", got)
+	}
+	if got := titleFromMessages([]convmodel.Message{note}, 7); got != "Konuşma #7" {
+		t.Fatalf("number fallback %q", got)
 	}
 }

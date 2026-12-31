@@ -27,6 +27,8 @@ func (s *Store) Config(ctx context.Context, org int64) (model.Config, int32, err
 	if err = json.Unmarshal(row.Config, &out); err != nil {
 		return out, 0, err
 	}
+	out.ReplyWaitLimit = out.ReplyWaitSeconds()
+	out.OwnerRule = row.OwnerRule
 	return out, row.Revision, nil
 }
 
@@ -47,6 +49,7 @@ func (s *Store) SaveConfig(ctx context.Context, org, actor int64, in model.Confi
 	if err := in.Validate(); err != nil {
 		return 0, err
 	}
+	in.ReplyWaitLimit = in.ReplyWaitSeconds()
 	raw, err := json.Marshal(in)
 	if err != nil {
 		return 0, err

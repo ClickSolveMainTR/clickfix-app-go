@@ -136,6 +136,7 @@ public_api_keys
 public_api_idempotency
 # AI agents, tools and procedures (CF-64, CF-65, CF-67, CF-68)
 ai_agent_configs
+ai_agent_job_archive
 ai_agent_jobs
 ai_resolutions
 ai_tools

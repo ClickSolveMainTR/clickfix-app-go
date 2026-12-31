@@ -120,6 +120,7 @@
   "resources.contacts": "Contacts",
   "resources.companies": "Companies",
   "actions.conversations.updated": "Conversation updated",
+  "actions.conversations.owner_changed": "Conversation owner changed",
   "actions.conversation_statuses.created": "Conversation status created",
   "actions.conversation_statuses.updated": "Conversation status updated",
   "actions.conversation_statuses.deleted": "Conversation status deleted",

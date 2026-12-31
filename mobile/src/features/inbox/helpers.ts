@@ -63,6 +63,10 @@ export function eventText(attributes: Record<string, unknown> | null | undefined
       return t('inbox:events.subject_changed', { actor });
     case 'team_assigned':
       return a.to ? t('inbox:events.team_assigned', { actor, team: a.to }) : t('inbox:events.team_removed', { actor });
+    case 'owner_changed':
+      if (a.to === 'ai') return a.actor_name ? t('inbox:events.owner_handed', { actor }) : t('inbox:events.owner_ai');
+      if (a.to === 'none') return t('inbox:events.owner_none');
+      return a.actor_name ? t('inbox:events.owner_human', { actor }) : t('inbox:events.owner_team');
     case 'merged_from':
     case 'merged_into':
     case 'split_to':

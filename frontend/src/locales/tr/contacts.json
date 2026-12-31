@@ -23,6 +23,7 @@
   "fields.job_title": "Görev",
   "fields.company": "Şirket",
   "fields.notes": "Notlar",
+  "phone_invalid": "Geçerli bir telefon numarası yazın.",
   "no_company": "Şirket yok",
   "search_company": "Şirket ara…",
   "no_match": "Sonuç yok",

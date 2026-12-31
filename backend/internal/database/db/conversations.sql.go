@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const aIHandedOff = `-- name: AIHandedOff :one
+SELECT COALESCE((
+    SELECT j.status = 'handoff' AND j.updated_at > c.owner_changed_at
+    FROM ai_agent_jobs j JOIN conversations c ON c.organization_id = j.organization_id AND c.id = j.conversation_id
+    WHERE j.organization_id = $1 AND j.conversation_id = $2 AND j.task = 'reply'
+    ORDER BY j.id DESC LIMIT 1), FALSE)::boolean
+`
+
+type AIHandedOffParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+// The AI left its last message to the team since it owns the conversation.
+func (q *Queries) AIHandedOff(ctx context.Context, arg AIHandedOffParams) (bool, error) {
+	row := q.db.QueryRow(ctx, aIHandedOff, arg.OrganizationID, arg.ConversationID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const addConversationParticipant = `-- name: AddConversationParticipant :execrows
 
 INSERT INTO conversation_participants (organization_id, conversation_id, user_id, role, added_by)
@@ -81,7 +102,7 @@ UPDATE conversations SET
     snoozed_until = CASE WHEN status IN ('snoozed', 'resolved') THEN NULL ELSE snoozed_until END,
     resolved_at = CASE WHEN status IN ('snoozed', 'resolved') THEN NULL ELSE resolved_at END
 WHERE organization_id = $3 AND id = $4
-RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
 `
 
 type ApplyInboundToConversationParams struct {
@@ -147,6 +168,9 @@ func (q *Queries) ApplyInboundToConversation(ctx context.Context, arg ApplyInbou
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -177,7 +201,7 @@ UPDATE conversations SET
                              ELSE first_response_at END,
     message_count = message_count + 1
 WHERE organization_id = $4 AND id = $5
-RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
 `
 
 type ApplyOutboundToConversationParams struct {
@@ -245,8 +269,32 @@ func (q *Queries) ApplyOutboundToConversation(ctx context.Context, arg ApplyOutb
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
+}
+
+const archiveReplyJob = `-- name: ArchiveReplyJob :exec
+WITH old AS (
+    DELETE FROM ai_agent_jobs j
+    WHERE j.organization_id = $1 AND j.message_id = $2 AND j.task = 'reply'
+    RETURNING j.uuid, j.organization_id, j.conversation_id, j.message_id, j.task, j.status, j.run_uuid, j.created_at
+)
+INSERT INTO ai_agent_job_archive (job_uuid, organization_id, conversation_id, message_id, task, status, run_uuid, created_at)
+SELECT uuid, organization_id, conversation_id, message_id, task, status, run_uuid, created_at FROM old
+`
+
+type ArchiveReplyJobParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	MessageID      int64 `json:"message_id"`
+}
+
+// Makes room for a new reply job of the message (MCF-15).
+func (q *Queries) ArchiveReplyJob(ctx context.Context, arg ArchiveReplyJobParams) error {
+	_, err := q.db.Exec(ctx, archiveReplyJob, arg.OrganizationID, arg.MessageID)
+	return err
 }
 
 const attachPortalFilesToMessage = `-- name: AttachPortalFilesToMessage :execrows
@@ -296,6 +344,70 @@ func (q *Queries) AttachToMessage(ctx context.Context, arg AttachToMessageParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const backfillConversationOwners = `-- name: BackfillConversationOwners :one
+WITH candidates AS (
+    SELECT c.id, CASE
+        WHEN c.assignee_user_id IS NOT NULL OR EXISTS (
+            SELECT 1 FROM messages m WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+              AND m.direction = 'out' AND m.sender_type = 'agent' AND m.deleted_at IS NULL) THEN 'human'
+        WHEN c.status NOT IN ('resolved', 'closed') AND EXISTS (
+            SELECT 1 FROM messages m WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
+              AND m.direction = 'out' AND m.sender_type = 'bot' AND m.deleted_at IS NULL
+              AND m.status IN ('sent', 'delivered', 'read')
+              AND m.content_attributes ? 'ai_trigger_message_uuid') THEN 'ai'
+        ELSE 'none' END AS owner_type
+    FROM conversations c
+    WHERE c.organization_id = $1 AND c.id >= $2 AND c.id <= $3
+      AND c.owner_changed_at IS NULL AND c.anonymized_at IS NULL AND c.deleted_at IS NULL
+), written AS (
+    UPDATE conversations c SET owner_type = k.owner_type, owner_changed_at = now()
+    FROM candidates k
+    WHERE $4::boolean AND k.owner_type <> 'none'
+      AND c.organization_id = $1 AND c.id = k.id AND c.owner_changed_at IS NULL
+    RETURNING c.id
+)
+SELECT COUNT(*) FILTER (WHERE owner_type = 'human') AS human,
+       COUNT(*) FILTER (WHERE owner_type = 'ai') AS ai,
+       COUNT(*) FILTER (WHERE owner_type = 'none') AS nobody,
+       (SELECT COUNT(*) FROM written) AS written
+FROM candidates
+`
+
+type BackfillConversationOwnersParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	FirstID        int64 `json:"first_id"`
+	LastID         int64 `json:"last_id"`
+	Apply          bool  `json:"apply"`
+}
+
+type BackfillConversationOwnersRow struct {
+	Human   int64 `json:"human"`
+	Ai      int64 `json:"ai"`
+	Nobody  int64 `json:"nobody"`
+	Written int64 `json:"written"`
+}
+
+// One batch of ids. Only rows nobody recorded an owner for; the WHERE of the
+// UPDATE is checked again on a row another transaction just changed, so a
+// live write always wins. A conversation nobody answered stays 'none' without
+// a date. apply = false only counts.
+func (q *Queries) BackfillConversationOwners(ctx context.Context, arg BackfillConversationOwnersParams) (BackfillConversationOwnersRow, error) {
+	row := q.db.QueryRow(ctx, backfillConversationOwners,
+		arg.OrganizationID,
+		arg.FirstID,
+		arg.LastID,
+		arg.Apply,
+	)
+	var i BackfillConversationOwnersRow
+	err := row.Scan(
+		&i.Human,
+		&i.Ai,
+		&i.Nobody,
+		&i.Written,
+	)
+	return i, err
 }
 
 const claimMessageForSend = `-- name: ClaimMessageForSend :one
@@ -365,6 +477,29 @@ func (q *Queries) ClearConversationStatusMismatch(ctx context.Context, arg Clear
 	return result.RowsAffected(), nil
 }
 
+const conversationHeldByAI = `-- name: ConversationHeldByAI :one
+SELECT EXISTS (
+    SELECT 1 FROM conversations c JOIN ai_agent_configs a ON a.organization_id = c.organization_id
+    WHERE c.organization_id = $1 AND c.id = $2
+      AND a.owner_rule AND a.config->>'mode' = 'autonomous' AND c.owner_type = 'ai' AND c.owner_changed_by IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id = c.organization_id AND j.conversation_id = c.id
+                      AND j.task = 'reply' AND j.status = 'handoff' AND j.updated_at > c.owner_changed_at))::boolean
+`
+
+type ConversationHeldByAIParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// MCF-15: a teammate gave it to the AI and the AI has not handed it off
+// since, so routing leaves it alone.
+func (q *Queries) ConversationHeldByAI(ctx context.Context, arg ConversationHeldByAIParams) (bool, error) {
+	row := q.db.QueryRow(ctx, conversationHeldByAI, arg.OrganizationID, arg.ID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const conversationInboxCounts = `-- name: ConversationInboxCounts :one
 SELECT
     COUNT(*) FILTER (WHERE c.status IN ('open', 'pending'))::bigint AS open_total,
@@ -416,6 +551,64 @@ func (q *Queries) ConversationInboxCounts(ctx context.Context, arg ConversationI
 		&i.Unassigned,
 		&i.Snoozed,
 		&i.Breached,
+	)
+	return i, err
+}
+
+const conversationOwnerBackfillRange = `-- name: ConversationOwnerBackfillRange :one
+SELECT COALESCE(MIN(id), 0)::bigint AS first_id, COALESCE(MAX(id), 0)::bigint AS last_id, COUNT(*) AS conversations
+FROM conversations WHERE organization_id = $1 AND owner_changed_at IS NULL
+  AND anonymized_at IS NULL AND deleted_at IS NULL
+`
+
+type ConversationOwnerBackfillRangeRow struct {
+	FirstID       int64 `json:"first_id"`
+	LastID        int64 `json:"last_id"`
+	Conversations int64 `json:"conversations"`
+}
+
+// The id range of an organization's conversations without a recorded owner.
+func (q *Queries) ConversationOwnerBackfillRange(ctx context.Context, organizationID int64) (ConversationOwnerBackfillRangeRow, error) {
+	row := q.db.QueryRow(ctx, conversationOwnerBackfillRange, organizationID)
+	var i ConversationOwnerBackfillRangeRow
+	err := row.Scan(&i.FirstID, &i.LastID, &i.Conversations)
+	return i, err
+}
+
+const conversationOwnerCheck = `-- name: ConversationOwnerCheck :one
+SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
+ (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
+ EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
+  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
+FROM conversations c WHERE c.organization_id=$1 AND c.id=$2
+`
+
+type ConversationOwnerCheckParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+type ConversationOwnerCheckRow struct {
+	Uuid        uuid.UUID `json:"uuid"`
+	OwnerType   string    `json:"owner_type"`
+	Recorded    bool      `json:"recorded"`
+	Status      string    `json:"status"`
+	Assigned    bool      `json:"assigned"`
+	PersonWrote bool      `json:"person_wrote"`
+}
+
+// What the old rule and the recorded owner say about a conversation, in one
+// snapshot (MCF-14).
+func (q *Queries) ConversationOwnerCheck(ctx context.Context, arg ConversationOwnerCheckParams) (ConversationOwnerCheckRow, error) {
+	row := q.db.QueryRow(ctx, conversationOwnerCheck, arg.OrganizationID, arg.ID)
+	var i ConversationOwnerCheckRow
+	err := row.Scan(
+		&i.Uuid,
+		&i.OwnerType,
+		&i.Recorded,
+		&i.Status,
+		&i.Assigned,
+		&i.PersonWrote,
 	)
 	return i, err
 }
@@ -780,7 +973,7 @@ func (q *Queries) FilterVisibleConversationUUIDs(ctx context.Context, arg Filter
 }
 
 const findConversationByReferences = `-- name: FindConversationByReferences :one
-SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at FROM messages m
+SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at, c.owner_type, c.owner_changed_at, c.owner_changed_by FROM messages m
 JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id AND c.deleted_at IS NULL
 WHERE m.organization_id = $1 AND m.channel_instance_id = $2::bigint
   AND m.deleted_at IS NULL AND NOT m.private
@@ -852,12 +1045,15 @@ func (q *Queries) FindConversationByReferences(ctx context.Context, arg FindConv
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
 
 const findConversationByThread = `-- name: FindConversationByThread :one
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations
 WHERE organization_id = $1 AND channel_instance_id = $2 AND external_thread_id = $3 AND deleted_at IS NULL
 ORDER BY id DESC
 LIMIT 1
@@ -918,12 +1114,15 @@ func (q *Queries) FindConversationByThread(ctx context.Context, arg FindConversa
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
 
 const findLatestConversationForContact = `-- name: FindLatestConversationForContact :one
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations
 WHERE organization_id = $1
   AND contact_id = $2
   AND COALESCE(channel_instance_id, 0) = COALESCE($3::bigint, 0)
@@ -989,6 +1188,9 @@ func (q *Queries) FindLatestConversationForContact(ctx context.Context, arg Find
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -1028,7 +1230,7 @@ func (q *Queries) GetChannelInstancesByUUIDs(ctx context.Context, arg GetChannel
 }
 
 const getConversationByID = `-- name: GetConversationByID :one
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetConversationByIDParams struct {
@@ -1085,12 +1287,15 @@ func (q *Queries) GetConversationByID(ctx context.Context, arg GetConversationBy
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
 
 const getConversationByUUID = `-- name: GetConversationByUUID :one
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id = $1 AND uuid = $2 AND deleted_at IS NULL
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations WHERE organization_id = $1 AND uuid = $2 AND deleted_at IS NULL
 `
 
 type GetConversationByUUIDParams struct {
@@ -1147,6 +1352,9 @@ func (q *Queries) GetConversationByUUID(ctx context.Context, arg GetConversation
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -1264,7 +1472,7 @@ func (q *Queries) GetConversationStatusByUUID(ctx context.Context, arg GetConver
 }
 
 const getConversationView = `-- name: GetConversationView :one
-SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at,
+SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at, c.owner_type, c.owner_changed_at, c.owner_changed_by,
        ct.uuid AS contact_uuid, ct.name AS contact_name, ct.email AS contact_email, ct.phone AS contact_phone,
        ct.external_id AS contact_external_id, ct.verified_at AS contact_verified_at,
        co.uuid AS company_uuid, co.name AS company_name, co.external_id AS company_external_id,
@@ -1372,6 +1580,9 @@ func (q *Queries) GetConversationView(ctx context.Context, arg GetConversationVi
 		&i.Conversation.DepartmentSource,
 		&i.Conversation.DepartmentConfidence,
 		&i.Conversation.DepartmentRoutedAt,
+		&i.Conversation.OwnerType,
+		&i.Conversation.OwnerChangedAt,
+		&i.Conversation.OwnerChangedBy,
 		&i.ContactUuid,
 		&i.ContactName,
 		&i.ContactEmail,
@@ -1742,7 +1953,7 @@ INSERT INTO conversations (
     $10, $11, $12, $13,
     $14, $15
 )
-RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
 `
 
 type InsertConversationParams struct {
@@ -1828,6 +2039,9 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -2046,6 +2260,36 @@ func (q *Queries) LatestMessageID(ctx context.Context, arg LatestMessageIDParams
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const latestUnansweredMessage = `-- name: LatestUnansweredMessage :one
+SELECT m.id, m.uuid FROM messages m
+WHERE m.organization_id = $1 AND m.conversation_id = $2
+  AND m.direction = 'in' AND m.sender_type = 'contact' AND NOT m.private AND m.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM messages o
+      WHERE o.organization_id = m.organization_id AND o.conversation_id = m.conversation_id AND o.id > m.id
+        AND o.direction = 'out' AND o.deleted_at IS NULL AND NOT o.content_attributes ? 'auto_reply')
+ORDER BY m.id DESC LIMIT 1
+`
+
+type LatestUnansweredMessageParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+type LatestUnansweredMessageRow struct {
+	ID   int64     `json:"id"`
+	Uuid uuid.UUID `json:"uuid"`
+}
+
+// MCF-15: the customer's last message when nobody answered it. Automatic
+// notices (receipt, out of hours, handoff) are no answer.
+func (q *Queries) LatestUnansweredMessage(ctx context.Context, arg LatestUnansweredMessageParams) (LatestUnansweredMessageRow, error) {
+	row := q.db.QueryRow(ctx, latestUnansweredMessage, arg.OrganizationID, arg.ConversationID)
+	var i LatestUnansweredMessageRow
+	err := row.Scan(&i.ID, &i.Uuid)
+	return i, err
 }
 
 const listAgentsByUUIDs = `-- name: ListAgentsByUUIDs :many
@@ -2493,7 +2737,7 @@ func (q *Queries) ListConversationViews(ctx context.Context, arg ListConversatio
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at,
+SELECT c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at, c.owner_type, c.owner_changed_at, c.owner_changed_by,
        ct.uuid AS contact_uuid, ct.name AS contact_name, ct.email AS contact_email, ct.phone AS contact_phone,
        ct.external_id AS contact_external_id, ct.verified_at AS contact_verified_at,
        co.uuid AS company_uuid, co.name AS company_name, co.external_id AS company_external_id,
@@ -2734,6 +2978,9 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 			&i.Conversation.DepartmentSource,
 			&i.Conversation.DepartmentConfidence,
 			&i.Conversation.DepartmentRoutedAt,
+			&i.Conversation.OwnerType,
+			&i.Conversation.OwnerChangedAt,
+			&i.Conversation.OwnerChangedBy,
 			&i.ContactUuid,
 			&i.ContactName,
 			&i.ContactEmail,
@@ -2947,7 +3194,7 @@ func (q *Queries) ListTags(ctx context.Context, organizationID int64) ([]ListTag
 }
 
 const lockConversation = `-- name: LockConversation :one
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
 `
 
 type LockConversationParams struct {
@@ -3004,6 +3251,9 @@ func (q *Queries) LockConversation(ctx context.Context, arg LockConversationPara
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -3266,6 +3516,83 @@ func (q *Queries) ResolveClosedConversation(ctx context.Context, arg ResolveClos
 	return err
 }
 
+const setConversationOwner = `-- name: SetConversationOwner :one
+UPDATE conversations SET owner_type = $1, owner_changed_at = now(),
+    owner_changed_by = $2
+WHERE organization_id = $3 AND id = $4
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
+`
+
+type SetConversationOwnerParams struct {
+	OwnerType      string      `json:"owner_type"`
+	ChangedBy      pgtype.Int8 `json:"changed_by"`
+	OrganizationID int64       `json:"organization_id"`
+	ID             int64       `json:"id"`
+}
+
+// MCF-14: the caller holds the row lock and took owner_type from
+// aiagents/ownership.Next.
+func (q *Queries) SetConversationOwner(ctx context.Context, arg SetConversationOwnerParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, setConversationOwner,
+		arg.OwnerType,
+		arg.ChangedBy,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Number,
+		&i.ChannelType,
+		&i.ChannelInstanceID,
+		&i.ContactID,
+		&i.CompanyID,
+		&i.Subject,
+		&i.Status,
+		&i.StatusID,
+		&i.Priority,
+		&i.Source,
+		&i.AssigneeUserID,
+		&i.AssigneeTeamID,
+		&i.CustomFields,
+		&i.ExternalThreadID,
+		&i.SlaPolicyID,
+		&i.FirstResponseDueAt,
+		&i.NextResponseDueAt,
+		&i.ResolutionDueAt,
+		&i.SlaBreachedAt,
+		&i.FirstResponseAt,
+		&i.WaitingSince,
+		&i.SnoozedUntil,
+		&i.ResolvedAt,
+		&i.ClosedAt,
+		&i.LastMessageAt,
+		&i.LastInboundAt,
+		&i.LastOutboundAt,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.MessageCount,
+		&i.Meta,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
+		&i.AnonymizedAt,
+		&i.BrandID,
+		&i.DepartmentID,
+		&i.DepartmentSource,
+		&i.DepartmentConfidence,
+		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
+	)
+	return i, err
+}
+
 const setConversationReadMarker = `-- name: SetConversationReadMarker :exec
 INSERT INTO conversation_reads (organization_id, conversation_id, user_id, last_read_message_id, last_read_at)
 VALUES ($1, $2, $3, $4, NOW())
@@ -3325,10 +3652,27 @@ func (q *Queries) SetConversationSLA(ctx context.Context, arg SetConversationSLA
 	return err
 }
 
+const setOwnerRule = `-- name: SetOwnerRule :execrows
+UPDATE ai_agent_configs SET owner_rule = $1 WHERE organization_id = $2
+`
+
+type SetOwnerRuleParams struct {
+	OwnerRule      bool  `json:"owner_rule"`
+	OrganizationID int64 `json:"organization_id"`
+}
+
+func (q *Queries) SetOwnerRule(ctx context.Context, arg SetOwnerRuleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setOwnerRule, arg.OwnerRule, arg.OrganizationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const softDeleteConversation = `-- name: SoftDeleteConversation :one
 UPDATE conversations SET deleted_at = NOW()
 WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL
-RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
 `
 
 type SoftDeleteConversationParams struct {
@@ -3385,6 +3729,9 @@ func (q *Queries) SoftDeleteConversation(ctx context.Context, arg SoftDeleteConv
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -3432,6 +3779,73 @@ func (q *Queries) SoftDeleteMessage(ctx context.Context, arg SoftDeleteMessagePa
 	return i, err
 }
 
+const unassignConversation = `-- name: UnassignConversation :one
+UPDATE conversations SET assignee_user_id = NULL
+WHERE organization_id = $1 AND id = $2
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
+`
+
+type UnassignConversationParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+func (q *Queries) UnassignConversation(ctx context.Context, arg UnassignConversationParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, unassignConversation, arg.OrganizationID, arg.ID)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Number,
+		&i.ChannelType,
+		&i.ChannelInstanceID,
+		&i.ContactID,
+		&i.CompanyID,
+		&i.Subject,
+		&i.Status,
+		&i.StatusID,
+		&i.Priority,
+		&i.Source,
+		&i.AssigneeUserID,
+		&i.AssigneeTeamID,
+		&i.CustomFields,
+		&i.ExternalThreadID,
+		&i.SlaPolicyID,
+		&i.FirstResponseDueAt,
+		&i.NextResponseDueAt,
+		&i.ResolutionDueAt,
+		&i.SlaBreachedAt,
+		&i.FirstResponseAt,
+		&i.WaitingSince,
+		&i.SnoozedUntil,
+		&i.ResolvedAt,
+		&i.ClosedAt,
+		&i.LastMessageAt,
+		&i.LastInboundAt,
+		&i.LastOutboundAt,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.MessageCount,
+		&i.Meta,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
+		&i.AnonymizedAt,
+		&i.BrandID,
+		&i.DepartmentID,
+		&i.DepartmentSource,
+		&i.DepartmentConfidence,
+		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
+	)
+	return i, err
+}
+
 const unreadTargetMessageID = `-- name: UnreadTargetMessageID :one
 SELECT GREATEST(COALESCE(
     (SELECT MAX(m.id) FROM messages m
@@ -3475,7 +3889,7 @@ UPDATE conversations SET
     -- message reopens it and starts the wait again.
     waiting_since = CASE WHEN $2::text IN ('resolved', 'closed') THEN NULL ELSE waiting_since END
 WHERE organization_id = $12 AND id = $13 AND deleted_at IS NULL
-RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
 `
 
 type UpdateConversationStateParams struct {
@@ -3559,6 +3973,9 @@ func (q *Queries) UpdateConversationState(ctx context.Context, arg UpdateConvers
 		&i.DepartmentSource,
 		&i.DepartmentConfidence,
 		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
@@ -3779,7 +4196,7 @@ func (q *Queries) UpsertTag(ctx context.Context, arg UpsertTagParams) (Tag, erro
 const wakeSnoozedConversations = `-- name: WakeSnoozedConversations :many
 UPDATE conversations SET status = 'open', status_id = NULL, snoozed_until = NULL
 WHERE status = 'snoozed' AND snoozed_until <= $1::timestamptz AND deleted_at IS NULL
-RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
 `
 
 // Snoozes that ran out go back to open (the worker publishes the events).
@@ -3838,6 +4255,9 @@ func (q *Queries) WakeSnoozedConversations(ctx context.Context, now pgtype.Times
 			&i.DepartmentSource,
 			&i.DepartmentConfidence,
 			&i.DepartmentRoutedAt,
+			&i.OwnerType,
+			&i.OwnerChangedAt,
+			&i.OwnerChangedBy,
 		); err != nil {
 			return nil, err
 		}

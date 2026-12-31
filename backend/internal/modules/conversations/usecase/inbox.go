@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/ownership"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/access"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
@@ -309,6 +310,9 @@ type Detail struct {
 	// ScreenContext is the page and events the widget sent with the latest
 	// inbound message: "hangi ekrandan yazdı" (CF-197). Null when none.
 	ScreenContext *screenctx.Screen `json:"screen_context"`
+	// CanHandToAI: the conversation can be given to the AI now (MCF-15).
+	// False while the organization's owner rule is off.
+	CanHandToAI bool `json:"can_hand_to_ai"`
 }
 
 // Get returns one conversation for viewer.
@@ -348,6 +352,9 @@ func (s *Service) Get(ctx context.Context, orgID, viewerID int64, id uuid.UUID) 
 	case err == nil:
 		d.ScreenContext = screenctx.Parse(screen.PageUrl, screen.Events, screen.CreatedAt.Time)
 	case !errors.Is(err, pgx.ErrNoRows):
+		return Detail{}, err
+	}
+	if d.CanHandToAI, err = s.canHandToAI(ctx, r.Conversation); err != nil {
 		return Detail{}, err
 	}
 	return d, nil
@@ -845,6 +852,18 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (db.Conversation, 
 				return err
 			}
 		}
+		if next.AssigneeUserID != cur.AssigneeUserID {
+			var owner []db.Message
+			if next.AssigneeUserID.Valid {
+				out, owner, err = tx.Own(ctx, out, ownership.AssignedUser, in.Actor.ID)
+			} else {
+				out, owner, err = tx.Disown(ctx, out, in.Actor.ID)
+			}
+			if err != nil {
+				return err
+			}
+			timeline = append(timeline, owner...)
+		}
 		return after(ctx, tx)
 	})
 	if err != nil {
@@ -1045,6 +1064,7 @@ func (s *Service) toConversation(c db.Conversation, unread int, tags []uuid.UUID
 		CustomFields: decodeJSON(c.CustomFields), UnreadCount: unread, MessageCount: int(c.MessageCount),
 		LastMessagePreview: c.LastMessagePreview, LastMessageDirection: c.LastMessageDirection,
 		LastMessageAt: c.LastMessageAt.Time.UTC(), LastInboundAt: timePtr(c.LastInboundAt), WaitingSince: timePtr(c.WaitingSince),
+		OwnerType:       c.OwnerType,
 		FirstResponseAt: timePtr(c.FirstResponseAt), FirstResponseDueAt: timePtr(c.FirstResponseDueAt),
 		NextResponseDueAt: timePtr(c.NextResponseDueAt), ResolutionDueAt: timePtr(c.ResolutionDueAt),
 		SLABreachedAt: timePtr(c.SlaBreachedAt), SnoozedUntil: timePtr(c.SnoozedUntil), ResolvedAt: timePtr(c.ResolvedAt),

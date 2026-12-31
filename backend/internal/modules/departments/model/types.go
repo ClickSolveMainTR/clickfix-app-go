@@ -237,6 +237,8 @@ type Prediction struct {
 	DepartmentUUID *uuid.UUID `json:"department_uuid"`
 	Confidence     float64    `json:"confidence"`
 	Reason         string     `json:"reason"`
+	// ByRule: no model call was needed, there is only one department.
+	ByRule bool `json:"-"`
 }
 
 // Candidate is a department the AI may route to.
@@ -245,7 +247,7 @@ type Candidate struct {
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	RoutingHint string    `json:"routing_hint"`
-	// ShapesReply: the AI answers differently in this department (turned
-	// off, own instructions or own knowledge).
+	// ShapesReply: the AI answers customers differently in this department
+	// (turned off, own instructions or own published public knowledge).
 	ShapesReply bool `json:"-"`
 }

@@ -7,7 +7,9 @@
 // Processor.ProcessTask runs the consumer inside a transaction that also
 // inserts (consumer, event id) into event_consumptions: a duplicate delivery
 // finds the row and is skipped, a failed handler rolls both back and Asynq
-// retries with backoff. When the last retry fails the event is written to
+// retries with backoff. A handler that has no room for the event now returns a
+// *queue.RetryAfterError: the task comes back later and no retry is spent.
+// When the last retry fails the event is written to
 // event_dead_letters; ReplayDeadLetter enqueues it again.
 //
 // Consumers must keep external side effects (HTTP, e-mail) idempotent or
@@ -349,6 +351,12 @@ func (p *Processor) ProcessTask(ctx context.Context, task *asynq.Task) error {
 	}
 	retried, _ := asynq.GetRetryCount(ctx)
 	maxRetry, _ := asynq.GetMaxRetry(ctx)
+	if queue.IsDeferral(err) && retried < maxRetry {
+		// No failure: the task comes back and the event is still to be
+		// consumed (process rolled its marker back).
+		p.log.InfoContext(ctx, "event_consumer_deferred", "consumer", c.Name, "event_id", ev.EventID, "reason", err)
+		return err
+	}
 	if errors.Is(err, asynq.SkipRetry) || retried >= maxRetry {
 		p.deadLetter(ctx, payload, ev, err)
 	}

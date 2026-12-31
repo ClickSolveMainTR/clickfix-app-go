@@ -27,12 +27,14 @@ type Querier interface {
 	AIAgentJobs(ctx context.Context, arg AIAgentJobsParams) ([]AiAgentJob, error)
 	AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error)
 	AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams) ([]Message, error)
-	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
 	// Clarifying questions the agent sent in a conversation (CF-262).
 	AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error)
 	// The newest reply jobs with their conversation (CF-263). summary is the
 	// model's or the masked text, never the raw message.
 	AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRepliesParams) ([]AIAgentRecentRepliesRow, error)
+	// Gives a claimed job back, so that the deferred message can be claimed again
+	// (MCF-11). Only a job that has not ended.
+	AIAgentRelease(ctx context.Context, arg AIAgentReleaseParams) (int64, error)
 	AIAgentReplyCounts(ctx context.Context, arg AIAgentReplyCountsParams) ([]AIAgentReplyCountsRow, error)
 	// Median wait of the customers the agent answered: message to queued answer.
 	AIAgentReplySeconds(ctx context.Context, arg AIAgentReplySecondsParams) (float64, error)
@@ -40,6 +42,14 @@ type Querier interface {
 	AIAgentResolution(ctx context.Context, arg AIAgentResolutionParams) (AiResolution, error)
 	AIAgentSaveConfig(ctx context.Context, arg AIAgentSaveConfigParams) (AiAgentConfig, error)
 	AIAgentStale(ctx context.Context, organizationID int64) error
+	// Whether the answer to trigger_id is left to a newer customer message's own
+	// job. Not once the oldest message this answer covers has waited longer than
+	// wait_limit_seconds (MCF-7): somebody who keeps writing is answered too.
+	// Answered is every message up to the trigger of an AI answer (a message that
+	// arrived while it was written is not), and everything before an agent's
+	// message or a handoff notice. A message older than an hour is history, not
+	// somebody waiting.
+	AIAgentSuperseded(ctx context.Context, arg AIAgentSupersededParams) (bool, error)
 	AIConfiguredTokens(ctx context.Context, organizationID int64) (bool, error)
 	AICountRuns(ctx context.Context, organizationID int64) (int64, error)
 	AICreditBalance(ctx context.Context, organizationID int64) (int64, error)
@@ -70,6 +80,8 @@ type Querier interface {
 	AIEvaluationWatchSave(ctx context.Context, arg AIEvaluationWatchSaveParams) (AiEvaluationWatch, error)
 	AIFinishRun(ctx context.Context, arg AIFinishRunParams) (int64, error)
 	AIGetRun(ctx context.Context, arg AIGetRunParams) (AiRun, error)
+	// The AI left its last message to the team since it owns the conversation.
+	AIHandedOff(ctx context.Context, arg AIHandedOffParams) (bool, error)
 	AIInsertRun(ctx context.Context, arg AIInsertRunParams) (AiRun, error)
 	// Answer cache lookups and hits (CF-216); the counters are daily, so the
 	// window is widened to whole days. With a department,
@@ -274,6 +286,8 @@ type Querier interface {
 	AppointmentVideoDue(ctx context.Context, scheduledEndAt pgtype.Timestamptz) ([]Appointment, error)
 	AppointmentVideoFinish(ctx context.Context, arg AppointmentVideoFinishParams) (int64, error)
 	ArchiveCategoryDescendants(ctx context.Context, arg ArchiveCategoryDescendantsParams) error
+	// Makes room for a new reply job of the message (MCF-15).
+	ArchiveReplyJob(ctx context.Context, arg ArchiveReplyJobParams) error
 	AssignArticleBrand(ctx context.Context, arg AssignArticleBrandParams) (int64, error)
 	AssignUserRoleBySlug(ctx context.Context, arg AssignUserRoleBySlugParams) error
 	AssistantDocumentCreate(ctx context.Context, arg AssistantDocumentCreateParams) (AssistantDocument, error)
@@ -318,6 +332,11 @@ type Querier interface {
 	AutomationConversationPage(ctx context.Context, arg AutomationConversationPageParams) ([]AutomationConversationPageRow, error)
 	AutomationConversationUUID(ctx context.Context, arg AutomationConversationUUIDParams) (uuid.UUID, error)
 	AutomationExecutionExists(ctx context.Context, arg AutomationExecutionExistsParams) (bool, error)
+	// One batch of ids. Only rows nobody recorded an owner for; the WHERE of the
+	// UPDATE is checked again on a row another transaction just changed, so a
+	// live write always wins. A conversation nobody answered stays 'none' without
+	// a date. apply = false only counts.
+	BackfillConversationOwners(ctx context.Context, arg BackfillConversationOwnersParams) (BackfillConversationOwnersRow, error)
 	BillingActiveCards(ctx context.Context, arg BillingActiveCardsParams) ([]BillingPaymentMethod, error)
 	BillingAddon(ctx context.Context, argUuid uuid.UUID) (BillingAddon, error)
 	BillingAddonCatalog(ctx context.Context, arg BillingAddonCatalogParams) ([]BillingAddonCatalogRow, error)
@@ -790,8 +809,16 @@ type Querier interface {
 	// Whether the AI agent answered the customer in this conversation.
 	ConversationHasAIReply(ctx context.Context, arg ConversationHasAIReplyParams) (bool, error)
 	ConversationHasParent(ctx context.Context, arg ConversationHasParentParams) (bool, error)
+	// MCF-15: a teammate gave it to the AI and the AI has not handed it off
+	// since, so routing leaves it alone.
+	ConversationHeldByAI(ctx context.Context, arg ConversationHeldByAIParams) (bool, error)
 	// Sidebar badges of the inbox for one agent (open work only).
 	ConversationInboxCounts(ctx context.Context, arg ConversationInboxCountsParams) (ConversationInboxCountsRow, error)
+	// The id range of an organization's conversations without a recorded owner.
+	ConversationOwnerBackfillRange(ctx context.Context, organizationID int64) (ConversationOwnerBackfillRangeRow, error)
+	// What the old rule and the recorded owner say about a conversation, in one
+	// snapshot (MCF-14).
+	ConversationOwnerCheck(ctx context.Context, arg ConversationOwnerCheckParams) (ConversationOwnerCheckRow, error)
 	ConversationReplayChunks(ctx context.Context, arg ConversationReplayChunksParams) ([]WidgetReplayChunk, error)
 	// Screen context (CF-197): the page and tracked events the widget sent
 	// with the latest inbound message of a conversation.
@@ -1212,7 +1239,7 @@ type Querier interface {
 	EngineeringAttachError(ctx context.Context, arg EngineeringAttachErrorParams) (EngineeringErrorEvent, error)
 	EngineeringClaimDeliveries(ctx context.Context) ([]EngineeringDelivery, error)
 	EngineeringCommentSyncMark(ctx context.Context, arg EngineeringCommentSyncMarkParams) error
-	EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringComment, error)
+	EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringCommentsRow, error)
 	EngineeringCommentsToSync(ctx context.Context, arg EngineeringCommentsToSyncParams) ([]EngineeringComment, error)
 	EngineeringCompanyCount(ctx context.Context, arg EngineeringCompanyCountParams) (int64, error)
 	EngineeringConsumeState(ctx context.Context, arg EngineeringConsumeStateParams) (int64, error)
@@ -2027,6 +2054,9 @@ type Querier interface {
 	LastEmailDeliveryError(ctx context.Context) (string, error)
 	LastSideMessageExternalID(ctx context.Context, arg LastSideMessageExternalIDParams) (string, error)
 	LatestMessageID(ctx context.Context, arg LatestMessageIDParams) (int64, error)
+	// MCF-15: the customer's last message when nobody answered it. Automatic
+	// notices (receipt, out of hours, handoff) are no answer.
+	LatestUnansweredMessage(ctx context.Context, arg LatestUnansweredMessageParams) (LatestUnansweredMessageRow, error)
 	LatestWidgetVersion(ctx context.Context, arg LatestWidgetVersionParams) (int32, error)
 	// The last alarm of a rule about somebody; about nobody for broken_chain.
 	LatestWorkAlert(ctx context.Context, arg LatestWorkAlertParams) (WorkAlert, error)
@@ -2306,8 +2336,10 @@ type Querier interface {
 	ListRoutingAgents(ctx context.Context, organizationID int64) ([]ListRoutingAgentsRow, error)
 	ListRoutingConversationTagUUIDs(ctx context.Context, arg ListRoutingConversationTagUUIDsParams) ([]uuid.UUID, error)
 	// Candidates of the AI department prediction. shapes_reply: the AI answers
-	// differently in this department (turned off, own instructions or own
-	// knowledge), so the prediction has to precede the reply (CF-262).
+	// differently in this department, so the prediction has to precede the reply
+	// (CF-262): the AI is off, it has instructions of its own, or a customer
+	// answer may use knowledge of its own. Drafts and internal articles never
+	// reach a customer and do not count (MCF-12).
 	ListRoutingDepartments(ctx context.Context, organizationID int64) ([]ListRoutingDepartmentsRow, error)
 	ListRoutingEvents(ctx context.Context, arg ListRoutingEventsParams) ([]ListRoutingEventsRow, error)
 	ListRoutingRules(ctx context.Context, organizationID int64) ([]ListRoutingRulesRow, error)
@@ -3301,8 +3333,11 @@ type Querier interface {
 	SetConversationDepartment(ctx context.Context, arg SetConversationDepartmentParams) (int64, error)
 	// Writes a form submission onto the conversation it started.
 	SetConversationFormData(ctx context.Context, arg SetConversationFormDataParams) error
+	// MCF-14: the caller holds the row lock and took owner_type from
+	// aiagents/ownership.Next.
+	SetConversationOwner(ctx context.Context, arg SetConversationOwnerParams) (Conversation, error)
 	// The inbox list shows the edited text when the edited message is still
-	// the newest one of the conversation.
+	// the newest one of the conversation (notes and events never are the preview).
 	SetConversationPreviewIfLatest(ctx context.Context, arg SetConversationPreviewIfLatestParams) error
 	// CF-247: puts the marker exactly at message_id (mark unread, undo).
 	SetConversationReadMarker(ctx context.Context, arg SetConversationReadMarkerParams) error
@@ -3332,6 +3367,7 @@ type Querier interface {
 	// CF-276: platform admins only. Verifying stamps the time and the user;
 	// clearing removes both.
 	SetOrganizationVerification(ctx context.Context, arg SetOrganizationVerificationParams) (Organization, error)
+	SetOwnerRule(ctx context.Context, arg SetOwnerRuleParams) (int64, error)
 	SetRolePermissions(ctx context.Context, roleID int64) error
 	// Moves a team with its whole branch of sub-teams. A sub-team that leaves its
 	// parent's department becomes a top-level team (TMS-4).
@@ -3486,6 +3522,7 @@ type Querier interface {
 	TranscriptVoiceSource(ctx context.Context, arg TranscriptVoiceSourceParams) (TranscriptVoiceSourceRow, error)
 	// Transaction-scoped platform worker lock, key derived from the instance id.
 	TryEmailIMAPLock(ctx context.Context, lockKey int64) (bool, error)
+	UnassignConversation(ctx context.Context, arg UnassignConversationParams) (Conversation, error)
 	UnassignWorkTask(ctx context.Context, arg UnassignWorkTaskParams) error
 	// CF-247: the read marker that leaves the latest customer message unread
 	// (without one, the latest message the viewer did not write); 0 when

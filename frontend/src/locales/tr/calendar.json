@@ -61,6 +61,7 @@
   "widget.title": "Yaklaşan randevularım",
   "widget.open": "Takvimi aç",
   "widget.empty": "Yaklaşan randevu yok.",
+  "widget.error": "Randevular yüklenemedi",
   "nav.today": "Bugünkü randevularınız",
   "nav.nothing_today": "Bugün bir şey yok"
 }

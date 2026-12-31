@@ -23,6 +23,7 @@ import (
 	sysmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/model"
 	systems "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/usecase"
 	kbmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/model"
+	kb "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/businesshours"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
@@ -218,7 +219,7 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 	case handoffUnanswered:
 		// Generation takes a while: stay quiet when a person replied,
 		// took the conversation or closed it in the meantime.
-		if !s.unattended(ctx, org, conv.ID) {
+		if !s.unattended(ctx, org, conv.ID, cfg) {
 			return false
 		}
 	}
@@ -234,7 +235,7 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 	// conversation the customer still gets an answer (CF-254): the agent's
 	// own safe message, or the waiting note.
 	follower, ok := s.Notices.(HandoffFollower)
-	if !ok || !s.unattended(ctx, org, conv.ID) {
+	if !ok || !s.unattended(ctx, org, conv.ID, cfg) {
 		return false
 	}
 	sent, err = follower.FollowUpHandoff(ctx, org, conv.ID, asked, message)
@@ -247,12 +248,12 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 
 // unattended reports whether no person owns, answered or closed the
 // conversation now.
-func (s *Service) unattended(ctx context.Context, org, conversationID int64) bool {
+func (s *Service) unattended(ctx context.Context, org, conversationID int64, cfg model.Config) bool {
 	conv, err := s.Repo.Q.GetConversationByID(ctx, db.GetConversationByIDParams{OrganizationID: org, ID: conversationID})
-	if err != nil || conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
+	if err != nil || conv.Status == "closed" || conv.Status == "resolved" {
 		return false
 	}
-	human, err := s.Repo.Q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: org, ConversationID: conversationID, TriggerID: 0})
+	human, err := s.personAnswers(ctx, conv, cfg)
 	return err == nil && !human
 }
 
@@ -295,7 +296,7 @@ func New(repo *repository.Store, engine Engine, sender BotSender) *Service {
 // ResolutionConsumer; this handler still accepts those events for tasks
 // enqueued before the split.
 func (s *Service) Consumer() eventdispatch.Consumer {
-	return eventdispatch.Consumer{Name: "ai.conversation", Queue: queue.QueueAI, Events: []string{events.MessagesReceived}, Handle: s.handleEvent, Detached: true}
+	return eventdispatch.Consumer{Name: "ai.conversation", Queue: queue.QueueAI, Events: []string{events.MessagesReceived, events.ConversationsHandedToAI}, Handle: s.handleEvent, Detached: true}
 }
 
 // ResolutionConsumer counts AI resolutions (conversation resolved, bot
@@ -309,7 +310,7 @@ func (s *Service) handleEvent(ctx context.Context, ev events.Event) error {
 	if ev.TenantID == nil {
 		return model.ErrInvalid
 	}
-	if ev.Name != events.MessagesReceived {
+	if ev.Name != events.MessagesReceived && ev.Name != events.ConversationsHandedToAI {
 		if ev.EntityUUID == nil {
 			return nil
 		}
@@ -324,9 +325,22 @@ func (s *Service) handleEvent(ctx context.Context, ev events.Event) error {
 }
 
 func (s *Service) context(ctx context.Context, org int64, conv db.Conversation) (string, error) {
+	transcript, _, err := s.contextAndQuery(ctx, org, conv)
+	return transcript, err
+}
+
+// contextAndQuery is the transcript the model reads and the text the
+// knowledge base is searched for: only what the customer asked last (MCF-10).
+func (s *Service) contextAndQuery(ctx context.Context, org int64, conv db.Conversation) (transcript, query string, err error) {
 	rows, err := s.Repo.Q.AIAgentMessages(ctx, db.AIAgentMessagesParams{OrganizationID: org, ConversationID: conv.ID})
 	if err != nil {
-		return "", err
+		return "", "", err
+	}
+	own := []string{}
+	for _, m := range rows {
+		if m.SenderType == "contact" {
+			own = append(own, m.Content)
+		}
 	}
 	// Retain the newest context within the core's 24 KB input limit.
 	parts := []string{}
@@ -345,9 +359,9 @@ func (s *Service) context(ctx context.Context, org int64, conv db.Conversation) 
 	slices.Reverse(parts)
 	fields, err := s.fieldsContext(ctx, org, conv)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return fields + strings.Join(parts, ""), nil
+	return fields + strings.Join(parts, ""), kb.CustomerQuery(own), nil
 }
 
 func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) error {
@@ -379,7 +393,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if err != nil {
 		return err
 	}
-	trace := newReplyTrace(msg)
+	trace := newReplyTrace(waitingSince(msg, conv))
 	triaging := cfg.TriageEnabled || cfg.Mode == "summary"
 	answering := cfg.Mode != "off" && cfg.Mode != "summary"
 	// CF-251: triage serves the agents; the customer waits for the reply.
@@ -390,16 +404,17 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	// CF-215: a first message without the customer's pick gets the AI's
 	// department guess; knowledge and business context follow the
 	// conversation's department from here on. It waits for the reply when no
-	// department would change it (CF-262).
-	routeLater := answering && !trace.triageFirst && !s.routesBeforeReply(ctx, org, conv)
+	// department would change it (CF-262), also behind a triage that the
+	// reply waits for (MCF-12).
+	routeLater := answering && !s.routesBeforeReply(ctx, org, conv)
 	if !routeLater {
-		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale, answering)
 	}
 	ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
 	if !cfg.TriageEnabled && cfg.Mode == "off" {
 		return nil
 	}
-	transcript, err := s.context(ctx, org, conv)
+	transcript, query, err := s.contextAndQuery(ctx, org, conv)
 	if err != nil {
 		return err
 	}
@@ -411,10 +426,10 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	// asked, instead of after it. A knowledge-unit hit throws the retrieval
 	// away; a miss, the usual case, no longer pays for the two in a row.
 	if prefetcher, ok := s.Engine.(interface {
-		PrefetchReply(context.Context, vectorstore.Scope, string, string) <-chan core.RetrievalResult
+		PrefetchReply(context.Context, vectorstore.Scope, string, string, string) <-chan core.RetrievalResult
 	}); ok && replying {
 		retrievalCtx, cancel := context.WithCancel(ctx)
-		knowledge = prefetcher.PrefetchReply(retrievalCtx, conversationScope(org, conv), transcript, cfg.Locale)
+		knowledge = prefetcher.PrefetchReply(retrievalCtx, conversationScope(org, conv), query, transcript, cfg.Locale)
 		defer func() {
 			cancel()
 			if knowledge != nil {
@@ -430,7 +445,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	}
 	if trace.triageFirst {
 		triageStarted := time.Now()
-		if err = s.triage(ctx, org, msg, conv, cfg, transcript); err != nil {
+		if err = s.triage(ctx, org, msg, conv, cfg, transcript, trace); err != nil {
 			return err
 		}
 		trace.triage = time.Since(triageStarted)
@@ -438,21 +453,29 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if !answering {
 		return nil
 	}
-	err = s.reply(ctx, org, msg, conv, cfg, revision, transcript, knowledge, memory, trace)
+	err = s.reply(ctx, org, msg, conv, cfg, revision, transcript, query, knowledge, memory, trace)
+	if queue.IsDeferral(err) {
+		// The organization's AI calls are all in use: the routing and the
+		// triage behind the reply would only take the next free one. They
+		// follow the reply when the message comes back.
+		return err
+	}
 	if routeLater {
-		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale, false)
 		ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
 	}
 	if triaging && !trace.triageFirst {
 		// A failed reply is retried with the event; triage is not lost with it.
-		if triageErr := s.triage(ctx, org, msg, conv, cfg, transcript); err == nil {
+		if triageErr := s.triage(ctx, org, msg, conv, cfg, transcript, nil); err == nil {
 			err = triageErr
 		}
 	}
 	return err
 }
 
-func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, transcript string) error {
+// triage classifies the message. trace is set when the reply waits for it:
+// then a full AI call limit sends the message back to the queue.
+func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, transcript string, trace *replyTrace) error {
 	job, err := s.Repo.Q.AIAgentClaim(ctx, db.AIAgentClaimParams{OrganizationID: org, ConversationID: conv.ID, MessageID: msg.ID, Task: "triage"})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -485,6 +508,12 @@ func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db
 	result, runErr := s.Engine.RunAgent(ctx, org, 0, coremodel.RunInput{Task: "triage", Input: triageInput, Locale: cfg.Locale, MaxTokens: triageMaxTokens}, core.AgentOptions{
 		ConversationID: conv.ID, Instructions: triageInstructions, Schema: triageSchema,
 	})
+	if trace != nil {
+		if deferral := s.deferJob(ctx, job, msg, waitingSince(msg, conv), runErr); deferral != nil {
+			trace.log(ctx, org, conv, msg, result.UUID, "deferred", "deferred")
+			return deferral
+		}
+	}
 	status, reason := "completed", ""
 	output := model.Triage{}
 	if runErr != nil {
@@ -543,7 +572,7 @@ func (s *Service) finish(ctx context.Context, job db.AiAgentJob, run uuid.UUID, 
 
 // reply answers the customer. memory is the knowledge-layer lookup Inbound
 // already made (nil: not made yet).
-func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, revision int32, transcript string, knowledge <-chan core.RetrievalResult, memory *memmodel.Result, trace *replyTrace) error {
+func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, revision int32, transcript, query string, knowledge <-chan core.RetrievalResult, memory *memmodel.Result, trace *replyTrace) error {
 	job, err := s.Repo.Q.AIAgentClaim(ctx, db.AIAgentClaimParams{OrganizationID: org, ConversationID: conv.ID, MessageID: msg.ID, Task: "reply"})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -552,7 +581,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		return err
 	}
 	if trace == nil {
-		trace = newReplyTrace(msg)
+		trace = newReplyTrace(waitingSince(msg, conv))
 	}
 	// stepAside ends the job without an answer and logs its timing.
 	stepAside := func(kind handoffKind, reason string) error {
@@ -568,9 +597,11 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	handoff := func(reason string) error { return stepAside(handoffQuiet, reason) }
 	// superseded: the customer wrote again before this answer was ready. The
 	// newer message's own job reads the whole conversation and answers both;
-	// this one ends without a word (CF-262).
+	// this one ends without a word (CF-262). A customer who never stops
+	// writing would hear nothing that way, so the wait is bounded (MCF-7):
+	// past the limit this answer goes out and the newer job answers the rest.
 	superseded := func(run uuid.UUID) (bool, error) {
-		newer, err := s.Repo.Q.AIAgentNewerInbound(ctx, db.AIAgentNewerInboundParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID})
+		newer, err := s.Repo.Q.AIAgentSuperseded(ctx, db.AIAgentSupersededParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID, WaitLimitSeconds: cfg.ReplyWaitSeconds()})
 		if err != nil || !newer {
 			return false, err
 		}
@@ -580,12 +611,15 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	// The customer asked for a person: say so even when the agent never
 	// spoke in this conversation.
 	requestedHuman := func(reason string) error { return stepAside(handoffRequested, reason) }
-	if conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
-		return handoff("Human owns the conversation or conversation is closed")
+	if !cfg.OwnerRule {
+		s.checkOwner(ctx, org, conv.ID)
 	}
-	human, err := s.Repo.Q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: 0})
+	human, err := s.personAnswers(ctx, conv, cfg)
 	if err != nil {
 		return err
+	}
+	if human && conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
+		return handoff("Human owns the conversation or conversation is closed")
 	}
 	if human {
 		return handoff("Human public reply exists in this conversation")
@@ -610,9 +644,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	if err != nil {
 		return err
 	}
-	asksPerson := widgetFlags.HandoffRequested || slices.ContainsFunc(cfg.HandoffKeywords, func(keyword string) bool {
-		return strings.Contains(strings.ToLower(msg.Content), strings.ToLower(keyword))
-	})
+	asksPerson := widgetFlags.HandoffRequested || asksForPerson(cfg.HandoffKeywords, msg.Content)
 	// CF-257: once the customer was told that a person takes over, "when will
 	// the agent get back to me?" is a question, not a new request for a person:
 	// the keywords no longer keep the model from answering it.
@@ -675,7 +707,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	}
 	scope := conversationScope(org, conv)
 	options := core.AgentOptions{
-		StableData: cfg.Persona, Knowledge: knowledge, ConversationID: conv.ID, Instructions: replyInstructions, Schema: replySchema,
+		StableData: cfg.Persona, Query: query, Knowledge: knowledge, ConversationID: conv.ID, Instructions: replyInstructions, Schema: replySchema,
 		Scope: &scope, BrandPersona: s.brandPersona(ctx, org, conv), ShortSources: true,
 	}
 	if answers, err := s.departmentAI(ctx, org, conv, &options); err != nil {
@@ -774,6 +806,10 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		run, runErr = s.Engine.RunAgent(runCtx, org, 0, coremodel.RunInput{Task: "reply", Input: input, Locale: cfg.Locale, Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, options)
 		cancelRun()
 		trace.model = time.Since(trace.modelStarted)
+		if deferral := s.deferJob(ctx, job, msg, waitingSince(msg, conv), runErr); deferral != nil {
+			trace.log(ctx, org, conv, msg, run.UUID, "deferred", "deferred")
+			return deferral
+		}
 		if runErr != nil {
 			slog.WarnContext(ctx, "ai_reply_failed", "organization_id", org, "conversation_id", conv.ID, "run_uuid", run.UUID,
 				"timed_out", errors.Is(runErr, context.DeadlineExceeded), "error", clipInput(runErr.Error(), 300))
@@ -896,7 +932,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	}
 	trace.memory = answer.Memory
 	trace.log(ctx, org, conv, msg, run.UUID, status, outcome)
-	return s.finish(ctx, job, run.UUID, status, reason, answer, event)
+	return s.finish(ctx, job, run.UUID, status, reason, handoffBrief(answer, status == "handoff"), event)
 }
 
 var localePattern = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
@@ -904,7 +940,7 @@ var localePattern = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
 func (s *Service) Copilot(ctx context.Context, org, actor int64, id uuid.UUID, in model.CopilotInput) (core.RunResult, error) {
 	instruction, ok := map[string]string{
 		"suggest_reply": "Draft a reply grounded in public knowledge. Do not send anything.",
-		"summarize":     "Summarize the support conversation and pending commitments.",
+		"summarize":     "Summarize the support conversation and pending commitments for the support agent. This is not a reply to the customer: no greeting or sign-off, never address the customer, refer to them in the third person.",
 		"rewrite":       "Rewrite the agent draft clearly without changing facts or commitments.",
 		"translate":     "Translate the agent draft faithfully into the requested locale.",
 		"tone":          "Adjust the draft to the requested tone without changing facts or commitments.",

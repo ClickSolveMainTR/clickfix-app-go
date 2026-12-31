@@ -33,6 +33,7 @@ import type { WorkPageNode } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { datetime } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 /** One page to read; the pencil turns it into a form. */
 export function WikiPageView({
@@ -174,7 +175,14 @@ export function WikiPageView({
         variant="destructive"
         isPending={remove.isPending}
         onCancel={() => setOpen(null)}
-        onConfirm={() => remove.mutate(undefined, { onSuccess: onDeleted })}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: () => {
+              appToast.success(t("work.wiki.toast.deleted"));
+              onDeleted();
+            },
+          })
+        }
       />
     </EntitySectionCard>
   );
