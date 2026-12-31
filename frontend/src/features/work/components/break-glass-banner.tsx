@@ -3,6 +3,7 @@
 import { ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +12,29 @@ import {
 } from "@/features/work/hooks/use-access";
 import type { WorkBreakGlass } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
+
+/** Asks before break-glass access ends; open while `uuid` is set. */
+export function EndBreakGlassDialog({
+  uuid,
+  onClose,
+}: {
+  uuid: string;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  const end = useEndBreakGlass();
+  return (
+    <ConfirmDialog
+      open={Boolean(uuid)}
+      title={t("work.access.break_glass.close_title")}
+      description={t("work.access.break_glass.close_description")}
+      confirmLabel={t("work.access.break_glass.close")}
+      isPending={end.isPending}
+      onCancel={onClose}
+      onConfirm={() => end.mutate(uuid, { onSettled: onClose })}
+    />
+  );
+}
 
 /** Shows for as long as the caller's own break-glass access is open. */
 export function BreakGlassBanner() {
@@ -21,7 +45,7 @@ export function BreakGlassBanner() {
 
 function Countdown({ access }: { access: WorkBreakGlass }) {
   const { t } = useLocale();
-  const end = useEndBreakGlass();
+  const [closing, setClosing] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -42,12 +66,12 @@ function Countdown({ access }: { access: WorkBreakGlass }) {
           type="button"
           size="sm"
           variant="outline"
-          disabled={end.isPending}
-          onClick={() => end.mutate(access.uuid)}
+          onClick={() => setClosing(access.uuid)}
         >
           {t("work.access.break_glass.close")}
         </Button>
       </AlertDescription>
+      <EndBreakGlassDialog uuid={closing} onClose={() => setClosing("")} />
     </Alert>
   );
 }

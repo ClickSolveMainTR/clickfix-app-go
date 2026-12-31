@@ -76,9 +76,9 @@ export function WorkAccessPage() {
         }
         className="space-y-4"
       >
-        <TabsList>
+        <TabsList className="h-auto! max-w-full flex-wrap justify-start">
           {tabs.map((value) => (
-            <TabsTrigger key={value} value={value}>
+            <TabsTrigger key={value} value={value} className="h-7 flex-none">
               {t(`work.access.tabs.${value}`)}
             </TabsTrigger>
           ))}
