@@ -57,6 +57,8 @@
   "revenue.edit": "Edit",
   "revenue.empty": "No revenue data yet. Enter it by hand or push it from your billing system through the API.",
   "revenue.clear": "Clear",
+  "revenue.clear_confirm": "Clear the revenue data?",
+  "revenue.clear_confirm_body": "MRR, plan and billing details are removed. The change history is kept.",
   "revenue.cancel": "Cancel",
   "revenue.history": "History ({{count}})",
   "revenue.fields.mrr": "MRR",

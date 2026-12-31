@@ -150,7 +150,7 @@ export function useCompanyMutations() {
     }),
     remove: useAppMutation({
       mutationFn: (uuid: string) => contactsService.removeCompany(uuid),
-      onSuccess: done("contacts.toast.company_deleted"),
+      onSuccess: (_, uuid) => done("contacts.toast.company_deleted", uuid)(),
     }),
   };
 }

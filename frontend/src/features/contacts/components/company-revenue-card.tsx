@@ -23,6 +23,7 @@ import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMinor, parseMajorToMinor } from "@/features/billing/lib/money";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
 
 import {
@@ -218,6 +219,7 @@ function RevenueForm({
   onDone: () => void;
 }) {
   const { t } = useLocale();
+  const { confirmDelete } = useDialogs();
   const m = useCompanyRevenueMutations(companyUuid);
   const [form, setForm] = useState({
     mrr: minorToInput(current?.mrr_minor),
@@ -347,7 +349,13 @@ function RevenueForm({
             size="sm"
             className="text-destructive"
             disabled={m.clear.isPending}
-            onClick={() => m.clear.mutate(undefined, { onSuccess: onDone })}
+            onClick={async () => {
+              const ok = await confirmDelete({
+                title: t("contacts.revenue.clear_confirm"),
+                description: t("contacts.revenue.clear_confirm_body"),
+              });
+              if (ok) m.clear.mutate(undefined, { onSuccess: onDone });
+            }}
           >
             {t("contacts.revenue.clear")}
           </Button>

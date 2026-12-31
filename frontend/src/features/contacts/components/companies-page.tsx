@@ -292,9 +292,12 @@ function CompanyCard({ company: c }: { company: Company }) {
 export function CompanyDialog({
   company,
   onClose,
+  onDeleted,
 }: {
   company: Company | null;
   onClose: () => void;
+  /** Leave a screen that shows the deleted company. */
+  onDeleted?: () => void;
 }) {
   const { t } = useLocale();
   const scope = useContactsScope();
@@ -428,7 +431,9 @@ export function CompanyDialog({
             isPending={m.remove.isPending}
             onCancel={() => setDeleting(false)}
             onConfirm={() =>
-              m.remove.mutate(company.uuid, { onSuccess: onClose })
+              m.remove.mutate(company.uuid, {
+                onSuccess: onDeleted ?? onClose,
+              })
             }
           />
         )}
