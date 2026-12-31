@@ -1,0 +1,632 @@
+[
+  {
+    "id": "q01",
+    "question": "Kargo ücreti ne kadar acaba?",
+    "want": [
+      "kargo"
+    ]
+  },
+  {
+    "id": "q02",
+    "question": "siparisim kac gunde gelir",
+    "want": [
+      "kargo"
+    ]
+  },
+  {
+    "id": "q03",
+    "question": "Kaç liranın üstünde kargo bedava oluyor?",
+    "want": [
+      "kargo"
+    ]
+  },
+  {
+    "id": "q04",
+    "question": "Aldığım nevresimi beğenmedim, geri yollayabilir miyim?",
+    "want": [
+      "iade"
+    ]
+  },
+  {
+    "id": "q05",
+    "question": "İade ettim, param ne zaman yatar?",
+    "want": [
+      "iade"
+    ]
+  },
+  {
+    "id": "q06",
+    "question": "Mavisini aldım ama yeşiliyle değiştirmek istiyorum",
+    "want": [
+      "degisim"
+    ]
+  },
+  {
+    "id": "q07",
+    "question": "Taksit yapıyor musunuz?",
+    "want": [
+      "odeme"
+    ]
+  },
+  {
+    "id": "q08",
+    "question": "IBAN'a havale atsam olur mu",
+    "want": [
+      "odeme"
+    ]
+  },
+  {
+    "id": "q09",
+    "question": "Ödemeyi kapıda yapabilir miyim?",
+    "want": [
+      "kapida-odeme"
+    ]
+  },
+  {
+    "id": "q10",
+    "question": "Havlularım yıkadıkça tüyleniyor, normal mi?",
+    "want": [
+      "havlu-bakim"
+    ]
+  },
+  {
+    "id": "q11",
+    "question": "bornozu kac derecede yikamaliyim",
+    "want": [
+      "havlu-bakim"
+    ]
+  },
+  {
+    "id": "q12",
+    "question": "Çift kişilik nevresimin ölçüsü nedir?",
+    "want": [
+      "nevresim-olcu"
+    ]
+  },
+  {
+    "id": "q13",
+    "question": "Bu kupaları bulaşık makinesine atabilir miyim?",
+    "want": [
+      "seramik-bakim"
+    ]
+  },
+  {
+    "id": "q14",
+    "question": "Tabaklarda kurşun var mı, sağlıklı mı?",
+    "want": [
+      "seramik-bakim"
+    ]
+  },
+  {
+    "id": "q15",
+    "question": "Pazar günü açık mısınız?",
+    "want": [
+      "magaza"
+    ]
+  },
+  {
+    "id": "q16",
+    "question": "MAĞAZANIZ NEREDE? IZMIRDE MI",
+    "want": [
+      "magaza"
+    ]
+  },
+  {
+    "id": "q17",
+    "question": "Kafemiz için 100 tane kupa alacağız, fiyat verir misiniz?",
+    "want": [
+      "toptan"
+    ]
+  },
+  {
+    "id": "q18",
+    "question": "Anneme göndereceğim, hediye paketi olur mu?",
+    "want": [
+      "hediye"
+    ]
+  },
+  {
+    "id": "q19",
+    "question": "Masanın garantisi kaç yıl?",
+    "want": [
+      "garanti"
+    ]
+  },
+  {
+    "id": "q20",
+    "question": "Faturayı şirketime kestirebilir miyim?",
+    "want": [
+      "fatura"
+    ]
+  },
+  {
+    "id": "q21",
+    "question": "Havluya isim yazdırmak istiyorum, ne kadar tutar?",
+    "want": [
+      "isleme"
+    ]
+  },
+  {
+    "id": "q22",
+    "question": "Puanlarımın süresi doluyor mu?",
+    "want": [
+      "puan"
+    ]
+  },
+  {
+    "id": "q23",
+    "question": "İndirim kodunu giriyorum ama kabul etmiyor",
+    "want": [
+      "kupon"
+    ]
+  },
+  {
+    "id": "q24",
+    "question": "yün halıyı makinada yıkasam bozulur mu",
+    "want": [
+      "hali"
+    ]
+  },
+  {
+    "id": "q25",
+    "question": "Siparişten vazgeçtim, nasıl iptal ederim?",
+    "want": [
+      "iptal"
+    ]
+  },
+  {
+    "id": "q26",
+    "question": "Gelen tabak kırılmış, ne yapmam lazım?",
+    "want": [
+      "hasarli"
+    ]
+  },
+  {
+    "id": "q27",
+    "question": "Seramik kursunuza çocuğumla katılabilir miyim?",
+    "want": [
+      "atolye"
+    ]
+  },
+  {
+    "id": "q28",
+    "question": "Almanya'ya gönderim yapıyor musunuz?",
+    "want": [
+      "international"
+    ]
+  },
+  {
+    "id": "q29",
+    "question": "Mum kaç saat yanıyor?",
+    "want": [
+      "candles"
+    ]
+  },
+  {
+    "id": "q30",
+    "question": "Beğendiğim ürün tükenmiş, tekrar gelecek mi?",
+    "want": [
+      "stok"
+    ]
+  },
+  {
+    "id": "q31",
+    "question": "How much is delivery within Turkey?",
+    "want": [
+      "kargo"
+    ]
+  },
+  {
+    "id": "q33",
+    "question": "I'd like to send this back, what is your return policy?",
+    "want": [
+      "iade"
+    ]
+  },
+  {
+    "id": "q36",
+    "question": "Can I pay in instalments with my credit card?",
+    "want": [
+      "odeme"
+    ]
+  },
+  {
+    "id": "q38",
+    "question": "Should I use fabric softener on the towels?",
+    "want": [
+      "havlu-bakim"
+    ]
+  },
+  {
+    "id": "q40",
+    "question": "Are your mugs microwave safe?",
+    "want": [
+      "seramik-bakim"
+    ]
+  },
+  {
+    "id": "q42",
+    "question": "We run a hotel, do you do wholesale?",
+    "want": [
+      "toptan"
+    ]
+  },
+  {
+    "id": "q46",
+    "question": "Can you embroider a name on a bathrobe?",
+    "want": [
+      "isleme"
+    ]
+  },
+  {
+    "id": "q48",
+    "question": "my discount code doesn't work",
+    "want": [
+      "kupon"
+    ]
+  },
+  {
+    "id": "q50",
+    "question": "I want to cancel my order",
+    "want": [
+      "iptal"
+    ]
+  },
+  {
+    "id": "q55",
+    "question": "Do you ship to Germany and what does it cost?",
+    "want": [
+      "international"
+    ]
+  },
+  {
+    "id": "m01",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Merhaba, yemek masasının garantisi kaç yıl?"
+      },
+      {
+        "from": "bot",
+        "text": "Merhaba! Mobilyalarımız 2 yıl garantilidir. Garanti üretim hatalarını kapsar; çizilme ve sıvı lekesi kapsam dışıdır. Başvuru için fatura ve hasarın fotoğrafı yeterlidir."
+      },
+      {
+        "from": "contact",
+        "text": "Kurulumu ben mi yapacağım?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, masa kurulum kılavuzu ile gelir. Ayakları üst tablaya kutudan çıkan cıvatalarla sabitleyin, cıvataları bir hafta sonra tekrar sıkın."
+      }
+    ],
+    "question": "Kargo ücreti ne kadar acaba?",
+    "want": [
+      "kargo"
+    ]
+  },
+  {
+    "id": "m02",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Seramik atölyeniz hangi günler?"
+      },
+      {
+        "from": "bot",
+        "text": "Seramik atölyelerimiz cumartesi ve pazar günleri yapılır. Katılım için önceden kayıt gerekir, malzemeler ücrete dahildir."
+      },
+      {
+        "from": "contact",
+        "text": "Çocuklar da katılabiliyor mu?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, 10 yaşından büyük çocuklar bir yetişkinle birlikte katılabilir."
+      },
+      {
+        "from": "contact",
+        "text": "Süper. Bir de geçen hafta sizden aldığım yastık kılıfını beğenmedim."
+      },
+      {
+        "from": "bot",
+        "text": "Üzgünüm, nasıl yardımcı olabilirim?"
+      }
+    ],
+    "question": "Geri göndersem kaç gün içinde yollamam lazım?",
+    "want": [
+      "iade"
+    ]
+  },
+  {
+    "id": "m03",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Faturamı bulamıyorum"
+      },
+      {
+        "from": "bot",
+        "text": "E-arşiv faturanız sipariş tesliminden sonra e-posta ile gönderilir. Hesabınızdaki Siparişlerim sayfasından da indirebilirsiniz."
+      },
+      {
+        "from": "contact",
+        "text": "Şirket adına kesilebiliyor mu?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, sipariş verirken vergi numaranızı ve vergi dairenizi girmeniz yeterlidir. Kesilmiş faturada sonradan unvan değişikliği yapılamaz."
+      }
+    ],
+    "question": "Pazar günü açık mısınız?",
+    "want": [
+      "magaza"
+    ]
+  },
+  {
+    "id": "m04",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Almanya'ya gönderim var mı?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, Avrupa ülkelerine gönderim yapıyoruz. Teslimat 5-8 iş günü sürer, gümrük vergisi alıcıya aittir."
+      },
+      {
+        "from": "contact",
+        "text": "Kargo takip numarası veriyor musunuz?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, paketiniz yola çıktığında takip numarası SMS ile iletilir."
+      }
+    ],
+    "question": "Biriken puanlarım ne zaman siliniyor?",
+    "want": [
+      "puan"
+    ]
+  },
+  {
+    "id": "m05",
+    "history": [
+      {
+        "from": "contact",
+        "text": "İndirim kodum çalışmıyor"
+      },
+      {
+        "from": "bot",
+        "text": "Kodun süresi dolmuş veya alt sepet tutarına ulaşılmamış olabilir. İndirimli ürünlerde kodlar geçerli değildir. Her siparişte tek kod kullanılabilir."
+      },
+      {
+        "from": "contact",
+        "text": "Tamam oldu şimdi"
+      },
+      {
+        "from": "bot",
+        "text": "Harika! Başka bir konuda yardımcı olabilir miyim?"
+      },
+      {
+        "from": "contact",
+        "text": "Siparişi de verdim, kapıda ödeme seçtim"
+      },
+      {
+        "from": "bot",
+        "text": "Teşekkür ederiz. Kapıda ödemede hizmet bedeli toplam tutara eklenir."
+      }
+    ],
+    "question": "Havluları kaç derecede yıkamalıyım?",
+    "want": [
+      "havlu-bakim"
+    ]
+  },
+  {
+    "id": "m06",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Siparişim nerede?"
+      },
+      {
+        "from": "bot",
+        "text": "Siparişiniz dün kargoya verildi, bugün veya yarın teslim edilmesi bekleniyor."
+      },
+      {
+        "from": "contact",
+        "text": "Kutu açılmış geldi, kupa kırık"
+      },
+      {
+        "from": "bot",
+        "text": "Çok üzgünüm. Hasarlı ürünün ve kutunun fotoğrafını 48 saat içinde bize iletirseniz ücretsiz yenisini göndeririz."
+      },
+      {
+        "from": "contact",
+        "text": "Gönderdim"
+      },
+      {
+        "from": "agent",
+        "text": "Fotoğrafları aldık, yeni kupanız yarın yola çıkacak."
+      }
+    ],
+    "question": "Otelimiz için 200 havlu alsak özel fiyat olur mu?",
+    "want": [
+      "toptan"
+    ]
+  },
+  {
+    "id": "m07",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Nevresimin çift kişilik ölçüsü nedir?"
+      },
+      {
+        "from": "bot",
+        "text": "Çift kişilik nevresim 200x220 cm, yastık kılıfları 50x70 cm ölçüsündedir. King size için 240x220 cm seçebilirsiniz."
+      },
+      {
+        "from": "contact",
+        "text": "Kumaşı pamuk mu?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, nevresimlerimiz %100 organik pamuktur ve GOTS sertifikalıdır."
+      }
+    ],
+    "question": "Kayıtlı bilgilerimin hepsinin silinmesini istiyorum",
+    "want": [
+      "kvkk"
+    ]
+  },
+  {
+    "id": "m08",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Halıyı evde nasıl temizlerim?"
+      },
+      {
+        "from": "bot",
+        "text": "Kilim ve halılarımızı düzenli süpürün, lekeyi soğuk su ve nemli bezle tampon yaparak alın. Yün halıyı makinede yıkamayın."
+      },
+      {
+        "from": "contact",
+        "text": "Kurutmak için güneşe assam?"
+      },
+      {
+        "from": "bot",
+        "text": "Doğrudan güneş renkleri soldurabilir, gölgede sererek kurutun."
+      }
+    ],
+    "question": "Not yazıp paketleyebilir misiniz, doğum günü için?",
+    "want": [
+      "hediye"
+    ]
+  },
+  {
+    "id": "m09",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Kredi kartına taksit var mı?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, anlaşmalı bankaların kredi kartlarına 6 taksite kadar ödeme yapabilirsiniz. Banka kartlarında taksit yoktur."
+      },
+      {
+        "from": "contact",
+        "text": "Havale de oluyor mu?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, havale ve EFT kabul ediyoruz. Ödemeniz 2 iş günü içinde ulaşmazsa sipariş iptal olur."
+      }
+    ],
+    "question": "Eleman arıyor musunuz, iş başvurusu yapmak istiyorum",
+    "want": [
+      "kariyer"
+    ]
+  },
+  {
+    "id": "m10",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Kupalar bulaşık makinesine girer mi?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, seramik kupalarımız bulaşık makinesinde ve mikrodalgada kullanılabilir. Altın yaldızlı ürünleri elde yıkayın."
+      },
+      {
+        "from": "contact",
+        "text": "Kurşun içeriyor mu?"
+      },
+      {
+        "from": "bot",
+        "text": "Hayır, sırlarımız kurşunsuzdur ve gıda ile temasa uygundur."
+      },
+      {
+        "from": "contact",
+        "text": "Tamam teşekkürler"
+      },
+      {
+        "from": "bot",
+        "text": "Rica ederim!"
+      }
+    ],
+    "question": "Son verdiğim siparişi iptal edebilir miyim?",
+    "want": [
+      "iptal"
+    ]
+  },
+  {
+    "id": "c01",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Bornoza isim yazdırabiliyor muyuz?"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, bornoz ve havlulara isim yazdırabilirsiniz."
+      }
+    ],
+    "question": "Peki ücreti ne kadar?",
+    "want": [
+      "isleme"
+    ]
+  },
+  {
+    "id": "c02",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Seramik atölyenize katılmak istiyorum"
+      },
+      {
+        "from": "bot",
+        "text": "Harika! Atölyelerimize önceden kayıt gerekir."
+      }
+    ],
+    "question": "Kaç kişi oluyor?",
+    "want": [
+      "atolye"
+    ]
+  },
+  {
+    "id": "c03",
+    "history": [
+      {
+        "from": "contact",
+        "text": "İstediğim lamba tükenmiş görünüyor"
+      },
+      {
+        "from": "bot",
+        "text": "Evet, bu ürün şu anda stokta yok."
+      }
+    ],
+    "question": "Ne zaman gelir?",
+    "want": [
+      "stok"
+    ]
+  },
+  {
+    "id": "c04",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Garanti kapsamındaki masamın ayağı üretim hatasından çatladı"
+      },
+      {
+        "from": "bot",
+        "text": "Üzgünüm, bunun için size yardımcı olayım."
+      }
+    ],
+    "question": "O zaman ne yapmam gerekiyor?",
+    "want": [
+      "garanti"
+    ]
+  }
+]

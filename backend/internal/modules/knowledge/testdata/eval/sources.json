@@ -1,0 +1,137 @@
+[
+  {
+    "key": "kargo",
+    "title": "Kargo ve teslimat",
+    "text": "Siparişler hafta içi saat 14.00'e kadar verilirse aynı gün kargoya teslim edilir. Türkiye içinde teslimat süresi 1–3 iş günüdür; Doğu illerinde 4 iş gününe çıkabilir.\n\n1.500 TL ve üzeri alışverişlerde kargo ücretsizdir. Bu tutarın altındaki siparişlerde sabit gönderim bedeli 89 TL'dir.\n\nPaketiniz yola çıktığında takip numarası size SMS ile iletilir. Adreste kimse yoksa kurye paketi en yakın şubeye bırakır, orada 3 gün bekletilir."
+  },
+  {
+    "key": "iade",
+    "title": "İade koşulları",
+    "text": "Ürünü teslim aldığınız günden itibaren 14 gün içinde geri gönderebilirsiniz. Ürünün kullanılmamış, yıkanmamış ve etiketinin üzerinde olması gerekir.\n\nİade gönderisi anlaşmalı kargo firmamızla ücretsizdir; iade kodunu hesabınızdaki Siparişlerim sayfasından alırsınız.\n\nÜrün depomuza ulaşıp kontrol edildikten sonra tutar 5 iş günü içinde ödeme yaptığınız karta yansıtılır. Kişiye özel işlenen ürünler geri alınmaz."
+  },
+  {
+    "key": "degisim",
+    "title": "Beden veya renk değişimi yapabilir miyim?",
+    "text": "Evet. Teslimattan sonraki 30 gün içinde aynı ürünün başka bir rengi ya da ebadı ile değiştirebilirsiniz. Yeni ürünün stokta bulunması gerekir. Fiyat farkı varsa aradaki tutarı ödersiniz ya da hediye çeki olarak alırsınız."
+  },
+  {
+    "key": "odeme",
+    "title": "Ödeme seçenekleri",
+    "text": "Visa, Mastercard ve Troy logolu kredi kartları ile banka kartları kabul edilir. Havale ve EFT ile de ödeyebilirsiniz; havalede sipariş 48 saat ayrılır, bu sürede para gelmezse sipariş kapanır.\n\nKredi kartına 3 taksite kadar vade farkı uygulanmaz. 6 ve 9 taksitte bankanızın oranı geçerlidir.\n\nÖdeme sayfamız 3D Secure ile korunur, kart bilgileriniz bizde saklanmaz."
+  },
+  {
+    "key": "kapida-odeme",
+    "title": "Kapıda ödeme var mı?",
+    "text": "Kapıda ödeme yalnızca 5.000 TL'ye kadar olan siparişlerde, nakit veya kartla yapılabilir. Hizmet bedeli 35 TL'dir. Mobilya grubunda ve yurt dışında kapıda ödeme bulunmaz."
+  },
+  {
+    "key": "havlu-bakim",
+    "title": "Havlu ve bornoz bakım kılavuzu",
+    "text": "Havlularınızı ilk kullanımdan önce 40 derecede, tek başına yıkayın. Sonraki yıkamalarda 60 dereceyi aşmayın.\n\nYumuşatıcı kullanmayın: yumuşatıcı liflerin üzerini kaplar ve havlunun su emme gücünü düşürür. Kurutma makinesinde düşük ısı uygundur.\n\nİlk birkaç yıkamada tüylenme olması normaldir ve kendiliğinden azalır. Çekilen ilmekleri koparmayın, makasla kesin."
+  },
+  {
+    "key": "nevresim-olcu",
+    "title": "Nevresim takımı ölçüleri",
+    "text": "Tek kişilik takım: nevresim 160x220 cm, çarşaf 180x240 cm, bir adet yastık kılıfı 50x70 cm.\n\nÇift kişilik takım: nevresim 200x220 cm, çarşaf 240x260 cm, iki adet yastık kılıfı.\n\nKing size takım: nevresim 240x220 cm, çarşaf 260x280 cm, dört adet yastık kılıfı. Lastikli çarşaflar 30 cm yüksekliğe kadar yataklara uyar."
+  },
+  {
+    "key": "seramik-bakim",
+    "title": "Seramik ürünlerin kullanımı",
+    "text": "Sırlı tabak, kâse ve kupalarımız bulaşık makinesinde yıkanabilir ve mikrodalgada kullanılabilir. Altın yaldızlı seri bunun dışındadır; elde yıkayın ve mikrodalgaya koymayın.\n\nSeramikleri fırına veya doğrudan ateşe koymayın. Ani sıcaklık değişimi çatlamaya yol açar.\n\nBütün sırlarımız kurşunsuz ve kadmiyumsuzdur, gıda ile temasa uygundur."
+  },
+  {
+    "key": "magaza",
+    "title": "Mağazamız",
+    "text": "Lodos Ev mağazası İzmir Alsancak'ta, Örnek Sokak No: 12 adresindedir. Pazartesi–cumartesi 10.00–19.30 arasında açığız, pazar günleri kapalıyız.\n\nİnternetten verdiğiniz siparişi mağazadan teslim alabilirsiniz; hazır olduğunda mesajla haber veririz. Mağazanın önünde otopark yoktur, en yakın kapalı otopark 200 metre uzaklıktadır."
+  },
+  {
+    "key": "toptan",
+    "title": "Toptan ve kurumsal satış",
+    "text": "Otel, restoran ve kafeler için toptan satış yapıyoruz. En az sipariş adedi ürün başına 50'dir. 200 adedin üzerinde yüzde 25'e varan fiyat avantajı sunarız.\n\nTeklif almak için firma unvanınızı, istediğiniz ürünleri ve adetleri toptan@lodosev.example adresine yazın. Teklifiniz bir iş günü içinde hazırlanır. Numune gönderimi mümkündür, numune bedeli ilk siparişten düşülür."
+  },
+  {
+    "key": "hediye",
+    "title": "Hediye paketi yapıyor musunuz?",
+    "text": "Evet, sepette Hediye olarak gönder seçeneğini işaretlemeniz yeterli. Paketleme 60 TL'dir; kutu, kurdele ve elle yazılmış bir not kartı içerir. Hediye gönderilerinde pakete fiyat bilgisi koymayız."
+  },
+  {
+    "key": "garanti",
+    "title": "Garanti",
+    "text": "Ahşap mobilyalarımız üretim hatalarına karşı 2 yıl garantilidir. Aydınlatma ürünlerinde bu süre 3 yıldır. Tekstil ürünlerinde garanti belgesi verilmez.\n\nGaranti; yanlış montaj, su teması, çizik ve olağan aşınmayı kapsamaz. Başvuru için satın alma belgenizle ürünün fotoğrafını göndermeniz gerekir. Onarım en geç 20 iş gününde tamamlanır."
+  },
+  {
+    "key": "fatura",
+    "title": "Faturamı nasıl alırım?",
+    "text": "E-faturanız, paketiniz yola çıktığında e-posta adresinize gönderilir. Şirket adına kesilmesini istiyorsanız siparişi tamamlamadan önce vergi numarasını ve vergi dairesini girin. Kesilen faturada sonradan unvan değişikliği yapılamaz."
+  },
+  {
+    "key": "isleme",
+    "title": "İsim işleme ve kişiye özel ürünler",
+    "text": "Bornoz, havlu ve mutfak önlüklerine isim ya da kısa bir yazı işliyoruz. En fazla 15 karakter kullanılabilir, altı iplik rengi vardır. İşleme bedeli parça başına 75 TL'dir.\n\nKişiye özel ürünlerin hazırlanması 4 iş günü sürer; bu süre teslimat süresine eklenir."
+  },
+  {
+    "key": "puan",
+    "title": "Lodos Kart puanları",
+    "text": "Üye olduğunuzda her 100 TL'lik alışverişte 5 puan kazanırsınız. 1 puan 1 TL değerindedir ve bir sonraki alışverişinizde harcanabilir.\n\nPuanlar 12 ay geçerlidir. Doğum gününüzde hesabınıza 50 puan ekleriz. Üyelik ücretsizdir."
+  },
+  {
+    "key": "kupon",
+    "title": "İndirim kodum çalışmıyor",
+    "text": "Kodlar bir kez kullanılır ve başka kampanyalarla birleşmez. Kodun son kullanma tarihini ve alt tutar şartını kontrol edin. İndirimdeki ürünlerde kod geçmez. Kodu boşluk bırakmadan yazdığınız hâlde olmuyorsa ekran görüntüsü gönderin."
+  },
+  {
+    "key": "hali",
+    "title": "Kilim ve halı temizliği",
+    "text": "Pamuklu kilimlerimiz 30 derecede hassas programda yıkanabilir. Yün halılar makinede yıkanmaz; kuru temizlemeye verin ya da profesyonel bir yıkama firmasına yıkatın.\n\nLeke olduğunda bastırarak kurulayın, ovalamayın. Kaymaması için altına kaydırmaz ped koymanızı öneririz. Güneşte uzun süre kalan renkler solar."
+  },
+  {
+    "key": "montaj",
+    "title": "Meşe yemek masası kurulum talimatı",
+    "text": "Kutudan 4 bacak, 16 cıvata, 1 alyan anahtarı çıkar. Tablayı yumuşak bir örtünün üzerine ters koyun, bacakları köşelere yerleştirip cıvataları önce gevşek takın, sonra çapraz sırayla sıkın.\n\nKurulum iki kişiyle yaklaşık 25 dakika sürer. Masa en fazla 80 kg taşır. İsterseniz İzmir içinde ekibimiz 250 TL karşılığında kurulumu yapar."
+  },
+  {
+    "key": "iptal",
+    "title": "Siparişimi iptal etmek istiyorum",
+    "text": "Paket kargoya verilmeden önce Siparişlerim sayfasındaki Vazgeç düğmesiyle siparişinizi kendiniz iptal edebilirsiniz. Kargoya verildiyse paketi teslim almayın, bize geri döner. Ödemeniz aynı gün iade edilir, bankanızın hesaba geçirmesi birkaç günü bulabilir."
+  },
+  {
+    "key": "hasarli",
+    "title": "Ürün kırık veya eksik geldi",
+    "text": "Çok üzgünüz. Teslimattan sonraki 48 saat içinde paketin ve ürünün fotoğrafını bize gönderin. Yenisini ücretsiz yollarız, kırık parçayı geri istemeyiz. Kutuda ezilme varsa kuryeye tutanak tutturmanız işlemi hızlandırır."
+  },
+  {
+    "key": "atolye",
+    "title": "Seramik atölyesi",
+    "text": "Her cumartesi 14.00–17.00 arasında mağazamızın üst katında seramik atölyesi düzenliyoruz. Katılım kişi başı 950 TL'dir; çamur, sır ve pişirme dâhildir.\n\nGruplar en fazla 8 kişiliktir, önceden kayıt gerekir. 10 yaş ve üzeri çocuklar bir yetişkinle katılabilir. Yaptığınız parça iki hafta sonra teslim edilir."
+  },
+  {
+    "key": "kariyer",
+    "title": "Bizimle çalışın",
+    "text": "Açık pozisyonlarımızı bu sayfada yayımlıyoruz. Şu anda mağaza satış danışmanı ve depo görevlisi arıyoruz. Özgeçmişinizi ik@lodosev.example adresine gönderin. Uygun adaylara iki hafta içinde dönüş yapılır. Yaz döneminde üniversite öğrencileri için staj imkânı vardır."
+  },
+  {
+    "key": "kvkk",
+    "title": "Kişisel verileriniz",
+    "text": "Adınız, telefonunuz ve adresiniz yalnızca siparişinizi ulaştırmak için kullanılır. Verilerinizin silinmesini kvkk@lodosev.example adresine yazarak isteyebilirsiniz; talebiniz 30 gün içinde sonuçlanır. Ticari ileti almak istemezseniz mesajdaki bağlantıdan çıkabilirsiniz."
+  },
+  {
+    "key": "pamuk",
+    "title": "Kumaşlarımız ve sertifikalar",
+    "text": "Nevresimlerimiz yüzde 100 organik pamuktan, Denizli'de dokunur. Kumaşlarımız GOTS ve OEKO-TEX Standard 100 belgelidir; bebek cildine uygundur. İplik sayısı saten seride 300, ranforce seride 144'tür. Hayvansal malzeme kullanmıyoruz; yün halılar bunun tek istisnasıdır."
+  },
+  {
+    "key": "stok",
+    "title": "Tükenen ürün ne zaman gelir?",
+    "text": "Ürün sayfasındaki Gelince haber ver düğmesine basın, yeniden satışa çıktığında size mesaj atalım. Tekstil ürünleri genellikle 3 hafta içinde yenilenir. El yapımı seramiklerde bu süre 6 haftayı bulabilir. Ön sipariş almıyoruz."
+  },
+  {
+    "key": "international",
+    "title": "International orders",
+    "text": "We ship to the European Union, the United Kingdom and Switzerland. Parcels take 5 to 8 working days with a courier.\n\nThe flat rate is 19 EUR, and orders above 200 EUR travel free. Customs duties outside the EU are paid by the recipient. Furniture is not sent abroad."
+  },
+  {
+    "key": "candles",
+    "title": "Scented candle safety sheet",
+    "text": "Burn the candle for at most four hours at a time and trim the wick to 5 mm before lighting it again. Keep it away from children, pets and curtains.\n\nOur candles are made of soy wax. The large jar burns for about 45 hours, the small one for 20 hours. Stop using it when 1 cm of wax is left."
+  }
+]
