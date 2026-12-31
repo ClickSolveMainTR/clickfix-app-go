@@ -45,6 +45,7 @@ export function PortalComposer({
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState(empty);
   const [tooMany, setTooMany] = useState(false);
+  const [sentKey, setSentKey] = useState("");
   const { content, files } = message;
   const text = content.trim();
   const complete =
@@ -57,6 +58,7 @@ export function PortalComposer({
     setMessage((old) => ({ ...old, ...patch, key: uuid() }));
 
   const send = async () => {
+    setSentKey(message.key);
     try {
       await onSend({ ...message, content: text });
       setMessage(empty());
@@ -121,7 +123,8 @@ export function PortalComposer({
           {t("work.portal.too_many_files", { count: MAX_FILES })}
         </p>
       ) : null}
-      {error ? (
+      {/* A changed message is a new one: the old refusal no longer applies. */}
+      {error && sentKey === message.key ? (
         <Alert variant="destructive">
           <AlertDescription>{t(portalErrorKey(error))}</AlertDescription>
         </Alert>
