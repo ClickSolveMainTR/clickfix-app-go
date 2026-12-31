@@ -87,5 +87,6 @@
   "codes.WORK_AI_PROJECT_DISABLED": "AI is turned off for this project.",
   "codes.WORK_AI_CUSTOMER_DATA_DISABLED": "Sending customer messages to AI is turned off for work management.",
   "codes.WORK_AI_PROVIDER_NOT_APPROVED": "No AI provider is approved for work management.",
-  "codes.SUBJECT_IS_MEMBER": "This person is still a member of the organization. Remove them first."
+  "codes.SUBJECT_IS_MEMBER": "This person is still a member of the organization. Remove them first.",
+  "codes.CANNED_SHORTCUT_EXISTS": "This shortcut is already used."
 }
