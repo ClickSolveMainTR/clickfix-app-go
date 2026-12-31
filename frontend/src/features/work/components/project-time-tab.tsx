@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
+import { Loading } from "@/components/common/loading";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,7 +26,8 @@ export function ProjectTimeTab({ project }: { project: string }) {
   const { t } = useLocale();
   const { active } = useActiveOrganization();
   const slug = active?.slug ?? "";
-  const totals = useProjectTime(project).data;
+  const totalsQuery = useProjectTime(project);
+  const totals = totalsQuery.data;
   const [task, setTask] = useState("");
   const searchTasks = useCallback(
     async (q: string) => {
@@ -117,7 +120,15 @@ export function ProjectTimeTab({ project }: { project: string }) {
             </div>
           </CardContent>
         </Card>
-      ) : null}
+      ) : totalsQuery.isError ? (
+        <ErrorState
+          className="py-6"
+          title={t("common.error_generic")}
+          onRetry={() => void totalsQuery.refetch()}
+        />
+      ) : (
+        <Loading label={t("common.loading")} />
+      )}
     </div>
   );
 }

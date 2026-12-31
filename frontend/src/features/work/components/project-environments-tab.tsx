@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
+import { ErrorState } from "@/components/common/error-state";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
 import { AppInput, AppSelect } from "@/components/forms";
@@ -136,6 +137,13 @@ export function ProjectEnvironmentsTab({
         ) : null
       }
     >
+      {monitors.isError && !monitors.data ? (
+        <ErrorState
+          className="py-6"
+          title={t("common.error_generic")}
+          onRetry={() => void monitors.refetch()}
+        />
+      ) : null}
       {project.environments.length ? (
         <ul className="divide-y">
           {project.environments.map((environment) => (

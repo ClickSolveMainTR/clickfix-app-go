@@ -32,7 +32,7 @@ export function useProjectsColumns() {
           enableSorting: false,
           gridPrimary: true,
           cell: ({ row }) => (
-            <span className="flex min-w-0 flex-col">
+            <span className="flex max-w-xs min-w-0 flex-col lg:max-w-md">
               <span className="truncate font-medium">{row.original.name}</span>
               {row.original.description ? (
                 <span className="text-muted-foreground truncate text-xs">

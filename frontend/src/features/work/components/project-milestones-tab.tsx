@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
@@ -32,15 +33,26 @@ import {
 } from "@/features/work/lib/milestone";
 import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkMilestone } from "@/features/work/types";
+import { date } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 
 /** "Milestone" tab of a project: progress and the linked tasks (TMS-33). */
 export function ProjectMilestonesTab({ project }: { project: string }) {
   const { t } = useLocale();
-  const list = useMilestones(project).data;
+  const query = useMilestones(project);
+  const list = query.data;
   const [picked, setPicked] = useState("");
   const [creating, setCreating] = useState(false);
-  if (!list) return <Loading label={t("common.loading")} />;
+  if (!list)
+    return query.isError ? (
+      <ErrorState
+        className="py-6"
+        title={t("common.error_generic")}
+        onRetry={() => void query.refetch()}
+      />
+    ) : (
+      <Loading label={t("common.loading")} />
+    );
   const selected = list.items.find((m) => m.uuid === picked) ?? list.items[0];
 
   return (
@@ -101,7 +113,7 @@ function MilestoneCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const percent = milestonePercent(milestone, unit);
   const overdue = milestoneOverdue(milestone, format(new Date(), "yyyy-MM-dd"));
   return (
@@ -122,7 +134,9 @@ function MilestoneCard({
         ) : null}
       </span>
       <span className="text-muted-foreground block text-xs">
-        {milestone.due_date ?? t("work.milestones.no_due_date")}
+        {milestone.due_date
+          ? date(milestone.due_date, "d MMM yyyy", locale)
+          : t("work.milestones.no_due_date")}
       </span>
       <Progress
         value={percent}
@@ -159,7 +173,8 @@ function MilestonePanel({
 }) {
   const { t } = useLocale();
   const slug = useActiveOrganization().active?.slug ?? "";
-  const detail = useMilestone(milestone.uuid).data;
+  const detailQuery = useMilestone(milestone.uuid);
+  const detail = detailQuery.data;
   const remove = useDeleteMilestone();
   const setTask = useSetTaskMilestone();
   const [editing, setEditing] = useState(false);
@@ -234,7 +249,15 @@ function MilestonePanel({
             />
           ) : null}
           {!detail ? (
-            <Loading label={t("common.loading")} />
+            detailQuery.isError ? (
+              <ErrorState
+                className="py-6"
+                title={t("common.error_generic")}
+                onRetry={() => void detailQuery.refetch()}
+              />
+            ) : (
+              <Loading label={t("common.loading")} />
+            )
           ) : detail.tasks.length === 0 ? (
             <p className="text-muted-foreground text-sm">
               {t("work.milestones.no_tasks")}

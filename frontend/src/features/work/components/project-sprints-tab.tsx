@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { SprintBurndown } from "@/features/work/components/sprint-burndown";
@@ -29,15 +30,26 @@ import {
 } from "@/features/work/hooks/use-sprints";
 import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkSprint } from "@/features/work/types";
+import { date } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 
 /** "Sprint" tab of a project: its sprints, the scope and burndown of one (TMS-32). */
 export function ProjectSprintsTab({ project }: { project: string }) {
   const { t } = useLocale();
-  const list = useSprints(project).data;
+  const query = useSprints(project);
+  const list = query.data;
   const [picked, setPicked] = useState("");
   const [creating, setCreating] = useState(false);
-  if (!list) return <Loading label={t("common.loading")} />;
+  if (!list)
+    return query.isError ? (
+      <ErrorState
+        className="py-6"
+        title={t("common.error_generic")}
+        onRetry={() => void query.refetch()}
+      />
+    ) : (
+      <Loading label={t("common.loading")} />
+    );
   // The active sprint comes first to mind, else the first of the list.
   const selected =
     list.items.find((s) => s.uuid === picked) ??
@@ -107,9 +119,10 @@ function SprintPanel({
   canManage: boolean;
   canEdit: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const slug = useActiveOrganization().active?.slug ?? "";
-  const detail = useSprint(sprint.uuid).data;
+  const detailQuery = useSprint(sprint.uuid);
+  const detail = detailQuery.data;
   const start = useStartSprint();
   const close = useCloseSprint();
   const remove = useDeleteSprint();
@@ -161,7 +174,8 @@ function SprintPanel({
             <div className="space-y-1">
               <CardTitle>{sprint.name}</CardTitle>
               <CardDescription>
-                {sprint.start_date} / {sprint.end_date}
+                {date(sprint.start_date, "d MMM yyyy", locale)} /{" "}
+                {date(sprint.end_date, "d MMM yyyy", locale)}
                 {" · "}
                 {t("work.sprints.progress_tasks", {
                   done: sprint.done_tasks,
@@ -219,7 +233,15 @@ function SprintPanel({
         </CardHeader>
         <CardContent>
           {!detail ? (
-            <Loading label={t("common.loading")} />
+            detailQuery.isError ? (
+              <ErrorState
+                className="py-6"
+                title={t("common.error_generic")}
+                onRetry={() => void detailQuery.refetch()}
+              />
+            ) : (
+              <Loading label={t("common.loading")} />
+            )
           ) : (
             <SprintBurndown detail={detail} unit={unit} />
           )}

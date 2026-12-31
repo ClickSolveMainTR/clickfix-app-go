@@ -3,6 +3,7 @@
 import { ArrowRight, X } from "lucide-react";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +57,10 @@ export function RequestTargetsCard({
   const search = useSearchProjects();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [removing, setRemoving] = useState<{
+    key: string;
+    name: string;
+  } | null>(null);
   const rules = query.data ?? [];
   const taken = new Set(rules.map(keyOf));
   const groups = [
@@ -138,7 +143,7 @@ export function RequestTargetsCard({
                     aria-label={t("work.request_targets.remove", {
                       name: item?.name ?? "",
                     })}
-                    onClick={() => set.mutate(ruleOf(key, null))}
+                    onClick={() => setRemoving({ key, name: item?.name ?? "" })}
                   >
                     <X className="size-4" />
                   </Button>
@@ -194,6 +199,21 @@ export function RequestTargetsCard({
           </Button>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={t("work.request_targets.remove", { name: removing?.name ?? "" })}
+        description={t("work.request_targets.remove_description")}
+        confirmLabel={t("work.request_targets.remove_confirm")}
+        variant="destructive"
+        isPending={set.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          set.mutate(ruleOf(removing.key, null), {
+            onSettled: () => setRemoving(null),
+          });
+        }}
+      />
     </EntitySectionCard>
   );
 }

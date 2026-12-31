@@ -3,6 +3,8 @@
 import { Copy } from "lucide-react";
 import { useState } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
+import { Loading } from "@/components/common/loading";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
 import { OutageRequestsCard } from "@/features/work/components/outage-requests-card";
@@ -47,8 +49,12 @@ function Copyable({ label, value }: { label: string; value: string }) {
           size="icon"
           aria-label={`${t("work.projects.repositories.copy")}: ${label}`}
           onClick={async () => {
-            await navigator.clipboard.writeText(value);
-            appToast.success(t("work.projects.repositories.copied"));
+            try {
+              await navigator.clipboard.writeText(value);
+              appToast.success(t("work.projects.repositories.copied"));
+            } catch {
+              appToast.error(t("common.error_generic"));
+            }
           }}
         >
           <Copy className="size-4" />
@@ -79,7 +85,7 @@ function WebhookCard({
       title={t("work.projects.health.webhook.title")}
       description={t("work.projects.health.webhook.description")}
       actions={
-        readOnly || query.isPending ? null : hook ? (
+        readOnly || query.data === undefined ? null : hook ? (
           <div className="flex gap-2">
             <Button
               type="button"
@@ -111,10 +117,20 @@ function WebhookCard({
         )
       }
     >
-      {query.isError || create.isError ? (
+      {create.isError ? (
         <p role="alert" className="text-destructive text-sm">
           {t("common.error_generic")}
         </p>
+      ) : query.data === undefined ? (
+        query.isError ? (
+          <ErrorState
+            className="py-6"
+            title={t("common.error_generic")}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <Loading label={t("common.loading")} />
+        )
       ) : hook ? (
         <p className="text-muted-foreground text-sm">
           {hook.last_delivery_at
@@ -205,10 +221,16 @@ export function ProjectHealthTab({
         }
         badge={all.length}
       >
-        {monitors.isError ? (
-          <p role="alert" className="text-destructive py-4 text-sm">
-            {t("common.error_generic")}
-          </p>
+        {!monitors.data ? (
+          monitors.isError ? (
+            <ErrorState
+              className="py-6"
+              title={t("common.error_generic")}
+              onRetry={() => void monitors.refetch()}
+            />
+          ) : (
+            <Loading label={t("common.loading")} />
+          )
         ) : all.length ? (
           <ul className="divide-y">{all.map(row)}</ul>
         ) : (
@@ -221,7 +243,17 @@ export function ProjectHealthTab({
         title={t("work.projects.health.history")}
         description={t("work.projects.health.history_description")}
       >
-        {events.data?.length ? (
+        {!events.data ? (
+          events.isError ? (
+            <ErrorState
+              className="py-6"
+              title={t("common.error_generic")}
+              onRetry={() => void events.refetch()}
+            />
+          ) : (
+            <Loading label={t("common.loading")} />
+          )
+        ) : events.data.length ? (
           <ul className="divide-y">
             {events.data.map((event) => (
               <li key={event.uuid} className="flex items-center gap-3 py-3">
