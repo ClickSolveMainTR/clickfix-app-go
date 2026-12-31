@@ -24,9 +24,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { permissions } from "@/config/permissions";
+import { EndBreakGlassDialog } from "@/features/work/components/break-glass-banner";
 import {
   useBreakGlassList,
-  useEndBreakGlass,
   useOpenBreakGlass,
   useStartBreakGlass,
 } from "@/features/work/hooks/use-access";
@@ -116,9 +116,8 @@ export function BreakGlassTab() {
   const { limit, offset } = listState.params;
   const query = useBreakGlassList({ limit, offset });
   const mine = useOpenBreakGlass();
-  const end = useEndBreakGlass();
   const [opening, setOpening] = useState(false);
-  const { isPending: ending, mutate: endAccess } = end;
+  const [closing, setClosing] = useState("");
 
   const columns = useMemo(
     () =>
@@ -181,8 +180,7 @@ export function BreakGlassTab() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={ending}
-                  onClick={() => endAccess(original.uuid)}
+                  onClick={() => setClosing(original.uuid)}
                 >
                   {t("work.access.break_glass.close")}
                 </Button>
@@ -190,7 +188,7 @@ export function BreakGlassTab() {
             ) : null,
         }),
       ] as ColumnDef<WorkBreakGlass, unknown>[],
-    [endAccess, ending, locale, t],
+    [locale, t],
   );
 
   return (
@@ -242,6 +240,7 @@ export function BreakGlassTab() {
           {opening ? <OpenForm onClose={() => setOpening(false)} /> : null}
         </DialogContent>
       </Dialog>
+      <EndBreakGlassDialog uuid={closing} onClose={() => setClosing("")} />
     </EntitySectionCard>
   );
 }
