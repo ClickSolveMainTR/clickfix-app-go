@@ -474,7 +474,7 @@ func (q *Queries) ComplianceConversationPublicID(ctx context.Context, arg Compli
 }
 
 const complianceConversations = `-- name: ComplianceConversations :many
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id=$1 AND contact_id=$2 ORDER BY id FOR UPDATE
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations WHERE organization_id=$1 AND contact_id=$2 ORDER BY id FOR UPDATE
 `
 
 type ComplianceConversationsParams struct {
@@ -537,6 +537,9 @@ func (q *Queries) ComplianceConversations(ctx context.Context, arg ComplianceCon
 			&i.DepartmentSource,
 			&i.DepartmentConfidence,
 			&i.DepartmentRoutedAt,
+			&i.OwnerType,
+			&i.OwnerChangedAt,
+			&i.OwnerChangedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -652,7 +655,7 @@ func (q *Queries) ComplianceGetRequest(ctx context.Context, arg ComplianceGetReq
 }
 
 const complianceInstanceConversations = `-- name: ComplianceInstanceConversations :many
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id=$1 AND contact_id=$2 AND channel_instance_id=$3 ORDER BY id FOR UPDATE
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations WHERE organization_id=$1 AND contact_id=$2 AND channel_instance_id=$3 ORDER BY id FOR UPDATE
 `
 
 type ComplianceInstanceConversationsParams struct {
@@ -717,6 +720,9 @@ func (q *Queries) ComplianceInstanceConversations(ctx context.Context, arg Compl
 			&i.DepartmentSource,
 			&i.DepartmentConfidence,
 			&i.DepartmentRoutedAt,
+			&i.OwnerType,
+			&i.OwnerChangedAt,
+			&i.OwnerChangedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1120,7 +1126,7 @@ func (q *Queries) ComplianceRetentionAttachments(ctx context.Context, arg Compli
 }
 
 const complianceRetentionConversations = `-- name: ComplianceRetentionConversations :many
-SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at FROM conversations WHERE organization_id=$1 AND status='closed' AND closed_at < now()-make_interval(days=>$2::int)
+SELECT id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by FROM conversations WHERE organization_id=$1 AND status='closed' AND closed_at < now()-make_interval(days=>$2::int)
 AND anonymized_at IS NULL ORDER BY id LIMIT 200 FOR UPDATE
 `
 
@@ -1184,6 +1190,9 @@ func (q *Queries) ComplianceRetentionConversations(ctx context.Context, arg Comp
 			&i.DepartmentSource,
 			&i.DepartmentConfidence,
 			&i.DepartmentRoutedAt,
+			&i.OwnerType,
+			&i.OwnerChangedAt,
+			&i.OwnerChangedBy,
 		); err != nil {
 			return nil, err
 		}

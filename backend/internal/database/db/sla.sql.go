@@ -13,7 +13,7 @@ import (
 )
 
 const claimDueSLAMetrics = `-- name: ClaimDueSLAMetrics :many
-SELECT m.organization_id, m.conversation_id, m.metric, m.policy_id, m.target_seconds, m.cycle, m.started_at, m.resumed_at, m.consumed_seconds, m.paused_at, m.warn_at, m.due_at, m.warned_at, m.breached_at, m.completed_at, m.updated_at, c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at FROM conversation_sla_metrics m
+SELECT m.organization_id, m.conversation_id, m.metric, m.policy_id, m.target_seconds, m.cycle, m.started_at, m.resumed_at, m.consumed_seconds, m.paused_at, m.warn_at, m.due_at, m.warned_at, m.breached_at, m.completed_at, m.updated_at, c.id, c.uuid, c.organization_id, c.number, c.channel_type, c.channel_instance_id, c.contact_id, c.company_id, c.subject, c.status, c.status_id, c.priority, c.source, c.assignee_user_id, c.assignee_team_id, c.custom_fields, c.external_thread_id, c.sla_policy_id, c.first_response_due_at, c.next_response_due_at, c.resolution_due_at, c.sla_breached_at, c.first_response_at, c.waiting_since, c.snoozed_until, c.resolved_at, c.closed_at, c.last_message_at, c.last_inbound_at, c.last_outbound_at, c.last_message_preview, c.last_message_direction, c.message_count, c.meta, c.created_at, c.updated_at, c.deleted_at, c.merged_into_id, c.merged_at, c.anonymized_at, c.brand_id, c.department_id, c.department_source, c.department_confidence, c.department_routed_at, c.owner_type, c.owner_changed_at, c.owner_changed_by FROM conversation_sla_metrics m
 JOIN conversations c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
 WHERE m.completed_at IS NULL AND m.paused_at IS NULL AND m.breached_at IS NULL
   AND c.deleted_at IS NULL
@@ -111,6 +111,9 @@ func (q *Queries) ClaimDueSLAMetrics(ctx context.Context, arg ClaimDueSLAMetrics
 			&i.Conversation.DepartmentSource,
 			&i.Conversation.DepartmentConfidence,
 			&i.Conversation.DepartmentRoutedAt,
+			&i.Conversation.OwnerType,
+			&i.Conversation.OwnerChangedAt,
+			&i.Conversation.OwnerChangedBy,
 		); err != nil {
 			return nil, err
 		}
