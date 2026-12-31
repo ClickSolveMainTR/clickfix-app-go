@@ -125,6 +125,25 @@ test("the note says why the AI left the message to the team (CF-263)", () => {
   assert.deepEqual(pickAgentNote([handoff], conv, [bot]), {
     reasonCode: "no_source",
     notified: true,
+    need: null,
+    nextStep: null,
+    handoffReason: null,
+  });
+  // The model's brief for the teammate (MCF-16).
+  const briefed = {
+    ...handoff,
+    result: {
+      need: "Siparişini iptal etmek istiyor. ",
+      next_step: "Siparişi iptal edin.",
+      handoff_reason: " ",
+    },
+  };
+  assert.deepEqual(pickAgentNote([briefed], conv, [bot]), {
+    reasonCode: "no_source",
+    notified: true,
+    need: "Siparişini iptal etmek istiyor.",
+    nextStep: "Siparişi iptal edin.",
+    handoffReason: null,
   });
   assert.equal(pickAgentNote([handoff], conv, [msg("agent", later)]), null);
   assert.equal(pickAgentNote([handoff], conv), null);

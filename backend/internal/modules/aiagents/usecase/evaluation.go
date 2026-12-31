@@ -240,6 +240,7 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 	if cfg.Mode == "off" {
 		out.Outcome = "disabled"
 	}
+	out.Reply = handoffBrief(out.Reply, out.Outcome == "handoff")
 	return out, nil
 }
 

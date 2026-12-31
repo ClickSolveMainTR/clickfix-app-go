@@ -487,9 +487,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         />
       )}
       {agentNote && (
-        <p className="text-muted-foreground mb-2 flex items-start gap-2 px-1 text-xs">
+        <div className="text-muted-foreground mb-2 flex items-start gap-2 px-1 text-xs">
           <Sparkles className="mt-0.5 size-3.5 shrink-0" />
-          <span>
+          <div className="min-w-0 space-y-1 break-words">
             {t("inbox.copilot.agent_note", {
               reason: t(`ai_settings.reason.${agentNote.reasonCode}`),
             })}{" "}
@@ -498,8 +498,31 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 ? "inbox.copilot.agent_note_notified"
                 : "inbox.copilot.agent_note_silent",
             )}
-          </span>
-        </p>
+            {(agentNote.need ||
+              agentNote.nextStep ||
+              agentNote.handoffReason) && (
+              <dl className="space-y-0.5">
+                {(
+                  [
+                    ["need", agentNote.need],
+                    ["next_step", agentNote.nextStep],
+                    ["handoff_reason", agentNote.handoffReason],
+                  ] as const
+                ).map(
+                  ([key, value]) =>
+                    value && (
+                      <div key={key}>
+                        <dt className="text-foreground inline font-medium">
+                          {t(`inbox.copilot.agent_note_${key}`)}:
+                        </dt>{" "}
+                        <dd className="inline">{value}</dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+            )}
+          </div>
+        </div>
       )}
       {canCopilot && agentDraft && !copilot.open && !asking && (
         <button

@@ -25468,6 +25468,12 @@ export interface components {
             summary: string;
             confidence: number;
             handoff: boolean;
+            /** @description What the customer needs (handoff only, for the team) */
+            need?: string;
+            /** @description What the teammate should do next (handoff only, for the team) */
+            next_step?: string;
+            /** @description Why the AI stopped, in its own words (handoff only, for the team) */
+            handoff_reason?: string;
             /**
              * Format: uuid
              * @description Knowledge unit that answered without a generation call (CF-216)
@@ -26051,7 +26057,15 @@ export interface components {
             status: "running" | "completed" | "handoff" | "draft" | "skipped" | "unknown";
             /** Format: uuid */
             run_uuid: string | null;
+            /** @description What the job produced. A handed over reply may brief the teammate who takes over; the customer never sees these fields. */
             result: {
+                /** @description What the customer needs. Missing when no model wrote it. */
+                need?: string;
+                /** @description What the teammate should do next. Missing when no model wrote it. */
+                next_step?: string;
+                /** @description Why the AI stopped, in its own words. Missing when no model wrote it. */
+                handoff_reason?: string;
+            } & {
                 [key: string]: unknown;
             };
             reason: string;

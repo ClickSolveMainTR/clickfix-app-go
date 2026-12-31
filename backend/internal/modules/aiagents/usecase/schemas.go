@@ -31,13 +31,24 @@ func makeTriageSchema() map[string]any {
 	return schema
 }
 
-var replySchema = objectSchema(map[string]any{
-	"reply": textSchema(6000), "summary": textSchema(2000), "confidence": confidenceSchema(),
-	"handoff": map[string]any{"type": "boolean"},
-	// The model cites the short source labels of its input; the run turns
-	// them into chunk UUIDs (core.AgentOptions.ShortSources).
-	"citation_ids": map[string]any{"type": "array", "maxItems": 10, "items": textSchema(40)},
-})
+var replySchema = makeReplySchema()
+
+func makeReplySchema() map[string]any {
+	schema := objectSchema(map[string]any{
+		"reply": textSchema(6000), "summary": textSchema(2000), "confidence": confidenceSchema(),
+		"handoff": map[string]any{"type": "boolean"},
+		// The model cites the short source labels of its input; the run turns
+		// them into chunk UUIDs (core.AgentOptions.ShortSources).
+		"citation_ids": map[string]any{"type": "array", "maxItems": 10, "items": textSchema(40)},
+	})
+	// The brief of a handoff is optional: an answer has none. The limits are
+	// far above one sentence, because a field over its limit would fail the
+	// whole reply; handoffBrief cuts it for storage.
+	for _, field := range []string{"need", "next_step", "handoff_reason"} {
+		schema["properties"].(map[string]any)[field] = textSchema(1000)
+	}
+	return schema
+}
 
 // copilotSchema keeps the composer's text free of headings, quotes and notes
 // addressed to the agent: drafts are inserted into the reply box verbatim.
