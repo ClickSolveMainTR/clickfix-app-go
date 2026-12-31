@@ -16,6 +16,7 @@ import {
   useChannels,
   useVoiceCalls,
 } from "@/features/channels/hooks/use-channels";
+import { translateOr } from "@/features/channels/lib/translate-or";
 import type { VoiceCall } from "@/features/channels/types";
 import { datetime } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
@@ -101,9 +102,11 @@ export function VoiceCallsPage({ uuid }: { uuid: string }) {
                   FAILED.has(row.original.status) ? "danger" : "secondary"
                 }
               >
-                {t(`channels.calls.statuses.${row.original.status}`, {
-                  defaultValue: row.original.status,
-                })}
+                {translateOr(
+                  t,
+                  `channels.calls.statuses.${row.original.status}`,
+                  row.original.status,
+                )}
               </Badge>
               {row.original.recording_message_uuid ? (
                 <Badge variant="outline">{t("channels.calls.recorded")}</Badge>

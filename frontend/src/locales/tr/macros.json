@@ -40,5 +40,12 @@
   "actions.priority": "Öncelik",
   "actions.assign": "Atama",
   "actions.tag": "Etiket ekle",
-  "actions.untag": "Etiket kaldır"
+  "actions.untag": "Etiket kaldır",
+  "delete_description": "Bu işlem geri alınamaz.",
+  "toast.canned_created": "Hazır yanıt oluşturuldu",
+  "toast.canned_saved": "Hazır yanıt kaydedildi",
+  "toast.canned_deleted": "Hazır yanıt silindi",
+  "toast.macro_created": "Makro oluşturuldu",
+  "toast.macro_saved": "Makro kaydedildi",
+  "toast.macro_deleted": "Makro silindi"
 }

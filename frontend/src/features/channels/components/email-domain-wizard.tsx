@@ -13,6 +13,7 @@ import {
   useVerifyEmailDomain,
 } from "@/features/channels/hooks/use-channels";
 import type { EmailDomain } from "@/features/channels/types";
+import { translateOr } from "@/features/channels/lib/translate-or";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
@@ -68,9 +69,11 @@ export function EmailDomainWizard({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <Badge variant={data.status === "verified" ? "success" : "warning"}>
-              {t(`channels.email.domain_status.${data.status}`, {
-                defaultValue: data.status,
-              })}
+              {translateOr(
+                t,
+                `channels.email.domain_status.${data.status}`,
+                data.status,
+              )}
             </Badge>
             <Button
               type="button"

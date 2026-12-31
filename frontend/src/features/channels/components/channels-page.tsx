@@ -97,7 +97,7 @@ export function ChannelsPage() {
           description={t("channels.empty.description")}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((c) => (
             <ChannelCard
               key={c.uuid}
