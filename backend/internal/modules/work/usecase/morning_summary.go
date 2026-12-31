@@ -15,6 +15,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/orgctx"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/outbox"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/rbac"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -106,7 +107,7 @@ func (s *MorningSummaries) SaveSettings(ctx context.Context, org orgctx.Scope, u
 		}
 		changed = true
 		r, err := q.SaveWorkMorningSummarySettings(ctx, db.SaveWorkMorningSummarySettingsParams{
-			OrganizationID: org.ID, Enabled: next.Enabled, StartHour: int16(next.StartHour), EndHour: int16(next.EndHour), UpdatedBy: int8Of(user),
+			OrganizationID: org.ID, Enabled: next.Enabled, StartHour: safeconv.ToInt16(next.StartHour), EndHour: safeconv.ToInt16(next.EndHour), UpdatedBy: int8Of(user),
 		})
 		if err != nil {
 			return err

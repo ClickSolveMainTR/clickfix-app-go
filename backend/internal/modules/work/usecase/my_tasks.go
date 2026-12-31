@@ -7,6 +7,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -51,7 +52,7 @@ func (s *Tasks) Assigned(ctx context.Context, org, user int64, f model.AssignedF
 	}
 	tasks := map[string]model.Task{}
 	for project, of := range byProject {
-		rows, err := s.read(ctx, db.ListWorkTasksParams{OrganizationID: org, ProjectID: project, Ids: of, LimitCount: int32(len(of))})
+		rows, err := s.read(ctx, db.ListWorkTasksParams{OrganizationID: org, ProjectID: project, Ids: of, LimitCount: safeconv.ToInt32(len(of))})
 		if err != nil {
 			return nil, 0, err
 		}
