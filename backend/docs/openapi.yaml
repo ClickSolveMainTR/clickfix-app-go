@@ -60962,7 +60962,7 @@ components:
 
     Conversation:
       type: object
-      required: [uuid, number, channel_type, inbox, contact, company, subject, status, custom_status, priority, source, assignee, team, tag_uuids, custom_fields, unread_count, message_count, last_message_preview, last_message_direction, last_message_at, last_inbound_at, waiting_since, first_response_at, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, snoozed_until, resolved_at, window_open, window_ends_at, created_at, updated_at]
+      required: [uuid, number, channel_type, inbox, contact, company, subject, status, custom_status, priority, source, assignee, team, owner_type, tag_uuids, custom_fields, unread_count, message_count, last_message_preview, last_message_direction, last_message_at, last_inbound_at, waiting_since, first_response_at, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, snoozed_until, resolved_at, window_open, window_ends_at, created_at, updated_at]
       properties:
         brand_id: { type: [string, "null"], format: uuid }
         uuid: { type: string, format: uuid }
@@ -60978,6 +60978,7 @@ components:
         source: { type: string, enum: [inbound, outbound] }
         assignee: { oneOf: [{ $ref: "#/components/schemas/InboxRef" }, { type: "null" }] }
         team: { oneOf: [{ $ref: "#/components/schemas/InboxRef" }, { type: "null" }] }
+        owner_type: { type: string, enum: [none, human, ai], readOnly: true, description: "Who answers the conversation: nobody yet, a person or the AI (MCF-13). Not recorded yet, always none." }
         tag_uuids: { type: array, items: { type: string, format: uuid } }
         custom_fields: { type: object, additionalProperties: true }
         unread_count: { type: integer }
