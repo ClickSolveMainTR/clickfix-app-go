@@ -45,3 +45,42 @@ func TestTemplatesLoad(t *testing.T) {
 		}
 	}
 }
+
+// MCF-6: a question the knowledge base answers ("iade nasıl yapılır") is no
+// reason to hand over; the keywords are for a person and for serious cases.
+func TestTemplateHandoffKeywordsNameNoTopics(t *testing.T) {
+	templates, err := LoadTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tpl := range templates {
+		for _, word := range tpl.Plan.AIAgent.HandoffKeywords {
+			if word == "iade" || word == "iptal" {
+				t.Errorf("%s: handoff keyword %q is a topic", tpl.Key, word)
+			}
+		}
+	}
+}
+
+func TestMergeHandoffKeywords(t *testing.T) {
+	for name, tc := range map[string]struct {
+		current any
+		plan    []string
+		want    string
+	}{
+		"no config yet":       {nil, []string{"avukat"}, "insan,temsilci,human,agent,avukat"},
+		"the owner's own":     {[]any{"yönetici"}, []string{"avukat", "yönetici"}, "yönetici,avukat"},
+		"plan without a list": {nil, nil, "insan,temsilci,human,agent"},
+	} {
+		if got := strings.Join(mergeHandoffKeywords(tc.current, tc.plan), ","); got != tc.want {
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
+		}
+	}
+	many := make([]string, 40)
+	for i := range many {
+		many[i] = strings.Repeat("a", i+1)
+	}
+	if got := mergeHandoffKeywords(nil, many); len(got) != maxHandoffKeywords || got[0] != "insan" {
+		t.Errorf("the limit must keep the defaults: %v", got)
+	}
+}
