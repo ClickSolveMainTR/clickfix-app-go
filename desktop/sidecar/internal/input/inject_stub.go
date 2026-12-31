@@ -1,4 +1,4 @@
-//go:build !(darwin && cgo)
+//go:build !(darwin && cgo) && !windows
 
 package input
 
@@ -7,9 +7,9 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/desktop/sidecar/internal/control"
 )
 
-// Windows'ta girdi enjeksiyonu (SendInput) ekran yakalamayla birlikte ayrı
-// işte gelir; Linux'ta Destek uygulaması yoktur. Kapı bu platformlarda hiç
-// açılmaz (Accessibility Unsupported döner).
+// Linux'ta (ve cgo'suz macOS derlemesinde) girdi enjeksiyonu yoktur; Destek
+// uygulaması Linux'ta dağıtılmaz. Kapı bu platformlarda hiç açılmaz
+// (Accessibility Unsupported döner). Windows: inject_windows.go.
 
 // Accessibility desteklenmiyor.
 func Accessibility() capture.Permission { return capture.Unsupported }
