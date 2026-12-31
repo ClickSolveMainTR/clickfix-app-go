@@ -817,7 +817,13 @@ func (s *Service) PickFromWidget(ctx context.Context, org, conversationID int64,
 // (customer did not pick one). The AI must name a known department with at
 // least PredictThreshold confidence; otherwise the conversation stays
 // organization-wide for an agent to transfer.
-func (s *Service) Route(ctx context.Context, org, conversationID int64, transcript, locale string) (*model.Prediction, error) {
+//
+// The only department a conversation can go to is taken without a model call
+// (MCF-12): there is nothing to choose, and no other department whose
+// knowledge could reach the customer. A department with the AI turned off is
+// the exception. Taking it unasked would silence the AI for every customer of
+// the organization, so there the AI still has to find that it fits.
+func (s *Service) Route(ctx context.Context, org, conversationID int64, question, locale string) (*model.Prediction, error) {
 	conv, err := s.q.GetConversationDepartmentByID(ctx, db.GetConversationDepartmentByIDParams{OrganizationID: org, ID: conversationID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -831,14 +837,17 @@ func (s *Service) Route(ctx context.Context, org, conversationID int64, transcri
 	}
 	candidates := []model.Candidate{}
 	ids := map[uuid.UUID]int64{}
+	answers := false
 	for _, r := range rows {
 		if r.BrandID.Valid && (!conv.BrandID.Valid || r.BrandID != conv.BrandID) {
 			continue
 		}
+		answers = r.AiEnabled
 		candidates = append(candidates, model.Candidate{UUID: r.Uuid, Name: r.Name, Description: r.Description, RoutingHint: r.RoutingHint})
 		ids[r.Uuid] = r.ID
 	}
-	if len(candidates) == 0 || s.Classifier == nil {
+	only := len(candidates) == 1 && answers
+	if len(candidates) == 0 || (s.Classifier == nil && !only) {
 		// Nothing to route to: no write, a later first message may still be
 		// routed once departments exist.
 		return nil, nil
@@ -848,7 +857,14 @@ func (s *Service) Route(ctx context.Context, org, conversationID int64, transcri
 	if err != nil || n == 0 {
 		return nil, err
 	}
-	pred, err := s.Classifier.ClassifyDepartment(ctx, org, conv.ID, transcript, locale, candidates)
+	if only {
+		id := candidates[0].UUID
+		if err := s.move(ctx, org, conv, ids[id], model.SourceRule, nil, 0, convusecase.Actor{}, "", ""); err != nil {
+			return nil, err
+		}
+		return &model.Prediction{DepartmentUUID: &id, Confidence: 1, ByRule: true}, nil
+	}
+	pred, err := s.Classifier.ClassifyDepartment(ctx, org, conv.ID, question, locale, candidates)
 	if err != nil {
 		s.Log.WarnContext(ctx, "department_prediction_failed", "organization_id", org, "conversation_id", conv.ID, "error", err)
 		return nil, nil

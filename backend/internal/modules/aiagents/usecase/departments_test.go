@@ -53,16 +53,20 @@ func (r *deptRouter) Transfer(_ context.Context, _ int64, _ uuid.UUID, actor dep
 // department.
 func TestClassifyDepartment(t *testing.T) {
 	sales := uuid.New()
-	eng := &deptEngine{text: `{"department_uuid":"` + sales.String() + `","confidence":0.82,"reason":"fiyat soruyor"}`}
+	eng := &deptEngine{text: `{"department":"d1","confidence":0.82,"reason":"fiyat soruyor"}`}
 	s := &Service{Engine: eng}
 	p, err := s.ClassifyDepartment(context.Background(), 1, 2, "contact: Paket fiyatı nedir?", "tr", []deptmodel.Candidate{{UUID: sales, Name: "Satış", RoutingHint: "fiyat"}})
 	if err != nil || p.DepartmentUUID == nil || *p.DepartmentUUID != sales || p.Confidence != 0.82 {
 		t.Fatalf("prediction = %+v %v", p, err)
 	}
-	if eng.in.Task != "triage" || !strings.Contains(eng.in.Input, sales.String()) || eng.opts.Schema["required"] == nil || eng.opts.ConversationID != 2 {
+	if eng.in.Task != "triage" || !strings.Contains(eng.in.Input, `"id":"d1"`) || strings.Contains(eng.in.Input, sales.String()) || eng.opts.Schema["required"] == nil || eng.opts.ConversationID != 2 {
 		t.Fatalf("run = %+v %+v", eng.in, eng.opts)
 	}
-	eng.text = `{"department_uuid":null,"confidence":0.1,"reason":""}`
+	eng.text = `{"department":"d9","confidence":0.9,"reason":""}`
+	if p, err = s.ClassifyDepartment(context.Background(), 1, 2, "x", "tr", []deptmodel.Candidate{{UUID: sales, Name: "Satış"}}); err != nil || p.DepartmentUUID != nil {
+		t.Fatalf("unlisted id = %+v %v", p, err)
+	}
+	eng.text = `{"department":null,"confidence":0.1,"reason":""}`
 	if p, err = s.ClassifyDepartment(context.Background(), 1, 2, "x", "tr", nil); err != nil || p.DepartmentUUID != nil {
 		t.Fatalf("null = %+v %v", p, err)
 	}
