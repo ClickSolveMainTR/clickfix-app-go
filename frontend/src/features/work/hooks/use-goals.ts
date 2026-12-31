@@ -8,6 +8,7 @@ import {
   type GoalLink,
 } from "@/features/work/services/goals.service";
 import type { WorkGoalInput } from "@/features/work/types";
+import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 const goalKeys = {
@@ -45,12 +46,16 @@ export function useGoal(uuid: string) {
 /** A change shows in every goal above, so all of them are read again. */
 function useGoalMutation<T, R = unknown>(
   run: (slug: string, input: T) => Promise<R>,
-  { toast = true } = {},
+  { toast = true, success = "" } = {},
 ) {
   const slug = useSlug();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: T) => run(slug, input),
+    onSuccess: () => {
+      if (success) appToast.success(t(success));
+    },
     onError: toast
       ? (error: Error) => appToast.error(error.message)
       : undefined,
@@ -70,7 +75,9 @@ export const useSaveGoal = () =>
   );
 
 export const useDeleteGoal = () =>
-  useGoalMutation((slug, uuid: string) => goalsService.remove(slug, uuid));
+  useGoalMutation((slug, uuid: string) => goalsService.remove(slug, uuid), {
+    success: "work.goals.toast.deleted",
+  });
 
 export const useLinkGoalTask = () =>
   useGoalMutation((slug, input: GoalLink) => goalsService.setTask(slug, input));
