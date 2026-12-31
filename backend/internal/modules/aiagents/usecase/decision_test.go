@@ -189,6 +189,58 @@ func TestNewerMessageSupersedesTheReply(t *testing.T) {
 	}
 }
 
+// MCF-7: the customer keeps writing while every answer is prepared. Before
+// the limit the newer message's job answers; past it this answer goes out.
+func TestCustomerWhoKeepsWritingIsAnsweredPastTheWaitLimit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		waited string
+		limit  int32
+		want   int
+	}{
+		"below the default limit":        {"40 seconds", 0, 0},
+		"past the default limit":         {"70 seconds", 0, 1},
+		"out of bounds uses the default": {"40 seconds", 5, 0},
+		"past the organization's limit":  {"40 seconds", 30, 1},
+		"below the organization's limit": {"70 seconds", 120, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			fake := &taskFake{}
+			engine, org, actor, chunk := fastFixture(t, fake)
+			c, first := conversationFixture(t, engine, org)
+			pool := engine.Repo.Billing.Pool
+			write := func(text string) uuid.UUID {
+				var id uuid.UUID
+				if err := pool.QueryRow(ctx, `INSERT INTO messages(organization_id,conversation_id,direction,sender_type,sender_contact_id,kind,status,content)
+					VALUES($1,$2,'in','contact',$3,'text','received',$4) RETURNING uuid`, org, c.ID, c.ContactID, text).Scan(&id); err != nil {
+					t.Error(err)
+				}
+				return id
+			}
+			// The first message was never answered; the second one's job runs
+			// when a third arrives.
+			if _, err := pool.Exec(ctx, "UPDATE messages SET created_at=now()-$2::interval WHERE id=$1", first.ID, tc.waited); err != nil {
+				t.Fatal(err)
+			}
+			second := write("Bir de kargo ücreti ne kadar")
+			answer := groundedReply(chunk)
+			fake.reply = func(ctx context.Context, req ai.Request, turn int) (ai.Result, error) {
+				write("Orada mısınız?")
+				return answer(ctx, req, turn)
+			}
+			bot := &textBot{}
+			svc := New(&repository.Store{Repository: engine.Repo.Billing}, engine, bot)
+			saveConfig(t, svc, org, actor, func(cfg *model.Config) { cfg.ReplyWaitLimit = tc.limit })
+			if err := svc.Inbound(ctx, org, second); err != nil {
+				t.Fatal(err)
+			}
+			if len(bot.texts) != tc.want {
+				t.Fatalf("answers=%q want %d", bot.texts, tc.want)
+			}
+		})
+	}
+}
+
 // The customer waits for the department prediction only when a department
 // would change the answer.
 func TestRoutesBeforeReply(t *testing.T) {

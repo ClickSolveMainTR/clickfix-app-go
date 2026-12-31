@@ -28,8 +28,23 @@ UPDATE ai_agent_jobs SET status='unknown',reason='Interrupted execution; review 
 WHERE organization_id=$1 AND status='running' AND created_at<now()-interval '10 minutes';
 -- name: AIAgentLockConfig :one
 SELECT * FROM ai_agent_configs WHERE organization_id=$1 FOR SHARE;
--- name: AIAgentNewerInbound :one
-SELECT EXISTS(SELECT 1 FROM messages WHERE organization_id=$1 AND conversation_id=$2 AND id>sqlc.arg(trigger_id)::bigint AND direction='in' AND deleted_at IS NULL)::boolean;
+-- name: AIAgentSuperseded :one
+-- Whether the answer to trigger_id is left to a newer customer message's own
+-- job. Not once the oldest message this answer covers has waited longer than
+-- wait_limit_seconds (MCF-7): somebody who keeps writing is answered too.
+-- Answered is every message up to the trigger of an AI answer (a message that
+-- arrived while it was written is not), and everything before an agent's
+-- message or a handoff notice. A message older than an hour is history, not
+-- somebody waiting.
+SELECT (EXISTS(SELECT 1 FROM messages n WHERE n.organization_id=sqlc.arg(organization_id) AND n.conversation_id=sqlc.arg(conversation_id)
+  AND n.id>sqlc.arg(trigger_id)::bigint AND n.direction='in' AND n.deleted_at IS NULL)
+AND NOT EXISTS(SELECT 1 FROM messages w WHERE w.organization_id=sqlc.arg(organization_id) AND w.conversation_id=sqlc.arg(conversation_id)
+  AND w.id<=sqlc.arg(trigger_id)::bigint AND w.direction='in' AND w.deleted_at IS NULL
+  AND w.created_at<=now()-make_interval(secs => sqlc.arg(wait_limit_seconds)::int) AND w.created_at>now()-interval '1 hour'
+  AND w.id>COALESCE((SELECT max(CASE WHEN o.content_attributes ? 'ai_trigger_message_uuid' THEN COALESCE(o.reply_to_id,o.id) ELSE o.id END)
+    FROM messages o WHERE o.organization_id=sqlc.arg(organization_id) AND o.conversation_id=sqlc.arg(conversation_id)
+    AND o.direction='out' AND NOT o.private AND o.deleted_at IS NULL
+    AND (o.sender_type='agent' OR o.content_attributes ? 'ai_trigger_message_uuid' OR o.content_attributes->>'auto_reply' IN ('handoff','handoff_followup'))),0)))::boolean;
 
 -- name: AIAgentResolution :one
 -- A question or a courtesy alone resolves nothing (CF-262).

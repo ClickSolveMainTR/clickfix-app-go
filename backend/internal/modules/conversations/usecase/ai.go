@@ -57,11 +57,11 @@ func (s *Service) PostAI(ctx context.Context, org int64, trigger uuid.UUID, cont
 		if err != nil {
 			return err
 		}
-		newer, err := tx.Q.AIAgentNewerInbound(ctx, db.AIAgentNewerInboundParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID})
+		superseded, err := tx.Q.AIAgentSuperseded(ctx, db.AIAgentSupersededParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID, WaitLimitSeconds: cfg.ReplyWaitSeconds()})
 		if err != nil {
 			return err
 		}
-		if human || newer {
+		if human || superseded {
 			return fmt.Errorf("%w: conversation changed during AI generation", ErrInvalid)
 		}
 		inst, adapter, err := s.instances.Instance(ctx, org, conv.ChannelInstanceID.Int64)
