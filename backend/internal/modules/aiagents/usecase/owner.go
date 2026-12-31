@@ -13,7 +13,7 @@ import (
 // wrote to the customer (MCF-14). It decides nothing. "recorded" is false for
 // a conversation the backfill has not reached.
 func (s *Service) checkOwner(ctx context.Context, org, conversationID int64) {
-	c, err := s.Repo.Q.AIAgentOwnerCheck(ctx, db.AIAgentOwnerCheckParams{OrganizationID: org, ID: conversationID})
+	c, err := s.Repo.Q.ConversationOwnerCheck(ctx, db.ConversationOwnerCheckParams{OrganizationID: org, ID: conversationID})
 	if err != nil {
 		slog.WarnContext(ctx, "ai_owner_check_failed", "organization", org, "error", err)
 		return

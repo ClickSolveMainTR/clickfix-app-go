@@ -510,6 +510,44 @@ func (q *Queries) ConversationOwnerBackfillRange(ctx context.Context, organizati
 	return i, err
 }
 
+const conversationOwnerCheck = `-- name: ConversationOwnerCheck :one
+SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
+ (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
+ EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
+  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
+FROM conversations c WHERE c.organization_id=$1 AND c.id=$2
+`
+
+type ConversationOwnerCheckParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+type ConversationOwnerCheckRow struct {
+	Uuid        uuid.UUID `json:"uuid"`
+	OwnerType   string    `json:"owner_type"`
+	Recorded    bool      `json:"recorded"`
+	Status      string    `json:"status"`
+	Assigned    bool      `json:"assigned"`
+	PersonWrote bool      `json:"person_wrote"`
+}
+
+// What the old rule and the recorded owner say about a conversation, in one
+// snapshot (MCF-14).
+func (q *Queries) ConversationOwnerCheck(ctx context.Context, arg ConversationOwnerCheckParams) (ConversationOwnerCheckRow, error) {
+	row := q.db.QueryRow(ctx, conversationOwnerCheck, arg.OrganizationID, arg.ID)
+	var i ConversationOwnerCheckRow
+	err := row.Scan(
+		&i.Uuid,
+		&i.OwnerType,
+		&i.Recorded,
+		&i.Status,
+		&i.Assigned,
+		&i.PersonWrote,
+	)
+	return i, err
+}
+
 const conversationStatusFacets = `-- name: ConversationStatusFacets :many
 SELECT c.status, COUNT(*)::bigint AS count FROM conversations c
 WHERE c.organization_id = $1 AND c.deleted_at IS NULL
