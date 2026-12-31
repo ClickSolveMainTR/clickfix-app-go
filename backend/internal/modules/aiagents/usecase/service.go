@@ -937,7 +937,7 @@ var localePattern = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
 func (s *Service) Copilot(ctx context.Context, org, actor int64, id uuid.UUID, in model.CopilotInput) (core.RunResult, error) {
 	instruction, ok := map[string]string{
 		"suggest_reply": "Draft a reply grounded in public knowledge. Do not send anything.",
-		"summarize":     "Summarize the support conversation and pending commitments.",
+		"summarize":     "Summarize the support conversation and pending commitments for the support agent. This is not a reply to the customer: no greeting or sign-off, never address the customer, refer to them in the third person.",
 		"rewrite":       "Rewrite the agent draft clearly without changing facts or commitments.",
 		"translate":     "Translate the agent draft faithfully into the requested locale.",
 		"tone":          "Adjust the draft to the requested tone without changing facts or commitments.",

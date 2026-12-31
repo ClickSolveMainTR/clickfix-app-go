@@ -179,7 +179,7 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
           <ChannelGlyph type={c.channel_type} className="size-4 shrink-0" />
           <div className="min-w-0">
             <h2 className="truncate text-sm leading-tight font-semibold">
-              {c.subject || contactLabel(c)}
+              {c.subject || contactLabel(c, t("inbox.contact.unnamed"))}
             </h2>
             <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
               <span className="truncate">
@@ -513,7 +513,7 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
           <CallButton phone={c.contact.phone} />
           <StartVideoButton
             conversation={c.uuid}
-            name={c.subject || contactLabel(c)}
+            name={c.subject || contactLabel(c, t("inbox.contact.unnamed"))}
           />
           <RemoteSupportButton conversation={c.uuid} />
 
