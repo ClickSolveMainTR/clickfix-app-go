@@ -4,6 +4,7 @@ import { GitBranch, GitCommitHorizontal, GitPullRequest } from "lucide-react";
 
 import { EntitySectionCard } from "@/components/entity";
 import { Badge } from "@/components/ui/badge";
+import { CardLoadError } from "@/features/work/components/task-parts";
 import { useTaskGitLinks } from "@/features/work/hooks/use-tasks";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -22,7 +23,11 @@ function reference(kind: string, id: string) {
 /** Branches, commits and pull requests that name the task's code (TMS-55). */
 export function TaskGitCard({ task }: { task: string }) {
   const { t } = useLocale();
-  const items = useTaskGitLinks(task).data ?? [];
+  const query = useTaskGitLinks(task);
+  const items = query.data ?? [];
+  if (query.isError && !query.data) {
+    return <CardLoadError title={t("work.git_links.title")} query={query} />;
+  }
   if (!items.length) return null;
 
   return (

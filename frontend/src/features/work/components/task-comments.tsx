@@ -29,6 +29,7 @@ import type {
 } from "@/features/work/types";
 import { datetime, relativeDatetime } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 function EditsDialog({
   task,
@@ -213,6 +214,8 @@ export function TaskComments({
         onConfirm={() => {
           if (deleting) {
             remove.mutate(deleting.uuid, {
+              onSuccess: () =>
+                appToast.success(t("work.tasks.toast.comment_deleted")),
               onSettled: () => setDeleting(null),
             });
           }

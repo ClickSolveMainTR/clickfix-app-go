@@ -4,11 +4,13 @@ import Link from "next/link";
 
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
+import { EntitySectionCard } from "@/components/entity";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
 import type { WorkConfigItem, WorkTask } from "@/features/work/types";
 import { cn } from "@/lib/utils";
 import { date } from "@/lib/utils/format";
+import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 
 /** A status, priority or label with its color. */
@@ -60,6 +62,32 @@ export function TaskLink({
       <span className="text-muted-foreground tabular-nums">{task.code}</span>{" "}
       {task.title}
     </Link>
+  );
+}
+
+/**
+ * A card that shows only when there is something in it still says when it could
+ * not be read; who may not read it sees nothing.
+ */
+export function CardLoadError({
+  title,
+  query,
+}: {
+  title: string;
+  query: { error: unknown; refetch: () => unknown };
+}) {
+  const { t } = useLocale();
+  const { error } = query;
+  if (isApiError(error) && (error.isNotFound || error.isForbidden)) return null;
+  return (
+    <EntitySectionCard title={title}>
+      <ErrorState
+        title={t("common.error_generic")}
+        description={t("work.tasks.load_part_failed")}
+        onRetry={() => void query.refetch()}
+        retryLabel={t("common.retry")}
+      />
+    </EntitySectionCard>
   );
 }
 
