@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Bot,
   Loader2,
   Lock,
   Paperclip,
@@ -48,6 +49,7 @@ import {
   useInboxAgents,
   useInboxScope,
   useMessages,
+  useHandToAI,
   useSendMessage,
 } from "../hooks/use-inbox";
 import { pickAgentDraft, pickAgentNote } from "../lib/agent-draft";
@@ -77,6 +79,8 @@ type Props = {
   onTypingChange?: (typing: boolean) => void;
   /** Agent copilot (CF-66): needs the reply permission. */
   canCopilot?: boolean;
+  /** May give the conversation to the AI (MCF-15). */
+  canHandToAI?: boolean;
 };
 
 const MAX_HEIGHT = 240;
@@ -88,7 +92,14 @@ const MAX_HEIGHT = 240;
  * while typing and attach on send. Sending is optimistic.
  */
 export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
-  { conversation, canReply, canNote, onTypingChange, canCopilot = canReply },
+  {
+    conversation,
+    canReply,
+    canNote,
+    onTypingChange,
+    canCopilot = canReply,
+    canHandToAI = false,
+  },
   ref,
 ) {
   const { t, locale } = useLocale();
@@ -117,6 +128,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const pendingCaret = useRef<number | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const send = useSendMessage(uuid);
+  const handToAI = useHandToAI(uuid);
   // CF-250: closing text appended to the reply; the server remembers the
   // agent's pick and offers it (else the default) as `selected`.
   const closing = useConversationClosingTexts(uuid, canReply);
@@ -811,6 +823,28 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 setAsking(true);
               }}
             />
+          )}
+          {canHandToAI && conversation.can_hand_to_ai && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              title={t("inbox.composer.hand_to_ai_hint")}
+              disabled={handToAI.isPending}
+              onClick={() =>
+                handToAI.mutate(undefined, {
+                  onSuccess: () =>
+                    appToast.success(t("inbox.composer.hand_to_ai_done")),
+                })
+              }
+            >
+              {handToAI.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Bot className="size-4" />
+              )}
+              {t("inbox.composer.hand_to_ai")}
+            </Button>
           )}
           {closingText.show && closing.data ? (
             <ClosingTextPicker

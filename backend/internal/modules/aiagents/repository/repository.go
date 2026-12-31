@@ -28,6 +28,7 @@ func (s *Store) Config(ctx context.Context, org int64) (model.Config, int32, err
 		return out, 0, err
 	}
 	out.ReplyWaitLimit = out.ReplyWaitSeconds()
+	out.OwnerRule = row.OwnerRule
 	return out, row.Revision, nil
 }
 

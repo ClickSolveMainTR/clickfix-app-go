@@ -112,6 +112,7 @@
   "labels.tenant.conversations.read_all": "View every conversation (all teams)",
   "labels.tenant.conversations.note": "Write internal notes",
   "labels.tenant.conversations.assign": "Assign conversations",
+  "labels.tenant.conversations.hand_to_ai": "Give conversations to the AI",
   "labels.tenant.conversations.delete": "Delete conversations",
   "labels.tenant.conversations.export": "Export conversations",
   "labels.tenant.tickets.read": "View product requests (own teams only)",

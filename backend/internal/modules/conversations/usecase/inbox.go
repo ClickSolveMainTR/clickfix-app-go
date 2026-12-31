@@ -310,6 +310,9 @@ type Detail struct {
 	// ScreenContext is the page and events the widget sent with the latest
 	// inbound message: "hangi ekrandan yazdı" (CF-197). Null when none.
 	ScreenContext *screenctx.Screen `json:"screen_context"`
+	// CanHandToAI: the conversation can be given to the AI now (MCF-15).
+	// False while the organization's owner rule is off.
+	CanHandToAI bool `json:"can_hand_to_ai"`
 }
 
 // Get returns one conversation for viewer.
@@ -349,6 +352,9 @@ func (s *Service) Get(ctx context.Context, orgID, viewerID int64, id uuid.UUID) 
 	case err == nil:
 		d.ScreenContext = screenctx.Parse(screen.PageUrl, screen.Events, screen.CreatedAt.Time)
 	case !errors.Is(err, pgx.ErrNoRows):
+		return Detail{}, err
+	}
+	if d.CanHandToAI, err = s.canHandToAI(ctx, r.Conversation); err != nil {
 		return Detail{}, err
 	}
 	return d, nil

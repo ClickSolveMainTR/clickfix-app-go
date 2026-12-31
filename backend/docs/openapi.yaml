@@ -15774,6 +15774,30 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/tenant/conversations/{uuid}/hand-to-ai:
+    post:
+      tags: [Tenant]
+      operationId: handTenantConversationToAi
+      summary: Give the conversation to the AI
+      description: "Requires `tenant.conversations.hand_to_ai`. The AI becomes the conversation's owner, the assignee is removed and the team stays. When nobody answered the customer's last message, the AI answers it now. Nothing changes while the AI already has the conversation. `409 AI_UNAVAILABLE` when the AI does not answer customers here: the feature is off for the organization, the agent is not autonomous, or the channel or working hours exclude it. `400` for a resolved or closed conversation. `can_hand_to_ai` of the conversation says beforehand whether this works."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/XOrganization"
+        - $ref: "#/components/parameters/ResourceUUID"
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvelopeConversationDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TenantForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /v1/tenant/conversations/{uuid}/tags:
     post:
       tags: [Tenant]
@@ -61068,8 +61092,11 @@ components:
       allOf:
         - $ref: "#/components/schemas/Conversation"
         - type: object
-          required: [tags, participants]
+          required: [tags, participants, can_hand_to_ai]
           properties:
+            can_hand_to_ai:
+              type: boolean
+              description: The conversation can be given to the AI now (`POST /v1/tenant/conversations/{uuid}/hand-to-ai`). Always false while the feature is off for the organization.
             tags: { type: array, items: { $ref: "#/components/schemas/Tag" } }
             participants: { type: array, items: { $ref: "#/components/schemas/ConversationParticipant" } }
             screen_context:

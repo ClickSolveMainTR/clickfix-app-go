@@ -434,7 +434,7 @@ func (b *textBot) PostAI(_ context.Context, _ int64, _ uuid.UUID, text string, _
 func TestConsumersAreSplitByLatency(t *testing.T) {
 	svc := &Service{}
 	reply, resolution := svc.Consumer(), svc.ResolutionConsumer()
-	if reply.Name != "ai.conversation" || reply.Queue != queue.QueueAI || len(reply.Events) != 1 || reply.Events[0] != events.MessagesReceived {
+	if reply.Name != "ai.conversation" || reply.Queue != queue.QueueAI || strings.Join(reply.Events, ",") != events.MessagesReceived+","+events.ConversationsHandedToAI {
 		t.Fatalf("reply consumer: %+v", reply)
 	}
 	if resolution.Name != "ai.resolution" || resolution.Queue != "" || strings.Join(resolution.Events, ",") != events.ConversationsResolved+","+events.MessagesStatusChanged {

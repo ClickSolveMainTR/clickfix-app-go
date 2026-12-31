@@ -25,8 +25,8 @@ const (
 // first, so the message can be claimed again; the retry repeats every check
 // (superseded, human reply, PostAI's lock). nil: the job goes on and ends as
 // for any other error.
-func (s *Service) deferJob(ctx context.Context, job db.AiAgentJob, msg db.Message, runErr error) error {
-	if !errors.Is(runErr, coremodel.ErrConcurrency) || time.Since(msg.CreatedAt.Time) >= maxDeferAge || queue.LastAttempt(ctx) {
+func (s *Service) deferJob(ctx context.Context, job db.AiAgentJob, msg db.Message, waiting time.Time, runErr error) error {
+	if !errors.Is(runErr, coremodel.ErrConcurrency) || time.Since(waiting) >= maxDeferAge || queue.LastAttempt(ctx) {
 		return nil
 	}
 	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -38,6 +38,6 @@ func (s *Service) deferJob(ctx context.Context, job db.AiAgentJob, msg db.Messag
 		return nil
 	}
 	slog.InfoContext(ctx, "ai_stage", "stage", "job_deferred", "outcome", "deferred", "task", job.Task, "organization_id", job.OrganizationID,
-		"message_uuid", msg.Uuid, "waited_ms", time.Since(msg.CreatedAt.Time).Milliseconds(), "retry_in_ms", deferFor.Milliseconds())
+		"message_uuid", msg.Uuid, "waited_ms", time.Since(waiting).Milliseconds(), "retry_in_ms", deferFor.Milliseconds())
 	return &queue.RetryAfterError{After: deferFor, Reason: "AI call limit of the organization is in use"}
 }

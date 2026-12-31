@@ -610,7 +610,9 @@ function TimelineEvent({ message: m }: { message: OptimisticMessage }) {
     case "owner_changed":
       text =
         a.to === "ai"
-          ? t("inbox.events.owner_ai")
+          ? a.actor_name
+            ? t("inbox.events.owner_handed", { actor })
+            : t("inbox.events.owner_ai")
           : a.to === "none"
             ? t("inbox.events.owner_none")
             : a.actor_name

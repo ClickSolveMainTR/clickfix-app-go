@@ -69,6 +69,11 @@ func (s *Service) route(ctx context.Context, orgID, conversationID int64, reason
 		}
 	} else if conv.AssigneeUserID.Valid {
 		return 0, nil
+	} else if imported == nil {
+		held, err := s.q.ConversationHeldByAI(ctx, db.ConversationHeldByAIParams{OrganizationID: orgID, ID: conv.ID})
+		if err != nil || held {
+			return 0, err
+		}
 	}
 
 	team := conv.AssigneeTeamID

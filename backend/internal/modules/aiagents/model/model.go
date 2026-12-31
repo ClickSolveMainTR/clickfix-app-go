@@ -27,6 +27,8 @@ type Config struct {
 	BusinessHoursOnly bool     `json:"business_hours_only"`
 	Confidence        float64  `json:"confidence_threshold"`
 	HandoffKeywords   []string `json:"handoff_keywords"`
+	// OwnerRule is a column, not a setting: an operator turns it on (MCF-15).
+	OwnerRule bool `json:"-"`
 	// ReplyWaitLimit is how many seconds a customer who keeps writing waits
 	// at most (MCF-7): past it the answer being prepared is sent although a
 	// newer message arrived. Read it through ReplyWaitSeconds.

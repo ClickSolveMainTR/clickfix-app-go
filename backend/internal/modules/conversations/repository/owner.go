@@ -15,8 +15,9 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 )
 
-// Conversation ownership (MCF-14). Written in shadow: the AI still decides
-// with the old rule (an assignee, or any message of a person).
+// Conversation ownership (MCF-14). The AI decides with it only in an
+// organization whose owner_rule is on (MCF-15); elsewhere it is recorded in
+// shadow and the old rule (an assignee, or any message of a person) holds.
 
 // EventOwnerChanged is the timeline event and the audit action's suffix.
 const EventOwnerChanged = "owner_changed"
@@ -24,7 +25,7 @@ const EventOwnerChanged = "owner_changed"
 // Own applies e to the owner of conv, which must be the current row, locked
 // by this transaction. A change is written to the timeline and the audit
 // log; the returned messages are the timeline entries to publish. An event
-// that changes nothing writes nothing. actorID 0 is the system or the AI.
+// that changes nothing writes nothing, except HandToAI: the AI starts anew. actorID 0 is the system or the AI.
 func (t *Tx) Own(ctx context.Context, conv db.Conversation, e ownership.Event, actorID int64) (db.Conversation, []db.Message, error) {
 	cur := ownership.State{
 		Owner:  ownership.Owner(conv.OwnerType),
@@ -34,7 +35,7 @@ func (t *Tx) Own(ctx context.Context, conv db.Conversation, e ownership.Event, a
 	if err != nil {
 		return conv, nil, err
 	}
-	if next.Owner == cur.Owner {
+	if next.Owner == cur.Owner && e != ownership.HandToAI {
 		return conv, nil, nil
 	}
 	conv, err = t.Q.SetConversationOwner(ctx, db.SetConversationOwnerParams{
@@ -160,4 +161,32 @@ func (s *Store) BackfillOwners(ctx context.Context, orgID int64, opt OwnerBackfi
 		}
 	}
 	return out, nil
+}
+
+// Errors of SetOwnerRule.
+var (
+	ErrNoAgentConfig = errors.New("conversations: the organization has no AI agent settings")
+	ErrOwnersMissing = errors.New("conversations: owners are missing; run the backfill first")
+)
+
+// SetOwnerRule turns the organization's owner rule on or off (MCF-15). It
+// does not go on while answered conversations have no recorded owner.
+func (s *Store) SetOwnerRule(ctx context.Context, orgID int64, on bool) error {
+	if on {
+		left, err := s.BackfillOwners(ctx, orgID, OwnerBackfill{})
+		if err != nil {
+			return err
+		}
+		if n := left.Human + left.AI; n > 0 {
+			return fmt.Errorf("%w (%d conversations)", ErrOwnersMissing, n)
+		}
+	}
+	n, err := s.q.SetOwnerRule(ctx, db.SetOwnerRuleParams{OwnerRule: on, OrganizationID: orgID})
+	if err != nil {
+		return fmt.Errorf("conversations: set owner rule: %w", err)
+	}
+	if n == 0 {
+		return ErrNoAgentConfig
+	}
+	return nil
 }

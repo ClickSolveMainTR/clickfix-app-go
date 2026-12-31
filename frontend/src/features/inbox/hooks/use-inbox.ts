@@ -72,6 +72,7 @@ export function useInboxScope() {
     canNote:
       perms.has(Permission.TenantConversationsNote) ||
       perms.has(Permission.TenantConversationsReply),
+    canHandToAI: perms.has(Permission.TenantConversationsHandToAI),
     canAssign:
       perms.has(Permission.TenantConversationsAssign) ||
       perms.has(Permission.TenantConversationsManage),
@@ -372,6 +373,22 @@ export function useUpdateConversation(uuid: string) {
   });
 }
 
+/** Gives the conversation to the AI, which answers the waiting message. */
+export function useHandToAI(uuid: string) {
+  const { org } = useInboxScope();
+  const qc = useQueryClient();
+  return useAppMutation({
+    mutationFn: () => inboxService.handToAI(uuid),
+    onSuccess: (data) => qc.setQueryData(inboxKeys.detail(org, uuid), data),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: inboxKeys.lists(org) });
+      void qc.invalidateQueries({ queryKey: inboxKeys.counts(org) });
+      void qc.invalidateQueries({ queryKey: inboxKeys.messages(org, uuid) });
+      void qc.invalidateQueries({ queryKey: inboxKeys.aiJobs(org, uuid) });
+    },
+  });
+}
+
 export function useConversationTag(uuid: string) {
   const { org } = useInboxScope();
   const qc = useQueryClient();
@@ -519,6 +536,10 @@ export function useInboxLive(
       if (ev.type === "ai.job_finished") {
         void qc.invalidateQueries({
           queryKey: inboxKeys.aiJobs(org, ev.conversation_uuid),
+        });
+        // A handoff lets the team give the conversation back (can_hand_to_ai).
+        void qc.invalidateQueries({
+          queryKey: inboxKeys.detail(org, ev.conversation_uuid),
         });
         return;
       }
