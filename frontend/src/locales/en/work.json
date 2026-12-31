@@ -323,6 +323,7 @@
   "config.scope": "Whose settings?",
   "config.scope_organization": "Company default",
   "config.load_failed": "Task settings could not be loaded. Try again.",
+  "config.departments_load_failed": "Departments could not be loaded. Try again.",
   "config.saved": "Task settings saved.",
   "config.discard": "Discard",
   "config.changed_meanwhile": "Someone else changed this list while you were editing. The current version is loaded; make your change again.",

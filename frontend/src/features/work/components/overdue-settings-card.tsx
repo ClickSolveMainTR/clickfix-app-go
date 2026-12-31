@@ -13,6 +13,7 @@ import {
   useOverdueSettings,
   useSaveOverdueSettings,
 } from "@/features/work/hooks/use-overdue";
+import { SettingsCardState } from "@/features/work/components/settings-card-state";
 import { useLocale } from "@/providers/locale-provider";
 
 /** Turns the overdue task notices to managers on for the organization (CF-297). */
@@ -21,10 +22,10 @@ export function OverdueSettingsCard() {
   const query = useOverdueSettings();
   const save = useSaveOverdueSettings();
   const settings = query.data;
-  if (!settings) return null;
+  if (!settings) return <SettingsCardState query={query} />;
 
   return (
-    <Card className="mb-4">
+    <Card>
       <CardHeader>
         <CardTitle>{t("work.overdue.settings.title")}</CardTitle>
         <CardDescription>

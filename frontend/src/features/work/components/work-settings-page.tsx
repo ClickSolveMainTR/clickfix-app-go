@@ -30,7 +30,8 @@ const COMPANY = "company";
 export function WorkSettingsPage() {
   const { t } = useLocale();
   const { active } = useActiveOrganization();
-  const { options: departments } = useDepartmentOptions();
+  const departmentOptions = useDepartmentOptions();
+  const departments = departmentOptions.options;
   const [selected, setSelected] = useState(COMPANY);
   const title = t("work.config.page_title");
 
@@ -51,8 +52,14 @@ export function WorkSettingsPage() {
         { label: title },
       ]}
     >
-      {departments.length ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+      {departmentOptions.isError ? (
+        <ErrorState
+          title={t("common.error_generic")}
+          description={t("work.config.departments_load_failed")}
+          onRetry={() => void departmentOptions.refetch()}
+        />
+      ) : departments.length ? (
+        <div className="flex flex-wrap items-center gap-3">
           <Label htmlFor="work-config-scope">{t("work.config.scope")}</Label>
           <Select value={selected} onValueChange={setSelected}>
             <SelectTrigger id="work-config-scope" className="w-64">
@@ -93,12 +100,10 @@ export function WorkSettingsPage() {
         }
       />
       {selected === COMPANY ? null : (
-        <div className="mt-4">
-          <AutomationsCard
-            key={selected}
-            scope={{ type: "department", uuid: selected }}
-          />
-        </div>
+        <AutomationsCard
+          key={selected}
+          scope={{ type: "department", uuid: selected }}
+        />
       )}
     </EntityPage>
   );
