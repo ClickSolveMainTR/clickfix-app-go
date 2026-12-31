@@ -205,6 +205,8 @@ export function ObjectRecordsPage({ typeUuid }: { typeUuid: string }) {
   }, [canWrite, definitions, handleDelete, locale, sortableTypes, t]);
 
   const total = records.data?.total ?? 0;
+  const isFiltered =
+    Boolean(listState.params.q) || Object.keys(filterParams).length > 0;
 
   const objectType = typeQuery.data;
   const title = objectType?.plural_label ?? t("custom_fields.records.title");
@@ -271,14 +273,24 @@ export function ObjectRecordsPage({ typeUuid }: { typeUuid: string }) {
         isLoading={records.isLoading || defsQuery.isLoading}
         isError={records.isError}
         onRetry={() => void records.refetch()}
-        emptyTitle={t("custom_fields.records.empty_title")}
-        emptyDescription={t("custom_fields.records.empty_description")}
+        emptyTitle={t(
+          isFiltered
+            ? "custom_fields.records.empty_filtered_title"
+            : "custom_fields.records.empty_title",
+        )}
+        emptyDescription={t(
+          isFiltered
+            ? "custom_fields.records.empty_filtered_description"
+            : "custom_fields.records.empty_description",
+        )}
         total={total}
         manual={{ pagination: true, sorting: true, filtering: true }}
         state={listState.tableState}
         features={{
           persistKey: `custom-object-${typeUuid}-v1`,
           multiSort: false,
+          // No bulk actions here, so a selection would lead nowhere.
+          rowSelection: false,
         }}
         toolbarExtra={
           <>

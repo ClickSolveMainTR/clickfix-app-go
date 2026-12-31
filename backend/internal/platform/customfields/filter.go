@@ -252,6 +252,24 @@ func SortExpr(column, field string, defs []Definition) (expr string, ok bool) {
 	return "", false
 }
 
+// SearchExprs returns the text expressions a free-text search on column may
+// read: live text-like fields shown on agent screens. Sensitive fields are left
+// out so a search cannot be used to guess their values.
+func SearchExprs(column string, defs []Definition) []string {
+	var out []string
+	for _, d := range defs {
+		if d.Sensitive || !d.Allows(AudienceAgent) {
+			continue
+		}
+		switch d.Type {
+		case TypeText, TypeTextarea, TypeURL, TypeEmail, TypePhone:
+			// The key is validated by IsValidKey; safe to inline.
+			out = append(out, fmt.Sprintf("%s->>'%s'", column, d.Key))
+		}
+	}
+	return out
+}
+
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

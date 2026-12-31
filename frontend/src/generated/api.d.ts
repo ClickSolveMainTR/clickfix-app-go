@@ -16219,7 +16219,8 @@ export interface paths {
         };
         /**
          * List records of a custom object type
-         * @description Requires `tenant.custom_objects.read`. `q` searches `display_name`.
+         * @description Requires `tenant.custom_objects.read`. `q` searches `display_name` and the text,
+         *     textarea, url, email and phone fields (not sensitive or agent-hidden ones).
          *     Custom field filters: `cf.<key>=value` (equals; for multiselect: has all),
          *     `cf.<key>.<op>=value` with `op` in `neq`, `in` (comma separated; multiselect: has any),
          *     `contains`, `gt`, `gte`, `lt`, `lte`, `set` (`true`/`false`). Operators per
