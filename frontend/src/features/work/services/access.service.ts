@@ -167,9 +167,6 @@ export const accessService = {
     const result = await apiClient.POST("/v1/work/break-glass", {
       params: { header: header(slug) },
       body,
-      // The client repeats the request after a step-up; a sent body cannot be
-      // sent again, so a copy goes out first.
-      fetch: (request) => fetch(request.clone()),
     });
     return unwrap<WorkBreakGlass>(result, options);
   },

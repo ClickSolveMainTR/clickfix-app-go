@@ -33,6 +33,7 @@ import { datetime } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
 import { OrganizationAttributionCard } from "@/features/platform-organizations/components/organization-attribution-card";
+import { OrganizationVerificationCard } from "@/features/platform-organizations/components/organization-verification-card";
 
 type Company = components["schemas"]["OrganizationCompany"];
 
@@ -349,7 +350,10 @@ export function OrganizationGeneralTab({ org }: { org: OrganizationSummary }) {
           )}
         </EntitySectionCard>
       </div>
-      <AccessCard org={org} />
+      <div className="space-y-6">
+        <AccessCard org={org} />
+        <OrganizationVerificationCard org={org} />
+      </div>
       <OrganizationAttributionCard uuid={org.uuid} />
     </div>
   );

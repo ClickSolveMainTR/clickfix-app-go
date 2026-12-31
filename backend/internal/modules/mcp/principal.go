@@ -20,6 +20,9 @@ type Principal struct {
 	UserUUID uuid.UUID
 	Scope    *orgctx.Scope
 	CanWrite bool
+	// Scopes are the OAuth scopes of the token. Outside a request (consent
+	// screen, guide) they are every scope that could be granted.
+	Scopes []string
 }
 type Resolver struct {
 	Q     *db.Queries
@@ -49,7 +52,7 @@ func (r Resolver) principal(ctx context.Context, sub model.Subject) (Principal, 
 	if !scope.Has(rbac.PermTenantMCPConnect) {
 		return Principal{}, ErrForbidden
 	}
-	return Principal{Layer: model.LayerBusiness, UserID: user.ID, UserUUID: user.Uuid, Scope: &scope, CanWrite: scope.Has(rbac.PermTenantMCPWrite)}, nil
+	return Principal{Layer: model.LayerBusiness, UserID: user.ID, UserUUID: user.Uuid, Scope: &scope, CanWrite: scope.Has(rbac.PermTenantMCPWrite), Scopes: model.Scopes}, nil
 }
 func (r Resolver) Resolve(ctx context.Context, t model.AccessToken) (Principal, error) {
 	if t.Resource != model.ResourceBusiness {
@@ -57,6 +60,7 @@ func (r Resolver) Resolve(ctx context.Context, t model.AccessToken) (Principal, 
 	}
 	p, err := r.principal(ctx, t.Subject)
 	p.CanWrite = p.CanWrite && model.HasScope(t.Scopes, model.ScopeWrite)
+	p.Scopes = t.Scopes
 	return p, err
 }
 func (r Resolver) Check(ctx context.Context, layer string, sub model.Subject) (authuc.GateResult, error) {

@@ -25,8 +25,10 @@ export function SmartSetupBanner() {
     organization?.permissions.includes("tenant.onboarding.manage") ||
     organization?.role.key === "owner",
   );
-  const { data: run, isLoading } = useLatestSetupRun(slug, canManage);
-  if (!canManage || isLoading) return null;
+  const { data: run, isLoading, isError } = useLatestSetupRun(slug, canManage);
+  // Optional nudge: on a failed request it is hidden rather than offering
+  // smart setup as if no run existed (CF-286); the setup page shows the error.
+  if (!canManage || isLoading || isError) return null;
 
   const applied =
     run &&

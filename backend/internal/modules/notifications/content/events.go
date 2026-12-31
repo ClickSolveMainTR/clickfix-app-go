@@ -61,6 +61,8 @@ var builders = map[string]builder{
 	"work.alert.raised":            workAlertRaised,
 	"work.announcement.posted":     workAnnouncement,
 	"work.access_review.created":   workAccessReviewCreated,
+	"work.morning_summary.ready":   workMorningSummary,
+	"work.task.overdue":            workTaskOverdue,
 	"work.chat_review.created":     workChatReviewCreated,
 	"work.chat_review.approved":    workChatReviewApproved,
 	"work.chat_review.rejected":    workChatReviewRejected,

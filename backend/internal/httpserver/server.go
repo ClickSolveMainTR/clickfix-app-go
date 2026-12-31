@@ -144,6 +144,8 @@ import (
 	macroshandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/macros/handler"
 	macrosusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/macros/usecase"
 	marketingmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/marketing"
+	mcpmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mcp"
+	messoramodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/messora"
 	mobileextmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext"
 	mobileexthandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext/handler"
 	notifmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications"
@@ -211,8 +213,10 @@ import (
 	widgetusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/widget/usecase"
 	workmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/codemap"
 	workhandler "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/handler"
 	worklive "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/live"
+	worknightagent "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/nightagent"
 	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
@@ -320,6 +324,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	}
 
 	mailer := mail.NewSMTPSender(cfg.SMTP)
+	mailer.SetLogger(log)
 	s.mailMonitor = mail.NewMonitor(mailer, 5*time.Minute)
 	provs := []providers.Provider{
 		providers.InappProvider{},
@@ -440,7 +445,10 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	if !billingService.SellerConfigured() {
 		log.Warn("billing_seller_not_configured", "hint", "set BILLING_SELLER_JSON; first invoices of an organization fail with BILLING_SELLER_NOT_CONFIGURED")
 	}
-	orgSvc := orgusecase.New(orgrepository.NewPostgres(deps.DB, deps.Queries), billingusecase.TrialHooks{Service: billingService})
+	// MCF-2: a deleted organization revokes its Messora connections; the
+	// service is set once the inbox is built (nil while the channel is off).
+	messoraHooks := &messoramodule.Hooks{}
+	orgSvc := orgusecase.New(orgrepository.NewPostgres(deps.DB, deps.Queries), orgusecase.ChainHooks{billingusecase.TrialHooks{Service: billingService}, messoraHooks})
 	// Support access (CF-14): staff with platform.support.access enter an
 	// organization that granted access; /me lists those organizations too.
 	supportSvc := supportaccess.NewService(deps.Queries)
@@ -614,6 +622,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterOutageRoutes(mux, workSvc, workhandler.NewOutages(workOutages), tokens, loader, tenantResolver)
 	workChannels := workusecase.NewChannels(deps.DB, deps.Queries, workAccess).WithFiles(attachmentsSvc)
 	workmodule.RegisterChannelRoutes(mux, workSvc, workhandler.NewChannels(workChannels, activityRec), tokens, loader, tenantResolver)
+	workMCP := workusecase.NewMCPApprovals(deps.DB, deps.Queries, workAccess)
+	workmodule.RegisterMCPApprovalRoutes(mux, workSvc, workhandler.NewMCPApprovals(workMCP, activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workmodule.RegisterChatReviewRoutes(mux, workSvc, workhandler.NewChatReviews(workusecase.NewChatReviews(deps.DB, deps.Queries, attachmentsSvc), activityRec), tokens, loader, tenantResolver, middleware.RequireStepUp(stepUpSvc))
 	workmodule.RegisterConfigRoutes(mux, workSvc, workhandler.NewConfig(workusecase.NewConfig(workProjects), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterTaskRoutes(mux, workSvc, workhandler.NewTasks(workusecase.NewTasks(workProjects).WithFiles(attachmentsSvc), activityRec), tokens, loader, tenantResolver)
@@ -626,11 +636,14 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterPageRoutes(mux, workSvc, workhandler.NewPages(workusecase.NewPages(workProjects).WithNoteIndex(searchIndexer)), tokens, loader, tenantResolver)
 	workmodule.RegisterMilestoneRoutes(mux, workSvc, workhandler.NewMilestones(workusecase.NewMilestones(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterSprintRoutes(mux, workSvc, workhandler.NewSprints(workusecase.NewSprints(workusecase.NewTasks(workProjects)), activityRec), tokens, loader, tenantResolver)
+	workReports := workusecase.NewReports(workProjects)
+	workmodule.RegisterReportRoutes(mux, workSvc, workhandler.NewReports(workReports), tokens, loader, tenantResolver)
 	if s.worker != nil {
 		s.worker.Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workusecase.NewExpiry(deps.DB, deps.Queries, workAccess, activityRec).Sweep, log))
 		workAlerts := workusecase.NewAlertScan(deps.DB, deps.Queries, activityRec)
 		s.worker.Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log))
 		s.worker.Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log))
+		s.worker.Handle(queue.TaskWorkReportRefresh, queue.WorkReportHandler(workReports.Refresh, log))
 		s.worker.Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workusecase.NewAccessReviewRun(deps.DB, deps.Queries, workSvc, activityRec).Run, log))
 		s.worker.Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log))
 		s.worker.Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workusecase.NewRetentionRun(deps.DB, deps.Queries, deps.Storage, activityRec).Run, log))
@@ -645,6 +658,10 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	workmodule.RegisterCustomerRoutes(mux, workSvc, workhandler.NewCustomers(workCustomers, activityRec, workLimiter), workPortal, tokens, loader, tenantResolver)
 	workRequests := workhandler.NewRequests(workusecase.NewRequests(workProjects, inboxCore.Conversations), workusecase.NewPortalRequests(deps.Queries).WithInbox(inboxCore.Conversations, attachmentsSvc), activityRec)
 	workmodule.RegisterRequestRoutes(mux, workSvc, workRequests, workPortal, tokens, loader, tenantResolver)
+	// Code map of projects (CF-292): read through the platform's GitHub App, off until the organization turns it on.
+	workCodeReader := workusecase.GitHubCodeReader{Access: githubSvc, GitHub: codemap.GitHub{HTTP: &http.Client{Timeout: 30 * time.Second}}}
+	workCode := workusecase.NewCode(workProjects, workusecase.NewTasks(workProjects), workusecase.NewRequests(workProjects, inboxCore.Conversations), workCodeReader)
+	workmodule.RegisterCodeRoutes(mux, workSvc, workhandler.NewCode(workCode, activityRec), tokens, loader, tenantResolver)
 	workmodule.RegisterMailboxRoutes(mux, workSvc, workhandler.NewMailboxes(workusecase.NewMailboxes(workProjects, inboxCore.Channels), activityRec), tokens, loader, tenantResolver)
 	inboxCore.Conversations.WithOpenedHook(workusecase.NewMailboxRouter(workSvc))
 	// Public web widget API (CF-55).
@@ -687,8 +704,45 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		return ok
 	}
 	channelsmodule.RegisterRoutes(mux, channelsHandler, tokens, loader, tenantResolver)
+	// MCF-2: WhatsApp through Messora, behind MESSORA_CHANNEL_ENABLED.
+	var messoraSvc *messoramodule.Service
+	var messoraEvents *messoramodule.Events
+	if a := inboxCore.Adapters.Messora; a != nil {
+		messoraSvc = messoramodule.New(deps.DB, deps.Queries, a.Client, inboxCore.Vault, inboxCore.Channels, messoramodule.Config{
+			PublicAPIURL: cfg.Channels.PublicAPIURL, FrontendURL: cfg.Auth.FrontendURL, Key: cfg.Encryption.Key,
+		}, log)
+		messoraHooks.Service = messoraSvc
+		// MCF-3: messages, statuses and close/reopen into the inbox; the
+		// adapter asks the same handler before each send.
+		messoraEvents = messoramodule.NewEvents(messoraSvc, inboxCore.Conversations, nil)
+		messoraSvc.WithEvents(messoraEvents)
+		a.WithLookup(messoraEvents)
+	}
+	messoramodule.RegisterRoutes(mux, messoramodule.NewHandler(messoraSvc, activityRec, log), tokens, loader, tenantResolver)
 	aiCore := aisystem.New(deps.DB, billingRepository, entitlementService, cfg.Search)
-	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workusecase.NewAI(workProjects, aiCore.AI), activityRec), tokens, loader, tenantResolver)
+	workAI := workusecase.NewAI(workProjects, aiCore.AI)
+	workmodule.RegisterAIRoutes(mux, workSvc, workhandler.NewAI(workAI, activityRec), tokens, loader, tenantResolver)
+	// CF-293: pre-analysis of requests; each project turns it on.
+	workPreAnalyses := workusecase.NewPreAnalyses(workAI, workCode, workSvc)
+	workmodule.RegisterPreAnalysisRoutes(mux, workSvc, workhandler.NewPreAnalyses(workPreAnalyses, activityRec), tokens, loader, tenantResolver)
+	// CF-296: the morning summary; each organization turns it on.
+	workMorning := workusecase.NewMorningSummaries(workProjects, orgSvc, workSvc)
+	workmodule.RegisterMorningSummaryRoutes(mux, workSvc, workhandler.NewMorningSummaries(workMorning, activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log))
+	}
+	// CF-295: the night agent; each project turns it on, the platform with WORK_NIGHT_AGENT.
+	workNight := worknightagent.New(workProjects, workAI, githubSvc, workSvc)
+	workmodule.RegisterNightAgentRoutes(mux, workSvc, workhandler.NewNightAgents(workNight, activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkNightAgent, queue.WorkNightAgentHandler(workNight.Run, log))
+	}
+	// CF-297: overdue tasks told to their managers; each organization turns it on.
+	workOverdue := workusecase.NewOverdueNotices(workProjects, orgSvc, workSvc)
+	workmodule.RegisterOverdueRoutes(mux, workSvc, workhandler.NewOverdueNotices(workOverdue, activityRec), tokens, loader, tenantResolver)
+	if s.worker != nil {
+		s.worker.Handle(queue.TaskWorkOverdueNotices, queue.WorkOverdueHandler(workOverdue.Run, log))
+	}
 	categoriesSvc := categoriesusecase.New(deps.DB, deps.Queries, categoriesusecase.Options{Departments: departmentDirectory, Embedder: aiCore.RAG.Embedder, AI: aiCore.AI})
 	aiCore.KB.Fields = customFieldsSvc
 	// CF-221: contact page AI summary runs through the AI engine.
@@ -776,6 +830,9 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	reportsmodule.RegisterRoutes(operationsRouter, reportsSvc)
 	complianceSvc := &complianceuc.Service{Search: searchClient, Repo: compliancerepo.New(deps.DB, deps.Queries), Store: deps.Storage, Jobs: deps.Queue, Activity: activityRec, DeletionGrace: cfg.Auth.AccountDeletionGrace}
 	compliancemodule.RegisterRoutes(operationsRouter, complianceSvc)
+	if messoraEvents != nil {
+		messoraEvents.WithEraser(complianceSvc)
+	}
 	workmodule.RegisterSubjectRequestRoutes(mux, workSvc, workhandler.NewSubjectRequests(complianceSvc, activityRec), tokens, loader, tenantResolver)
 	compliancemodule.RegisterMetaRoutes(mux, complianceSvc, cfg.Channels.Meta.AppSecret, cfg.Channels.Meta.InstagramAppSecret)
 	ssomodule.RegisterRoutes(operationsRouter, ssoSvc)
@@ -871,6 +928,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		Register(customfieldsmodule.Capabilities()...).
 		Register(statusmodule.Capabilities()...).
 		Register(agentmodule.Capabilities()...).
+		// TMS-65: work management tools, MCP only, behind the work scopes.
+		Register(workmodule.MCPCapabilities(workMCP)...).
 		RegisterPages(webhooksmodule.Pages()...).
 		AllowOn(capability.SurfaceWidget, assistantmodule.WidgetAllowed)
 	assistantSvc.Activity = activityRec
@@ -1014,6 +1073,12 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 				return errors.Join(videoSvc.PurgeExpired(ctx), remoteSupportSvc.PurgeRecordings(ctx))
 			}).
 			Handle(queue.TaskRemoteSupportSweep, func(ctx context.Context, _ *asynq.Task) error { return remoteSupportSvc.Sweep(ctx) }).
+			Handle(queue.TaskMessoraSweep, func(ctx context.Context, _ *asynq.Task) error {
+				if messoraSvc == nil {
+					return nil
+				}
+				return messoraSvc.Sweep(ctx)
+			}).
 			Handle(queue.TaskReportsSweep, func(ctx context.Context, _ *asynq.Task) error { return reportsSvc.Sweep(ctx) }).
 			Handle(retention.Task, func(ctx context.Context, _ *asynq.Task) error {
 				return (retention.Service{Q: deps.Queries, Store: deps.Storage}).Purge(ctx)
@@ -1077,7 +1142,8 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 	if !ok {
 		return nil, fmt.Errorf("httpserver: billing requires reliable event subscriptions")
 	}
-	developerRuntime, err := developerplatform.Mount(developerplatform.Deps{Routing: routingSvc, AI: aiCore.AI, Config: cfg, DB: deps.DB, Q: deps.Queries, Redis: deps.Redis, Log: log, Router: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Conversations: inboxCore.Conversations, Notifications: notifSvc, Activity: activityRec, Bus: reliableBus, Capabilities: assistantSvc.Caps})
+	developerRuntime, err := developerplatform.Mount(developerplatform.Deps{Routing: routingSvc, AI: aiCore.AI, Config: cfg, DB: deps.DB, Q: deps.Queries, Redis: deps.Redis, Log: log, Router: mux, Tokens: tokens, Loader: loader, Resolver: tenantResolver, Conversations: inboxCore.Conversations, Notifications: notifSvc, Activity: activityRec, Bus: reliableBus, Capabilities: assistantSvc.Caps,
+		MCPRecorders: map[string]mcpmodule.CallRecorder{"work": workMCP}})
 	if err != nil {
 		return nil, fmt.Errorf("httpserver: developer platform: %w", err)
 	}
@@ -1106,6 +1172,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 		WorkLiveOrgs:        deps.Queries,
 		WorkAutomations:     workusecase.NewAutomationRunner(workAutomations, workSvc, notifSvc),
 		WorkOutages:         workOutages,
+		WorkPreAnalyses:     workPreAnalyses,
 		WorkSearch:          workSearch,
 	})
 	if err != nil {
@@ -1131,7 +1198,7 @@ func New(cfg config.Config, log *slog.Logger, deps Deps) (*Server, error) {
 
 	s.http = &http.Server{
 		Addr:         cfg.HTTP.Addr,
-		Handler:      middleware.SecurityHeaders(middleware.RequestID(middleware.ServerErrors(log)(metrics.Middleware(marketingmodule.CaptureSignup(deps.Queries, log)(mux))))),
+		Handler:      middleware.SecurityHeadersWith(middleware.SecurityOptions{Production: cfg.App.Env == "production"})(middleware.RequestID(middleware.ServerErrors(log)(metrics.Middleware(marketingmodule.CaptureSignup(deps.Queries, log)(mux))))),
 		ReadTimeout:  cfg.HTTP.ReadTimeout,
 		WriteTimeout: cfg.HTTP.WriteTimeout,
 		IdleTimeout:  cfg.HTTP.IdleTimeout,

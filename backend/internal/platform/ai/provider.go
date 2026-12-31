@@ -52,6 +52,27 @@ func NewOpenAI(key, baseURL, embeddingModel string) *HTTPProvider {
 	return &HTTPProvider{Kind: ProviderOpenAI, BaseURL: strings.TrimRight(baseURL, "/"), Key: key, EmbeddingModel: embeddingModel, Client: &http.Client{Timeout: requestTimeout}}
 }
 
+// compatibleRoots are the OpenAI-compatible API roots of the other
+// providers (CF-272).
+var compatibleRoots = map[string]string{
+	ProviderGemini:   "https://generativelanguage.googleapis.com/v1beta/openai",
+	ProviderDeepSeek: "https://api.deepseek.com",
+}
+
+// NewOpenAICompatible builds a chat provider of kind (gemini or deepseek)
+// that speaks the OpenAI chat API; baseURL overrides its root. Embeddings
+// and transcription stay with OpenAI. Nil for an unknown kind.
+func NewOpenAICompatible(kind, key, baseURL string) *HTTPProvider {
+	root, ok := compatibleRoots[kind]
+	if !ok {
+		return nil
+	}
+	if baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/"); baseURL != "" {
+		root = baseURL
+	}
+	return &HTTPProvider{Kind: kind, BaseURL: root, Key: key, Client: &http.Client{Timeout: requestTimeout}}
+}
+
 func (p *HTTPProvider) httpClient() *http.Client {
 	if p.Client == nil {
 		return &http.Client{Timeout: requestTimeout}

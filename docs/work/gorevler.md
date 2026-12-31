@@ -144,6 +144,7 @@ Görevi görme yetkisi soran yeni kod projeyi tek başına sormaz: usecase için
 | `PUT /v1/work/tasks/{uuid}/dispatches/{department_uuid}` | Projede kalıcı `can_edit` ve `can_manage_members` |
 | `DELETE /v1/work/tasks/{uuid}/dispatches/{department_uuid}` | Projede `can_edit` ve `can_manage_members` |
 | `GET /v1/work/dispatched-tasks` | Herkes; yalnız kendi departmanlarına sevk edilenler döner |
+| `GET /v1/work/my-tasks` | Herkes; yalnız kendisine atanan ve görebildiği görevler döner (CF-289): görebildiği projelerdeki ve departmanına sevk edilenler. Arşivlenmiş projeler hariç; `category` yoksa yalnız açık görevler, en yakın son tarih önce |
 | `PUT`, `DELETE /v1/work/tasks/{uuid}/dependencies/{task_uuid}` | Projede `can_edit` |
 | `GET`, `POST /v1/work/tasks/{uuid}/comments` | Görevi görebilen |
 | `PATCH /v1/work/tasks/{uuid}/comments/{comment_uuid}` | Yorumu yazan |

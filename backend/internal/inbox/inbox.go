@@ -31,6 +31,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/googlechat"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/instagram"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/messenger"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/messora"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/portal"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/slack"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels/sms"
@@ -81,11 +82,13 @@ type Inbox struct {
 	env                string
 	notifications      Enqueuer
 	Registry           *channels.Registry
-	Channels           *channelsusecase.Service
-	Conversations      *convusecase.Service
-	Adapters           Adapters
-	queries            *db.Queries
-	Test               *testchannel.Adapter
+	// Vault seals channel credentials (the Messora module stores its own).
+	Vault         *channels.Vault
+	Channels      *channelsusecase.Service
+	Conversations *convusecase.Service
+	Adapters      Adapters
+	queries       *db.Queries
+	Test          *testchannel.Adapter
 }
 
 // Adapters are the channel adapters of this build, typed, for the modules
@@ -103,6 +106,9 @@ type Adapters struct {
 	// Instagram and Messenger share the Meta app with WhatsApp.
 	Instagram *instagram.Adapter
 	Messenger *messenger.Adapter
+	// Messora is WhatsApp through Messora (MCF-2), only when
+	// MESSORA_CHANNEL_ENABLED.
+	Messora *messora.Adapter
 }
 
 // DefaultRegistry registers the channel adapters of this build. The test
@@ -137,6 +143,16 @@ func DefaultRegistry(cfg config.Config) (*channels.Registry, Adapters) {
 	if ch.TelegramEnabled {
 		a.Telegram = telegram.New(telegram.Config{PublicBaseURL: ch.PublicAPIURL})
 		reg.Register(a.Telegram)
+	}
+	if ch.Messora.Enabled {
+		redirect := ch.Messora.RedirectURI
+		if redirect == "" {
+			redirect = strings.TrimRight(cfg.Auth.FrontendURL, "/") + "/api/v1/channels/messora/oauth/callback"
+		}
+		a.Messora = messora.NewAdapter(messora.New(messora.Config{
+			BaseURL: ch.Messora.BaseURL, ClientID: ch.Messora.ClientID, ClientSecret: ch.Messora.ClientSecret, RedirectURI: redirect,
+		}))
+		reg.Register(a.Messora)
 	}
 	if ch.Meta.Enabled {
 		wa := whatsapp.New(whatsapp.Config{
@@ -224,7 +240,7 @@ func New(deps Deps) (*Inbox, error) {
 		adapters.Slack.WithNameCache(NewRedisSlackNames(deps.Redis, deps.Config.App.Env))
 		adapters.GoogleChat.WithNameCache(NewRedisChannelNames(deps.Redis, deps.Config.App.Env, channels.TypeGoogleChat))
 	}
-	return &Inbox{netgsmStore: netgsmStore, jobs: deps.Queue, redis: deps.Redis, env: deps.Config.App.Env, notifications: deps.Notifications, Registry: reg, Channels: chSvc, Conversations: conv, Adapters: adapters, queries: deps.Queries, Test: adapters.Test}, nil
+	return &Inbox{netgsmStore: netgsmStore, jobs: deps.Queue, redis: deps.Redis, env: deps.Config.App.Env, notifications: deps.Notifications, Registry: reg, Vault: vault, Channels: chSvc, Conversations: conv, Adapters: adapters, queries: deps.Queries, Test: adapters.Test}, nil
 }
 
 // Receive adapts the conversations pipeline to the webhook handler and

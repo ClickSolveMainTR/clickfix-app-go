@@ -48,7 +48,7 @@ func TestClosedSignupAdmitsOnlyPlatformInvitations(t *testing.T) {
 	if ownerInv.Email == "" {
 		t.Fatal("owner invitation missing")
 	}
-	if _, err = m.RegisterAndAccept(ctx, tokens[0], orgmodel.RegisterInvitedInput{Name: "Ayşe", Surname: "Yılmaz", Password: "password-123"}); err != nil {
+	if _, err = m.RegisterAndAccept(ctx, tokens[0], orgmodel.RegisterInvitedInput{Name: "Ayşe", Surname: "Yılmaz", Password: "Password-123"}); err != nil {
 		t.Fatalf("platform owner invitation refused: %v", err)
 	}
 	var role uuid.UUID
@@ -59,11 +59,11 @@ func TestClosedSignupAdmitsOnlyPlatformInvitations(t *testing.T) {
 	if _, err = m.CreateInvitation(ctx, scope, Actor{}, orgmodel.CreateInvitationInput{Email: "team-" + suffix + "@example.test", RoleUUIDs: []uuid.UUID{role}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = m.RegisterAndAccept(ctx, tokens[1], orgmodel.RegisterInvitedInput{Name: "Can", Surname: "Demir", Password: "password-123"}); !errors.Is(err, ErrRegistrationClosed) {
+	if _, err = m.RegisterAndAccept(ctx, tokens[1], orgmodel.RegisterInvitedInput{Name: "Can", Surname: "Demir", Password: "Password-123"}); !errors.Is(err, ErrRegistrationClosed) {
 		t.Fatalf("team invitation opened an account while closed: %v", err)
 	}
 	m.SetSignupPolicy(fixedSignup("invite"))
-	if _, err = m.RegisterAndAccept(ctx, tokens[1], orgmodel.RegisterInvitedInput{Name: "Can", Surname: "Demir", Password: "password-123"}); err != nil {
+	if _, err = m.RegisterAndAccept(ctx, tokens[1], orgmodel.RegisterInvitedInput{Name: "Can", Surname: "Demir", Password: "Password-123"}); err != nil {
 		t.Fatalf("invite mode refused a team invitation: %v", err)
 	}
 }

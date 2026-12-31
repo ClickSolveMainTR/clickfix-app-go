@@ -3,8 +3,9 @@
  * of what they are about (`data.url`, backend `notifications/usecase/expo.go`):
  * a conversation is `/inbox?c={uuid}` (mentions, assignments); the QR sign-in
  * page is `{panel}/login/qr/{session_id}`. Contacts, companies, knowledge
- * articles, billing, channels and team status open their mobile screens. Kept free of app imports so it runs
- * under `node --test`.
+ * articles, billing, channels and team status open their mobile screens; work
+ * projects, tasks, dashboards and approvals open their screens, other work pages a "desktop panel" notice.
+ * Kept free of app imports so it runs under `node --test`.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** QR session ids: 43 URL-safe characters (OpenAPI `QRSessionID`). */
@@ -42,6 +43,22 @@ export function appRoute(link: unknown): string | null {
   if (parts[0] === 'billing' && parts.length === 1) return '/more/billing';
   if (parts[0] === 'channels') return '/more/channels';
   if (parts[0] === 'team-status' && parts.length === 1) return '/more/team';
+  // Work management (CF-290, TMS-90): my tasks, a task, the projects and a
+  // project open on mobile; the rest (boards, approvals, channels, project
+  // settings, ...) is on the panel, so the app says so and links there
+  // instead of ignoring the link.
+  if (parts[0] === 'work') {
+    if (parts.length === 1 || (parts[1] === 'tasks' && parts.length === 2)) return '/more/my-tasks';
+    if (parts[1] === 'tasks') return uuidAt(2) ? `/task/${parts[2]}` : null;
+    if (parts[1] === 'projects' && parts.length === 2) return '/more/work-projects';
+    // What waits for a decision (CF-297); the member's own requests (`?tab=mine`) stay on the panel.
+    if (parts[1] === 'approvals' && parts.length === 2 && !url.searchParams.get('tab')) return '/more/work-approvals';
+    if (parts[1] === 'dashboard' && parts.length === 2) return '/more/work-dashboards';
+    // A project's own page; a tab other than its tasks (board, settings) stays on the panel.
+    const tab = url.searchParams.get('tab');
+    if (parts[1] === 'projects' && uuidAt(2) && (!tab || tab === 'tasks')) return `/work-project/${parts[2]}`;
+    return `/desktop?path=${encodeURIComponent(url.pathname + url.search)}`;
+  }
   if (parts[0] === 'login' && parts[1] === 'qr' && parts[2] && parts.length === 3) {
     const id = decodeURIComponent(parts[2]);
     return SESSION_ID.test(id) ? `/qr-login/${id}` : null;

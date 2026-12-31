@@ -65,19 +65,32 @@ var privacyInventory = []model.PrivacyInventoryItem{
 	{Table: "work_project_customers", Columns: []string{"email", "account_id", "accepted_at", "invited_by"}, Subjects: everybody, Purpose: purposePortal, LegalBasis: basisContract},
 	{Table: "work_break_glass", Columns: []string{"user_id", "reason", "revoked_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_chat_reviews", Columns: []string{"requested_by", "reason", "decided_by", "decision_reason", "revoked_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_mcp_approvals", Columns: []string{"requested_by", "arguments", "decided_by", "decision_reason"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_departures", Columns: []string{"user_id", "left_at", "anonymized_at"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisObligation},
 	{Table: "work_alerts", Columns: []string{"actor_id", "acknowledged_by"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_audit_events", Columns: []string{"actor_id", "impersonator_user_uuid", "payload"}, Subjects: everybody, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_privacy_notices", Columns: []string{"published_by"}, Subjects: employees, Purpose: purposeNotice, LegalBasis: basisObligation},
 	{Table: "data_subject_requests", Columns: []string{"contact_id", "user_id", "received_on", "requested_by"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
+	{Table: "work_code_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_code_repositories", Columns: []string{"created_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_code_modules", Columns: []string{"owners"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_task_code_modules", Columns: []string{"set_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_request_code_modules", Columns: []string{"set_by"}, Subjects: employees, Purpose: purposeWork, LegalBasis: basisInterest},
+	// CF-293: the pre-analysis is written from what customers wrote.
+	{Table: "work_pre_analysis_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_pre_analyses", Columns: []string{"summary", "acceptance", "questions", "edited_by"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_morning_summary_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_night_agent_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
+	{Table: "work_night_agent_runs", Columns: []string{"summary", "tests"}, Subjects: everybody, Purpose: purposeWork, LegalBasis: basisInterest},
+	{Table: "work_overdue_settings", Columns: []string{"updated_by"}, Subjects: employees, Purpose: purposeSecurity, LegalBasis: basisInterest},
 	{Table: "work_privacy_reads", Columns: []string{"user_id", "contact_id", "read_at"}, Subjects: everybody, Purpose: purposeNotice, LegalBasis: basisObligation},
 }
 
 var withoutPersonalData = []string{
-	"work_access_review_settings", "work_access_reviews",
+	"work_access_review_settings", "work_access_reviews", "work_morning_summaries", "work_task_overdue_notices",
 	"work_ai_settings", "work_alert_cursors", "work_alert_rules", "work_audit_heads", "work_authz_versions", "work_channels", "work_config_items", "work_config_sets", "work_task_sources", "work_task_git_links",
 	"work_department_settings", "work_destruction_reports", "work_goal_milestones", "work_goal_tasks", "work_private_projects", "work_project_departments",
-	"work_environment_monitors", "work_monitor_events", "work_monitor_outages", "work_uptime_webhooks", "work_git_repositories", "work_mailboxes", "work_project_environments", "work_request_targets", "work_retention_policies", "work_sprint_log", "work_task_dependencies", "work_task_labels",
+	"work_environment_monitors", "work_monitor_events", "work_monitor_outages", "work_uptime_webhooks", "work_git_repositories", "work_mailboxes", "work_project_environments", "work_request_targets", "work_report_daily", "work_retention_policies", "work_sprint_log", "work_task_dependencies", "work_task_labels",
 }
 
 // PrivacyInventory returns the personal data inventory of the module.

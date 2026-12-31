@@ -36,3 +36,11 @@ export type OAuthChannelType = "instagram" | "messenger" | "slack";
 export type ChannelOperationalSettings = {
   default_team_uuid?: string;
 };
+
+/** Messora WhatsApp connection (MCF-2). */
+export type MessoraConnection = Schemas["MessoraConnection"];
+export type MessoraNumber = Schemas["MessoraNumber"];
+export type MessoraConnections = {
+  enabled: boolean;
+  connections: MessoraConnection[];
+};

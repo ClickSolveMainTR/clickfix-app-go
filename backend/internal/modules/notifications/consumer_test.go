@@ -14,7 +14,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type fakeLookup struct{ assignee *int64 }
+type fakeLookup struct {
+	assignee *int64
+	sla      SLARecipients
+}
+
+func (f fakeLookup) SLARecipients(context.Context, int64, int64) (SLARecipients, error) {
+	return f.sla, nil
+}
 
 func (f fakeLookup) Conversation(context.Context, int64, int64) (ConversationInfo, error) {
 	return ConversationInfo{
@@ -101,6 +108,60 @@ func TestRetentionNotices(t *testing.T) {
 		if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, name) {
 			t.Errorf("%s is not consumed", name)
 		}
+	}
+}
+
+// The morning summary (CF-296) goes to its one person, once a day, with
+// counts only: nothing a lock screen may not show.
+func TestMorningSummaryNotice(t *testing.T) {
+	summary := uuid.New()
+	ev, err := events.NewDomain(events.WorkMorningSummaryReady, 1, events.WorkMorningSummaryPayload{
+		SummaryUUID: summary, UserID: 9, Day: "2027-01-04", Requests: 3, Ready: 2, Attention: 1, Approvals: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := notifyInput(context.Background(), fakeLookup{}, nil, ev)
+	if err != nil || in == nil || !slices.Equal(in.UserIDs, []int64{9}) || in.ActionURL != "/work/morning-summary" || in.DedupeKey != ev.Name+":"+summary.String() {
+		t.Fatalf("input = %+v, %v", in, err)
+	}
+	for _, lang := range []string{"tr", "en"} {
+		m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+		// No pull request: no line for it.
+		if !ok || len(m.Details) != 4 || m.Details[0].Value != "3" || len(m.Actions) != 1 || m.Push.Title == "" || m.Push.Body == "" {
+			t.Errorf("%s: message = %+v", lang, m)
+		}
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkMorningSummaryReady) {
+		t.Error("the consumer does not listen")
+	}
+}
+
+// An overdue task (CF-297) goes to the managers who still see it, once per
+// due date; the push carries no title.
+func TestOverdueNotice(t *testing.T) {
+	task := uuid.New()
+	ev, err := events.NewDomain(events.WorkTaskOverdue, 1, events.WorkTaskOverduePayload{TaskUUID: task, DueDate: "2027-01-03", UserIDs: []int64{4, 5, 4, 6}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := fakeTaskLookup{tasks: map[uuid.UUID]TaskInfo{task: {Title: "Gizli başlık", ProjectName: "Portal"}}, canView: map[int64]bool{4: true, 6: true}}
+	in, err := notifyInput(context.Background(), fakeLookup{}, lookup, ev)
+	if err != nil || in == nil || !slices.Equal(in.UserIDs, []int64{4, 6}) || in.ActionURL != "/work/tasks/"+task.String() || in.DedupeKey != ev.Name+":"+task.String()+":2027-01-03" {
+		t.Fatalf("input = %+v, %v", in, err)
+	}
+	for _, lang := range []string{"tr", "en"} {
+		m, ok := content.Build(in.Event, lang, in.Vars, time.Now())
+		if !ok || len(m.Actions) != 1 || m.Push.Title == "" || strings.Contains(m.Push.Title+m.Push.Body, "Gizli") || !slices.ContainsFunc(m.Details, func(d content.Detail) bool { return d.Value == "2027-01-03" }) {
+			t.Errorf("%s: message = %+v", lang, m)
+		}
+	}
+	// Nobody who may see it: nothing.
+	if in, err := notifyInput(context.Background(), fakeLookup{}, fakeTaskLookup{tasks: lookup.tasks, canView: map[int64]bool{}}, ev); err != nil || in != nil {
+		t.Fatalf("unseen = %+v, %v", in, err)
+	}
+	if !slices.Contains(EventConsumer(nil, fakeLookup{}, nil).Events, events.WorkTaskOverdue) {
+		t.Error("the consumer does not listen")
 	}
 }
 
@@ -216,6 +277,32 @@ func TestInboxEventsNotify(t *testing.T) {
 	in, _ = notifyInput(ctx, lookup, nil, sla)
 	if in.Vars["due"] != due.Format(time.RFC3339) || in.Vars["customer"] != "Deniz Kaya" || in.Vars["metric"] != "first_response" {
 		t.Fatalf("sla vars %v", in.Vars)
+	}
+}
+
+// The assignee and the leads are warned; a breach reaches the managers too. A
+// warning nobody would get goes to the managers (TMS-53).
+func TestSLARecipientsByThreshold(t *testing.T) {
+	assignee := int64(7)
+	all := SLARecipients{LeadIDs: []int64{8}, ManagerIDs: []int64{9}}
+	for _, tc := range []struct {
+		name            string
+		lookup          fakeLookup
+		warning, breach []int64
+	}{
+		{"everybody", fakeLookup{&assignee, all}, []int64{7, 8}, []int64{7, 8, 9}},
+		{"unassigned", fakeLookup{nil, all}, []int64{8}, []int64{8, 9}},
+		{"no lead", fakeLookup{&assignee, SLARecipients{ManagerIDs: []int64{9}}}, []int64{7}, []int64{7, 9}},
+		{"only a manager", fakeLookup{nil, SLARecipients{ManagerIDs: []int64{9}}}, []int64{9}, []int64{9}},
+		{"nobody", fakeLookup{}, nil, nil},
+	} {
+		for event, want := range map[string][]int64{events.SLAWarning: tc.warning, events.SLABreached: tc.breach} {
+			ev, _ := events.NewDomain(event, 1, events.SLAPayload{TargetType: "conversation", TargetID: 9, Metric: "resolution"})
+			in, err := notifyInput(context.Background(), tc.lookup, nil, ev)
+			if err != nil || !slices.Equal(in.UserIDs, want) {
+				t.Errorf("%s, %s: got %+v %v, want %v", tc.name, event, in, err, want)
+			}
+		}
 	}
 }
 

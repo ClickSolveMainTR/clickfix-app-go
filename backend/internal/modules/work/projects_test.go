@@ -158,9 +158,8 @@ func TestProjects(t *testing.T) {
 	call("admin", "a", post, "", in("mob"), 400)
 	call("admin", "a", post, "", obj{"key": "MOB", "name": "x"}, 400)
 	call("admin", "a", post, "", obj{"key": "MOB", "name": "x", "owner_department_uuid": foreign}, 400)
-	// The organization's owner and tenant.work.admin open no project without a
-	// role in the department (TMS-14).
-	call("admin", "a", post, "", in("MOB"), 403)
+	// The owner opens projects without a role (TestOverviewFlags); moving one to
+	// another department still needs the role.
 	for _, dept := range []struct{ org, id string }{{"a", software}, {"a", sales}, {"b", foreign}} {
 		d, err := q.GetDepartmentByUUID(ctx, db.GetDepartmentByUUIDParams{OrganizationID: orgs[dept.org], Uuid: uuid.MustParse(dept.id)})
 		if err != nil {

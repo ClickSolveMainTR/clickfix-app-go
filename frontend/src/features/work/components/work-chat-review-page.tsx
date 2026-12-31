@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { EntityPage, EntitySectionCard } from "@/components/entity";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,6 +94,7 @@ function Messages({ review }: { review: WorkChatReview }) {
     review.open,
   );
   const revoke = useRevokeChatReview();
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
   const items = query.data?.items ?? [];
   const pages = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE));
   const failed = (error: unknown) =>
@@ -127,7 +129,7 @@ function Messages({ review }: { review: WorkChatReview }) {
               size="sm"
               variant="outline"
               disabled={revoke.isPending}
-              onClick={() => revoke.mutate(review.uuid)}
+              onClick={() => setConfirmRevoke(true)}
             >
               {t("work.chat_reviews.revoke")}
             </Button>
@@ -233,6 +235,20 @@ function Messages({ review }: { review: WorkChatReview }) {
           </div>
         ) : null}
       </EntitySectionCard>
+      <ConfirmDialog
+        open={confirmRevoke}
+        title={t("work.chat_reviews.revoke_confirm_title")}
+        description={t("work.chat_reviews.revoke_confirm_description")}
+        confirmLabel={t("work.chat_reviews.revoke")}
+        variant="destructive"
+        isPending={revoke.isPending}
+        onCancel={() => setConfirmRevoke(false)}
+        onConfirm={() =>
+          revoke.mutate(review.uuid, {
+            onSettled: () => setConfirmRevoke(false),
+          })
+        }
+      />
     </div>
   );
 }

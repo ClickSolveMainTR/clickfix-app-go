@@ -12,6 +12,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAssignedWorkTasks = `-- name: CountAssignedWorkTasks :one
+SELECT COUNT(*)::bigint
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id
+WHERE t.organization_id = $1 AND t.assignee_user_id = $2 AND t.deleted_at IS NULL
+  AND p.archived_at IS NULL
+  AND (t.project_id = ANY($3::bigint[]) OR t.id = ANY($4::bigint[]))
+  AND ($5::uuid IS NULL OR p.uuid = $5::uuid)
+  AND s.category::text = ANY($6::text[])
+`
+
+type CountAssignedWorkTasksParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	UserID         pgtype.Int8 `json:"user_id"`
+	Projects       []int64     `json:"projects"`
+	Tasks          []int64     `json:"tasks"`
+	Project        pgtype.UUID `json:"project"`
+	Categories     []string    `json:"categories"`
+}
+
+// Same filters as PageAssignedWorkTasks.
+func (q *Queries) CountAssignedWorkTasks(ctx context.Context, arg CountAssignedWorkTasksParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAssignedWorkTasks,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.Projects,
+		arg.Tasks,
+		arg.Project,
+		arg.Categories,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const dispatchWorkTask = `-- name: DispatchWorkTask :execrows
 
 INSERT INTO work_task_dispatches (organization_id, task_id, department_id, dispatched_by)
@@ -77,6 +113,80 @@ func (q *Queries) ListWorkTaskDispatches(ctx context.Context, arg ListWorkTaskDi
 			&i.Name,
 			&i.Color,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pageAssignedWorkTasks = `-- name: PageAssignedWorkTasks :many
+SELECT t.id, t.number, p.id AS project_id, p.uuid AS project_uuid, p.key AS project_key, p.name AS project_name
+FROM work_tasks t
+JOIN work_projects p ON p.organization_id = t.organization_id AND p.id = t.project_id
+JOIN work_config_items s ON s.organization_id = t.organization_id AND s.id = t.status_id
+WHERE t.organization_id = $1 AND t.assignee_user_id = $2 AND t.deleted_at IS NULL
+  AND p.archived_at IS NULL
+  AND (t.project_id = ANY($3::bigint[]) OR t.id = ANY($4::bigint[]))
+  AND ($5::uuid IS NULL OR p.uuid = $5::uuid)
+  AND s.category::text = ANY($6::text[])
+ORDER BY t.due_date ASC NULLS LAST, p.key, t.number
+LIMIT $8 OFFSET $7
+`
+
+type PageAssignedWorkTasksParams struct {
+	OrganizationID int64       `json:"organization_id"`
+	UserID         pgtype.Int8 `json:"user_id"`
+	Projects       []int64     `json:"projects"`
+	Tasks          []int64     `json:"tasks"`
+	Project        pgtype.UUID `json:"project"`
+	Categories     []string    `json:"categories"`
+	OffsetCount    int32       `json:"offset_count"`
+	LimitCount     int32       `json:"limit_count"`
+}
+
+type PageAssignedWorkTasksRow struct {
+	ID          int64     `json:"id"`
+	Number      int64     `json:"number"`
+	ProjectID   int64     `json:"project_id"`
+	ProjectUuid uuid.UUID `json:"project_uuid"`
+	ProjectKey  string    `json:"project_key"`
+	ProjectName string    `json:"project_name"`
+}
+
+// Tasks assigned to the user (CF-289). projects are those the user sees and
+// tasks those dispatched to them (authz ListObjects), so a task of a project
+// they lost stays out. Archived projects and deleted tasks are left out; the
+// nearest due date comes first, tasks without one last.
+func (q *Queries) PageAssignedWorkTasks(ctx context.Context, arg PageAssignedWorkTasksParams) ([]PageAssignedWorkTasksRow, error) {
+	rows, err := q.db.Query(ctx, pageAssignedWorkTasks,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.Projects,
+		arg.Tasks,
+		arg.Project,
+		arg.Categories,
+		arg.OffsetCount,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PageAssignedWorkTasksRow{}
+	for rows.Next() {
+		var i PageAssignedWorkTasksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.ProjectID,
+			&i.ProjectUuid,
+			&i.ProjectKey,
+			&i.ProjectName,
 		); err != nil {
 			return nil, err
 		}

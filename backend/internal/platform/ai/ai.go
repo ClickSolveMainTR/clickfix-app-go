@@ -12,6 +12,10 @@ import (
 const (
 	ProviderAnthropic = "anthropic"
 	ProviderOpenAI    = "openai"
+	// Gemini and DeepSeek speak the OpenAI chat API at their own roots
+	// (CF-272); a task uses them only when the operator configures it.
+	ProviderGemini   = "gemini"
+	ProviderDeepSeek = "deepseek"
 	DefaultModel      = "claude-sonnet-5-5"
 )
 
@@ -132,8 +136,8 @@ func (r Route) Restrict(approved []string) (Route, bool) {
 	if !slices.Contains(approved, r.ProviderName) {
 		return r, false
 	}
-	if f, ok := r.Provider.(*Failover); ok && !slices.Contains(approved, f.SecondaryName) {
-		r.Provider = f.Primary
+	if f, ok := r.Provider.(*Failover); ok {
+		r.Provider = f.approved(approved)
 	}
 	return r, true
 }

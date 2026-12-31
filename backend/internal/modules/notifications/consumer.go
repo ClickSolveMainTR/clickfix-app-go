@@ -24,6 +24,9 @@ const ConsumerName = "notifications"
 // customer, channel, last message, SLA deadline and assignee; author names).
 type Lookup interface {
 	Conversation(ctx context.Context, organizationID, conversationID int64) (ConversationInfo, error)
+	// SLARecipients are who else hears of an SLA of the conversation, among
+	// those who may see it.
+	SLARecipients(ctx context.Context, organizationID, conversationID int64) (SLARecipients, error)
 	UserName(ctx context.Context, userID int64) string
 	BreakGlass(ctx context.Context, organizationID int64, id uuid.UUID) (BreakGlassInfo, error)
 	Alert(ctx context.Context, organizationID int64, id uuid.UUID) (AlertInfo, error)
@@ -33,6 +36,21 @@ type Lookup interface {
 	Destroyed(ctx context.Context, organizationID int64, report uuid.UUID) (RetentionInfo, error)
 	AccessReview(ctx context.Context, organizationID int64, id uuid.UUID) (AccessReviewInfo, error)
 	ChatReview(ctx context.Context, organizationID int64, id uuid.UUID) (ChatReviewInfo, error)
+}
+
+// SLARecipients are the leads of the team and the managers of the department a
+// conversation belongs to (TMS-53).
+type SLARecipients struct{ LeadIDs, ManagerIDs []int64 }
+
+// slaRecipients picks who hears of an SLA: a warning goes to the assignee and
+// the leads, a breach to the managers as well. A warning nobody would get goes
+// to the managers.
+func slaRecipients(event string, assignee []int64, r SLARecipients) []int64 {
+	out := slices.Concat(assignee, r.LeadIDs)
+	if event == events.SLABreached || len(out) == 0 {
+		out = append(out, r.ManagerIDs...)
+	}
+	return out
 }
 
 // ChatReviewInfo is what the notifications about a chat review need.
@@ -197,6 +215,20 @@ func (l DBLookup) Conversation(ctx context.Context, organizationID, conversation
 	return info, nil
 }
 
+// SLARecipients loads the leads and managers of a conversation.
+func (l DBLookup) SLARecipients(ctx context.Context, organizationID, conversationID int64) (SLARecipients, error) {
+	rows, err := l.Q.ListSLARecipients(ctx, db.ListSLARecipientsParams{OrganizationID: organizationID, ConversationID: conversationID})
+	var out SLARecipients
+	for _, r := range rows {
+		if r.Manager {
+			out.ManagerIDs = append(out.ManagerIDs, r.UserID)
+		} else {
+			out.LeadIDs = append(out.LeadIDs, r.UserID)
+		}
+	}
+	return out, err
+}
+
 // nearestDue is the earliest deadline still open: first response until it
 // happened, then next response and resolution.
 func nearestDue(responded bool, first, next, resolution pgtype.Timestamptz) *time.Time {
@@ -347,7 +379,7 @@ var consumedEvents = []string{
 	events.WorkRetentionScheduled, events.WorkRetentionCompleted,
 	events.WorkCommentCreated, events.WorkCommentUpdated,
 	events.WorkAccessRequestCreated, events.WorkAccessRequestApproved, events.WorkAccessRequestRejected,
-	events.WorkAccessReviewCreated,
+	events.WorkAccessReviewCreated, events.WorkMorningSummaryReady, events.WorkTaskOverdue,
 	events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected,
 	events.WorkChannelMessageCreated,
 }
@@ -537,6 +569,11 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 			if len(recipients) == 0 {
 				recipients = one(c.AssigneeUserID)
 			}
+			others, err := lookup.SLARecipients(ctx, org, p.TargetID)
+			if err != nil {
+				return nil, err
+			}
+			recipients = slaRecipients(ev.Name, recipients, others)
 		}
 		return &notifusecase.NotifyInput{Event: ev.Name, UserIDs: recipients, Vars: vars, ActionURL: action}, nil
 	case events.WorkBreakGlassStarted:
@@ -603,6 +640,22 @@ func notifyInput(ctx context.Context, lookup Lookup, taskLookup TaskLookup, ev e
 		return &notifusecase.NotifyInput{
 			Event: ev.Name, UserIDs: info.ReviewerIDs, ActionURL: workApprovalsURL, DedupeKey: fmt.Sprintf("%s:%d:%s", ev.Name, org, info.Period),
 			Vars: map[string]string{"at": info.DueAt.UTC().Format(time.RFC3339), "timezone": info.Timezone, "url": workApprovalsURL},
+		}, nil
+	case events.WorkTaskOverdue:
+		return notifyOverdueInput(ctx, org, lookup, taskLookup, ev)
+	case events.WorkMorningSummaryReady:
+		p, err := events.DecodePayload[events.WorkMorningSummaryPayload](ev)
+		if err != nil || p.UserID <= 0 {
+			return nil, err
+		}
+		// One a day and person, however often the event comes.
+		return &notifusecase.NotifyInput{
+			Event: ev.Name, UserIDs: []int64{p.UserID}, ActionURL: workMorningSummaryURL, DedupeKey: ev.Name + ":" + p.SummaryUUID.String(),
+			Vars: map[string]string{
+				"day": p.Day, "requests": strconv.Itoa(p.Requests), "ready": strconv.Itoa(p.Ready), "attention": strconv.Itoa(p.Attention),
+				"pull_requests": strconv.Itoa(p.PullRequests), "approvals": strconv.Itoa(p.Approvals), "url": workMorningSummaryURL,
+			},
+			Payload: map[string]any{"summary_uuid": p.SummaryUUID.String()},
 		}, nil
 	case events.WorkChatReviewCreated, events.WorkChatReviewApproved, events.WorkChatReviewRejected:
 		p, err := events.DecodePayload[events.WorkPayload](ev)
@@ -694,6 +747,45 @@ const workAlertsURL = workActionURL + "/audit?tab=alerts"
 
 // workRetentionURL opens the retention periods and reports (TMS-83).
 const workRetentionURL = workActionURL + "/privacy?tab=retention"
+
+// notifyOverdueInput tells the managers of a task that it missed its due date
+// (CF-297), those who may still see it; once per task and due date.
+func notifyOverdueInput(ctx context.Context, org int64, lookup Lookup, taskLookup TaskLookup, ev events.Event) (*notifusecase.NotifyInput, error) {
+	p, err := events.DecodePayload[events.WorkTaskOverduePayload](ev)
+	if err != nil || taskLookup == nil || len(p.UserIDs) == 0 {
+		return nil, err
+	}
+	info, ok, err := taskLookup.Task(ctx, org, p.TaskUUID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	people := make([]int64, 0, len(p.UserIDs))
+	for _, user := range p.UserIDs {
+		if user <= 0 || slices.Contains(people, user) {
+			continue
+		}
+		see, err := taskLookup.CanView(ctx, org, user, p.TaskUUID)
+		if err != nil {
+			return nil, err
+		}
+		if see {
+			people = append(people, user)
+		}
+	}
+	if len(people) == 0 {
+		return nil, nil
+	}
+	vars := taskVars(ctx, lookup, info, p.TaskUUID, ev)
+	vars["due_date"] = p.DueDate
+	return &notifusecase.NotifyInput{
+		Event: ev.Name, UserIDs: people, Vars: vars, ActionURL: workTaskURL(p.TaskUUID),
+		DedupeKey: ev.Name + ":" + p.TaskUUID.String() + ":" + p.DueDate,
+		Payload:   map[string]any{"task_uuid": p.TaskUUID.String()},
+	}, nil
+}
+
+// workMorningSummaryURL is the page of the morning summary (CF-296).
+const workMorningSummaryURL = workActionURL + "/morning-summary"
 
 // Tabs of the approvals page: what waits for a decision, and one's own
 // requests (TMS-63).

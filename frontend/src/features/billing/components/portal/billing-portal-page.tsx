@@ -62,7 +62,11 @@ import {
   useTrialInvoice,
 } from "@/features/billing/hooks/use-tenant-billing";
 import { formatMinor } from "@/features/billing/lib/money";
-import { tenantBillingService } from "@/features/billing/services/tenant-billing.service";
+import {
+  CANCEL_REASONS,
+  type CancelReason,
+  tenantBillingService,
+} from "@/features/billing/services/tenant-billing.service";
 import type {
   BillingInvoiceSummary,
   BillingPlan,
@@ -71,14 +75,6 @@ import { useTenant } from "@/features/tenant/components/tenant-provider";
 import { date } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
-
-const CANCEL_REASONS = [
-  "price",
-  "missing_feature",
-  "not_using",
-  "switching",
-  "other",
-] as const;
 
 function resolvePlan(plans: BillingPlan[] | undefined, versionUuid: string) {
   for (const plan of plans ?? []) {
@@ -103,7 +99,7 @@ function CancelDialog({
   open: boolean;
   periodEnd: string;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (reason?: CancelReason) => void;
   onSwitch: () => void;
   pending: boolean;
 }) {
@@ -184,7 +180,9 @@ function CancelDialog({
               type="button"
               variant="destructive"
               disabled={pending}
-              onClick={onConfirm}
+              onClick={() =>
+                onConfirm(CANCEL_REASONS.find((r) => r === reason) ?? undefined)
+              }
             >
               {t("billing.portal.cancel.confirm")}
             </Button>
@@ -416,8 +414,11 @@ function OverviewCard({
             setCanceling(false);
             onChangePlan();
           }}
-          onConfirm={() =>
-            cancel.mutate(s.uuid, { onSettled: () => setCanceling(false) })
+          onConfirm={(reason) =>
+            cancel.mutate(
+              { subscription: s.uuid, reason },
+              { onSettled: () => setCanceling(false) },
+            )
           }
         />
       ) : null}
@@ -809,7 +810,7 @@ export function BillingPortalPage() {
         { label: t("billing.portal.title") },
       ]}
     >
-      <div className="space-y-10">
+      <div className="space-y-6">
         <PaymentReturnBanner />
         <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="min-w-0 space-y-6">

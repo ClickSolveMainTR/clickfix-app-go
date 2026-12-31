@@ -19,6 +19,12 @@ import (
 // FeatureChannels is the plan limit on connected instances.
 const FeatureChannels = "channels"
 
+// FeatureWhatsAppNumbers is the plan limit on connected WhatsApp numbers
+// (CF-175, Model A; in the catalog since CF-21). It is checked only when the
+// service has it turned on (CHANNELS_WHATSAPP_LIMIT), and then next to
+// FeatureChannels: a number needs room in both.
+const FeatureWhatsAppNumbers = "channels.whatsapp"
+
 // WithEntitlements limits the number of instances by plan (CF-61).
 func (s *Service) WithEntitlements(e entitlement.Engine) *Service {
 	s.entitlements = e
@@ -40,7 +46,7 @@ func (s *Service) WithLogger(l *slog.Logger) *Service {
 	return s
 }
 
-func (s *Service) checkLimit(ctx context.Context, orgID int64) error {
+func (s *Service) checkLimit(ctx context.Context, orgID int64, channelType string) error {
 	if s.entitlements == nil {
 		return nil
 	}
@@ -48,7 +54,24 @@ func (s *Service) checkLimit(ctx context.Context, orgID int64) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.entitlements.CheckLimit(ctx, orgID, FeatureChannels, used, 1)
+	if _, err = s.entitlements.CheckLimit(ctx, orgID, FeatureChannels, used, 1); err != nil {
+		return err
+	}
+	if !s.whatsappLimit || channelType != channels.TypeWhatsApp {
+		return nil
+	}
+	// The usage view's live count, so the limit and the number shown agree.
+	gauges, err := s.q.BillingLiveGauges(ctx, orgID)
+	if err != nil {
+		return err
+	}
+	var numbers int64
+	for _, g := range gauges {
+		if g.Key == FeatureWhatsAppNumbers {
+			numbers = g.Quantity
+		}
+	}
+	_, err = s.entitlements.CheckLimit(ctx, orgID, FeatureWhatsAppNumbers, numbers, 1)
 	return err
 }
 

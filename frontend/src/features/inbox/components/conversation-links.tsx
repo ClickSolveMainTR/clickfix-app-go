@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GitMerge, Link2, Search, X } from "lucide-react";
 
+import { ErrorState } from "@/components/common/error-state";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { inboxKeys, useInboxScope } from "../hooks/use-inbox";
 import {
@@ -48,6 +51,7 @@ export function ConversationLinksPanel({
   const links = useConversationLinks(c.uuid);
   const unlink = useUnlinkConversation(c.uuid);
   const [dialog, setDialog] = useState<"merge" | "link" | null>(null);
+  const [unlinking, setUnlinking] = useState<string | null>(null);
   const items = links.data?.items ?? [];
   const mergedInto = links.data?.merged_into ?? null;
 
@@ -91,7 +95,14 @@ export function ConversationLinksPanel({
           {t("inbox.links.merged_banner", { number: mergedInto.number })}
         </button>
       )}
-      {items.length === 0 ? (
+      {links.isError ? (
+        <ErrorState
+          className="px-3 py-4"
+          title={t("inbox.links.load_failed")}
+          onRetry={() => void links.refetch()}
+          retryLabel={t("common.retry")}
+        />
+      ) : links.isLoading ? null : items.length === 0 ? (
         <p className="text-muted-foreground text-xs">
           {t("inbox.links.empty")}
         </p>
@@ -129,7 +140,7 @@ export function ConversationLinksPanel({
                   aria-label={t("inbox.links.unlink")}
                   title={t("inbox.links.unlink")}
                   disabled={unlink.isPending}
-                  onClick={() => unlink.mutate(l.uuid)}
+                  onClick={() => setUnlinking(l.uuid)}
                 >
                   <X className="size-3.5" />
                 </Button>
@@ -144,6 +155,21 @@ export function ConversationLinksPanel({
       {dialog === "link" && (
         <LinkDialog conversation={c} onClose={() => setDialog(null)} />
       )}
+      <ConfirmDialog
+        open={Boolean(unlinking)}
+        title={t("inbox.links.unlink_confirm_title")}
+        description={t("inbox.links.unlink_confirm_description")}
+        confirmLabel={t("inbox.links.unlink")}
+        isPending={unlink.isPending}
+        onCancel={() => setUnlinking(null)}
+        onConfirm={() => {
+          if (!unlinking) return;
+          unlink.mutate(unlinking, {
+            onSuccess: () => appToast.success(t("inbox.links.unlinked")),
+            onSettled: () => setUnlinking(null),
+          });
+        }}
+      />
     </section>
   );
 }
@@ -304,7 +330,17 @@ function ConversationPicker({
         className="flex max-h-64 flex-col gap-0.5 overflow-y-auto"
         role="listbox"
       >
-        {items.length === 0 && !results.isLoading && (
+        {results.isError ? (
+          <li>
+            <ErrorState
+              className="px-3 py-4"
+              title={t("inbox.links.search_failed")}
+              onRetry={() => void results.refetch()}
+              retryLabel={t("common.retry")}
+            />
+          </li>
+        ) : null}
+        {items.length === 0 && !results.isLoading && !results.isError && (
           <li className="text-muted-foreground px-2 py-3 text-xs">
             {t("inbox.links.no_results")}
           </li>

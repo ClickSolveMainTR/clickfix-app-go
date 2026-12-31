@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -26,14 +27,22 @@ func (e *Rejected) Error() string {
 }
 func (e *Rejected) Unwrap() error { return ErrUnavailable }
 
+// Fallback is a provider tried after the one before it in a Failover chain:
+// Model is the model asked from it, Name its provider name for Route.Restrict.
+type Fallback struct {
+	Provider Provider
+	Model    string
+	Name     string
+}
+
 // Failover ports Laravel's ordered provider chain, restricted to explicit transient
 // rejection. Refusals and output guard failures cannot be bypassed using another model.
+// After Primary each fallback is tried in order, only while the one before it
+// rejected the call as overloaded (429, 503, 529) and, for a stream, before
+// any text was emitted (CF-272).
 type Failover struct {
-	Primary        Provider
-	Secondary      Provider
-	SecondaryModel string
-	// SecondaryName is the provider name of Secondary, for Route.Restrict.
-	SecondaryName string
+	Primary   Provider
+	Fallbacks []Fallback
 }
 
 func canFailover(err error) bool {
@@ -43,11 +52,14 @@ func canFailover(err error) bool {
 
 func (f *Failover) Generate(ctx context.Context, req Request) (Result, error) {
 	out, err := f.Primary.Generate(ctx, req)
-	if !canFailover(err) || f.Secondary == nil {
-		return out, err
+	for _, next := range f.Fallbacks {
+		if !canFailover(err) || next.Provider == nil {
+			break
+		}
+		req.Model = next.Model
+		out, err = next.Provider.Generate(ctx, req)
 	}
-	req.Model = f.SecondaryModel
-	return f.Secondary.Generate(ctx, req)
+	return out, err
 }
 
 func (f *Failover) Stream(ctx context.Context, req Request, emit Delta) (Result, error) {
@@ -60,11 +72,32 @@ func (f *Failover) Stream(ctx context.Context, req Request, emit Delta) (Result,
 		return nil
 	}
 	out, err := f.Primary.Stream(ctx, req, wrapped)
-	if emitted || !canFailover(err) || f.Secondary == nil {
-		return out, err
+	for _, next := range f.Fallbacks {
+		if emitted || !canFailover(err) || next.Provider == nil {
+			break
+		}
+		req.Model = next.Model
+		out, err = next.Provider.Stream(ctx, req, wrapped)
 	}
-	req.Model = f.SecondaryModel
-	return f.Secondary.Stream(ctx, req, emit)
+	return out, err
+}
+
+// approved is the chain with the approved fallbacks only (TMS-72): a fallback
+// without a name counts as not approved. With none left it is the primary.
+func (f *Failover) approved(names []string) Provider {
+	kept := make([]Fallback, 0, len(f.Fallbacks))
+	for _, next := range f.Fallbacks {
+		if slices.Contains(names, next.Name) {
+			kept = append(kept, next)
+		}
+	}
+	switch {
+	case len(kept) == 0:
+		return f.Primary
+	case len(kept) == len(f.Fallbacks):
+		return f
+	}
+	return &Failover{Primary: f.Primary, Fallbacks: kept}
 }
 
 // NotAccepted identifies failures for which no provider request was accepted.

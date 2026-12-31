@@ -156,6 +156,7 @@ export const routes = {
     work: "/work",
     workChannels: "/work/channels",
     workCalendar: "/work/calendar",
+    workDashboard: "/work/dashboard",
     workGoals: "/work/goals",
     workPages: "/work/pages",
     workProjectCreate: "/work/projects/create",
@@ -164,6 +165,8 @@ export const routes = {
     workAccess: "/work/access",
     /** Approvals to give and own requests (TMS-63); `?tab=mine`. */
     workApprovals: "/work/approvals",
+    /** What came in at night (CF-296); the `work.morning_summary.ready` notification opens it. */
+    workMorningSummary: "/work/morning-summary",
     /** One quarterly access review (TMS-88); the list is in the approvals. */
     workAccessReview: (uuid: string) => `/work/access-reviews/${uuid}`,
     /** One chat review (TMS-64); the list is in the approvals. */

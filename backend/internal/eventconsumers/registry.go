@@ -74,6 +74,8 @@ type Deps struct {
 	WorkAutomations *workusecase.AutomationRunner
 	// WorkOutages opens requests for monitor outages (TMS-59).
 	WorkOutages *workusecase.Outages
+	// WorkPreAnalyses analyse new requests of projects that ask for it (CF-293).
+	WorkPreAnalyses *workusecase.PreAnalyses
 	// WorkSearch keeps the search index of work management in step (TMS-76);
 	// registered only when search is on.
 	WorkSearch *worksearch.Index
@@ -142,6 +144,9 @@ func New(deps Deps) (*eventdispatch.Registry, error) {
 	}
 	if deps.WorkOutages != nil {
 		consumers = append(consumers, deps.WorkOutages.Consumer())
+	}
+	if deps.WorkPreAnalyses != nil {
+		consumers = append(consumers, deps.WorkPreAnalyses.Consumer())
 	}
 	if deps.WorkSearch.Enabled() {
 		consumers = append(consumers, deps.WorkSearch.Consumer())

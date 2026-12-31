@@ -285,6 +285,11 @@ func TestFlowCreateResolveConsentTokenEnd(t *testing.T) {
 		!res.RecordingRequested || !strings.Contains(res.Warning, "para transferi") || res.ClientSecret == "" {
 		t.Fatalf("unexpected resolve %+v", res)
 	}
+	// CF-276: an active organization a platform admin has not verified gets
+	// no verified badge.
+	if res.Organization.Verified {
+		t.Fatal("unverified organization reported as verified")
+	}
 	// Single use.
 	if _, err = f.svc.Resolve(f.ctx, remotesupport.ResolveInput{Code: created.Code}); !errors.Is(err, remotesupport.ErrCodeInvalid) {
 		t.Fatalf("second resolve: %v", err)
@@ -387,6 +392,22 @@ func TestFlowCreateResolveConsentTokenEnd(t *testing.T) {
 	}
 	if len(f.pub.events) == 0 || f.pub.events[0] != remotesupport.Channel(row.Uuid) {
 		t.Fatalf("realtime %v", f.pub.events)
+	}
+}
+
+// CF-276: the badge follows the platform's verification mark only.
+func TestResolveVerifiedFollowsPlatformMark(t *testing.T) {
+	f := setup(t)
+	if _, err := f.pool.Exec(f.ctx, "UPDATE organizations SET verified_at = NOW() WHERE id = $1", f.a.org); err != nil {
+		t.Fatal(err)
+	}
+	created := f.create(t, f.a, remotesupport.ModeView)
+	res, err := f.svc.Resolve(f.ctx, remotesupport.ResolveInput{Code: created.Code})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Organization.Verified {
+		t.Fatal("verified organization reported as unverified")
 	}
 }
 

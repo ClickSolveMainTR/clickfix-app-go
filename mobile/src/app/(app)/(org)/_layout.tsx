@@ -41,6 +41,9 @@ export default function OrgLayout() {
         <Stack.Screen name="side-conversation/[uuid]" options={{ title: '' }} />
         <Stack.Screen name="team-chat/[uuid]" options={{ title: '' }} />
         <Stack.Screen name="engineering/[uuid]" options={{ title: '' }} />
+        <Stack.Screen name="task/[uuid]" options={{ title: '' }} />
+        <Stack.Screen name="work-project/[uuid]" options={{ title: '' }} />
+        <Stack.Screen name="desktop" options={{ title: '' }} />
         <Stack.Screen name="assistant" options={{ title: '' }} />
         <Stack.Screen name="setup-guide" options={{ title: '' }} />
         <Stack.Screen name="new-conversation" options={{ headerShown: false }} />

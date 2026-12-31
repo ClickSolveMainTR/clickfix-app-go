@@ -84,6 +84,7 @@
   "create.plan_clear": "Varsayılan denemeyle devam et",
   "create.error_price": "Seçilen plan artık satışta değil. Varsayılan denemeyle devam edebilirsiniz.",
   "setup.aside_title": "Organizasyonunuzu birlikte kuralım",
+  "setup.step_of": "Adım {{n}} / {{total}}: {{name}}",
   "setup.aside_body": "İşinizi tanıyıp ekipleri, SLA'ları, hazır yanıtları, bilgi bankasını ve AI ajanını sizin için hazırlıyoruz. Her şeyi uygulamadan önce görürsünüz.",
   "setup.back": "Geri",
   "setup.progress": "İlerleme",
@@ -316,5 +317,6 @@
   "wizard.skip_confirm_body": "Adım kurulum listesinde kalır; istediğiniz zaman geri dönüp tamamlayabilirsiniz.",
   "wizard.checked": "Durum güncellendi.",
   "wizard.check_failed": "Durum alınamadı. Tekrar deneyin.",
-  "setup.team.invalid_skipped": "Geçersiz adres: {{count}}. Düzeltilene kadar gönderilmez."
+  "setup.team.invalid_skipped": "Geçersiz adres: {{count}}. Düzeltilene kadar gönderilmez.",
+  "load_failed": "Kurulum adımları yüklenemedi"
 }

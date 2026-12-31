@@ -25,6 +25,9 @@ type ConsentService interface {
 	RevokeGrant(ctx context.Context, a usecase.Actor, id uuid.UUID) error
 	ListClients(ctx context.Context, f usecase.ListFilter) ([]model.ClientSummary, int64, error)
 	RevokeClient(ctx context.Context, a usecase.Actor, id uuid.UUID) error
+	OrganizationGrants(ctx context.Context, v usecase.Viewer, limit, offset int32) ([]model.OrganizationGrant, int64, error)
+	GrantActivity(ctx context.Context, v usecase.Viewer, id uuid.UUID, limit, offset int32) ([]model.GrantActivity, int64, error)
+	RevokeOrganizationGrant(ctx context.Context, v usecase.Viewer, id uuid.UUID) error
 }
 
 // ActorFunc builds the usecase actor of a session request (staff or

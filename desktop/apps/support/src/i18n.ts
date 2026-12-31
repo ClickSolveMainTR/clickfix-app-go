@@ -52,8 +52,11 @@ const tr = {
   idTitle: "Size kim bağlanmak istiyor?",
   idLead:
     "Bu bilgiler ClickFix tarafından doğrulandı. Tanıdığınız işletme değilse devam etmeyin.",
+  idLeadUnverified:
+    "Size bağlanmak isteyen işletme ve temsilci aşağıda. Tanıdığınız işletme değilse devam etmeyin.",
   verified: "Doğrulanmış işletme",
-  unverified: "Doğrulanmamış işletme",
+  // CF-276: rozet yerine nötr ifade; platform doğrulamadıysa gösterilir.
+  unverified: "ClickFix doğrulaması bulunmuyor",
   agentRole: "Destek temsilcisi",
   conversation: "Konuşma",
   requested: "İstenen",
@@ -137,6 +140,7 @@ const tr = {
   barSeeing: "{agent} ekranınızı görüyor",
   barControlling: "{agent} ekranınızı kontrol ediyor",
   barVerified: "{org} · doğrulanmış",
+  barOrg: "{org}",
   chipAgentControl: "Kontrol temsilcide",
   chipViewOnly: "Yalnız izleme",
   revoke: "Kontrolü geri al",
@@ -242,8 +246,10 @@ const en: Record<Key, string> = {
   idTitle: "Who wants to connect to you?",
   idLead:
     "ClickFix verified these details. If you do not know this business, do not continue.",
+  idLeadUnverified:
+    "Below are the business and the agent asking to connect. If you do not know this business, do not continue.",
   verified: "Verified business",
-  unverified: "Unverified business",
+  unverified: "No ClickFix verification on file",
   agentRole: "Support agent",
   conversation: "Conversation",
   requested: "Requested",
@@ -325,6 +331,7 @@ const en: Record<Key, string> = {
   barSeeing: "{agent} can see your screen",
   barControlling: "{agent} is controlling your screen",
   barVerified: "{org} · verified",
+  barOrg: "{org}",
   chipAgentControl: "Agent has control",
   chipViewOnly: "View only",
   revoke: "Take back control",

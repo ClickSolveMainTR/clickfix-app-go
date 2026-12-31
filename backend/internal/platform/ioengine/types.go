@@ -15,6 +15,8 @@ const (
 	ColumnTypeBoolean  ColumnType = "boolean"
 	ColumnTypeUUID     ColumnType = "uuid"
 	ColumnTypeDatetime ColumnType = "datetime"
+	// ColumnTypeNumber stays a number in XLSX.
+	ColumnTypeNumber ColumnType = "number"
 )
 
 // Column describes one export/import field.

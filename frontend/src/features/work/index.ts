@@ -10,6 +10,7 @@ export { WorkAccessPage } from "./components/work-access-page";
 export { WorkAccessReviewPage } from "./components/work-access-review-page";
 export { WorkChatReviewPage } from "./components/work-chat-review-page";
 export { WorkApprovalsPage } from "./components/work-approvals-page";
+export { WorkMorningSummaryPage } from "./components/work-morning-summary-page";
 export { WorkAuditPage } from "./components/work-audit-page";
 export { WorkChannelsPage } from "./components/work-channels-page";
 export { WorkPage } from "./components/work-page";
@@ -25,5 +26,6 @@ export type {
   WorkProject,
 } from "./types";
 export { WorkCalendarPage } from "./components/work-calendar-page";
+export { WorkDashboardPage } from "./components/dashboard-page";
 export { GoalsPage } from "./components/goals-page";
 export { WorkPagesPage } from "./components/work-pages-page";

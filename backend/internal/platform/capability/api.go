@@ -43,6 +43,9 @@ func (r Response) Err() error {
 type APIError struct {
 	Status        int
 	Code, Message string
+	// Details are extra fields for the caller (an approval to wait for);
+	// never a secret.
+	Details map[string]any
 }
 
 func (e *APIError) Error() string { return e.Code + ": " + e.Message }
@@ -63,8 +66,8 @@ type Bridge struct {
 
 // Call implements API.
 func (b Bridge) Call(ctx context.Context, method, path string, body any) (Response, error) {
-	if !strings.HasPrefix(path, "/v1/tenant/") {
-		return Response{}, fmt.Errorf("capability: path outside /v1/tenant: %s", path)
+	if !strings.HasPrefix(path, "/v1/tenant/") && !strings.HasPrefix(path, "/v1/work/") {
+		return Response{}, fmt.Errorf("capability: path outside /v1/tenant and /v1/work: %s", path)
 	}
 	var raw []byte
 	if body != nil {

@@ -29,9 +29,30 @@ type Result struct {
 	Truncated bool
 }
 
+type callerKey struct{}
+
+// WithCaller names the integration on whose behalf the following calls run
+// ("mcp" for the MCP server). Routes read it with Caller: the work audit log
+// records MCP calls as client mcp, and decisions that must come from a person
+// in the panel refuse bridged requests.
+func WithCaller(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, callerKey{}, name)
+}
+
+// Caller reports whether the request runs on behalf of an integration (it
+// came through the bridge or from code that WithCaller marked) and which one
+// ("" when it did not say). A browser request of the panel never carries it.
+func Caller(ctx context.Context) (string, bool) {
+	name, ok := ctx.Value(callerKey{}).(string)
+	return name, ok
+}
+
 func (b *Bridge) Do(ctx context.Context, p Principal, method, path string, body []byte) (Result, error) {
 	if b == nil || b.Handler == nil || b.Tokens == nil {
 		return Result{}, fmt.Errorf("API bridge is unavailable")
+	}
+	if _, ok := Caller(ctx); !ok {
+		ctx = WithCaller(ctx, "")
 	}
 	tok, _, err := b.Tokens.IssueAccess(jwt.AccessInput{UserID: p.UserUUID})
 	if err != nil {

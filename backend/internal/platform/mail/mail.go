@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/quotedprintable"
 	"net"
@@ -53,6 +54,9 @@ var (
 	ErrNotConfigured = errors.New("mail: smtp not configured")
 	// ErrInvalidMessage: the message itself is unusable (no or bad recipient).
 	ErrInvalidMessage = errors.New("mail: invalid message")
+	// ErrTLSRequired: in starttls mode the server did not offer STARTTLS and
+	// SMTP_ALLOW_INSECURE is off, so nothing was sent (CF-279).
+	ErrTLSRequired = errors.New("mail: server does not offer STARTTLS; refusing to send without TLS")
 )
 
 // TLS modes (SMTP_TLS_MODE).
@@ -92,6 +96,10 @@ type SMTPSender struct {
 	fallbackPort int
 	dialTimeout  time.Duration
 	sendTimeout  time.Duration
+	// allowInsecure sends in plain text when STARTTLS is not offered
+	// (local MailHog only).
+	allowInsecure bool
+	log           *slog.Logger
 }
 
 // NewSMTPSender builds a sender from config.
@@ -107,6 +115,9 @@ func NewSMTPSender(cfg config.SMTPConfig) *SMTPSender {
 		fallbackPort: cfg.FallbackPort,
 		dialTimeout:  cfg.DialTimeout,
 		sendTimeout:  cfg.SendTimeout,
+
+		allowInsecure: cfg.AllowInsecure,
+		log:           slog.Default(),
 	}
 	if s.tlsMode != TLSModeImplicit {
 		s.tlsMode = TLSModeStartTLS
@@ -120,6 +131,13 @@ func NewSMTPSender(cfg config.SMTPConfig) *SMTPSender {
 	return s
 }
 
+// SetLogger replaces the logger used for refused plain-text sends.
+func (s *SMTPSender) SetLogger(l *slog.Logger) {
+	if s != nil && l != nil {
+		s.log = l
+	}
+}
+
 // Configured reports whether an SMTP host is set.
 func (s *SMTPSender) Configured() bool { return s != nil && s.host != "" }
 
@@ -130,6 +148,9 @@ type Transport struct {
 	Port         int    `json:"port"`
 	TLSMode      string `json:"tls_mode"`
 	FallbackPort int    `json:"fallback_port,omitempty"`
+	// TLSRequired is false only when SMTP_ALLOW_INSECURE lets starttls
+	// mode fall back to plain text (local development).
+	TLSRequired bool `json:"tls_required"`
 }
 
 // Transport returns the non-secret transport settings.
@@ -137,7 +158,10 @@ func (s *SMTPSender) Transport() Transport {
 	if s == nil {
 		return Transport{}
 	}
-	return Transport{Configured: s.Configured(), Host: s.host, Port: s.port, TLSMode: s.tlsMode, FallbackPort: s.fallbackPort}
+	return Transport{
+		Configured: s.Configured(), Host: s.host, Port: s.port, TLSMode: s.tlsMode, FallbackPort: s.fallbackPort,
+		TLSRequired: s.tlsMode == TLSModeImplicit || !s.allowInsecure,
+	}
 }
 
 // Send delivers msg: plain text alone, or text + HTML (+ inline images).
@@ -203,6 +227,11 @@ func (s *SMTPSender) probeVia(ctx context.Context, port int, implicit bool) erro
 		return err
 	}
 	defer done()
+	if !implicit {
+		if err := s.requireTLS(c, addr); err != nil {
+			return err
+		}
+	}
 	if err := c.Quit(); err != nil {
 		return &SendError{Stage: "quit", Addr: addr, Err: err}
 	}
@@ -254,6 +283,11 @@ func (s *SMTPSender) sendVia(ctx context.Context, port int, implicit bool, from 
 	defer done()
 	fail := func(stage string, err error) error { return &SendError{Stage: stage, Addr: addr, Err: err} }
 	if !implicit {
+		if err := s.requireTLS(c, addr); err != nil {
+			s.log.ErrorContext(ctx, "mail: message not sent, the server offers no STARTTLS",
+				"addr", addr, "cause", CauseTLS)
+			return err
+		}
 		if ok, _ := c.Extension("STARTTLS"); ok {
 			if err := c.StartTLS(s.tlsConfig()); err != nil {
 				return fail("starttls", err)
@@ -288,6 +322,19 @@ func (s *SMTPSender) sendVia(ctx context.Context, port int, implicit bool, from 
 	}
 	// The message is accepted once DATA is closed; a failed QUIT is harmless.
 	_ = c.Quit()
+	return nil
+}
+
+// requireTLS fails when the server does not offer STARTTLS, unless plain
+// text is allowed (SMTP_ALLOW_INSECURE, local development only).
+func (s *SMTPSender) requireTLS(c *smtp.Client, addr string) error {
+	if s.allowInsecure {
+		return nil
+	}
+	ok, _ := c.Extension("STARTTLS")
+	if !ok {
+		return &SendError{Stage: "starttls", Addr: addr, Err: ErrTLSRequired}
+	}
 	return nil
 }
 
@@ -444,6 +491,9 @@ func Cause(err error) string {
 	}
 	if errors.Is(err, ErrInvalidMessage) {
 		return CauseInvalidMessage
+	}
+	if errors.Is(err, ErrTLSRequired) {
+		return CauseTLS
 	}
 	var tp *textproto.Error
 	if errors.As(err, &tp) {

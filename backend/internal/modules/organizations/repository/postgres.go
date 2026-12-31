@@ -111,6 +111,11 @@ func (r *Postgres) SetOrganizationAccessWindow(ctx context.Context, params db.Se
 	return row, mapErr(err)
 }
 
+func (r *Postgres) SetOrganizationVerification(ctx context.Context, params db.SetOrganizationVerificationParams) (db.Organization, error) {
+	row, err := r.q.SetOrganizationVerification(ctx, params)
+	return row, mapErr(err)
+}
+
 func (r *Postgres) SoftDeleteOrganization(ctx context.Context, id uuid.UUID) (db.Organization, error) {
 	row, err := r.q.SoftDeleteOrganization(ctx, id)
 	return row, mapErr(err)

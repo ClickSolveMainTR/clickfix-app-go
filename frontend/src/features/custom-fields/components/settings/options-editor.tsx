@@ -190,8 +190,11 @@ function ColorPicker({
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-2" align="start">
-        <div className="grid grid-cols-5 gap-1.5">
+      <PopoverContent
+        className="w-auto max-w-[calc(100vw-2rem)] p-2"
+        align="start"
+      >
+        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5">
           <button
             type="button"
             className={cn(

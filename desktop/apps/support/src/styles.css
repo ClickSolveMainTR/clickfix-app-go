@@ -574,9 +574,11 @@ p {
   font-weight: 600;
 }
 
-.verified.no {
-  background: var(--warn-soft);
-  color: var(--danger);
+/* CF-276: an organization the platform has not verified gets a neutral
+   line instead of the badge. */
+.unverified {
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
 .avatar-wrap {

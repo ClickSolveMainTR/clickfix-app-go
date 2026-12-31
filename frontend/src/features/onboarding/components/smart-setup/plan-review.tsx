@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BRAND_EASE, usePrefersReducedMotion } from "@/lib/motion";
+import { readableText } from "@/lib/branding/contrast";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -119,8 +120,11 @@ export function PlanReview({
         />
         <div className="flex items-start gap-4">
           <span
-            className="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm"
-            style={{ background: brand || "var(--setup-accent)" }}
+            className="grid size-11 shrink-0 place-items-center rounded-xl shadow-sm"
+            style={{
+              background: brand || "var(--setup-accent)",
+              color: brand ? readableText(brand) : "var(--setup-accent-fg)",
+            }}
           >
             <Sparkles className="size-5" aria-hidden />
           </span>
@@ -297,7 +301,7 @@ export function PlanReview({
             size="lg"
             disabled={effective.length === 0 || applying}
             onClick={() => onApply(effective)}
-            className="text-white"
+            className="text-[var(--setup-accent-fg,#fff)]"
             style={{ background: "var(--setup-accent)" }}
           >
             <Rocket />

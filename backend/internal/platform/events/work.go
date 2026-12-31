@@ -186,6 +186,40 @@ const (
 	WorkAccessReviewSettingsUpdated = "work.access_review.settings_updated"
 )
 
+// WorkMorningSummaryReady (CF-296) tells one person that the morning summary
+// of their organization has something for them. It has no actor; its entity
+// is the summary and its payload only counts, worked out with the person's own
+// access when the summary was made.
+const WorkMorningSummaryReady = "work.morning_summary.ready"
+
+// WorkMorningSummaryPayload: work.morning_summary.ready.
+type WorkMorningSummaryPayload struct {
+	SummaryUUID uuid.UUID `json:"summary_uuid"`
+	UserID      int64     `json:"user_id"`
+	Day         string    `json:"day"`
+	// Requests came at night; Ready have a pre-analysis; Attention have one
+	// that failed or left questions; PullRequests are on their tasks;
+	// Approvals wait for the person.
+	Requests     int `json:"requests"`
+	Ready        int `json:"ready"`
+	Attention    int `json:"attention"`
+	PullRequests int `json:"pull_requests"`
+	Approvals    int `json:"approvals"`
+}
+
+// WorkTaskOverdue (CF-297) tells the managers of a project at once that a
+// task missed its due date, when the organization turned it on. It has no
+// actor; its entity is the task. UserIDs are the managers who could see the
+// task when it was found; the notification checks it again.
+const WorkTaskOverdue = "work.task.overdue"
+
+// WorkTaskOverduePayload: work.task.overdue.
+type WorkTaskOverduePayload struct {
+	TaskUUID uuid.UUID `json:"task_uuid"`
+	DueDate  string    `json:"due_date"`
+	UserIDs  []int64   `json:"user_ids"`
+}
+
 // Chat review events (TMS-64): the entity is the review. Reading is no event;
 // it is in the audit log only.
 const (
@@ -194,6 +228,16 @@ const (
 	WorkChatReviewRejected  = "work.chat_review.rejected"
 	WorkChatReviewCancelled = "work.chat_review.cancelled"
 	WorkChatReviewRevoked   = "work.chat_review.revoked"
+)
+
+// MCP approval events (TMS-66, TMS-70): the entity is the approval. requested
+// is written when an MCP connection asks, used when a sensitive tool ran with
+// its approval.
+const (
+	WorkMCPApprovalRequested = "work.mcp_approval.requested"
+	WorkMCPApprovalApproved  = "work.mcp_approval.approved"
+	WorkMCPApprovalRejected  = "work.mcp_approval.rejected"
+	WorkMCPApprovalUsed      = "work.mcp_approval.used"
 )
 
 // WorkConfigUpdated (TMS-21): the entity is the organization, department or

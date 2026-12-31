@@ -84,6 +84,7 @@
   "create.plan_clear": "Continue with the default trial",
   "create.error_price": "The selected plan is no longer sold. You can continue with the default trial.",
   "setup.aside_title": "Let's set up your organization together",
+  "setup.step_of": "Step {{n}} of {{total}}: {{name}}",
   "setup.aside_body": "We get to know your business and prepare teams, SLAs, canned replies, the knowledge base and the AI agent for you. You see everything before it is applied.",
   "setup.back": "Back",
   "setup.progress": "Progress",
@@ -316,5 +317,6 @@
   "wizard.skip_confirm_body": "The step stays on the setup list; you can come back and finish it any time.",
   "wizard.checked": "Status updated.",
   "wizard.check_failed": "The status could not be fetched. Try again.",
-  "setup.team.invalid_skipped": "Invalid addresses: {{count}}. They are not sent until fixed."
+  "setup.team.invalid_skipped": "Invalid addresses: {{count}}. They are not sent until fixed.",
+  "load_failed": "Could not load the setup steps"
 }

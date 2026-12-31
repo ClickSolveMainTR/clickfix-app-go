@@ -231,5 +231,6 @@
   "catalog.hint": "Seçenekler özel alan kataloğundan gelir ve kimliğiyle saklanır; seçenek yeniden adlandırılınca koşul bozulmaz.",
   "catalog.no_list_fields": "Henüz listeden seçim alanı yok. Ayarlar > Özel alanlar'dan tanımlayın.",
   "catalog.missing_field": "\"{{key}}\" alanı artık yok ya da arşivlendi.",
-  "catalog.variables": "Özel alanlar:"
+  "catalog.variables": "Özel alanlar:",
+  "catalog.load_failed": "Özel alanlar yüklenemedi"
 }

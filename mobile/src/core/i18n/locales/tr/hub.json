@@ -61,6 +61,8 @@
   "more.reports_hint": "Hacim, ilk yanıt, çözüm, CSAT, SLA",
   "more.engineering": "Ürün talepleri",
   "more.engineering_hint": "Konuşmalardan iletilen hata ve geliştirme talepleri",
+  "more.my_tasks": "Görevlerim",
+  "more.work_projects": "Projeler",
   "more.incidents": "Olaylar",
   "more.incidents_hint": "Durum sayfası olayları ve güncellemeleri",
   "more.knowledge": "Bilgi bankası",
@@ -168,5 +170,8 @@
   "dashboard.pending_incidents_other": "Süren {{count}} olay",
   "dashboard.load_failed": "Bu bölüm yüklenemedi",
   "more.forum": "Topluluk forumu",
-  "more.mcp": "MCP ile bağlan"
+  "more.mcp": "MCP ile bağlan",
+  "more.work_summary": "Yönetici özeti",
+  "more.work_dashboards": "İş panoları",
+  "more.work_approvals": "Onaylar"
 }

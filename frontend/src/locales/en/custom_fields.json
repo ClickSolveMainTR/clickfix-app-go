@@ -231,5 +231,6 @@
   "catalog.hint": "Options come from the custom field catalog and are stored by id; renaming an option never breaks the condition.",
   "catalog.no_list_fields": "No list fields yet. Define one under Settings > Custom fields.",
   "catalog.missing_field": "The field \"{{key}}\" is gone or archived.",
-  "catalog.variables": "Custom fields:"
+  "catalog.variables": "Custom fields:",
+  "catalog.load_failed": "Could not load the custom fields"
 }

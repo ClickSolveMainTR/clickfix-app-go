@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { AppDialog } from "@/components/dialogs/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -214,7 +215,15 @@ export function NewConversationDialog({
               ))}
             </SelectContent>
           </Select>
-          {!channels.isLoading && inboxes.length === 0 && (
+          {channels.isError ? (
+            <ErrorState
+              className="py-4"
+              title={t("common.error_generic")}
+              onRetry={() => void channels.refetch()}
+              retryLabel={t("common.retry")}
+            />
+          ) : null}
+          {!channels.isLoading && !channels.isError && inboxes.length === 0 && (
             <p className="text-muted-foreground text-xs">
               {t("contacts.profile.no_inbox")}
             </p>

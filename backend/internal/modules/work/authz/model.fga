@@ -19,7 +19,9 @@ type user
 # lead comes from team_members, which tenant.teams.write can change, and only
 # counts as a member here.
 #
-# owner and member come from the organization's own memberships.
+# owner and member come from the organization's own memberships. An owner opens
+# projects in every department without a role; nothing is written for it, so it
+# moves with the ownership.
 type organization
   relations
     define owner: [user]
@@ -28,7 +30,7 @@ type organization
     define editor: [user, team#member, department#member]
     define manager: [user, team#member, department#member]
     define can_manage: manager
-    define can_create_projects: can_manage
+    define can_create_projects: can_manage or owner
     define can_edit_settings: can_manage
     define can_manage_members: can_manage
     define can_manage_roles: can_manage

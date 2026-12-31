@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Loading } from "@/components/common/loading";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntityTable } from "@/components/entity";
 import { PageHeader } from "@/components/layout/page-header";
 import { createColumn, DataTable } from "@/components/tables";
@@ -489,11 +490,16 @@ function RoutingTab({
   });
   const removeRule = useMutation({
     mutationFn: (uuid: string) => routingService.removeRule(uuid),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["tenant", orgSlug, "routing-rules"] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({
+        queryKey: ["tenant", orgSlug, "routing-rules"],
+      });
+      appToast.success(t("routing.rules.deleted"));
+    },
     onError,
   });
   const [editing, setEditing] = useState<RoutingRule | "new" | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   if (!settings.data) return <Loading label={t("common.loading")} />;
   const s = settings.data;
   const set = (patch: Partial<RoutingSettings>) =>
@@ -634,7 +640,7 @@ function RoutingTab({
                   size="icon"
                   variant="ghost"
                   aria-label={t("routing.rules.delete")}
-                  onClick={() => removeRule.mutate(r.uuid)}
+                  onClick={() => setRemoving(r.uuid)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -658,6 +664,19 @@ function RoutingTab({
           }}
         />
       )}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={t("routing.rules.delete_confirm_title")}
+        description={t("routing.rules.delete_confirm_description")}
+        confirmLabel={t("routing.rules.delete")}
+        variant="destructive"
+        isPending={removeRule.isPending}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          removeRule.mutate(removing, { onSettled: () => setRemoving(null) });
+        }}
+      />
     </div>
   );
 }

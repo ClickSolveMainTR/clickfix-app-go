@@ -5,6 +5,7 @@ import { Workflow } from "lucide-react";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Permission } from "@/config/permissions";
 import { useTenant } from "@/features/tenant/components/tenant-provider";
@@ -56,10 +57,13 @@ export function ConnectSystemPage() {
         </p>
       ) : overview.isLoading ? (
         <Skeleton className="h-64 w-full" />
-      ) : !data ? (
-        <p className="text-destructive text-sm">
-          {t("integrations_connect.failed")}
-        </p>
+      ) : overview.isError || !data ? (
+        <ErrorState
+          title={t("common.error_generic")}
+          description={t("integrations_connect.failed")}
+          onRetry={() => void overview.refetch()}
+          retryLabel={t("common.retry")}
+        />
       ) : (
         <div className="space-y-6">
           <ConnectionCard

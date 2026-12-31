@@ -110,3 +110,17 @@ No new permission slugs: existing billing/plan entitlement permissions are reuse
 New migrations are provisionally 000033 and 000034; coordinator renumbers after
 PR #5 and concurrent migrations merge. Backend source plus generated API types and
 required activity translations only; no product UI was added.
+
+## WhatsApp: Model A (CF-175)
+
+The customer pays WhatsApp message fees to Meta directly. ClickFix sells only the package: the WhatsApp number count and the monthly send limit are plan features. ClickFix sells no message credit, charges no per-message fee, and carries nothing over between months.
+
+- `channels.whatsapp` (gauge) is the number limit and has been in the catalog since CF-21. Enforcement is off by default. With `CHANNELS_WHATSAPP_LIMIT=true`, connecting a WhatsApp number (panel or Embedded Signup) needs room in both `channels` and `channels.whatsapp`. A removed number frees its place.
+- `whatsapp.templates` (sum, month) counts paid template messages (`sent`, `billable`) and is the monthly send limit.
+- No WhatsApp feature may carry a price: `model.NotForSale` rejects usage tiers in plan versions and add-ons for `whatsapp.*` and `channels.whatsapp`. Credit packages are already limited to `ai_credits` and `video_minutes` by the schema. As a result, no invoice has a WhatsApp usage line.
+- The remaining items are still open and are tracked in the issue:
+  - which messages count;
+  - what stops when the limit is full;
+  - the per-package numbers;
+  - partial connect in Embedded Signup;
+  - Meta payment errors.

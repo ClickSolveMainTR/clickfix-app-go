@@ -73,6 +73,22 @@ func (s *seeder) seedPlanning(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 
+	// The trigger logged everything now; put it back to the start of the sprint,
+	// with the done tasks finished two days ago, so the burndown has a line.
+	// The log is replayed by id, so the later rows are inserted after.
+	if _, err := tx.Exec(ctx, `UPDATE work_sprint_log SET done = FALSE, at = now() - interval '5 days'
+		WHERE organization_id = $1 AND sprint_id = $2`, s.org.ID, sprint.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO work_sprint_log (organization_id, project_id, sprint_id, task_id, in_scope, done, points, at)
+		SELECT t.organization_id, t.project_id, t.sprint_id, t.id, TRUE, TRUE, COALESCE(t.story_points, 0), now() - interval '2 days'
+		FROM work_tasks t
+		JOIN work_config_items i ON i.organization_id = t.organization_id AND i.id = t.status_id AND i.category = 'done'
+		WHERE t.organization_id = $1 AND t.sprint_id = $2`, s.org.ID, sprint.ID); err != nil {
+		return err
+	}
+
 	for _, e := range demoTimeEntries {
 		task := s.tasks[e.task]
 		ended := now.AddDate(0, 0, -e.daysAgo)
@@ -98,4 +114,47 @@ func (s *seeder) seedPlanning(ctx context.Context, tx pgx.Tx) error {
 		Actor: audit.User(project.CreatedBy.Int64), Action: model.SprintResource + ".created", Resource: model.SprintResource,
 		ResourceUUID: sprint.Uuid, Payload: map[string]any{},
 	})
+}
+
+// demoReportDays is how far back the trend of the dashboards goes.
+const demoReportDays = 14
+
+// seedReports writes today's numbers, so that reports open filled (TMS-78), and
+// what the dashboards also read (TMS-79): the days before and how the SLA
+// clocks of the requests ended.
+func (s *seeder) seedReports(ctx context.Context, tx pgx.Tx) error {
+	today := pgtype.Date{Time: time.Now().UTC(), Valid: true}
+	if _, err := s.q.RefreshWorkReports(ctx, db.RefreshWorkReportsParams{Day: today, OrganizationID: i8(s.org.ID)}); err != nil {
+		return err
+	}
+	// Further back there was a little more to do and less done.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO work_report_daily (organization_id, project_id, day, category, tasks, points, seconds)
+		SELECT r.organization_id, r.project_id, r.day - n, r.category,
+		       CASE r.category WHEN 'done' THEN GREATEST(r.tasks - n / 4, 0)
+		                       WHEN 'todo' THEN r.tasks + CASE WHEN r.tasks > 0 THEN n / 5 ELSE 0 END
+		                       ELSE r.tasks END,
+		       r.points, r.seconds
+		FROM work_report_daily r CROSS JOIN generate_series(1, $3::int - 1) AS n
+		WHERE r.organization_id = $1 AND r.day = $2`, s.org.ID, today, demoReportDays); err != nil {
+		return err
+	}
+	// Every third clock was breached; a request still open has no resolution yet.
+	_, err := tx.Exec(ctx, `
+		WITH requests AS (
+			SELECT r.conversation_id, c.status, row_number() OVER (ORDER BY r.conversation_id)::int AS n
+			FROM work_requests r
+			JOIN conversations c ON c.organization_id = r.organization_id AND c.id = r.conversation_id
+			WHERE r.organization_id = $1
+		)
+		INSERT INTO conversation_sla_metrics (organization_id, conversation_id, metric, target_seconds, started_at, resumed_at, completed_at, breached_at)
+		SELECT $1, q.conversation_id, m.metric, 3600, e.at - interval '1 hour', e.at - interval '1 hour', e.at,
+		       CASE WHEN q.n % 3 = 0 THEN e.at END
+		FROM requests q
+		CROSS JOIN (VALUES ('first_response'), ('resolution')) AS m (metric)
+		CROSS JOIN LATERAL (SELECT now() - make_interval(days => q.n % 6, hours => 1) AS at) e
+		WHERE m.metric = 'first_response' OR q.status <> 'open'
+		ON CONFLICT (conversation_id, metric) DO UPDATE
+		SET completed_at = EXCLUDED.completed_at, breached_at = EXCLUDED.breached_at`, s.org.ID)
+	return err
 }

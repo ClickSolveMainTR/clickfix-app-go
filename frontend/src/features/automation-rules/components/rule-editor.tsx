@@ -173,7 +173,7 @@ function RuleForm({
   };
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-6">
       <PageHeader
         icon={<Zap className="size-7" />}
         title={uuid ? saved.name || t("rules.title") : t("rules.create")}

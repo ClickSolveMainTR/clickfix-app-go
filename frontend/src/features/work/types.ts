@@ -141,6 +141,8 @@ export type WorkChatReviewInput = Schemas["WorkChatReviewInput"];
 export type WorkChatReviewRejection = Schemas["WorkChatReviewRejection"];
 export type WorkChatReviewChannelPage = Schemas["WorkChatReviewChannelPage"];
 export type WorkChatReviewMessagePage = Schemas["WorkChatReviewMessagePage"];
+export type WorkMCPApproval = Schemas["WorkMCPApproval"];
+export type WorkMCPApprovalPage = Schemas["WorkMCPApprovalPage"];
 /** Requests for temporary access to a project (TMS-62). */
 export type WorkAccessRequest = Schemas["WorkAccessRequest"];
 export type WorkAccessRequestPage = Schemas["WorkAccessRequestPage"];
@@ -202,6 +204,11 @@ export type WorkSprintDetail = Schemas["WorkSprintDetail"];
 export type WorkSprintCreate = Schemas["WorkSprintCreate"];
 export type WorkSprintPatch = Schemas["WorkSprintPatch"];
 export type WorkSprintCloseResult = Schemas["WorkSprintCloseResult"];
+
+export type WorkProjectReport = Schemas["WorkProjectReport"];
+export type WorkDepartmentReport = Schemas["WorkDepartmentReport"];
+export type WorkDashboard = Schemas["WorkDashboard"];
+export type WorkDashboardDays = 7 | 30 | 90;
 export type WorkAuditEvent = Schemas["WorkAuditEvent"];
 export type WorkAuditPage = Schemas["WorkAuditPage"];
 export type WorkAuditVerification = Schemas["WorkAuditVerification"];
@@ -297,3 +304,41 @@ export type WorkAutomationScope = {
   type: "project" | "department";
   uuid: string;
 };
+
+/** The code map of a project (CF-292); off by default for the organization. */
+export type WorkCodeSettings = Schemas["WorkCodeSettings"];
+export type WorkCodeMap = Schemas["WorkCodeMap"];
+export type WorkCodeRepository = Schemas["WorkCodeRepository"];
+export type WorkCodeRepositoryInput = Schemas["WorkCodeRepositoryInput"];
+export type WorkCodeModule = Schemas["WorkCodeModule"];
+export type WorkCodeModuleInput = Schemas["WorkCodeModuleInput"];
+export type WorkCodeExtraction = Schemas["WorkCodeExtraction"];
+export type WorkCodeModuleOf = Schemas["WorkCodeModuleOf"];
+
+/** The AI pre-analysis of requests (CF-293); off by default for a project. */
+export type WorkPreAnalysisSettings = Schemas["WorkPreAnalysisSettings"];
+export type WorkPreAnalysis = Schemas["WorkPreAnalysis"];
+export type WorkPreAnalysisEstimate = Schemas["WorkPreAnalysisEstimate"];
+export type WorkPreAnalysisOf = Schemas["WorkPreAnalysisOf"];
+export type WorkPreAnalysisInput = Schemas["WorkPreAnalysisInput"];
+export type WorkTaskPreAnalysis = Schemas["WorkTaskPreAnalysis"];
+export type WorkTaskPreAnalyses = Schemas["WorkTaskPreAnalyses"];
+
+/** The morning summary (CF-296); off by default for the organization. */
+export type WorkOverdueSettings = Schemas["WorkOverdueSettings"];
+export type WorkOverdueSettingsInput = Schemas["WorkOverdueSettingsInput"];
+export type WorkMorningSummarySettings = Schemas["WorkMorningSummarySettings"];
+export type WorkMorningSummarySettingsInput =
+  Schemas["WorkMorningSummarySettingsInput"];
+export type WorkMorningSummary = Schemas["WorkMorningSummary"];
+export type WorkMorningSummaryOf = Schemas["WorkMorningSummaryOf"];
+export type WorkMorningSummaryRequest = Schemas["WorkMorningSummaryRequest"];
+export type WorkMorningSummaryAnalysis = Schemas["WorkMorningSummaryAnalysis"];
+export type WorkMorningSummaryNightAgent = NonNullable<
+  WorkMorningSummaryRequest["night_agent"]
+>;
+export type WorkNightAgentSettings = Schemas["WorkNightAgentSettings"];
+export type WorkNightAgentSettingsInput =
+  Schemas["WorkNightAgentSettingsInput"];
+export type WorkNightAgentRun = Schemas["WorkNightAgentRun"];
+export type WorkMorningSummaryCounts = Schemas["WorkMorningSummaryCounts"];

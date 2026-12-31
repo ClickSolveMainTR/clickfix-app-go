@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -111,12 +112,20 @@ type Service struct {
 	log          *slog.Logger
 	now          func() time.Time
 	publicAPIURL string
+	// whatsappLimit turns on the plan's WhatsApp number limit (CF-175).
+	whatsappLimit bool
 }
 
-// New builds the service.
+// New builds the service. CHANNELS_WHATSAPP_LIMIT=true turns on the plan's
+// WhatsApp number limit (CF-175); it is off until the packages are decided,
+// because plan versions have carried an unchecked channels.whatsapp grant
+// since CF-21.
 func New(q *db.Queries, registry *channels.Registry, vault *channels.Vault) *Service {
-	return &Service{q: q, registry: registry, vault: vault, log: slog.Default(), now: time.Now}
+	return &Service{q: q, registry: registry, vault: vault, log: slog.Default(), now: time.Now, whatsappLimit: os.Getenv("CHANNELS_WHATSAPP_LIMIT") == "true"}
 }
+
+// WithWhatsAppNumberLimit turns the plan's WhatsApp number limit on or off.
+func (s *Service) WithWhatsAppNumberLimit(on bool) *Service { s.whatsappLimit = on; return s }
 
 // ConnectHook hears about every newly connected instance (CF-243: the AI
 // agent adds the channel type to its scope). It must not fail the
@@ -131,11 +140,18 @@ func (s *Service) WithConnectHook(h ConnectHook) *Service { s.onConnect = h; ret
 // Registry returns the adapter registry.
 func (s *Service) Registry() *channels.Registry { return s.registry }
 
+// messoraType is messora.Type; the channels usecase does not import the
+// adapter package for one constant.
+const messoraType = "messora"
+
 // Types lists the registered channel types.
 func (s *Service) Types() []TypeInfo {
 	out := []TypeInfo{}
 	for _, t := range s.registry.Types() {
 		if t == channels.TypePortal { // nobody connects it (TMS-47)
+			continue
+		}
+		if t == messoraType { // connected through its own OAuth flow (MCF-2)
 			continue
 		}
 		a, _ := s.registry.Get(t)
@@ -201,7 +217,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (InstanceView, err
 	if err != nil {
 		return InstanceView{}, fmt.Errorf("%w: settings", ErrInvalid)
 	}
-	if err := s.checkLimit(ctx, in.OrganizationID); err != nil {
+	if err := s.checkLimit(ctx, in.OrganizationID, in.Type); err != nil {
 		return InstanceView{}, err
 	}
 	if err := s.checkCredentials(ctx, in.OrganizationID, in.Type, creds); err != nil {

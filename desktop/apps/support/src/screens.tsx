@@ -229,7 +229,7 @@ export function IdentityScreen(props: {
 
       <div className="stack">
         <h1 className="title">{t("idTitle")}</h1>
-        <p className="lead">{t("idLead")}</p>
+        <p className="lead">{t(s.organization.verified ? "idLead" : "idLeadUnverified")}</p>
       </div>
 
       <section className="card" aria-label={s.organization.name}>
@@ -243,10 +243,7 @@ export function IdentityScreen(props: {
                 {t("verified")}
               </span>
             ) : (
-              <span className="verified no">
-                <Shield size={13} />
-                {t("unverified")}
-              </span>
+              <span className="unverified">{t("unverified")}</span>
             )}
           </div>
         </div>

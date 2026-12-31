@@ -1,9 +1,11 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { permissions } from "@/config/permissions";
 import { SettingsForm } from "@/features/io/components/settings-form";
 import { ioKeys } from "@/features/io/hooks/query-keys";
@@ -55,6 +57,7 @@ export function GeneralSettingsPage() {
       appToast.success(t("settings.toast.logo_removed"));
     },
   });
+  const [confirmLogo, setConfirmLogo] = useState(false);
 
   if (!canRead) {
     return (
@@ -93,9 +96,23 @@ export function GeneralSettingsPage() {
             await save.mutateAsync(payload);
           }}
           onUploadLogo={(file) => uploadLogo.mutate(file)}
-          onRemoveLogo={() => removeLogo.mutate()}
+          onRemoveLogo={() => setConfirmLogo(true)}
         />
       ) : null}
+      <ConfirmDialog
+        open={confirmLogo}
+        title={t("settings.remove_logo_confirm_title")}
+        description={t("settings.remove_logo_confirm_description")}
+        confirmLabel={t("settings.remove_logo")}
+        variant="destructive"
+        isPending={removeLogo.isPending}
+        onCancel={() => setConfirmLogo(false)}
+        onConfirm={() =>
+          removeLogo.mutate(undefined, {
+            onSettled: () => setConfirmLogo(false),
+          })
+        }
+      />
     </div>
   );
 }

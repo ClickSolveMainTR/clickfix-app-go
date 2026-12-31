@@ -47,6 +47,15 @@ SET access_starts_at = COALESCE(sqlc.narg(access_starts_at), access_starts_at),
 WHERE uuid = sqlc.arg(uuid) AND deleted_at IS NULL
 RETURNING *;
 
+-- name: SetOrganizationVerification :one
+-- CF-276: platform admins only. Verifying stamps the time and the user;
+-- clearing removes both.
+UPDATE organizations
+SET verified_at = CASE WHEN sqlc.arg(verified)::boolean THEN NOW() ELSE NULL END,
+    verified_by_user_id = CASE WHEN sqlc.arg(verified)::boolean THEN sqlc.narg(verified_by_user_id)::bigint ELSE NULL END
+WHERE uuid = sqlc.arg(uuid) AND deleted_at IS NULL
+RETURNING *;
+
 -- name: SoftDeleteOrganization :one
 UPDATE organizations
 SET deleted_at = NOW()

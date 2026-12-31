@@ -324,5 +324,6 @@
   "system_action.none": "İş akışına açık iş yok. Sistemini bağla ekranından tanımlayın.",
   "fields.catalog_contact": "Kişi",
   "fields.catalog_company": "Şirket",
-  "fields.catalog_conversation": "Konuşma"
+  "fields.catalog_conversation": "Konuşma",
+  "editor.panel": "Panel"
 }

@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { AppWordmark } from "@/components/brand";
 import { brand as appBrand } from "@/config/brand";
+import { readableText } from "@/lib/branding/contrast";
 import { LocaleSwitch } from "@/components/layout/locale-switch";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { routes } from "@/config/routes";
@@ -36,10 +37,17 @@ export function SetupShell({
 }) {
   const { t } = useLocale();
   const accent = brand || defaultAccent;
+  // Text and icons drawn on the accent: dark on light brands (CF-270 C13).
+  const accentText = readableText(accent);
   return (
     <div
       className="bg-background grid min-h-svh lg:grid-cols-[minmax(0,24rem)_1fr]"
-      style={{ "--setup-accent": accent } as CSSProperties}
+      style={
+        {
+          "--setup-accent": accent,
+          "--setup-accent-fg": accentText,
+        } as CSSProperties
+      }
     >
       <aside className="relative isolate hidden overflow-hidden bg-[#0a0d0b] p-10 text-white lg:flex lg:flex-col">
         <div
@@ -78,12 +86,14 @@ export function SetupShell({
                   className={cn(
                     "grid size-9 shrink-0 place-items-center rounded-lg border transition-colors",
                     done
-                      ? "border-transparent text-white"
+                      ? "border-transparent"
                       : active
                         ? "border-white/40 text-white"
                         : "border-white/15 text-white/50",
                   )}
-                  style={done ? { background: accent } : undefined}
+                  style={
+                    done ? { background: accent, color: accentText } : undefined
+                  }
                 >
                   {done ? (
                     <Check className="size-4" aria-hidden />
@@ -127,7 +137,21 @@ export function SetupShell({
             <ThemeSwitch />
           </div>
         </div>
-        <div className="mx-auto mt-4 flex w-full max-w-3xl gap-1.5 px-4 sm:px-8 lg:hidden">
+        {/* Small screens have no aside: the step is said in words too, and
+            read out when it changes (CF-270 C16). */}
+        <p
+          className="text-muted-foreground mx-auto mt-4 w-full max-w-3xl px-4 text-xs font-medium sm:px-8 lg:hidden"
+          aria-live="polite"
+        >
+          {t("onboarding.setup.step_of", {
+            n: String(current + 1),
+            total: String(steps.length),
+            name: t(
+              `onboarding.setup.steps.${steps[current]?.key ?? steps[0].key}`,
+            ),
+          })}
+        </p>
+        <div className="mx-auto mt-2 flex w-full max-w-3xl gap-1.5 px-4 sm:px-8 lg:hidden">
           {steps.map((item, index) => (
             <span
               key={item.key}

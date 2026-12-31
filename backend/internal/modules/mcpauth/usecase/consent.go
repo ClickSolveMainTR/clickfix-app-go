@@ -315,6 +315,13 @@ func (s *Service) Decide(ctx context.Context, a Actor, id uuid.UUID, in model.De
 		}
 		scopes = append(scopes, model.ScopeWrite)
 	}
+	// The work scopes come with the matching mcp scope (TMS-65).
+	if model.HasScope(req.Scopes, model.ScopeWorkRead) {
+		scopes = append(scopes, model.ScopeWorkRead)
+	}
+	if model.HasScope(req.Scopes, model.ScopeWorkWrite) && model.HasScope(scopes, model.ScopeWrite) {
+		scopes = append(scopes, model.ScopeWorkWrite)
+	}
 	payload["scopes"] = scopes
 	if chosen.id > 0 {
 		payload["organization_uuid"] = chosen.org.UUID.String()

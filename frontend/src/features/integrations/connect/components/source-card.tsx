@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Database, Play, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,6 +66,7 @@ export function SourceCard({
   const [externalId, setExternalId] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [result, setResult] = useState<SystemTestResult | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const identityKey = path.includes("{external_id}")
     ? "external_id"
@@ -373,7 +375,7 @@ export function SourceCard({
                 type="button"
                 variant="ghost"
                 disabled={remove.isPending}
-                onClick={() => remove.mutate()}
+                onClick={() => setConfirmRemove(true)}
               >
                 <Trash2 className="size-4" />
                 {t("integrations_connect.source.delete")}
@@ -382,6 +384,20 @@ export function SourceCard({
           </div>
         )}
       </CardContent>
+      <ConfirmDialog
+        open={confirmRemove}
+        title={t("integrations_connect.source.delete_confirm_title")}
+        description={t(
+          "integrations_connect.source.delete_confirm_description",
+        )}
+        confirmLabel={t("integrations_connect.source.delete")}
+        variant="destructive"
+        isPending={remove.isPending}
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() =>
+          remove.mutate(undefined, { onSettled: () => setConfirmRemove(false) })
+        }
+      />
     </Card>
   );
 }

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
@@ -309,6 +310,13 @@ export function FieldsSection({ data }: { data: ContactOverview }) {
               <div key={i} className="bg-muted h-5 animate-pulse rounded" />
             ))}
           </div>
+        ) : defs.isError ? (
+          <ErrorState
+            className="py-6"
+            title={t("common.error_generic")}
+            onRetry={() => void defs.refetch()}
+            retryLabel={t("common.retry")}
+          />
         ) : active.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             {t("contacts.profile.fields_empty")}

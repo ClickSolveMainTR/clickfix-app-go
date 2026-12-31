@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -49,17 +50,18 @@ export function useCatalogListFields(
       conversation: list(conversation.data),
       isLoading:
         contact.isLoading || company.isLoading || conversation.isLoading,
+      isError: contact.isError || company.isError || conversation.isError,
+      refetch: () => {
+        for (const query of [contact, company, conversation]) {
+          if (query.isError) void query.refetch();
+        }
+      },
     } satisfies Record<MatchEntity, CustomFieldDefinition[]> & {
       isLoading: boolean;
+      isError: boolean;
+      refetch: () => void;
     };
-  }, [
-    company.data,
-    company.isLoading,
-    contact.data,
-    contact.isLoading,
-    conversation.data,
-    conversation.isLoading,
-  ]);
+  }, [company, contact, conversation]);
 }
 
 type CatalogMatchEditorProps = {
@@ -97,6 +99,17 @@ export function CatalogMatchEditor({
     const first = fieldsOf(entity)[0];
     onChange([...value, { entity, key: first?.key ?? "", options: [] }]);
   };
+
+  if (catalog.isError) {
+    return (
+      <ErrorState
+        className="py-6"
+        title={t("custom_fields.catalog.load_failed")}
+        onRetry={catalog.refetch}
+        retryLabel={t("common.retry")}
+      />
+    );
+  }
 
   if (!catalog.isLoading && !any && value.length === 0) {
     return (

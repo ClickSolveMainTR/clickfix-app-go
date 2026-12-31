@@ -72,6 +72,11 @@ func Register(cfg config.Config, scheduler queue.ScheduleRegistrar) error {
 	if err := queue.RegisterSupportSchedules(scheduler); err != nil {
 		return err
 	}
+	if cfg.Channels.Messora.Enabled {
+		if err := queue.RegisterMessoraSchedule(scheduler); err != nil {
+			return fmt.Errorf("worker schedule registration: %w", err)
+		}
+	}
 	if err := queue.RegisterDigestSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
@@ -84,6 +89,9 @@ func Register(cfg config.Config, scheduler queue.ScheduleRegistrar) error {
 	if err := queue.RegisterWorkAlertSchedules(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
+	if err := queue.RegisterWorkReportSchedule(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
 	if err := queue.RegisterWorkRetentionSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
@@ -91,6 +99,15 @@ func Register(cfg config.Config, scheduler queue.ScheduleRegistrar) error {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
 	if err := queue.RegisterWorkAccessReviewSchedule(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
+	if err := queue.RegisterWorkMorningSummarySchedule(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
+	if err := queue.RegisterWorkNightAgentSchedule(scheduler); err != nil {
+		return fmt.Errorf("worker schedule registration: %w", err)
+	}
+	if err := queue.RegisterWorkOverdueSchedule(scheduler); err != nil {
 		return fmt.Errorf("worker schedule registration: %w", err)
 	}
 	if err := eventdispatch.RegisterSchedule(scheduler); err != nil {

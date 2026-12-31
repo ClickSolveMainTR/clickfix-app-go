@@ -148,6 +148,15 @@ function SourceStep({
  * and `/setup` links here. Ported flow: otopoly-go onboarding wizard
  * (step transitions with direction, task progress panel).
  */
+/** The set-up shell while the page loads; also the route's Suspense fallback. */
+export function SmartSetupSkeleton() {
+  return (
+    <SetupShell steps={STEPS} current={0}>
+      <Skeleton className="h-80 w-full rounded-2xl" />
+    </SetupShell>
+  );
+}
+
 export function SmartSetupPage() {
   const { t, locale } = useLocale();
   const router = useRouter();
@@ -248,11 +257,7 @@ export function SmartSetupPage() {
   const brand = run?.plan.branding.primary_color ?? null;
 
   if (!organization || (canManage && resolving)) {
-    return (
-      <SetupShell steps={STEPS} current={0}>
-        <Skeleton className="h-80 w-full rounded-2xl" />
-      </SetupShell>
-    );
+    return <SmartSetupSkeleton />;
   }
 
   if (!canManage) {

@@ -48,6 +48,7 @@ import (
 	exportusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/exports/usecase"
 	historyusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/history/usecase"
 	importusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/imports/usecase"
+	githubusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/github/usecase"
 	systemsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/usecase"
 	logsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/logs/usecase"
 	mobileextmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext"
@@ -73,6 +74,7 @@ import (
 	transcriptrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/transcription/repository"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/videorooms"
 	workauthz "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/authz"
+	worknightagent "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/nightagent"
 	worksearch "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/search"
 	workusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/work/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/workforce"
@@ -150,6 +152,7 @@ func main() {
 
 	queries := database.NewQueries(pool)
 	mailer := mail.NewSMTPSender(cfg.SMTP)
+	mailer.SetLogger(log)
 	provs := []providers.Provider{
 		providers.InappProvider{},
 		providers.EmailProvider{Mail: mailer, AppURL: cfg.Auth.FrontendURL, DeliverReserved: cfg.App.Env == "development"},
@@ -214,6 +217,11 @@ func main() {
 	// The inbox is built later; SetInbox gives it.
 	workOutages := workusecase.NewOutages(workusecase.NewProjects(pool, queries, workAccess, workAccess),
 		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
+	// CF-293: the consumer reads requests and asks AI; it needs no inbox.
+	workPreProjects := workusecase.NewProjects(pool, queries, workAccess, workAccess)
+	workPreAnalyses := workusecase.NewPreAnalyses(workusecase.NewAI(workPreProjects, aiCore.AI),
+		workusecase.NewCode(workPreProjects, nil, workusecase.NewRequests(workPreProjects, nil), nil),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	consumerReg, err := eventconsumers.New(eventconsumers.Deps{
 		Oncall: oncallSvc, Reports: reportsSvc,
 		ChannelStatus:       channelStatus,
@@ -236,8 +244,9 @@ func main() {
 		WorkAutomations: workusecase.NewAutomationRunner(
 			workusecase.NewAutomations(workusecase.NewTasks(workusecase.NewProjects(pool, queries, workAccess, workAccess))),
 			workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), notifSvc),
-		WorkOutages: workOutages,
-		WorkSearch:  workSearch,
+		WorkOutages:     workOutages,
+		WorkPreAnalyses: workPreAnalyses,
+		WorkSearch:      workSearch,
 	})
 	if err != nil {
 		log.Error("event_consumers_init_failed", "error", err)
@@ -356,10 +365,27 @@ func main() {
 	workExpiry := workusecase.NewExpiry(pool, queries, workAccess, activityRec)
 	// Alarms from the audit log of work management (TMS-86).
 	workAlerts := workusecase.NewAlertScan(pool, queries, activityRec)
+	// Daily numbers of the work management reports (TMS-78).
+	workReports := workusecase.NewReports(workusecase.NewProjects(pool, queries, workAccess, workAccess))
 	// Destroys work management data whose period has ended (TMS-83).
 	workRetention := workusecase.NewRetentionRun(pool, queries, store, activityRec)
 	// Quarterly access reviews of work management (TMS-88).
 	workReviews := workusecase.NewAccessReviewRun(pool, queries, workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)), activityRec)
+	// The morning summary of work management (CF-296).
+	workMorning := workusecase.NewMorningSummaries(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
+	// The night agent of work management (CF-295): off unless WORK_NIGHT_AGENT=true.
+	nightBox, err := crypto.NewSecretBox(cfg.Encryption.Key)
+	if err != nil {
+		log.Error("work_night_agent_init_failed", "error", err)
+		exit(1)
+	}
+	nightProjects := workusecase.NewProjects(pool, queries, workAccess, workAccess)
+	workNight := worknightagent.New(nightProjects, workusecase.NewAI(nightProjects, aiCore.AI), githubusecase.New(queries, nightBox),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
+	// Overdue tasks told to their managers (CF-297).
+	workOverdue := workusecase.NewOverdueNotices(workusecase.NewProjects(pool, queries, workAccess, workAccess), orguc.New(orgrepo.NewPostgres(pool, queries), nil),
+		workusecase.New(entitlements.New(billingrepo.New(pool, queries), nil, cfg.App.Env)))
 	worker := queue.NewWorker(cfg, log, notifSvc.Deliver).
 		WithConversationSend(inboxCore.Deliver).
 		WithNetgsm(inboxCore.EnqueueNetgsm, inboxCore.PollNetgsm, inboxCore.ArchiveNetgsm).
@@ -435,7 +461,11 @@ func main() {
 		Handle(queue.TaskWorkAccessExpiry, queue.WorkAccessExpiryHandler(workExpiry.Sweep, log)).
 		Handle(queue.TaskWorkAlertScan, queue.WorkAlertHandler(workAlerts.Scan, log)).
 		Handle(queue.TaskWorkAlertVerify, queue.WorkAlertHandler(workAlerts.Verify, log)).
+		Handle(queue.TaskWorkReportRefresh, queue.WorkReportHandler(workReports.Refresh, log)).
 		Handle(queue.TaskWorkAccessReviews, queue.WorkAccessReviewHandler(workReviews.Run, log)).
+		Handle(queue.TaskWorkMorningSummary, queue.WorkMorningSummaryHandler(workMorning.Run, log)).
+		Handle(queue.TaskWorkOverdueNotices, queue.WorkOverdueHandler(workOverdue.Run, log)).
+		Handle(queue.TaskWorkNightAgent, queue.WorkNightAgentHandler(workNight.Run, log)).
 		Handle(queue.TaskWorkSearchPrune, queue.WorkSearchPruneHandler(searchIndexer.Prune, worksearch.Specs(), log)).
 		Handle(queue.TaskWorkRetention, queue.WorkRetentionHandler(workRetention.Run, log)).
 		Handle(queue.TaskPresenceSweep, func(ctx context.Context, _ *asynq.Task) error {
