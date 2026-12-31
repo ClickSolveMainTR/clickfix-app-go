@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 )
@@ -35,51 +36,101 @@ type Fallback struct {
 	Name     string
 }
 
-// Failover ports Laravel's ordered provider chain, restricted to explicit transient
-// rejection. Refusals and output guard failures cannot be bypassed using another model.
-// After Primary each fallback is tried in order, only while the one before it
-// rejected the call as overloaded (429, 503, 529) and, for a stream, before
-// any text was emitted (CF-272).
+// Failover ports Laravel's ordered provider chain, restricted to failures of
+// the provider itself. Refusals, rejected requests and output guard failures
+// cannot be bypassed using another model. After Primary each fallback is tried
+// in order, only while the one before it could not serve the call (canFailover)
+// and, for a stream, before any text was emitted (CF-272).
+//
+// While a fallback is left, an attempt may use only attemptShare of the time
+// the call has left, so a provider that hangs cannot use up the reply's whole
+// deadline (MCF-17). A stream that has emitted text keeps all of it.
 type Failover struct {
 	Primary   Provider
 	Fallbacks []Fallback
 }
 
+// attemptShare is the part of the remaining time one attempt gets while
+// another provider is still to come: of a 20 s reply the primary has 12 s, one
+// fallback the other 8 s.
+const attemptShare = 0.6
+
+// canFailover reports that the provider could not serve the call: an explicit
+// 429, 500, 502, 503, 504 or 529, a connection failure or a timeout.
+//
+// After a timeout or a lost connection the provider may still have processed
+// the request, so one answer is now and then paid for twice. That is accepted
+// on purpose (MCF-17): the customer gets an answer. The HTTP middleware still
+// never replays such a request to the same provider.
 func canFailover(err error) bool {
 	var rejection *Rejected
-	return errors.As(err, &rejection) && (rejection.Status == 429 || rejection.Status == 503 || rejection.Status == 529)
+	if errors.As(err, &rejection) {
+		switch rejection.Status {
+		case 429, 500, 502, 503, 504, 529:
+			return true
+		}
+		return false
+	}
+	return errors.Is(err, ErrUnavailable)
 }
 
 func (f *Failover) Generate(ctx context.Context, req Request) (Result, error) {
-	out, err := f.Primary.Generate(ctx, req)
-	for _, next := range f.Fallbacks {
-		if !canFailover(err) || next.Provider == nil {
-			break
-		}
-		req.Model = next.Model
-		out, err = next.Provider.Generate(ctx, req)
-	}
-	return out, err
+	return f.run(ctx, req, func(ctx context.Context, p Provider, req Request, _ func()) (Result, error) {
+		return p.Generate(ctx, req)
+	})
 }
 
 func (f *Failover) Stream(ctx context.Context, req Request, emit Delta) (Result, error) {
-	emitted := false
-	wrapped := func(s string) error {
-		emitted = true
-		if emit != nil {
-			return emit(s)
+	return f.run(ctx, req, func(ctx context.Context, p Provider, req Request, commit func()) (Result, error) {
+		return p.Stream(ctx, req, func(s string) error {
+			commit()
+			if emit != nil {
+				return emit(s)
+			}
+			return nil
+		})
+	})
+}
+
+// run tries the providers in order. An attempt calls commit when its answer
+// reached the user: from then on it has no time share and no successor.
+func (f *Failover) run(ctx context.Context, req Request, attempt func(context.Context, Provider, Request, func()) (Result, error)) (Result, error) {
+	chain := append([]Fallback{{Provider: f.Primary, Model: req.Model}}, f.Fallbacks...)
+	unanswered := false // an attempt ended without telling whether it was processed
+	for i, link := range chain {
+		last := i == len(chain)-1 || chain[i+1].Provider == nil
+		req.Model = link.Model
+		committed := false
+		attemptCtx, cancel := context.WithCancel(ctx)
+		var timer *time.Timer
+		if deadline, ok := ctx.Deadline(); ok && !last {
+			timer = time.AfterFunc(time.Duration(float64(time.Until(deadline))*attemptShare), cancel)
 		}
-		return nil
-	}
-	out, err := f.Primary.Stream(ctx, req, wrapped)
-	for _, next := range f.Fallbacks {
-		if emitted || !canFailover(err) || next.Provider == nil {
-			break
+		out, err := attempt(attemptCtx, link.Provider, req, func() {
+			committed = true
+			if timer != nil {
+				timer.Stop()
+			}
+		})
+		if timer != nil {
+			timer.Stop()
 		}
-		req.Model = next.Model
-		out, err = next.Provider.Stream(ctx, req, wrapped)
+		// Our share ended the attempt, not the caller.
+		if err != nil && attemptCtx.Err() != nil && ctx.Err() == nil && !committed {
+			err = fmt.Errorf("%w: attempt timed out: %w", ErrUnavailable, context.DeadlineExceeded)
+		}
+		cancel()
+		if err != nil && unanswered && NotAccepted(err) {
+			// Metering must not read this as "nothing was processed".
+			err = fmt.Errorf("%w: %v after an unanswered attempt", ErrUnavailable, err)
+		}
+		if last || committed || ctx.Err() != nil || !canFailover(err) {
+			return out, err
+		}
+		unanswered = unanswered || !NotAccepted(err)
+		slog.WarnContext(ctx, "ai_failover", "from_model", link.Model, "to", chain[i+1].Name, "to_model", chain[i+1].Model, "error_kind", KindOf(err), "run_uuid", req.TraceID)
 	}
-	return out, err
+	return Result{}, ErrUnavailable
 }
 
 // approved is the chain with the approved fallbacks only (TMS-72): a fallback

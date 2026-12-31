@@ -514,6 +514,8 @@
   "channels.cancel": "Cancel",
   "channels.delete": "Delete",
   "channels.deleted": "This message was deleted.",
+  "channels.deleted_toast": "Message deleted.",
+  "channels.too_long": "The message is too long. Shorten it.",
   "channels.delete_title": "Delete message?",
   "channels.delete_description": "This message will be permanently removed from the channel.",
   "channels.action_failed": "Could not complete the action. Try again.",
