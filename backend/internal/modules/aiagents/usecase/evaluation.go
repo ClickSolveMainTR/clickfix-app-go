@@ -209,7 +209,7 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 	if err != nil {
 		return out, err
 	}
-	if err = json.Unmarshal([]byte(run.Text), &out.Reply); err != nil {
+	if out.Reply, err = parseReply(run.Text); err != nil {
 		return out, ai.ErrInvalidOutput
 	}
 	out.Outcome = "draft"
