@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/model"
@@ -194,7 +195,7 @@ func TestKnowledgeHitRate(t *testing.T) {
 	}
 
 	type rate struct{ first, three, total int }
-	rates := map[string]*rate{"single": {}, "conversation": {}}
+	rates := map[string]*rate{"single": {}, "conversation": {}, "follow-up": {}}
 	for _, q := range questions {
 		hits, err := rag.SearchScoped(ctx, vectorstore.Organization(org), evalInput(q), "tr", true)
 		if err != nil {
@@ -210,6 +211,9 @@ func TestKnowledgeHitRate(t *testing.T) {
 		kind := "single"
 		if len(q.History) > 0 {
 			kind = "conversation"
+		}
+		if strings.HasPrefix(q.ID, "f") {
+			kind = "follow-up"
 		}
 		r := rates[kind]
 		r.total++
@@ -238,6 +242,7 @@ func TestKnowledgeHitRate(t *testing.T) {
 	for kind, floor := range map[string]rate{
 		"single":       {first: 38, three: 40, total: 40},
 		"conversation": {first: 12, three: 14, total: 14},
+		"follow-up":    {first: 0, three: 0, total: 14},
 	} {
 		got := rates[kind]
 		t.Logf("%s: %d of %d first, %d among the first three", kind, got.first, got.total, got.three)
