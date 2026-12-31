@@ -514,6 +514,8 @@
   "channels.cancel": "İptal",
   "channels.delete": "Sil",
   "channels.deleted": "Bu mesaj silindi.",
+  "channels.deleted_toast": "Mesaj silindi.",
+  "channels.too_long": "Mesaj çok uzun. Lütfen kısaltın.",
   "channels.delete_title": "Mesaj silinsin mi?",
   "channels.delete_description": "Bu mesaj kanaldan kalıcı olarak kaldırılacak.",
   "channels.action_failed": "İşlem tamamlanamadı. Tekrar deneyin.",

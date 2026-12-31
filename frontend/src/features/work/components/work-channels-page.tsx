@@ -14,7 +14,7 @@ import {
   useRouter,
   useSearchParams,
 } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
@@ -61,33 +61,6 @@ export function WorkChannelsPage() {
   const canAccess = can(permissions.tenant.work.access);
   const channels = useWorkChannelsList();
   const [opening, setOpening] = useState(false);
-  const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
-  const [containerHeight, setContainerHeight] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!containerEl) return;
-
-    const updateHeight = () => {
-      const top = containerEl.getBoundingClientRect().top + window.scrollY;
-      const nextHeight = Math.max(0, Math.floor(window.innerHeight - top));
-      setContainerHeight((prev) => (prev === nextHeight ? prev : nextHeight));
-    };
-
-    updateHeight();
-    window.addEventListener("resize", updateHeight);
-
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(updateHeight);
-      observer.observe(document.body);
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateHeight);
-      observer?.disconnect();
-    };
-  }, [containerEl]);
-
   const activeUuid = params.get("channel");
   const select = useCallback(
     (uuid: string | null) => {
@@ -122,18 +95,13 @@ export function WorkChannelsPage() {
 
   return (
     <div
-      ref={setContainerEl}
-      style={
-        containerHeight !== null
-          ? { height: `${containerHeight}px` }
-          : undefined
-      }
-      className="bg-background -mx-4 -mb-6 flex h-[calc(100svh-4.5rem)] min-h-[320px] overflow-hidden border-t md:-mx-6"
+      className="bg-background -mx-4 -mb-6 flex min-h-0 flex-1 overflow-hidden border-t md:-mx-6"
+      data-layout="fixed"
     >
       <section
         className={cn(
           "flex w-full shrink-0 flex-col border-r md:w-[320px] xl:w-[360px]",
-          activeUuid && "hidden md:flex",
+          activeChannel && "hidden md:flex",
         )}
         aria-label={t("work.channels.list_label")}
       >
@@ -254,7 +222,7 @@ export function WorkChannelsPage() {
       <section
         className={cn(
           "flex min-w-0 flex-1 flex-col",
-          !activeUuid && "hidden md:flex",
+          !activeChannel && "hidden md:flex",
         )}
       >
         {activeChannel ? (
@@ -331,9 +299,18 @@ function OpenChannelDialog({
           {available.isLoading ? (
             <Loading />
           ) : available.isError ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">
-              {t("work.channels.load_failed")}
-            </p>
+            <div className="flex flex-col items-center gap-2 py-6 text-center">
+              <p className="text-muted-foreground text-sm">
+                {t("work.channels.load_failed")}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void available.refetch()}
+              >
+                {t("work.channels.retry")}
+              </Button>
+            </div>
           ) : items.length === 0 ? (
             <p className="text-muted-foreground py-6 text-center text-sm">
               {t("work.channels.open_empty")}
