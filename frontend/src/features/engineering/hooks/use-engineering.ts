@@ -144,12 +144,15 @@ export function useLinkIssue() {
 
 export function useUpdateIssue(uuid: string) {
   const { slug } = useEngineeringScope();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: IssuePatch) =>
       engineeringService.update(slug, uuid, body),
-    onSuccess: (issue: Issue) =>
-      queryClient.setQueryData(engineeringKeys.issue(slug, uuid), issue),
+    onSuccess: (issue: Issue) => {
+      queryClient.setQueryData(engineeringKeys.issue(slug, uuid), issue);
+      appToast.success(t("engineering.toast.updated"));
+    },
     // A stale `revision` is rejected; refetching shows the current request.
     onSettled: () =>
       void queryClient.invalidateQueries({
