@@ -184,7 +184,7 @@ function ContactPageBody({ data }: { data: ContactOverview }) {
       <ContactHeader data={data} onAddNote={addNote} />
       <ContactStats data={data} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-4">
           <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
             <TabsList className="w-max">
