@@ -9,9 +9,7 @@ import (
 	"math"
 	"os"
 	"regexp"
-	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
@@ -44,21 +42,16 @@ type evalQuestion struct {
 	Want     []string
 }
 
-// evalInput is the search input of a live reply today: the transcript, of
-// which aicore's retrieval keeps the last 4000 bytes.
+// evalInput is the search text of a live reply: CustomerQuery of what the
+// customer wrote.
 func evalInput(q evalQuestion) string {
-	var b strings.Builder
-	for _, turn := range append(append([]evalTurn{}, q.History...), evalTurn{"contact", q.Question}) {
-		fmt.Fprintf(&b, "%s: %s\n", turn.From, turn.Text)
-	}
-	query := b.String()
-	if len(query) > 4000 {
-		query = query[len(query)-4000:]
-		for !utf8.ValidString(query) {
-			query = query[1:]
+	own := []string{}
+	for _, turn := range q.History {
+		if turn.From == "contact" {
+			own = append(own, turn.Text)
 		}
 	}
-	return query
+	return CustomerQuery(append(own, q.Question))
 }
 
 // recording answers from the recorded vectors. While recording it asks live
@@ -67,6 +60,9 @@ type recording struct {
 	Name    string            `json:"model"`
 	Vectors map[string]string `json:"vectors"` // text → base64 of int8 components, trailing zeros cut
 	live    ai.Embedder
+	// missing are texts without a vector: the search goes on with words
+	// alone, which would only look like a lower hit rate.
+	missing []string
 }
 
 // maskNonce is the random part of a masker token ([PII_ADDRESS_<random>_0]).
@@ -93,6 +89,7 @@ func (r *recording) Embed(ctx context.Context, masked []string) (ai.Embeddings, 
 	for _, text := range texts {
 		packed, ok := r.Vectors[text]
 		if !ok {
+			r.missing = append(r.missing, text)
 			return ai.Embeddings{}, fmt.Errorf("no recorded vector for %q: record again, see hitrate_test.go", text)
 		}
 		v, err := unpackVector(packed)
@@ -175,7 +172,8 @@ func evalEmbedder(t *testing.T) *recording {
 func TestKnowledgeHitRate(t *testing.T) {
 	svc, rag, org, _, actor := kbFixture(t)
 	ctx := context.Background()
-	rag.Embedder = evalEmbedder(t)
+	recorded := evalEmbedder(t)
+	rag.Embedder = recorded
 	var sources []struct{ Key, Title, Text string }
 	var questions []evalQuestion
 	readEval(t, "sources.json", &sources)
@@ -232,11 +230,14 @@ func TestKnowledgeHitRate(t *testing.T) {
 			r.three++
 		}
 	}
+	if len(recorded.missing) > 0 {
+		t.Fatalf("no recorded vector for %q: record again, see the top of this file", recorded.missing)
+	}
 	// The floors are what the code measured when the test was written. Raise
 	// them when the search gets better; never lower them to get green.
 	for kind, floor := range map[string]rate{
-		"single":       {first: 36, three: 40, total: 40},
-		"conversation": {first: 4, three: 6, total: 14},
+		"single":       {first: 38, three: 40, total: 40},
+		"conversation": {first: 12, three: 14, total: 14},
 	} {
 		got := rates[kind]
 		t.Logf("%s: %d of %d first, %d among the first three", kind, got.first, got.total, got.three)

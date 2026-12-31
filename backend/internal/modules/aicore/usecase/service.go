@@ -67,9 +67,12 @@ type RunResult struct {
 
 // AgentOptions is internal-only: HTTP callers cannot set trusted instructions or schemas.
 type AgentOptions struct {
-	StableData     string
-	Purpose        string
-	Knowledge      <-chan RetrievalResult
+	StableData string
+	Purpose    string
+	Knowledge  <-chan RetrievalResult
+	// Query is what the knowledge base is searched for; "" searches for the
+	// end of the input (MCF-10).
+	Query          string
 	RunUUID        uuid.UUID
 	RecordingUUID  uuid.UUID
 	ConversationID int64
@@ -175,13 +178,13 @@ func (s *Service) RunAgent(ctx context.Context, org, actor int64, in model.RunIn
 			case prepared := <-options.Knowledge:
 				out.Citations, err = prepared.Citations, prepared.Err
 				if errors.Is(err, model.ErrConcurrency) {
-					out.Citations, err = s.retrieve(ctx, options.scope(org), masked, in.Locale, in.Task == "reply")
+					out.Citations, err = s.retrieve(ctx, options.scope(org), options.Query, masked, in.Locale, in.Task == "reply")
 				}
 			case <-ctx.Done():
 				return out, ctx.Err()
 			}
 		} else {
-			out.Citations, err = s.retrieve(ctx, options.scope(org), masked, in.Locale, in.Task == "reply")
+			out.Citations, err = s.retrieve(ctx, options.scope(org), options.Query, masked, in.Locale, in.Task == "reply")
 		}
 		slog.InfoContext(ctx, "ai_stage", "stage", "retrieval_wait", "task", recordedTask, "run_uuid", out.UUID, "duration_ms", time.Since(retrievalStarted).Milliseconds())
 		if err != nil {
