@@ -55,7 +55,7 @@ func (s *Service) Create(ctx context.Context, org int64, actor Actor, in CreateI
 		if err := ensureWidgetUserIdentity(ctx, tx, org, inbox, contact); err != nil {
 			return err
 		}
-		out, err = tx.CreateConversation(ctx, repository.NewConversation{OrganizationID: org, ChannelType: inbox.ChannelType, InstanceID: inbox.ID, ContactID: contact.ID, CompanyID: contact.CompanyID.Int64, Subject: in.Subject, Source: "outbound", AssigneeUserID: actor.ID, At: s.now()})
+		out, err = tx.CreateConversation(ctx, repository.NewConversation{OrganizationID: org, ChannelType: inbox.ChannelType, InstanceID: inbox.ID, ContactID: contact.ID, CompanyID: contact.CompanyID.Int64, Subject: in.Subject, Source: "outbound", AssigneeUserID: actor.ID, ActorID: actor.ID, At: s.now()})
 		if err != nil {
 			return err
 		}

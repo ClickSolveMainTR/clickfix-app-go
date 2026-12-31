@@ -28,6 +28,9 @@ type Querier interface {
 	AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error)
 	AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams) ([]Message, error)
 	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
+	// What the old rule and the recorded owner say about a conversation, in one
+	// snapshot (MCF-14).
+	AIAgentOwnerCheck(ctx context.Context, arg AIAgentOwnerCheckParams) (AIAgentOwnerCheckRow, error)
 	// Clarifying questions the agent sent in a conversation (CF-262).
 	AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error)
 	// The newest reply jobs with their conversation (CF-263). summary is the
@@ -318,6 +321,11 @@ type Querier interface {
 	AutomationConversationPage(ctx context.Context, arg AutomationConversationPageParams) ([]AutomationConversationPageRow, error)
 	AutomationConversationUUID(ctx context.Context, arg AutomationConversationUUIDParams) (uuid.UUID, error)
 	AutomationExecutionExists(ctx context.Context, arg AutomationExecutionExistsParams) (bool, error)
+	// One batch of ids. Only rows nobody recorded an owner for; the WHERE of the
+	// UPDATE is checked again on a row another transaction just changed, so a
+	// live write always wins. A conversation nobody answered stays 'none' without
+	// a date. apply = false only counts.
+	BackfillConversationOwners(ctx context.Context, arg BackfillConversationOwnersParams) (BackfillConversationOwnersRow, error)
 	BillingActiveCards(ctx context.Context, arg BillingActiveCardsParams) ([]BillingPaymentMethod, error)
 	BillingAddon(ctx context.Context, argUuid uuid.UUID) (BillingAddon, error)
 	BillingAddonCatalog(ctx context.Context, arg BillingAddonCatalogParams) ([]BillingAddonCatalogRow, error)
@@ -792,6 +800,8 @@ type Querier interface {
 	ConversationHasParent(ctx context.Context, arg ConversationHasParentParams) (bool, error)
 	// Sidebar badges of the inbox for one agent (open work only).
 	ConversationInboxCounts(ctx context.Context, arg ConversationInboxCountsParams) (ConversationInboxCountsRow, error)
+	// The id range of an organization's conversations without a recorded owner.
+	ConversationOwnerBackfillRange(ctx context.Context, organizationID int64) (ConversationOwnerBackfillRangeRow, error)
 	ConversationReplayChunks(ctx context.Context, arg ConversationReplayChunksParams) ([]WidgetReplayChunk, error)
 	// Screen context (CF-197): the page and tracked events the widget sent
 	// with the latest inbound message of a conversation.
@@ -3301,8 +3311,11 @@ type Querier interface {
 	SetConversationDepartment(ctx context.Context, arg SetConversationDepartmentParams) (int64, error)
 	// Writes a form submission onto the conversation it started.
 	SetConversationFormData(ctx context.Context, arg SetConversationFormDataParams) error
+	// MCF-14: the caller holds the row lock and took owner_type from
+	// aiagents/ownership.Next.
+	SetConversationOwner(ctx context.Context, arg SetConversationOwnerParams) (Conversation, error)
 	// The inbox list shows the edited text when the edited message is still
-	// the newest one of the conversation.
+	// the newest one of the conversation (notes and events never are the preview).
 	SetConversationPreviewIfLatest(ctx context.Context, arg SetConversationPreviewIfLatestParams) error
 	// CF-247: puts the marker exactly at message_id (mark unread, undo).
 	SetConversationReadMarker(ctx context.Context, arg SetConversationReadMarkerParams) error

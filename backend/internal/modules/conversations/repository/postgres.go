@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/ownership"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/dbtx"
 	"github.com/jackc/pgx/v5"
@@ -308,17 +309,19 @@ func (t *Tx) MergeContacts(ctx context.Context, orgID, fromID, intoID int64) (Me
 
 // NewConversation is a conversation to open.
 type NewConversation struct {
-	OrganizationID   int64
-	ChannelType      string
-	InstanceID       int64
-	ContactID        int64
-	CompanyID        int64
-	Subject          string
-	Status           string
-	Priority         string
-	Source           string
-	AssigneeUserID   int64
-	AssigneeTeamID   int64
+	OrganizationID int64
+	ChannelType    string
+	InstanceID     int64
+	ContactID      int64
+	CompanyID      int64
+	Subject        string
+	Status         string
+	Priority       string
+	Source         string
+	AssigneeUserID int64
+	AssigneeTeamID int64
+	// ActorID is the teammate who opens it (0: the system).
+	ActorID          int64
 	CustomFields     []byte
 	ExternalThreadID string
 	At               time.Time
@@ -356,7 +359,10 @@ func (t *Tx) CreateConversation(ctx context.Context, in NewConversation) (db.Con
 	if err != nil {
 		return db.Conversation{}, fmt.Errorf("conversations: insert: %w", err)
 	}
-	return row, nil
+	if row.AssigneeUserID.Valid {
+		row, _, err = t.Own(ctx, row, ownership.AssignedUser, in.ActorID)
+	}
+	return row, err
 }
 
 // NewMessage is a message to append to a conversation.
@@ -389,6 +395,9 @@ type Appended struct {
 	Duplicate bool
 	// Reopened: an inbound message woke a snoozed or resolved conversation.
 	Reopened bool
+	// Timeline is the event of an owner change the message caused (MCF-14);
+	// Conversation already has the new owner.
+	Timeline []db.Message
 }
 
 // AppendMessage stores a message and moves the conversation counters
@@ -477,6 +486,14 @@ func (t *Tx) AppendMessage(ctx context.Context, in NewMessage) (Appended, error)
 			Role: model.ParticipantWatcher, AddedBy: optInt8(in.SenderUserID),
 		}); err != nil {
 			return Appended{}, fmt.Errorf("conversations: mention participant: %w", err)
+		}
+	}
+	// Here and not in the callers, so every way a person's message arrives
+	// (panel, API, another app) counts.
+	if in.Direction == model.DirectionOut && in.SenderType == model.SenderAgent {
+		out.Conversation, out.Timeline, err = t.Own(ctx, out.Conversation, ownership.AgentReplied, in.SenderUserID)
+		if err != nil {
+			return Appended{}, err
 		}
 	}
 	return out, nil

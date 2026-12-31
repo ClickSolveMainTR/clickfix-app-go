@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	convrepo "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/repository"
 	conv "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/engineering/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/channels"
@@ -252,6 +253,15 @@ func (s *Service) Escalate(ctx context.Context, org int64, actor conv.Actor, con
 		}
 		if err = q.EngineeringHandoffConversation(ctx, db.EngineeringHandoffConversationParams{OrganizationID: org, ID: c.ID, AssigneeTeamID: nullable(team.ID), ResolutionDueAt: due}); err != nil {
 			return err
+		}
+		if c.AssigneeUserID.Valid {
+			// The escalation takes the assignee off (MCF-14).
+			if c, err = q.LockConversation(ctx, db.LockConversationParams{OrganizationID: org, ID: c.ID}); err != nil {
+				return err
+			}
+			if _, _, err = (&convrepo.Tx{Q: q}).Disown(ctx, c, actor.ID); err != nil {
+				return err
+			}
 		}
 		now := pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
 		warn := pgtype.Timestamptz{Time: due.Time.Add(-time.Duration(in.SLASeconds) * time.Second / 5), Valid: true}

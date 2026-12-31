@@ -27,11 +27,11 @@ ORDER BY e.id;
 
 -- name: SetConversationPreviewIfLatest :exec
 -- The inbox list shows the edited text when the edited message is still
--- the newest one of the conversation.
+-- the newest one of the conversation (notes and events never are the preview).
 UPDATE conversations c SET last_message_preview = sqlc.arg(preview)
 WHERE c.organization_id = sqlc.arg(organization_id) AND c.id = sqlc.arg(conversation_id)
   AND NOT EXISTS (
     SELECT 1 FROM messages m
     WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id
-      AND m.id > sqlc.arg(message_id) AND m.deleted_at IS NULL
+      AND m.id > sqlc.arg(message_id) AND m.deleted_at IS NULL AND m.direction <> 'internal'
   );

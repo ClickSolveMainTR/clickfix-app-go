@@ -201,6 +201,9 @@ func (s *Service) Post(ctx context.Context, in PostInput) (Posted, error) {
 		s.mentions.Mentioned(ctx, in.OrganizationID, in.MentionedUserIDs, Actor{ID: in.AuthorID, UUID: in.AuthorUUID, Name: in.AuthorName}, app.Conversation, model.Preview(in.Content))
 	}
 	s.notify(ctx, in.OrganizationID, model.LiveEvent{Type: model.EventMessageCreated, ConversationUUID: conv.Uuid, Message: &msg, ActorUUID: &author})
+	if len(app.Timeline) > 0 {
+		s.publishTimeline(ctx, in.OrganizationID, app.Conversation, app.Timeline)
+	}
 	s.indexed(ctx, conv.Uuid, app.Message.Uuid, uuid.Nil)
 	return Posted{Message: msg, Conversation: app.Conversation}, nil
 }

@@ -21,6 +21,7 @@ func TestNext(t *testing.T) {
 		AIReplied:    {ok(open(AI)), fail, ok(open(AI)), fail, fail, fail},
 		AgentReplied: {ok(open(Human)), ok(open(Human)), ok(open(Human)), ok(closed(Human)), ok(closed(Human)), ok(closed(Human))},
 		AssignedUser: {ok(open(Human)), ok(open(Human)), ok(open(Human)), ok(closed(Human)), ok(closed(Human)), ok(closed(Human))},
+		Unassigned:   {ok(open(None)), ok(open(None)), ok(open(AI)), ok(closed(None)), ok(closed(None)), ok(closed(AI))},
 		HandToAI:     {ok(open(AI)), ok(open(AI)), ok(open(AI)), fail, fail, fail},
 		Reopened:     {ok(open(None)), ok(open(Human)), ok(open(AI)), ok(open(None)), ok(open(Human)), ok(open(AI))},
 		Closed:       {ok(closed(None)), ok(closed(Human)), ok(closed(AI)), ok(closed(None)), ok(closed(Human)), ok(closed(AI))},

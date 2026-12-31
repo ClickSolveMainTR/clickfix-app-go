@@ -23,6 +23,14 @@ AND NOT private AND direction IN ('in','out') ORDER BY id DESC LIMIT 30) m ORDER
 -- name: AIAgentHumanSince :one
 SELECT EXISTS(SELECT 1 FROM messages WHERE organization_id=$1 AND conversation_id=$2
 AND id>sqlc.arg(trigger_id)::bigint AND direction='out' AND sender_type='agent' AND deleted_at IS NULL)::boolean;
+-- name: AIAgentOwnerCheck :one
+-- What the old rule and the recorded owner say about a conversation, in one
+-- snapshot (MCF-14).
+SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
+ (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
+ EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
+  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
+FROM conversations c WHERE c.organization_id=$1 AND c.id=$2;
 -- name: AIAgentStale :exec
 UPDATE ai_agent_jobs SET status='unknown',reason='Interrupted execution; review AI run before retrying'
 WHERE organization_id=$1 AND status='running' AND created_at<now()-interval '10 minutes';

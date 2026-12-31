@@ -141,9 +141,17 @@ func (s *Service) Merge(ctx context.Context, orgID int64, actor Actor, targetID,
 			first, second = second, first
 		}
 		for _, id := range []int64{first, second} {
-			if _, err := tx.Q.LockConversation(ctx, db.LockConversationParams{OrganizationID: orgID, ID: id}); err != nil {
+			locked, err := tx.Q.LockConversation(ctx, db.LockConversationParams{OrganizationID: orgID, ID: id})
+			if err != nil {
 				return err
 			}
+			if id == source.ID {
+				source = locked
+			}
+		}
+		personWrote, err := tx.PersonWrote(ctx, source)
+		if err != nil {
+			return err
 		}
 		moved, err := tx.Q.MoveConversationMessages(ctx, db.MoveConversationMessagesParams{OrganizationID: orgID, IntoID: target.ID, FromID: source.ID})
 		if err != nil {
@@ -201,14 +209,19 @@ func (s *Service) Merge(ctx context.Context, orgID int64, actor Actor, targetID,
 		if _, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: orgID, ID: source.ID}); err != nil {
 			return err
 		}
-		if _, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: orgID, ID: target.ID}); err != nil {
+		recounted, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: orgID, ID: target.ID})
+		if err != nil {
+			return err
+		}
+		_, owner, err := tx.CarryOwner(ctx, source, recounted, personWrote, actor.ID)
+		if err != nil {
 			return err
 		}
 		m, err := s.linkEvent(ctx, tx, orgID, target.ID, actor, "merged_from", source, map[string]any{"messages": moved})
 		if err != nil {
 			return err
 		}
-		tTimeline = append(tTimeline, m)
+		tTimeline = append(append(tTimeline, owner...), m)
 		if m, err = s.linkEvent(ctx, tx, orgID, source.ID, actor, "merged_into", target, nil); err != nil {
 			return err
 		}
@@ -262,7 +275,7 @@ func (s *Service) Split(ctx context.Context, in SplitInput) (db.Conversation, er
 		if src.MergedIntoID.Valid {
 			return fmt.Errorf("%w: the conversation was merged", ErrInvalid)
 		}
-		if _, err := tx.Q.LockConversation(ctx, db.LockConversationParams{OrganizationID: in.OrganizationID, ID: src.ID}); err != nil {
+		if src, err = tx.Q.LockConversation(ctx, db.LockConversationParams{OrganizationID: in.OrganizationID, ID: src.ID}); err != nil {
 			return err
 		}
 		msg, err := tx.Q.GetMessageByUUID(ctx, db.GetMessageByUUIDParams{OrganizationID: in.OrganizationID, Uuid: in.MessageUUID})
@@ -280,7 +293,7 @@ func (s *Service) Split(ctx context.Context, in SplitInput) (db.Conversation, er
 			OrganizationID: in.OrganizationID, ChannelType: src.ChannelType, InstanceID: src.ChannelInstanceID.Int64,
 			ContactID: src.ContactID, CompanyID: src.CompanyID.Int64, Subject: subject,
 			Priority: src.Priority, Source: src.Source, AssigneeUserID: src.AssigneeUserID.Int64,
-			AssigneeTeamID: src.AssigneeTeamID.Int64, At: msg.CreatedAt.Time,
+			AssigneeTeamID: src.AssigneeTeamID.Int64, ActorID: actor.ID, At: msg.CreatedAt.Time,
 		})
 		if err != nil {
 			return err
@@ -309,7 +322,15 @@ func (s *Service) Split(ctx context.Context, in SplitInput) (db.Conversation, er
 		if _, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: in.OrganizationID, ID: src.ID}); err != nil {
 			return err
 		}
-		if _, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: in.OrganizationID, ID: child.ID}); err != nil {
+		recounted, err := tx.Q.RecountConversation(ctx, db.RecountConversationParams{OrganizationID: in.OrganizationID, ID: child.ID})
+		if err != nil {
+			return err
+		}
+		personWrote, err := tx.PersonWrote(ctx, recounted)
+		if err != nil {
+			return err
+		}
+		if _, cTimeline, err = tx.CarryOwner(ctx, src, recounted, personWrote, actor.ID); err != nil {
 			return err
 		}
 		m, err := s.linkEvent(ctx, tx, in.OrganizationID, src.ID, actor, "split_to", child, map[string]any{"messages": moved})

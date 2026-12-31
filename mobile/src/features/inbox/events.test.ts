@@ -17,6 +17,7 @@ const kinds = [
   'merged_into',
   'split_to',
   'split_from',
+  'owner_changed',
   'linked',
   'unlinked',
   'side_conversation_started',

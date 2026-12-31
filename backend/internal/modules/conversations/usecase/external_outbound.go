@@ -98,6 +98,9 @@ func (s *Service) RecordExternalOutbound(ctx context.Context, inst channels.Inst
 	}
 	msg := toMessage(app.Message, app.Conversation.Uuid, model.Sender{Type: sender, Name: in.Author})
 	s.notify(ctx, inst.OrganizationID, model.LiveEvent{Type: model.EventMessageCreated, ConversationUUID: app.Conversation.Uuid, Message: &msg})
+	if len(app.Timeline) > 0 {
+		s.publishTimeline(ctx, inst.OrganizationID, app.Conversation, app.Timeline)
+	}
 	s.indexed(ctx, app.Conversation.Uuid, app.Message.Uuid, contact.Uuid)
 	return true, nil
 }

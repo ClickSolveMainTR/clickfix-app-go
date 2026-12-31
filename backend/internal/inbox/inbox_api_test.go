@@ -55,7 +55,7 @@ func TestInboxStateChangesLandOnTimeline(t *testing.T) {
 			events = append(events, m.Attributes.(map[string]any)["event"].(string))
 		}
 	}
-	if len(page.Items) != 5 || len(events) != 4 || page.Items[0].Kind != convmodel.KindText {
+	if len(page.Items) != 6 || len(events) != 5 || page.Items[0].Kind != convmodel.KindText {
 		t.Fatalf("timeline = %d items, events %v", len(page.Items), events)
 	}
 	var outbox int

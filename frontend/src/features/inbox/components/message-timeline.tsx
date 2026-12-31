@@ -607,6 +607,16 @@ function TimelineEvent({ message: m }: { message: OptimisticMessage }) {
         ? t("inbox.events.team_assigned", { actor, team: a.to })
         : t("inbox.events.team_removed", { actor });
       break;
+    case "owner_changed":
+      text =
+        a.to === "ai"
+          ? t("inbox.events.owner_ai")
+          : a.to === "none"
+            ? t("inbox.events.owner_none")
+            : a.actor_name
+              ? t("inbox.events.owner_human", { actor })
+              : t("inbox.events.owner_team");
+      break;
     case "subject_changed":
       text = t("inbox.events.subject_changed", { actor });
       break;
