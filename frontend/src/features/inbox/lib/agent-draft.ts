@@ -66,7 +66,18 @@ function answeredSince(
 }
 
 /** Why the AI left the latest customer message to the team (CF-263). */
-export type AgentNote = { reasonCode: string; notified: boolean };
+export type AgentNote = {
+  reasonCode: string;
+  notified: boolean;
+  /** The model's brief for the teammate; null when no model wrote it. */
+  need: string | null;
+  nextStep: string | null;
+  handoffReason: string | null;
+};
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
 
 const NOTED = ["handoff", "partial", "failed"];
 
@@ -84,6 +95,9 @@ export function pickAgentNote(
   return {
     reasonCode: job.reason_code,
     notified: job.customer_notified ?? false,
+    need: text(job.result.need),
+    nextStep: text(job.result.next_step),
+    handoffReason: text(job.result.handoff_reason),
   };
 }
 

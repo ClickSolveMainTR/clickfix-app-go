@@ -2,6 +2,19 @@ package model
 
 import "testing"
 
+func TestReplyWaitSeconds(t *testing.T) {
+	for stored, want := range map[int32]int32{0: 60, -5: 60, 9: 60, 10: 10, 90: 90, 600: 600, 601: 60} {
+		cfg := DefaultConfig()
+		cfg.ReplyWaitLimit = stored
+		if got := cfg.ReplyWaitSeconds(); got != want {
+			t.Errorf("limit %d: %d, want %d", stored, got, want)
+		}
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("limit %d must fall back to the default, not fail: %v", stored, err)
+		}
+	}
+}
+
 func TestInactiveReason(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Channels = []string{"whatsapp"}

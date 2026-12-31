@@ -32,7 +32,7 @@ func TestPrefetchReplyCanOverlapTriageAndJoinCancellation(t *testing.T) {
 	r := &blockingRetrieval{started: make(chan struct{}), release: make(chan struct{})}
 	svc.RAG = r
 	ctx, cancel := context.WithCancel(context.Background())
-	result := svc.PrefetchReply(ctx, vectorstore.Organization(org), "Siparişim gelmedi", "tr")
+	result := svc.PrefetchReply(ctx, vectorstore.Organization(org), "Siparişim gelmedi", "", "tr")
 	if result == nil {
 		t.Fatal("prefetch not started")
 	}
@@ -61,7 +61,7 @@ func TestPrefetchReplyRespectsSingleCallPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.RAG = &blockingRetrieval{}
-	if result := svc.PrefetchReply(context.Background(), vectorstore.Organization(org), "help", "tr"); result != nil {
+	if result := svc.PrefetchReply(context.Background(), vectorstore.Organization(org), "help", "", "tr"); result != nil {
 		t.Fatal("concurrency=1 must keep sequential retrieval")
 	}
 }

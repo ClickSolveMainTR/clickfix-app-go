@@ -1145,8 +1145,15 @@ func (q *Queries) ListDepartments(ctx context.Context, arg ListDepartmentsParams
 const listRoutingDepartments = `-- name: ListRoutingDepartments :many
 SELECT d.id, d.uuid, d.name, d.description, d.routing_hint, d.brand_id,
        (NOT d.ai_enabled OR d.ai_instructions <> ''
-        OR EXISTS (SELECT 1 FROM knowledge_articles a WHERE a.organization_id = d.organization_id AND a.department_id = d.id)
-        OR EXISTS (SELECT 1 FROM department_knowledge_shares s WHERE s.organization_id = d.organization_id AND s.department_id = d.id))::boolean AS shapes_reply
+        OR EXISTS (SELECT 1 FROM knowledge_articles a
+                   JOIN knowledge_article_versions v ON v.organization_id = a.organization_id AND v.article_id = a.id AND v.version = a.published_version
+                   WHERE a.organization_id = d.organization_id AND a.deleted_at IS NULL AND v.visibility = 'public'
+                     AND (a.department_id = d.id OR (a.department_id IS NOT NULL AND EXISTS (
+                          SELECT 1 FROM department_knowledge_shares s
+                          WHERE s.organization_id = d.organization_id AND s.department_id = d.id AND s.resource_kind = 'article' AND s.resource_id = a.id))))
+        OR EXISTS (SELECT 1 FROM knowledge_units u
+                   WHERE u.organization_id = d.organization_id AND u.department_id = d.id AND u.visibility = 'public'))::boolean AS shapes_reply,
+       d.ai_enabled
 FROM departments d
 WHERE d.organization_id = $1
 ORDER BY d.sort_order, lower(d.name), d.id
@@ -1161,11 +1168,14 @@ type ListRoutingDepartmentsRow struct {
 	RoutingHint string      `json:"routing_hint"`
 	BrandID     pgtype.UUID `json:"brand_id"`
 	ShapesReply bool        `json:"shapes_reply"`
+	AiEnabled   bool        `json:"ai_enabled"`
 }
 
 // Candidates of the AI department prediction. shapes_reply: the AI answers
-// differently in this department (turned off, own instructions or own
-// knowledge), so the prediction has to precede the reply (CF-262).
+// differently in this department, so the prediction has to precede the reply
+// (CF-262): the AI is off, it has instructions of its own, or a customer
+// answer may use knowledge of its own. Drafts and internal articles never
+// reach a customer and do not count (MCF-12).
 func (q *Queries) ListRoutingDepartments(ctx context.Context, organizationID int64) ([]ListRoutingDepartmentsRow, error) {
 	rows, err := q.db.Query(ctx, listRoutingDepartments, organizationID)
 	if err != nil {
@@ -1183,6 +1193,7 @@ func (q *Queries) ListRoutingDepartments(ctx context.Context, organizationID int
 			&i.RoutingHint,
 			&i.BrandID,
 			&i.ShapesReply,
+			&i.AiEnabled,
 		); err != nil {
 			return nil, err
 		}

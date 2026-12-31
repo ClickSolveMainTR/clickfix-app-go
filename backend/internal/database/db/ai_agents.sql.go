@@ -329,23 +329,6 @@ func (q *Queries) AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams
 	return items, nil
 }
 
-const aIAgentNewerInbound = `-- name: AIAgentNewerInbound :one
-SELECT EXISTS(SELECT 1 FROM messages WHERE organization_id=$1 AND conversation_id=$2 AND id>$3::bigint AND direction='in' AND deleted_at IS NULL)::boolean
-`
-
-type AIAgentNewerInboundParams struct {
-	OrganizationID int64 `json:"organization_id"`
-	ConversationID int64 `json:"conversation_id"`
-	TriggerID      int64 `json:"trigger_id"`
-}
-
-func (q *Queries) AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error) {
-	row := q.db.QueryRow(ctx, aIAgentNewerInbound, arg.OrganizationID, arg.ConversationID, arg.TriggerID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const aIAgentOwnerCheck = `-- name: AIAgentOwnerCheck :one
 SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
  (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
@@ -465,6 +448,25 @@ func (q *Queries) AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRep
 		return nil, err
 	}
 	return items, nil
+}
+
+const aIAgentRelease = `-- name: AIAgentRelease :execrows
+DELETE FROM ai_agent_jobs WHERE organization_id=$1 AND id=$2 AND status='running'
+`
+
+type AIAgentReleaseParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// Gives a claimed job back, so that the deferred message can be claimed again
+// (MCF-11). Only a job that has not ended.
+func (q *Queries) AIAgentRelease(ctx context.Context, arg AIAgentReleaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aIAgentRelease, arg.OrganizationID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const aIAgentReplyCounts = `-- name: AIAgentReplyCounts :many
@@ -588,4 +590,42 @@ WHERE organization_id=$1 AND status='running' AND created_at<now()-interval '10 
 func (q *Queries) AIAgentStale(ctx context.Context, organizationID int64) error {
 	_, err := q.db.Exec(ctx, aIAgentStale, organizationID)
 	return err
+}
+
+const aIAgentSuperseded = `-- name: AIAgentSuperseded :one
+SELECT (EXISTS(SELECT 1 FROM messages n WHERE n.organization_id=$1 AND n.conversation_id=$2
+  AND n.id>$3::bigint AND n.direction='in' AND n.deleted_at IS NULL)
+AND NOT EXISTS(SELECT 1 FROM messages w WHERE w.organization_id=$1 AND w.conversation_id=$2
+  AND w.id<=$3::bigint AND w.direction='in' AND w.deleted_at IS NULL
+  AND w.created_at<=now()-make_interval(secs => $4::int) AND w.created_at>now()-interval '1 hour'
+  AND w.id>COALESCE((SELECT max(CASE WHEN o.content_attributes ? 'ai_trigger_message_uuid' THEN COALESCE(o.reply_to_id,o.id) ELSE o.id END)
+    FROM messages o WHERE o.organization_id=$1 AND o.conversation_id=$2
+    AND o.direction='out' AND NOT o.private AND o.deleted_at IS NULL
+    AND (o.sender_type='agent' OR o.content_attributes ? 'ai_trigger_message_uuid' OR o.content_attributes->>'auto_reply' IN ('handoff','handoff_followup'))),0)))::boolean
+`
+
+type AIAgentSupersededParams struct {
+	OrganizationID   int64 `json:"organization_id"`
+	ConversationID   int64 `json:"conversation_id"`
+	TriggerID        int64 `json:"trigger_id"`
+	WaitLimitSeconds int32 `json:"wait_limit_seconds"`
+}
+
+// Whether the answer to trigger_id is left to a newer customer message's own
+// job. Not once the oldest message this answer covers has waited longer than
+// wait_limit_seconds (MCF-7): somebody who keeps writing is answered too.
+// Answered is every message up to the trigger of an AI answer (a message that
+// arrived while it was written is not), and everything before an agent's
+// message or a handoff notice. A message older than an hour is history, not
+// somebody waiting.
+func (q *Queries) AIAgentSuperseded(ctx context.Context, arg AIAgentSupersededParams) (bool, error) {
+	row := q.db.QueryRow(ctx, aIAgentSuperseded,
+		arg.OrganizationID,
+		arg.ConversationID,
+		arg.TriggerID,
+		arg.WaitLimitSeconds,
+	)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }

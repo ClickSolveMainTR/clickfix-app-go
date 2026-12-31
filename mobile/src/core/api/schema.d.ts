@@ -25468,6 +25468,12 @@ export interface components {
             summary: string;
             confidence: number;
             handoff: boolean;
+            /** @description What the customer needs (handoff only, for the team) */
+            need?: string;
+            /** @description What the teammate should do next (handoff only, for the team) */
+            next_step?: string;
+            /** @description Why the AI stopped, in its own words (handoff only, for the team) */
+            handoff_reason?: string;
             /**
              * Format: uuid
              * @description Knowledge unit that answered without a generation call (CF-216)
@@ -26002,6 +26008,11 @@ export interface components {
             business_hours_only: boolean;
             confidence_threshold: number;
             handoff_keywords: string[];
+            /**
+             * @description MCF-7: how long a customer who keeps writing waits at most. Past it the answer being prepared is sent although a newer message arrived; the newer message gets its own answer. 10 to 600; anything else, 0 included, applies the default. Always present in responses.
+             * @default 60
+             */
+            reply_wait_limit_seconds: number;
         };
         AICopilotInput: {
             /** @enum {string} */
@@ -26046,7 +26057,15 @@ export interface components {
             status: "running" | "completed" | "handoff" | "draft" | "skipped" | "unknown";
             /** Format: uuid */
             run_uuid: string | null;
+            /** @description What the job produced. A handed over reply may brief the teammate who takes over; the customer never sees these fields. */
             result: {
+                /** @description What the customer needs. Missing when no model wrote it. */
+                need?: string;
+                /** @description What the teammate should do next. Missing when no model wrote it. */
+                next_step?: string;
+                /** @description Why the AI stopped, in its own words. Missing when no model wrote it. */
+                handoff_reason?: string;
+            } & {
                 [key: string]: unknown;
             };
             reason: string;

@@ -50609,6 +50609,21 @@ components:
         "handoff": {
           "type": "boolean"
         },
+        "need": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "What the customer needs (handoff only, for the team)"
+        },
+        "next_step": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "What the teammate should do next (handoff only, for the team)"
+        },
+        "handoff_reason": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Why the AI stopped, in its own words (handoff only, for the team)"
+        },
         "unit_uuid": {
           "type": "string",
           "format": "uuid",
@@ -52757,6 +52772,13 @@ components:
             "type": "string",
             "maxLength": 100
           }
+        },
+        "reply_wait_limit_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600,
+          "default": 60,
+          "description": "MCF-7: how long a customer who keeps writing waits at most. Past it the answer being prepared is sent although a newer message arrived; the newer message gets its own answer. 10 to 600; anything else, 0 included, applies the default. Always present in responses."
         }
       },
       "required": [
@@ -52920,7 +52942,25 @@ components:
         },
         "result": {
           "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "What the job produced. A handed over reply may brief the teammate who takes over; the customer never sees these fields.",
+          "properties": {
+            "need": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "What the customer needs. Missing when no model wrote it."
+            },
+            "next_step": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "What the teammate should do next. Missing when no model wrote it."
+            },
+            "handoff_reason": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Why the AI stopped, in its own words. Missing when no model wrote it."
+            }
+          }
         },
         "reason": {
           "type": "string",

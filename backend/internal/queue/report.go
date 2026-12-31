@@ -67,8 +67,13 @@ func reportTaskFailure(ctx context.Context, task *asynq.Task, err error) {
 
 // retryDelay is exponential backoff with jitter for notification delivery
 // (30s, 1m, 2m, 4m ... capped at 30m) so a blocked SMTP port is not hit in
-// a tight loop; other tasks keep the asynq default.
+// a tight loop; other tasks keep the asynq default. A deferred task waits as
+// long as it asked for.
 func retryDelay(n int, err error, task *asynq.Task) time.Duration {
+	var deferral *RetryAfterError
+	if errors.As(err, &deferral) {
+		return deferral.After
+	}
 	if task != nil && task.Type() == TaskNotificationDeliver {
 		return notificationRetryDelay(n)
 	}

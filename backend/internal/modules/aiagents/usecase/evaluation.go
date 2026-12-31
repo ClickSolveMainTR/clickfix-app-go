@@ -204,7 +204,7 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 		return out, nil
 	}
 	started := time.Now()
-	run, err := s.Engine.RunAgent(ctx, org, actor, coremodel.RunInput{Task: "reply", Input: in.Transcript, Locale: in.Locale, Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, core.AgentOptions{StableData: cfg.Persona, Instructions: replyInstructions, Schema: replySchema, ShortSources: true})
+	run, err := s.Engine.RunAgent(ctx, org, actor, coremodel.RunInput{Task: "reply", Input: in.Transcript, Locale: in.Locale, Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, core.AgentOptions{StableData: cfg.Persona, Query: transcriptQuery(in.Transcript), Instructions: replyInstructions, Schema: replySchema, ShortSources: true})
 	out.RunUUID, out.CostMicros, out.Model, out.LatencyMs = run.UUID, run.CostMicros, run.Model, time.Since(started).Milliseconds()
 	if err != nil {
 		return out, err
@@ -233,15 +233,14 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 		out.Outcome = "handoff"
 		out.Reply.Handoff = true
 	}
-	for _, keyword := range cfg.HandoffKeywords {
-		if strings.Contains(strings.ToLower(in.Transcript), strings.ToLower(keyword)) {
-			out.Outcome = "handoff"
-			out.Reply.Handoff = true
-		}
+	if asksForPerson(cfg.HandoffKeywords, in.Transcript) {
+		out.Outcome = "handoff"
+		out.Reply.Handoff = true
 	}
 	if cfg.Mode == "off" {
 		out.Outcome = "disabled"
 	}
+	out.Reply = handoffBrief(out.Reply, out.Outcome == "handoff")
 	return out, nil
 }
 

@@ -27,7 +27,6 @@ type Querier interface {
 	AIAgentJobs(ctx context.Context, arg AIAgentJobsParams) ([]AiAgentJob, error)
 	AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error)
 	AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams) ([]Message, error)
-	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
 	// What the old rule and the recorded owner say about a conversation, in one
 	// snapshot (MCF-14).
 	AIAgentOwnerCheck(ctx context.Context, arg AIAgentOwnerCheckParams) (AIAgentOwnerCheckRow, error)
@@ -36,6 +35,9 @@ type Querier interface {
 	// The newest reply jobs with their conversation (CF-263). summary is the
 	// model's or the masked text, never the raw message.
 	AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRepliesParams) ([]AIAgentRecentRepliesRow, error)
+	// Gives a claimed job back, so that the deferred message can be claimed again
+	// (MCF-11). Only a job that has not ended.
+	AIAgentRelease(ctx context.Context, arg AIAgentReleaseParams) (int64, error)
 	AIAgentReplyCounts(ctx context.Context, arg AIAgentReplyCountsParams) ([]AIAgentReplyCountsRow, error)
 	// Median wait of the customers the agent answered: message to queued answer.
 	AIAgentReplySeconds(ctx context.Context, arg AIAgentReplySecondsParams) (float64, error)
@@ -43,6 +45,14 @@ type Querier interface {
 	AIAgentResolution(ctx context.Context, arg AIAgentResolutionParams) (AiResolution, error)
 	AIAgentSaveConfig(ctx context.Context, arg AIAgentSaveConfigParams) (AiAgentConfig, error)
 	AIAgentStale(ctx context.Context, organizationID int64) error
+	// Whether the answer to trigger_id is left to a newer customer message's own
+	// job. Not once the oldest message this answer covers has waited longer than
+	// wait_limit_seconds (MCF-7): somebody who keeps writing is answered too.
+	// Answered is every message up to the trigger of an AI answer (a message that
+	// arrived while it was written is not), and everything before an agent's
+	// message or a handoff notice. A message older than an hour is history, not
+	// somebody waiting.
+	AIAgentSuperseded(ctx context.Context, arg AIAgentSupersededParams) (bool, error)
 	AIConfiguredTokens(ctx context.Context, organizationID int64) (bool, error)
 	AICountRuns(ctx context.Context, organizationID int64) (int64, error)
 	AICreditBalance(ctx context.Context, organizationID int64) (int64, error)
@@ -2316,8 +2326,10 @@ type Querier interface {
 	ListRoutingAgents(ctx context.Context, organizationID int64) ([]ListRoutingAgentsRow, error)
 	ListRoutingConversationTagUUIDs(ctx context.Context, arg ListRoutingConversationTagUUIDsParams) ([]uuid.UUID, error)
 	// Candidates of the AI department prediction. shapes_reply: the AI answers
-	// differently in this department (turned off, own instructions or own
-	// knowledge), so the prediction has to precede the reply (CF-262).
+	// differently in this department, so the prediction has to precede the reply
+	// (CF-262): the AI is off, it has instructions of its own, or a customer
+	// answer may use knowledge of its own. Drafts and internal articles never
+	// reach a customer and do not count (MCF-12).
 	ListRoutingDepartments(ctx context.Context, organizationID int64) ([]ListRoutingDepartmentsRow, error)
 	ListRoutingEvents(ctx context.Context, arg ListRoutingEventsParams) ([]ListRoutingEventsRow, error)
 	ListRoutingRules(ctx context.Context, organizationID int64) ([]ListRoutingRulesRow, error)

@@ -27,10 +27,30 @@ type Config struct {
 	BusinessHoursOnly bool     `json:"business_hours_only"`
 	Confidence        float64  `json:"confidence_threshold"`
 	HandoffKeywords   []string `json:"handoff_keywords"`
+	// ReplyWaitLimit is how many seconds a customer who keeps writing waits
+	// at most (MCF-7): past it the answer being prepared is sent although a
+	// newer message arrived. Read it through ReplyWaitSeconds.
+	ReplyWaitLimit int32 `json:"reply_wait_limit_seconds"`
+}
+
+// The bounds of ReplyWaitLimit and its default.
+const (
+	DefaultReplyWaitLimit = 60
+	minReplyWaitLimit     = 10
+	maxReplyWaitLimit     = 600
+)
+
+// ReplyWaitSeconds is the wait limit that applies: a config stored before the
+// field existed, or a value out of bounds, gets the default.
+func (c Config) ReplyWaitSeconds() int32 {
+	if c.ReplyWaitLimit < minReplyWaitLimit || c.ReplyWaitLimit > maxReplyWaitLimit {
+		return DefaultReplyWaitLimit
+	}
+	return c.ReplyWaitLimit
 }
 
 func DefaultConfig() Config {
-	return Config{Mode: "off", Locale: "tr", Confidence: 0.85, Channels: []string{}, Categories: []string{}, HandoffKeywords: []string{"insan", "temsilci", "human", "agent"}}
+	return Config{Mode: "off", Locale: "tr", Confidence: 0.85, Channels: []string{}, Categories: []string{}, HandoffKeywords: []string{"insan", "temsilci", "human", "agent"}, ReplyWaitLimit: DefaultReplyWaitLimit}
 }
 func (c Config) Validate() error {
 	if !slices.Contains([]string{"off", "summary", "draft", "autonomous"}, c.Mode) || len(c.Persona) > 3000 || len(c.Channels) > 20 || len(c.Categories) > 50 || len(c.HandoffKeywords) > 30 {
@@ -125,6 +145,13 @@ type Reply struct {
 	Confidence float64     `json:"confidence"`
 	Handoff    bool        `json:"handoff"`
 	Citations  []uuid.UUID `json:"citation_ids"`
+	// Need, NextStep and HandoffReason brief the teammate who takes over
+	// (MCF-16): what the customer needs, what to do next and why the AI
+	// stopped. Internal: they never go to the customer. Empty when no model
+	// wrote them.
+	Need          string `json:"need,omitempty"`
+	NextStep      string `json:"next_step,omitempty"`
+	HandoffReason string `json:"handoff_reason,omitempty"`
 	// UnitUUID is the knowledge unit that answered without a generation
 	// call, Memory the cache outcome ("exact" or "semantic"; CF-216).
 	UnitUUID *uuid.UUID `json:"unit_uuid,omitempty"`
