@@ -105,6 +105,8 @@ export const channelsService = {
       slug,
       "GET",
       `${BASE}/${uuid}/whatsapp/templates`,
+      // The dialog shows the failure itself.
+      { silent: true },
     );
   },
   whatsappTemplateCreate(
