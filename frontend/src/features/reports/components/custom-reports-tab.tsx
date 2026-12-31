@@ -75,9 +75,14 @@ export function CustomReportsTab({
   });
   const remove = useMutation({
     mutationFn: (uuid: string) => reportsService.remove(slug, uuid),
-    onSuccess: async () => {
+    onSuccess: async (_, uuid) => {
       setDeleting(null);
-      await qc.invalidateQueries({ queryKey: ["tenant", slug, "reports"] });
+      // Running the deleted report again would answer 404 and show
+      // "not found" next to the success toast.
+      await qc.invalidateQueries({
+        queryKey: ["tenant", slug, "reports"],
+        predicate: (query) => !query.queryKey.includes(uuid),
+      });
       appToast.success(t("reports.toast.deleted"));
     },
     onError,
@@ -205,7 +210,9 @@ function ReportRunner({
   const dimension = def.dimensions[0] ?? null;
   const [range, setRange] = useState(defaultRange);
   const [ran, setRan] = useState(range);
-  const [metric, setMetric] = useState<ReportMetric>(def.metrics[0]!);
+  const [picked, setMetric] = useState<ReportMetric>(def.metrics[0]!);
+  // Editing the report can drop the metric the chart was showing.
+  const metric = def.metrics.includes(picked) ? picked : def.metrics[0]!;
   const valid = Boolean(range.from && range.to && range.from <= range.to);
   const result = useQuery({
     queryKey: [
@@ -275,7 +282,8 @@ function ReportRunner({
         <div className="flex flex-wrap gap-1.5">
           {def.filters.channel && (
             <Badge variant="outline">
-              {t("reports.filters.channel")}: {def.filters.channel}
+              {t("reports.filters.channel")}:{" "}
+              {t(`sla.channel.${def.filters.channel}`)}
             </Badge>
           )}
           {def.filters.team && (

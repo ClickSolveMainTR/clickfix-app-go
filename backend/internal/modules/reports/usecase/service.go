@@ -175,7 +175,7 @@ func (s *Service) Schedule(ctx context.Context, org, actor int64, in model.Sched
 	}
 	for _, id := range in.Recipients {
 		if _, err = s.permitted(ctx, org, id); err != nil {
-			return db.ReportSchedule{}, supportops.ErrInvalid
+			return db.ReportSchedule{}, supportops.ErrReportRecipient
 		}
 	}
 	return s.Repo.Q.ReportsSchedule(ctx, db.ReportsScheduleParams{OrganizationID: org, ReportUuid: in.ReportUUID, CreatedBy: actor, Frequency: in.Frequency, Timezone: in.Timezone, Format: in.Format, Recipients: in.Recipients, Enabled: in.Enabled, NextRunAt: ts(Next(time.Now(), in.Frequency, loc))})

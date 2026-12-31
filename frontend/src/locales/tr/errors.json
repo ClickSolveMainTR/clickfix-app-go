@@ -88,5 +88,6 @@
   "codes.WORK_AI_CUSTOMER_DATA_DISABLED": "İş Yönetimi'nde müşteri mesajlarının yapay zekâya gönderilmesi kapalı.",
   "codes.WORK_AI_PROVIDER_NOT_APPROVED": "İş Yönetimi için onaylanmış bir yapay zekâ sağlayıcısı yok.",
   "codes.SUBJECT_IS_MEMBER": "Bu kişi hâlâ organizasyonun üyesi. Önce organizasyondan çıkarın.",
-  "codes.CANNED_SHORTCUT_EXISTS": "Bu kısayol zaten kullanılıyor."
+  "codes.CANNED_SHORTCUT_EXISTS": "Bu kısayol zaten kullanılıyor.",
+  "codes.REPORT_RECIPIENT_NOT_ALLOWED": "Alıcılardan biri tüm konuşmaları göremiyor. Yalnızca bu yetkisi olan aktif üyeler seçilebilir."
 }
