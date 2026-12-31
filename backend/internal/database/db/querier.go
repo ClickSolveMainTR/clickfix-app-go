@@ -1390,7 +1390,7 @@ type Querier interface {
 	ForumFlag(ctx context.Context, arg ForumFlagParams) error
 	ForumLinkConversation(ctx context.Context, arg ForumLinkConversationParams) error
 	ForumModerate(ctx context.Context, arg ForumModerateParams) (ForumPost, error)
-	ForumModeration(ctx context.Context, arg ForumModerationParams) ([]ForumPost, error)
+	ForumModeration(ctx context.Context, arg ForumModerationParams) ([]ForumModerationRow, error)
 	ForumModerationCount(ctx context.Context, organizationID int64) (int64, error)
 	ForumNotifications(ctx context.Context, arg ForumNotificationsParams) ([]ForumNotificationsRow, error)
 	ForumNotify(ctx context.Context, arg ForumNotifyParams) error

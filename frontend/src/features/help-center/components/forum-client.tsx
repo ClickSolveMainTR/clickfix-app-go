@@ -4,7 +4,9 @@ import { Bell, BellOff, LogIn, ThumbsUp } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { AppLocale } from "@/config/i18n";
 import { cn } from "@/lib/utils";
+import { date, datetime } from "@/lib/utils/format";
 
 /** Visitor-facing strings, resolved on the server in the help center language. */
 export type ForumLabels = Record<
@@ -29,6 +31,33 @@ export type ForumLabels = Record<
   | "cancel",
   string
 >;
+
+const noSubscription = () => () => {};
+
+/**
+ * When a post was written, in the visitor's own time zone. The server runs in
+ * UTC and does not know that zone, so its HTML carries the date only and the
+ * browser fills in the local date and time.
+ */
+export function ForumTime({
+  iso,
+  locale,
+  short = false,
+}: {
+  iso: string;
+  locale: AppLocale;
+  /** Numeric date without the time, for lists. */
+  short?: boolean;
+}) {
+  const day = short ? "dd.MM.yyyy" : "d MMMM yyyy";
+  const text = useSyncExternalStore(
+    noSubscription,
+    () =>
+      short ? date(iso, day, locale) : datetime(iso, `${day} HH:mm`, locale),
+    () => date(iso, day, locale),
+  );
+  return <time dateTime={iso}>{text}</time>;
+}
 
 type Visitor = { widgetId: string; token: string };
 

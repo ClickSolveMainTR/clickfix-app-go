@@ -24,7 +24,8 @@ the existing widget API, then call the same-origin `/api/v1/...` BFF.
 
 Every submission enters `pending`. Deterministic link-spam/instruction checks add
 flags but never publish. Agents with existing `tenant.feedback.manage` manage
-categories, review `GET /v1/tenant/forum/moderation`, and decide a post as
+categories, review `GET /v1/tenant/forum/moderation` (each item also carries
+`category_name` and `contact_name`, for the moderator only), and decide a post as
 `published` or `rejected` using `PATCH /posts/{uuid}`. A post is decided once
 (CF-180): only a `pending` post can be published or rejected. A post that was
 already decided, for example by another moderator working from the same queue,

@@ -3,6 +3,7 @@
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { Loading } from "@/components/common/loading";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntitySectionCard } from "@/components/entity";
 import { Button } from "@/components/ui/button";
@@ -148,6 +149,8 @@ export function ProjectRepositoriesCard({
         <p role="alert" className="text-destructive py-4 text-sm">
           {t("work.projects.repositories.load_failed")}
         </p>
+      ) : !query.data ? (
+        <Loading label={t("common.loading")} />
       ) : items.length ? (
         <ul className="divide-y">
           {items.map((repository) => (

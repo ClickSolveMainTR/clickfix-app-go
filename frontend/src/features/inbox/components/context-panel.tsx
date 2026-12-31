@@ -124,11 +124,11 @@ export function ContextPanel({
           </Stat>
           <Stat label={t("inbox.context.messages")}>{c.message_count}</Stat>
           <Stat label={t("inbox.context.created")}>
-            {datetime(c.created_at, "dd.MM.yyyy HH:mm")}
+            {datetime(c.created_at, "P HH:mm", locale)}
           </Stat>
           <Stat label={t("inbox.context.first_response")}>
             {c.first_response_at
-              ? datetime(c.first_response_at, "dd.MM HH:mm")
+              ? datetime(c.first_response_at, "P HH:mm", locale)
               : "—"}
           </Stat>
           {c.waiting_since && isWaitingStatus(c.status) && (

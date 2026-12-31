@@ -47,6 +47,8 @@ type Props = {
   conversationUuid: string;
   items: OptimisticMessage[];
   loading: boolean;
+  error: boolean;
+  onReload: () => void;
   hasOlder: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
@@ -68,6 +70,8 @@ export function MessageTimeline({
   conversationUuid,
   items,
   loading,
+  error,
+  onReload,
   hasOlder,
   loadingOlder,
   onLoadOlder,
@@ -132,6 +136,26 @@ export function MessageTimeline({
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, [hasOlder, loadingOlder, onLoadOlder]);
+
+  // A failed load must not look like an empty conversation.
+  if (error && items.length === 0) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"
+      >
+        <p className="text-sm font-medium">
+          {t("inbox.conversation.load_failed")}
+        </p>
+        <p className="text-muted-foreground max-w-xs text-xs">
+          {t("inbox.conversation.load_failed_hint")}
+        </p>
+        <Button size="sm" variant="outline" onClick={onReload}>
+          {t("common.retry")}
+        </Button>
+      </div>
+    );
+  }
 
   if (loading && items.length === 0) {
     return (
@@ -314,7 +338,7 @@ const MessageItem = memo(function MessageItem({
         )}
         <div
           className={cn(
-            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap shadow-xs",
+            "max-w-full rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap shadow-xs",
             mine && "bg-ink text-paper rounded-tr-md",
             note &&
               "rounded-tr-md border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100",

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 func RegisterRoutes(rt supportops.Router, h *handler.Handler) {
@@ -35,7 +36,7 @@ func RegisterRoutes(rt supportops.Router, h *handler.Handler) {
 		if err != nil {
 			return nil, err
 		}
-		if !usecase.ValidSlug(in.Slug) || strings.TrimSpace(in.Name) == "" || len(in.Name) > 120 {
+		if !usecase.ValidSlug(in.Slug) || strings.TrimSpace(in.Name) == "" || utf8.RuneCountInString(in.Name) > 120 {
 			return nil, supportops.ErrInvalid
 		}
 		return h.Service.Repo.Q.ForumCreateCategory(r.Context(), db.ForumCreateCategoryParams{OrganizationID: orgctx.Must(r.Context()).ID, Name: in.Name, Slug: in.Slug})

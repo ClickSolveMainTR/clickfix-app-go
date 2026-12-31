@@ -242,7 +242,10 @@ function RunRow({ run }: { run: WorkNightAgentRun }) {
         </span>
         {run.cost_cents ? (
           <span className="text-muted-foreground text-xs tabular-nums">
-            ${(run.cost_cents / 100).toFixed(2)}
+            {new Intl.NumberFormat(locale, {
+              style: "currency",
+              currency: "USD",
+            }).format(run.cost_cents / 100)}
           </span>
         ) : null}
       </div>

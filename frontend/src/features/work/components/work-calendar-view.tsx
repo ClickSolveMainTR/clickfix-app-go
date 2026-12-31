@@ -131,6 +131,7 @@ export function WorkCalendarView({ project }: { project?: string }) {
         <h2 className="mr-auto font-medium capitalize">{title}</h2>
         <ToggleGroup
           type="multiple"
+          className="max-w-full overflow-x-auto"
           variant="outline"
           size="sm"
           value={shown}

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useLocale } from "@/providers/locale-provider";
+import { uuid } from "@/lib/utils";
 
 import { numberCitations } from "../lib/copilot";
 import { inboxKeys, useInboxScope } from "./use-inbox";
@@ -96,7 +97,7 @@ export function useCopilot(conversationUuid: string) {
       abort.current?.abort();
       const controller = new AbortController();
       abort.current = controller;
-      const id = crypto.randomUUID();
+      const id = uuid();
       const startedAt = performance.now();
       const body: CopilotInput = {
         operation: req.op,

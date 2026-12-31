@@ -198,14 +198,18 @@ function RotaCard({
               </span>
             </div>
             <p className="mt-1 flex items-center gap-1.5 text-sm">
-              <UserRound className="text-muted-foreground size-4" />
-              {t("oncall.rotas.now")}:{" "}
-              <span className="font-medium">
-                {current.data
-                  ? current.data.agents.length
-                    ? current.data.agents.map(directory.memberName).join(", ")
-                    : t("oncall.rotas.nobody")
-                  : "…"}
+              <UserRound className="text-muted-foreground size-4 shrink-0" />
+              <span>
+                {t("oncall.rotas.now")}:{" "}
+                <span className="font-medium">
+                  {current.data
+                    ? current.data.agents.length
+                      ? current.data.agents.map(directory.memberName).join(", ")
+                      : t("oncall.rotas.nobody")
+                    : current.isError
+                      ? t("oncall.rotas.now_failed")
+                      : "…"}
+                </span>
               </span>
             </p>
           </div>

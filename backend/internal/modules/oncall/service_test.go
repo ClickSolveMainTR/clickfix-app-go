@@ -43,6 +43,14 @@ func TestRotaBoundariesAndOverrides(t *testing.T) {
 	}
 }
 
+func TestNameLimitCountsCharacters(t *testing.T) {
+	for name, want := range map[string]bool{strings.Repeat("ş", 120): true, strings.Repeat("ş", 121): false, "  ": false} {
+		if got := nameValid(name); got != want {
+			t.Errorf("nameValid(%d bytes) = %v, want %v", len(name), got, want)
+		}
+	}
+}
+
 func TestProbeStatusKeywordAndSSRF(t *testing.T) {
 	calls := 0
 	s := New(nil, nil)

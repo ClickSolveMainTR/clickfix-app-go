@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { isApiError } from '@/core/api/errors';
 import { WEB_URL } from '@/core/config';
 import { appLocale } from '@/core/format';
 import { useDebounced } from '@/core/use-debounced';
@@ -34,12 +35,24 @@ export function ProjectScreen() {
   const [assignee, setAssignee] = useState<AssigneeFilter>('all');
   const tasks = useProjectTasks(uuid, assignee, q);
 
-  if (project.isError)
+  // Only a 404 means "not found": a network or server error offers a retry, and
+  // a failed refresh keeps what is already on screen.
+  const missing = isApiError(project.error) && project.error.status === 404;
+  if (project.isError && (missing || !project.data))
     return (
       <>
         <Stack.Screen options={{ title: t('projects.project') }} />
         <Screen>
-          <EmptyState icon="package" title={t('projects.not_found')} body={t('projects.not_found_body')} />
+          {missing ? (
+            <EmptyState icon="package" title={t('projects.not_found')} body={t('projects.not_found_body')} />
+          ) : (
+            <EmptyState
+              icon="package"
+              title={t('common:load_failed')}
+              body={t('common:error_generic')}
+              action={{ title: t('common:retry'), icon: 'refresh', onPress: () => void project.refetch() }}
+            />
+          )}
         </Screen>
       </>
     );

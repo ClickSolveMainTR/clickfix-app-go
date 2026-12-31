@@ -5,6 +5,7 @@ import { routes } from "@/config/routes";
 import {
   ForumComposer,
   ForumSubscribe,
+  ForumTime,
   ForumVote,
 } from "@/features/help-center/components/forum-client";
 import {
@@ -28,7 +29,6 @@ import {
 import { orNotFound } from "@/features/help-center/lib/load";
 import { helpMetadata, localized } from "@/features/help-center/lib/seo";
 import { translate } from "@/lib/i18n/messages";
-import { datetime } from "@/lib/utils/format";
 
 type Props = {
   params: Promise<{ org: string; slug: string }>;
@@ -78,7 +78,6 @@ export default async function ForumTopicPage(props: Props) {
   const labels = forumLabels(locale, org.name);
   const accepted = topic.accepted_answer;
   const replies = topic.replies;
-  const when = (iso: string) => datetime(iso, "d MMMM yyyy HH:mm", locale);
   const base = siteOrigin();
 
   return (
@@ -137,7 +136,7 @@ export default async function ForumTopicPage(props: Props) {
             {topic.title}
           </h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            <time dateTime={topic.created_at}>{when(topic.created_at)}</time>
+            <ForumTime iso={topic.created_at} locale={locale} />
           </p>
         </header>
         <div className="text-base leading-relaxed break-words whitespace-pre-wrap">
@@ -167,9 +166,7 @@ export default async function ForumTopicPage(props: Props) {
           </h2>
           <p className="break-words whitespace-pre-wrap">{accepted.body}</p>
           <p className="text-muted-foreground mt-2 text-xs">
-            <time dateTime={accepted.created_at}>
-              {when(accepted.created_at)}
-            </time>
+            <ForumTime iso={accepted.created_at} locale={locale} />
           </p>
         </section>
       )}
@@ -207,7 +204,7 @@ export default async function ForumTopicPage(props: Props) {
                   )}
                   <p className="break-words whitespace-pre-wrap">{r.body}</p>
                   <div className="text-muted-foreground mt-3 flex flex-wrap items-center gap-3 text-xs">
-                    <time dateTime={r.created_at}>{when(r.created_at)}</time>
+                    <ForumTime iso={r.created_at} locale={locale} />
                     <ForumVote
                       org={org.slug}
                       topicSlug={topic.slug}

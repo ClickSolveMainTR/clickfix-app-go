@@ -126,7 +126,14 @@ export function RotaDialog({
       agent: o.agent,
     })),
   };
+  // The API refuses overlapping overrides; ISO strings compare as times.
+  const overlap = body.overrides.some((o, i) =>
+    body.overrides
+      .slice(0, i)
+      .some((p) => o.starts_at < p.ends_at && p.starts_at < o.ends_at),
+  );
   const valid =
+    !overlap &&
     body.name.length > 0 &&
     body.name.length <= 120 &&
     body.timezone.length > 0 &&
@@ -318,6 +325,11 @@ export function RotaDialog({
           <p className="text-muted-foreground text-xs">
             {t("oncall.rotas.overrides_hint")}
           </p>
+          {overlap && (
+            <p role="alert" className="text-destructive text-sm">
+              {t("oncall.rotas.overlap")}
+            </p>
+          )}
           {overrides.map((o, i) => (
             <div
               key={i}

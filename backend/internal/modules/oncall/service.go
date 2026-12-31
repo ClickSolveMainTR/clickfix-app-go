@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	notif "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/model"
@@ -36,7 +37,11 @@ type Service struct {
 func New(r *repository.Repository, n Notifier) *Service {
 	return &Service{Repo: r, Client: webhook.PublicHTTPClient(), Notifier: n}
 }
-func nameValid(s string) bool { return strings.TrimSpace(s) != "" && len(s) <= 120 }
+
+// Limits count characters, like the database checks; bytes would refuse Turkish names early.
+func nameValid(s string) bool {
+	return strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= 120
+}
 func (s *Service) member(ctx context.Context, org int64, id uuid.UUID) error {
 	_, err := s.Repo.Q.ReportsMember(ctx, db.ReportsMemberParams{OrganizationID: org, Uuid: id})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -187,7 +192,7 @@ func (s *Service) Monitor(ctx context.Context, org int64, id uuid.UUID, in Monit
 	if kind == KindHeartbeat {
 		in.URL, in.Keyword, in.ExpectedStatus = "", "", http.StatusOK
 	}
-	if (kind != KindHTTP && kind != KindHeartbeat) || !nameValid(in.Name) || in.IntervalSeconds < 60 || in.IntervalSeconds > 86400 || in.ExpectedStatus < 100 || in.ExpectedStatus > 599 || len(in.Keyword) > 1000 || kind == KindHTTP && webhook.ValidateMonitorURL(in.URL) != nil {
+	if (kind != KindHTTP && kind != KindHeartbeat) || !nameValid(in.Name) || in.IntervalSeconds < 60 || in.IntervalSeconds > 86400 || in.ExpectedStatus < 100 || in.ExpectedStatus > 599 || utf8.RuneCountInString(in.Keyword) > 1000 || kind == KindHTTP && webhook.ValidateMonitorURL(in.URL) != nil {
 		return fail(supportops.ErrInvalid)
 	}
 	var policy pgtype.UUID

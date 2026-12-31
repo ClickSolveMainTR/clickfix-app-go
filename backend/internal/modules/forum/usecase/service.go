@@ -44,7 +44,8 @@ func (s *Service) Create(ctx context.Context, org, contact int64, topic *db.Foru
 	var out db.ForumPost
 	in.Title = strings.TrimSpace(in.Title)
 	in.Body = strings.TrimSpace(in.Body)
-	if len(in.Body) == 0 || len(in.Body) > 16000 || len(in.Title) > 200 || (topic == nil && (in.Title == "" || !ValidSlug(in.Category))) {
+	// Characters, not bytes: the form, the columns and OpenAPI count characters.
+	if len(in.Body) == 0 || utf8.RuneCountInString(in.Body) > 16000 || utf8.RuneCountInString(in.Title) > 200 || (topic == nil && (in.Title == "" || !ValidSlug(in.Category))) {
 		return out, supportops.ErrInvalid
 	}
 	err := s.Repo.Within(ctx, func(r *repository.Repository) error {
@@ -248,7 +249,7 @@ func (s *Service) Assist(ctx context.Context, org, actor int64, id uuid.UUID) (a
 // FromConversation requires explicit redacted copy and stages a pending topic.
 func (s *Service) FromConversation(ctx context.Context, org, actor int64, in model.ConversionInput) (db.ForumPost, error) {
 	var out db.ForumPost
-	if strings.TrimSpace(in.Title) == "" || len(in.Title) > 200 || strings.TrimSpace(in.Body) == "" || len(in.Body) > 16000 || !ValidSlug(in.Category) {
+	if strings.TrimSpace(in.Title) == "" || utf8.RuneCountInString(in.Title) > 200 || strings.TrimSpace(in.Body) == "" || utf8.RuneCountInString(in.Body) > 16000 || !ValidSlug(in.Category) {
 		return out, supportops.ErrInvalid
 	}
 	err := s.Repo.Within(ctx, func(r *repository.Repository) error {

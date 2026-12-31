@@ -8,6 +8,9 @@ import {
 } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, Check, ShieldAlert, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { EntityTable, useServerListState } from "@/components/entity";
 import { createColumn } from "@/components/tables";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +37,8 @@ const KNOWN_FLAGS = new Set([
 /**
  * Pending posts (CF-78): every visitor topic and reply waits here. Approve
  * publishes; reject and "spam" both hide it (the API has two outcomes:
- * published / rejected). A post is decided once: the API answers 409 when
+ * published / rejected) and ask first, since a rejected post cannot be
+ * brought back. A post is decided once: the API answers 409 when
  * someone else already handled it. AI triage is explicit and only adds a
  * suggestion.
  */
@@ -43,6 +47,12 @@ export function ModerationTab({ org }: { org: string }) {
   const qc = useQueryClient();
   const listState = useServerListState({ initialPageSize: PAGE });
   const { limit, offset } = listState.params;
+  // `open` is separate so the text stays put while the dialog closes.
+  const [rejecting, setRejecting] = useState({
+    open: false,
+    uuid: "",
+    spam: false,
+  });
   const list = useQuery({
     // The page size is fixed (`pageSizeOptions`), so the offset keys the page.
     queryKey: forumKeys.moderation(org, offset),
@@ -164,6 +174,13 @@ export function ModerationTab({ org }: { org: string }) {
           <p className="text-muted-foreground line-clamp-2 text-sm break-words">
             {p.body}
           </p>
+          <p className="text-muted-foreground mt-1 text-xs break-words">
+            {t("forum.moderation.category", { name: p.category_name })}
+            {" · "}
+            {t("forum.moderation.author", {
+              name: p.contact_name || t("forum.moderation.unnamed"),
+            })}
+          </p>
         </div>
       ),
     }),
@@ -207,7 +224,7 @@ export function ModerationTab({ org }: { org: string }) {
             title={t("forum.moderation.reject")}
             disabled={busy(p.uuid)}
             onClick={() =>
-              moderate.mutate({ uuid: p.uuid, status: "rejected" })
+              setRejecting({ open: true, uuid: p.uuid, spam: false })
             }
           >
             <X className="size-4" />
@@ -220,11 +237,7 @@ export function ModerationTab({ org }: { org: string }) {
             title={t("forum.moderation.spam")}
             disabled={busy(p.uuid)}
             onClick={() =>
-              moderate.mutate({
-                uuid: p.uuid,
-                status: "rejected",
-                spam: true,
-              })
+              setRejecting({ open: true, uuid: p.uuid, spam: true })
             }
           >
             <Ban className="size-4" />
@@ -280,6 +293,30 @@ export function ModerationTab({ org }: { org: string }) {
           rowSelection: false,
           viewMode: false,
         }}
+      />
+      <ConfirmDialog
+        open={rejecting.open}
+        variant="destructive"
+        title={t(
+          rejecting.spam
+            ? "forum.moderation.spam_title"
+            : "forum.moderation.reject_title",
+        )}
+        description={t("forum.moderation.reject_body")}
+        confirmLabel={t(
+          rejecting.spam
+            ? "forum.moderation.spam_confirm"
+            : "forum.moderation.reject",
+        )}
+        onConfirm={() => {
+          setRejecting((r) => ({ ...r, open: false }));
+          moderate.mutate({
+            uuid: rejecting.uuid,
+            status: "rejected",
+            spam: rejecting.spam,
+          });
+        }}
+        onCancel={() => setRejecting((r) => ({ ...r, open: false }))}
       />
     </div>
   );
