@@ -263,6 +263,8 @@
   "setup.build.item_exists": "Zaten var",
   "setup.build.summary": "{{created}} öğe oluşturuldu, {{skipped}} öğe atlandı.",
   "setup.build.undo": "Geri al",
+  "setup.build.undo_confirm_title": "Kurulum geri alınsın mı?",
+  "setup.build.undo_confirm_body": "Bu kurulumun oluşturduğu ekipler, etiketler, hazır yanıtlar ve diğer öğeler silinir, değiştirdiği ayarlar eski haline döner.",
   "setup.build.undo_hint": "Bu kurulumu {{time}} tarihine kadar geri alabilirsiniz.",
   "setup.build.continue": "Ekibini davet et",
   "setup.build.start_over": "Yeniden başla",
