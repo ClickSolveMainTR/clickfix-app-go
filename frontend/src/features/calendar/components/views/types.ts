@@ -59,6 +59,8 @@ export type CalendarViewItem = {
   muted?: boolean;
   /** Small leading icon. */
   icon?: LucideIcon;
+  /** Availability context (shifts): never crowds out the bookings. */
+  background?: boolean;
 };
 
 export type CalendarViewsProps = {

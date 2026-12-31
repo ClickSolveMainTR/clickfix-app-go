@@ -417,75 +417,87 @@ function TimedBlock({
   const compact = height < 36;
   const showSubtitle = wide && !!item.subtitle && height >= 52;
   const timeLabel = `${formatTime(item.start)} – ${formatTime(end)}`;
+  const style = {
+    top,
+    height,
+    left: `calc(${segment.column * width}% + 1px)`,
+    width: `calc(${width}% - 3px)`,
+    transform: CSS.Translate.toString(move.transform),
+  };
 
   return (
-    <button
-      ref={move.setNodeRef}
-      type="button"
-      {...move.listeners}
-      aria-label={itemAriaLabel(item, allDayLabel, dfLocale)}
-      onClick={(event) => {
-        event.stopPropagation();
-        onItemClick(item);
-      }}
-      className={cn(
-        "group ring-background absolute flex min-w-0 flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-xs shadow-xs ring-1 transition-[box-shadow,opacity]",
-        COLOR_CLASSES[item.color].block,
-        focusRing,
-        item.muted && "opacity-60",
-        item.editable && "cursor-grab active:cursor-grabbing",
-        !segment.isStart && "rounded-t-none",
-        !segment.isEnd && "rounded-b-none",
-        (move.isDragging || resize.isDragging) && "z-30 opacity-90 shadow-lg",
+    <>
+      {/* Block colours are translucent: keep the shifts behind from
+          showing through a booking. */}
+      {!item.background && (
+        <span
+          aria-hidden
+          className="bg-background pointer-events-none absolute rounded-md"
+          style={style}
+        />
       )}
-      style={{
-        top,
-        height,
-        left: `calc(${segment.column * width}% + 1px)`,
-        width: `calc(${width}% - 3px)`,
-        transform: CSS.Translate.toString(move.transform),
-      }}
-    >
-      <span
+      <button
+        ref={move.setNodeRef}
+        type="button"
+        {...move.listeners}
+        aria-label={itemAriaLabel(item, allDayLabel, dfLocale)}
+        onClick={(event) => {
+          event.stopPropagation();
+          onItemClick(item);
+        }}
         className={cn(
-          "flex min-w-0 items-center gap-1 leading-4",
-          compact && "leading-3.5",
+          "group ring-background absolute flex min-w-0 flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-xs shadow-xs ring-1 transition-[box-shadow,opacity]",
+          COLOR_CLASSES[item.color].block,
+          focusRing,
+          item.muted && "opacity-60",
+          item.editable && "cursor-grab active:cursor-grabbing",
+          !segment.isStart && "rounded-t-none",
+          !segment.isEnd && "rounded-b-none",
+          (move.isDragging || resize.isDragging) && "z-30 opacity-90 shadow-lg",
         )}
+        style={style}
       >
-        <ItemIcon icon={item.icon} />
         <span
           className={cn(
-            "min-w-0 truncate font-medium",
-            item.muted && "line-through",
+            "flex min-w-0 items-center gap-1 leading-4",
+            compact && "leading-3.5",
           )}
         >
-          {item.title}
+          <ItemIcon icon={item.icon} />
+          <span
+            className={cn(
+              "min-w-0 truncate font-medium",
+              item.muted && "line-through",
+            )}
+          >
+            {item.title}
+          </span>
+          {compact ? (
+            <span className="shrink-0 tabular-nums opacity-75">
+              {formatTime(item.start)}
+            </span>
+          ) : null}
         </span>
-        {compact ? (
-          <span className="shrink-0 tabular-nums opacity-75">
-            {formatTime(item.start)}
+        {!compact ? (
+          <span className="truncate leading-4 tabular-nums opacity-75">
+            {timeLabel}
           </span>
         ) : null}
-      </span>
-      {!compact ? (
-        <span className="truncate leading-4 tabular-nums opacity-75">
-          {timeLabel}
-        </span>
-      ) : null}
-      {showSubtitle ? (
-        <span className="truncate leading-4 opacity-75">{item.subtitle}</span>
-      ) : null}
-      {resizable ? (
-        <span
-          ref={resize.setNodeRef}
-          {...resize.listeners}
-          aria-hidden
-          onClick={(event) => event.stopPropagation()}
-          className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize items-end justify-center"
-        >
-          <span className="mb-0.5 h-0.5 w-6 rounded-full bg-current opacity-0 transition-opacity group-hover:opacity-40" />
-        </span>
-      ) : null}
-    </button>
+        {showSubtitle ? (
+          <span className="truncate leading-4 opacity-75">{item.subtitle}</span>
+        ) : null}
+        {resizable ? (
+          <span
+            ref={resize.setNodeRef}
+            {...resize.listeners}
+            aria-hidden
+            onClick={(event) => event.stopPropagation()}
+            className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize items-end justify-center"
+          >
+            <span className="mb-0.5 h-0.5 w-6 rounded-full bg-current opacity-0 transition-opacity group-hover:opacity-40" />
+          </span>
+        ) : null}
+      </button>
+    </>
   );
 }
