@@ -765,6 +765,15 @@ UPDATE conversations SET owner_type = sqlc.arg(owner_type), owner_changed_at = n
 WHERE organization_id = sqlc.arg(organization_id) AND id = sqlc.arg(id)
 RETURNING *;
 
+-- name: ConversationOwnerCheck :one
+-- What the old rule and the recorded owner say about a conversation, in one
+-- snapshot (MCF-14).
+SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
+ (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
+ EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
+  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
+FROM conversations c WHERE c.organization_id=sqlc.arg(organization_id) AND c.id=sqlc.arg(id);
+
 -- name: ConversationOwnerBackfillRange :one
 -- The id range of an organization's conversations without a recorded owner.
 SELECT COALESCE(MIN(id), 0)::bigint AS first_id, COALESCE(MAX(id), 0)::bigint AS last_id, COUNT(*) AS conversations

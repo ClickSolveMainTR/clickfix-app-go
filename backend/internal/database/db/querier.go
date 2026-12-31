@@ -28,9 +28,6 @@ type Querier interface {
 	AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error)
 	AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams) ([]Message, error)
 	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
-	// What the old rule and the recorded owner say about a conversation, in one
-	// snapshot (MCF-14).
-	AIAgentOwnerCheck(ctx context.Context, arg AIAgentOwnerCheckParams) (AIAgentOwnerCheckRow, error)
 	// Clarifying questions the agent sent in a conversation (CF-262).
 	AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error)
 	// The newest reply jobs with their conversation (CF-263). summary is the
@@ -802,6 +799,9 @@ type Querier interface {
 	ConversationInboxCounts(ctx context.Context, arg ConversationInboxCountsParams) (ConversationInboxCountsRow, error)
 	// The id range of an organization's conversations without a recorded owner.
 	ConversationOwnerBackfillRange(ctx context.Context, organizationID int64) (ConversationOwnerBackfillRangeRow, error)
+	// What the old rule and the recorded owner say about a conversation, in one
+	// snapshot (MCF-14).
+	ConversationOwnerCheck(ctx context.Context, arg ConversationOwnerCheckParams) (ConversationOwnerCheckRow, error)
 	ConversationReplayChunks(ctx context.Context, arg ConversationReplayChunksParams) ([]WidgetReplayChunk, error)
 	// Screen context (CF-197): the page and tracked events the widget sent
 	// with the latest inbound message of a conversation.

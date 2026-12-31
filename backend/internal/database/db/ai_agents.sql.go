@@ -346,44 +346,6 @@ func (q *Queries) AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInbou
 	return column_1, err
 }
 
-const aIAgentOwnerCheck = `-- name: AIAgentOwnerCheck :one
-SELECT c.uuid,c.owner_type,(c.owner_changed_at IS NOT NULL)::boolean AS recorded,c.status,
- (c.assignee_user_id IS NOT NULL)::boolean AS assigned,
- EXISTS(SELECT 1 FROM messages m WHERE m.organization_id=c.organization_id AND m.conversation_id=c.id
-  AND m.direction='out' AND m.sender_type='agent' AND m.deleted_at IS NULL)::boolean AS person_wrote
-FROM conversations c WHERE c.organization_id=$1 AND c.id=$2
-`
-
-type AIAgentOwnerCheckParams struct {
-	OrganizationID int64 `json:"organization_id"`
-	ID             int64 `json:"id"`
-}
-
-type AIAgentOwnerCheckRow struct {
-	Uuid        uuid.UUID `json:"uuid"`
-	OwnerType   string    `json:"owner_type"`
-	Recorded    bool      `json:"recorded"`
-	Status      string    `json:"status"`
-	Assigned    bool      `json:"assigned"`
-	PersonWrote bool      `json:"person_wrote"`
-}
-
-// What the old rule and the recorded owner say about a conversation, in one
-// snapshot (MCF-14).
-func (q *Queries) AIAgentOwnerCheck(ctx context.Context, arg AIAgentOwnerCheckParams) (AIAgentOwnerCheckRow, error) {
-	row := q.db.QueryRow(ctx, aIAgentOwnerCheck, arg.OrganizationID, arg.ID)
-	var i AIAgentOwnerCheckRow
-	err := row.Scan(
-		&i.Uuid,
-		&i.OwnerType,
-		&i.Recorded,
-		&i.Status,
-		&i.Assigned,
-		&i.PersonWrote,
-	)
-	return i, err
-}
-
 const aIAgentQuestionsAsked = `-- name: AIAgentQuestionsAsked :one
 SELECT count(*) FROM ai_agent_jobs WHERE organization_id=$1 AND conversation_id=$2
 AND task='reply' AND status='completed' AND reason='Question sent to the customer'
