@@ -19,6 +19,7 @@ import {
 import { formatDuration } from "@/features/work/lib/duration";
 import type { WorkTimeEntry } from "@/features/work/types";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 /** Timer, entries and totals of one task (TMS-31). */
 export function TaskTimePanel({ task }: { task: string }) {
@@ -186,11 +187,13 @@ export function TaskTimePanel({ task }: { task: string }) {
         title={t("work.time.delete_title")}
         description={t("work.time.delete_description")}
         confirmLabel={t("work.time.actions.delete")}
+        variant="destructive"
         isPending={remove.isPending}
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
           if (deleting) {
             remove.mutate(deleting.uuid, {
+              onSuccess: () => appToast.success(t("work.time.deleted")),
               onSettled: () => setDeleting(null),
             });
           }
