@@ -257,7 +257,36 @@ export function AssistantPanel({
         </div>
       ) : null}
 
-      {showHistory && variant !== "page" ? (
+      {/* The page's history column is hidden on small screens. */}
+      {variant === "page" ? (
+        <div className="flex justify-end gap-1 border-b px-2 py-1 md:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={showHistory}
+            onClick={() => setShowHistory((s) => !s)}
+          >
+            <History className="size-4" />
+            {showHistory ? t("assistant.history_back") : t("assistant.history")}
+          </Button>
+          <ThreadListPrimitive.New asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShowHistory(false);
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              <Plus className="size-4" />
+              {t("assistant.new_chat")}
+            </Button>
+          </ThreadListPrimitive.New>
+        </div>
+      ) : null}
+
+      {showHistory ? (
         <ThreadHistory onPick={() => setShowHistory(false)} />
       ) : (
         <div className="min-h-0 flex-1">

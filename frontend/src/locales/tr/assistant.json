@@ -157,7 +157,7 @@
   "mode.undock": "Çekmeceye al",
   "mode.page": "Tam sayfada aç",
   "close": "Kapat",
-  "page.description": "Sorularınızı yanıtlar, kurulumu sizinle yapar; geçmiş sohbetleriniz solda.",
+  "page.description": "Sorularınızı yanıtlar, kurulumu sizinle yapar; geçmiş sohbetleriniz saklanır.",
   "queued": "Sırada {{count}} mesaj; yanıt bitince gönderilecek",
   "queued_drop": "Vazgeç",
   "failed_turn": "Yanıt oluşturulamadı.",

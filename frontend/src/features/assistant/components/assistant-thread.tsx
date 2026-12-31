@@ -103,9 +103,24 @@ export function AssistantThread({
   disabled = false,
 }: AssistantThreadProps) {
   const { compact } = useAssistantSurface();
+  // An empty chat shows the welcome screen, which must start at its top.
+  const hasMessages = useAuiState((s) => s.thread.messages.length > 0);
+  // "New chat" from a long one would keep the old scroll to the bottom.
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (hasMessages) return;
+    const frame = requestAnimationFrame(() =>
+      viewport.current?.scrollTo({ top: 0, behavior: "instant" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [hasMessages]);
   return (
     <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col">
       <ThreadPrimitive.Viewport
+        ref={viewport}
+        autoScroll={hasMessages}
+        scrollToBottomOnInitialize={hasMessages}
+        scrollToBottomOnThreadSwitch={hasMessages}
         className={cn(
           "relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto scroll-smooth",
           compact ? "px-3 pt-3" : "px-4 pt-4",
@@ -134,7 +149,7 @@ export function AssistantThread({
           />
         </div>
         <ThreadPrimitive.ViewportFooter className="bg-background sticky bottom-0 mt-auto flex flex-col gap-2 pb-3">
-          <ScrollToBottom />
+          {hasMessages ? <ScrollToBottom /> : null}
           <FollowupSuggestions />
           <DocumentStrip disabled={disabled} />
           <Composer disabled={disabled} />
@@ -754,19 +769,24 @@ function AssistantMessage() {
 
 /** "Open the page" links of a tool note (the API's actions carry them). */
 function ToolNoteLinks() {
-  const links = useAuiState((s) =>
-    s.message.content.flatMap((p) => {
-      if (p.type !== "tool-call") return [];
-      const a = p.artifact as {
-        id: string;
-        focus?: { route: string; target?: string | null } | null;
-        route?: string | null;
-      };
-      if (a.focus)
-        return [{ id: a.id, route: a.focus.route, target: a.focus.target }];
-      if (a.route) return [{ id: a.id, route: a.route, target: null }];
-      return [];
-    }),
+  // Derived after the selector: one that returns a new array on every call
+  // re-renders forever and takes the whole page down.
+  const content = useAuiState((s) => s.message.content);
+  const links = useMemo(
+    () =>
+      content.flatMap((p) => {
+        if (p.type !== "tool-call") return [];
+        const a = p.artifact as {
+          id: string;
+          focus?: { route: string; target?: string | null } | null;
+          route?: string | null;
+        };
+        if (a.focus)
+          return [{ id: a.id, route: a.focus.route, target: a.focus.target }];
+        if (a.route) return [{ id: a.id, route: a.route, target: null }];
+        return [];
+      }),
+    [content],
   );
   return (
     <>
