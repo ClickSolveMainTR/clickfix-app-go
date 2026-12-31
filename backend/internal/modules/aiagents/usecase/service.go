@@ -23,6 +23,7 @@ import (
 	sysmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/model"
 	systems "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/usecase"
 	kbmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/model"
+	kb "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/knowledge/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/businesshours"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/deptscope"
@@ -324,9 +325,22 @@ func (s *Service) handleEvent(ctx context.Context, ev events.Event) error {
 }
 
 func (s *Service) context(ctx context.Context, org int64, conv db.Conversation) (string, error) {
+	transcript, _, err := s.contextAndQuery(ctx, org, conv)
+	return transcript, err
+}
+
+// contextAndQuery is the transcript the model reads and the text the
+// knowledge base is searched for: only what the customer asked last (MCF-10).
+func (s *Service) contextAndQuery(ctx context.Context, org int64, conv db.Conversation) (transcript, query string, err error) {
 	rows, err := s.Repo.Q.AIAgentMessages(ctx, db.AIAgentMessagesParams{OrganizationID: org, ConversationID: conv.ID})
 	if err != nil {
-		return "", err
+		return "", "", err
+	}
+	own := []string{}
+	for _, m := range rows {
+		if m.SenderType == "contact" {
+			own = append(own, m.Content)
+		}
 	}
 	// Retain the newest context within the core's 24 KB input limit.
 	parts := []string{}
@@ -345,9 +359,9 @@ func (s *Service) context(ctx context.Context, org int64, conv db.Conversation) 
 	slices.Reverse(parts)
 	fields, err := s.fieldsContext(ctx, org, conv)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return fields + strings.Join(parts, ""), nil
+	return fields + strings.Join(parts, ""), kb.CustomerQuery(own), nil
 }
 
 func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) error {
@@ -399,7 +413,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if !cfg.TriageEnabled && cfg.Mode == "off" {
 		return nil
 	}
-	transcript, err := s.context(ctx, org, conv)
+	transcript, query, err := s.contextAndQuery(ctx, org, conv)
 	if err != nil {
 		return err
 	}
@@ -411,10 +425,10 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	// asked, instead of after it. A knowledge-unit hit throws the retrieval
 	// away; a miss, the usual case, no longer pays for the two in a row.
 	if prefetcher, ok := s.Engine.(interface {
-		PrefetchReply(context.Context, vectorstore.Scope, string, string) <-chan core.RetrievalResult
+		PrefetchReply(context.Context, vectorstore.Scope, string, string, string) <-chan core.RetrievalResult
 	}); ok && replying {
 		retrievalCtx, cancel := context.WithCancel(ctx)
-		knowledge = prefetcher.PrefetchReply(retrievalCtx, conversationScope(org, conv), transcript, cfg.Locale)
+		knowledge = prefetcher.PrefetchReply(retrievalCtx, conversationScope(org, conv), query, transcript, cfg.Locale)
 		defer func() {
 			cancel()
 			if knowledge != nil {
@@ -438,7 +452,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if !answering {
 		return nil
 	}
-	err = s.reply(ctx, org, msg, conv, cfg, revision, transcript, knowledge, memory, trace)
+	err = s.reply(ctx, org, msg, conv, cfg, revision, transcript, query, knowledge, memory, trace)
 	if routeLater {
 		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
 		ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
@@ -543,7 +557,7 @@ func (s *Service) finish(ctx context.Context, job db.AiAgentJob, run uuid.UUID, 
 
 // reply answers the customer. memory is the knowledge-layer lookup Inbound
 // already made (nil: not made yet).
-func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, revision int32, transcript string, knowledge <-chan core.RetrievalResult, memory *memmodel.Result, trace *replyTrace) error {
+func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, revision int32, transcript, query string, knowledge <-chan core.RetrievalResult, memory *memmodel.Result, trace *replyTrace) error {
 	job, err := s.Repo.Q.AIAgentClaim(ctx, db.AIAgentClaimParams{OrganizationID: org, ConversationID: conv.ID, MessageID: msg.ID, Task: "reply"})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -675,7 +689,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	}
 	scope := conversationScope(org, conv)
 	options := core.AgentOptions{
-		StableData: cfg.Persona, Knowledge: knowledge, ConversationID: conv.ID, Instructions: replyInstructions, Schema: replySchema,
+		StableData: cfg.Persona, Query: query, Knowledge: knowledge, ConversationID: conv.ID, Instructions: replyInstructions, Schema: replySchema,
 		Scope: &scope, BrandPersona: s.brandPersona(ctx, org, conv), ShortSources: true,
 	}
 	if answers, err := s.departmentAI(ctx, org, conv, &options); err != nil {

@@ -552,6 +552,7 @@ func (r *RAG) vectorWithRetry(ctx context.Context, scope vectorstore.Scope, quer
 func (r *RAG) lexicalCandidates(ctx context.Context, scope vectorstore.Scope, query, locale string, publicOnly bool) ([]model.Citation, error) {
 	org := scope.OrganizationID
 	restrict, viewer := deptscope.Effective(ctx).Args()
+	query = lexicalQuery(query)
 	list := []model.Citation{}
 	if r.Lexical == nil {
 		rows, err := r.KB.Repo.Q.KnowledgeSearchLexical(ctx, db.KnowledgeSearchLexicalParams{OrganizationID: org, Locale: locale, Q: query, PublicOnly: publicOnly,
