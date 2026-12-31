@@ -91,8 +91,13 @@ export function useCompanyList(q: {
 function useInvalidate() {
   const { org } = useContactsScope();
   const qc = useQueryClient();
-  return () => {
-    void qc.invalidateQueries({ queryKey: contactsKeys.all(org) });
+  // `gone` is a deleted record: asking for it again would answer 404 and
+  // show "not found" next to the success toast.
+  return (gone?: string) => {
+    void qc.invalidateQueries({
+      queryKey: contactsKeys.all(org),
+      predicate: (query) => !gone || !query.queryKey.includes(gone),
+    });
     void qc.invalidateQueries({ queryKey: ["inbox", org] });
   };
 }
@@ -101,8 +106,8 @@ function useInvalidate() {
 function useDone() {
   const invalidate = useInvalidate();
   const { t } = useLocale();
-  return (key: string) => () => {
-    invalidate();
+  return (key: string, gone?: string) => () => {
+    invalidate(gone);
     appToast.success(t(key));
   };
 }
@@ -121,7 +126,7 @@ export function useContactMutations() {
     }),
     remove: useAppMutation({
       mutationFn: (uuid: string) => contactsService.remove(uuid),
-      onSuccess: done("contacts.toast.contact_deleted"),
+      onSuccess: (_, uuid) => done("contacts.toast.contact_deleted", uuid)(),
     }),
     merge: useAppMutation({
       mutationFn: (v: { into: string; from: string }) =>
