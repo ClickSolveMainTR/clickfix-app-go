@@ -140,6 +140,7 @@ Tam liste, kaynak ekranları ve zorunluluk bilgisiyle: [ortam-degiskenleri.md](.
 | `BILLING_EINVOICE_PROVIDER` | e-Arşiv/e-Fatura entegratörü (CF-16) |
 | `BILLING_REFERRAL_CREDITS`, `PAYMENTS_IYZICO_STATEMENTS_ENABLED`, `PAYMENTS_PAYTR_WEBHOOK_CIDRS`, `PAYMENTS_IYZICO_WEBHOOK_CIDRS` | İsteğe bağlı |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `AI_EMBEDDING_MODEL` | AI sağlayıcıları |
+| `AI_<GÖREV>_FALLBACKS` (`TRIAGE`, `REPLY`, `COMPLEX`) | Yedek sağlayıcı zinciri: `sağlayıcı:model:giriş_fiyatı:çıkış_fiyatı,...`. Boş = kapalı; ayrıntı aşağıda, "Yedek AI sağlayıcısı" |
 | `AUTH_REVIEW_ACCOUNTS`, `AUTH_APPLE_NATIVE_CLIENT_IDS`, `AUTH_GOOGLE_NATIVE_CLIENT_IDS`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY`, `EXPO_ACCESS_TOKEN` | Mobil giriş ve push (`backend/docs/auth.md`) |
 | `BACKEND_SENTRY_DSN`, `FRONTEND_SENTRY_DSN` | Hata izleme (boş = kapalı) |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_TURN_DOMAIN` | Görüntülü görüşme (CF-139). Anahtarlar kurulumda üretilir; ayrıntı [video-rooms.md](./video-rooms.md) |
@@ -179,6 +180,16 @@ Kontroller:
 Bu komut imaja CF-135 düzeltme PR'ıyla girdi; daha eski bir imajda yoktur. Şifre en az 8 karakter olmalı ve büyük
 harf, küçük harf ve rakam içermeli. E-posta ve şifreyi hesap sahibi girer. Şifre bu dosyaya, sohbete veya loga
 yazılmaz. Meilisearch dizinlerini yeniden kurmak için aynı terminalde `/app/search-reindex` çalıştırılır.
+
+## Yedek AI sağlayıcısı
+
+`AI_REPLY_FALLBACKS` gibi bir zincir verilirse (ya da görevin `AI_<GÖREV>_FALLBACK_MODEL` ayarı doluysa) ana sağlayıcı cevap veremediğinde sıradaki denenir.
+
+- Geçilen durumlar: 429, 500, 502, 503, 504, 529, bağlantı hatası ve zaman aşımı.
+- Geçilmeyen durumlar: 400/401 gibi istek hataları, modelin reddi, koruma (guard) ve geçersiz çıktı hataları; akışta ilk metin gönderildikten sonrası.
+- Süre: `AI_REPLY_TIMEOUT` (varsayılan 20 sn) bütün zinciri kapsar. Arkasında yedek olan her deneme kalan sürenin en çok %60'ını kullanır (20 sn'de ana sağlayıcı 12, yedek 8 sn). Metin akmaya başlayan cevap kesilmez.
+- Ücret: zaman aşımında veya kopan bağlantıda ana sağlayıcı isteği işlemiş olabilir. Bu durumda aynı cevap için iki sağlayıcıya da ödeme yapılabilir. Müşteri cevapsız kalmasın diye bilerek kabul edildi. Her deneme `ai_usage` tablosunda ayrı satırdır.
+- Kapatma: değişkeni boşaltıp servisleri yeniden başlatın.
 
 ## Yedekler
 
