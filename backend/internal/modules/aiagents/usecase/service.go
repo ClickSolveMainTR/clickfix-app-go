@@ -815,7 +815,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 				"timed_out", errors.Is(runErr, context.DeadlineExceeded), "error", clipInput(runErr.Error(), 300))
 			return giveUp(runFailureReason(runErr), model.Reply{Summary: ai.NewMasker().Mask(msg.Content)})
 		}
-		if err = json.Unmarshal([]byte(run.Text), &answer); err != nil {
+		if answer, err = parseReply(run.Text); err != nil {
 			return giveUp(model.ReasonInvalid, model.Reply{})
 		}
 		// CF-266: garbled letters are read back; a reply that cannot be

@@ -3,6 +3,8 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,12 +20,25 @@ import (
 func TestReplySchemaTakesTheBriefOrNot(t *testing.T) {
 	for name, raw := range map[string]string{
 		"without": `{"reply":"a","summary":"b","confidence":1,"handoff":false,"citation_ids":[]}`,
-		"null":    `{"reply":"a","summary":"b","confidence":1,"handoff":false,"citation_ids":[],"need":null,"next_step":null,"handoff_reason":null}`,
-		"with":    `{"reply":"a","summary":"b","confidence":1,"handoff":true,"citation_ids":[],"need":"n","next_step":"s","handoff_reason":"r"}`,
+		"null":    `{"reply":"a","summary":"b","confidence":1,"handoff":false,"citation_ids":[],"team_need":null,"team_next_step":null,"team_reason":null}`,
+		"with":    `{"reply":"a","summary":"b","confidence":1,"handoff":true,"citation_ids":[],"team_need":"n","team_next_step":"s","team_reason":"r"}`,
 	} {
 		if err := ai.ValidateJSON(replySchema, []byte(raw)); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
+		got, err := parseReply(raw)
+		if err != nil || got.Text != "a" || (got.Need == "n" && got.NextStep == "s" && got.HandoffReason == "r") != (name == "with") {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+}
+
+// A structured answer is written in the alphabetical order of its names: the
+// decision and the customer's reply come before the brief.
+func TestTheBriefIsWrittenLast(t *testing.T) {
+	names := slices.Sorted(maps.Keys(replySchema["properties"].(map[string]any)))
+	if want := []string{"citation_ids", "confidence", "handoff", "reply", "summary", "team_need", "team_next_step", "team_reason"}; !slices.Equal(names, want) {
+		t.Fatalf("written in the order %q", names)
 	}
 }
 
@@ -53,7 +68,8 @@ func TestHandoffBriefStaysInside(t *testing.T) {
 			if !handoff {
 				reply.Text, reply.Citations = "Kargonuz 2 iş günü içinde teslim edilir.", []uuid.UUID{chunk}
 			}
-			raw, _ := json.Marshal(reply)
+			raw, _ := json.Marshal(map[string]any{"reply": reply.Text, "summary": reply.Summary, "confidence": reply.Confidence, "handoff": handoff,
+				"citation_ids": reply.Citations, "team_need": reply.Need, "team_next_step": reply.NextStep, "team_reason": reply.HandoffReason})
 			fake.reply = func(context.Context, ai.Request, int) (ai.Result, error) { return ai.Result{Text: string(raw)}, nil }
 			_, msg := conversationFixture(t, engine, org)
 			bot, poster := &textBot{}, &textPoster{pool: engine.Repo.Billing.Pool}
