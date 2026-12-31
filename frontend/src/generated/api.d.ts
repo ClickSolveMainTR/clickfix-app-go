@@ -24076,6 +24076,8 @@ export interface components {
             /** Format: uuid */
             uuid: string;
             body: string;
+            /** @description Set in the comment list. Empty for comments from an external tracker or a deleted user. */
+            author_name?: string;
             source: string;
             /** Format: date-time */
             created_at: string;
@@ -63769,7 +63771,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                status?: "backlog" | "todo" | "in_progress" | "done" | "canceled";
+                /** @description active returns every status except done and canceled. */
+                status?: "active" | "backlog" | "todo" | "in_progress" | "done" | "canceled";
                 priority?: "low" | "normal" | "high" | "urgent";
                 sort?: "-updated_at";
                 limit?: number;

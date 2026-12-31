@@ -12736,9 +12736,11 @@ paths:
         {
           "name": "status",
           "in": "query",
+          "description": "active returns every status except done and canceled.",
           "schema": {
             "type": "string",
             "enum": [
+              "active",
               "backlog",
               "todo",
               "in_progress",
@@ -48011,6 +48013,10 @@ components:
         },
         "body": {
           "type": "string"
+        },
+        "author_name": {
+          "type": "string",
+          "description": "Set in the comment list. Empty for comments from an external tracker or a deleted user."
         },
         "source": {
           "type": "string"

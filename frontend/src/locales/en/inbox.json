@@ -33,6 +33,7 @@
   "list.unassigned": "Unassigned",
   "list.waiting": "waiting {{time}}",
   "list.total": "{{count}} conversations",
+  "contact.unnamed": "Unnamed visitor",
   "conversation.label": "Conversation",
   "conversation.back": "List",
   "conversation.not_found": "Conversation not found",

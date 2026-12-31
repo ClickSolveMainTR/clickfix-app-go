@@ -1239,7 +1239,7 @@ type Querier interface {
 	EngineeringAttachError(ctx context.Context, arg EngineeringAttachErrorParams) (EngineeringErrorEvent, error)
 	EngineeringClaimDeliveries(ctx context.Context) ([]EngineeringDelivery, error)
 	EngineeringCommentSyncMark(ctx context.Context, arg EngineeringCommentSyncMarkParams) error
-	EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringComment, error)
+	EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringCommentsRow, error)
 	EngineeringCommentsToSync(ctx context.Context, arg EngineeringCommentsToSyncParams) ([]EngineeringComment, error)
 	EngineeringCompanyCount(ctx context.Context, arg EngineeringCompanyCountParams) (int64, error)
 	EngineeringConsumeState(ctx context.Context, arg EngineeringConsumeStateParams) (int64, error)

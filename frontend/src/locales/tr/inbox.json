@@ -33,6 +33,7 @@
   "list.unassigned": "Atanmamış",
   "list.waiting": "{{time}} bekliyor",
   "list.total": "{{count}} konuşma",
+  "contact.unnamed": "İsimsiz ziyaretçi",
   "conversation.label": "Konuşma",
   "conversation.back": "Liste",
   "conversation.not_found": "Konuşma bulunamadı",

@@ -61,6 +61,7 @@
   "widget.title": "My upcoming appointments",
   "widget.open": "Open calendar",
   "widget.empty": "No upcoming appointments.",
+  "widget.error": "Could not load your appointments",
   "nav.today": "Your appointments today",
   "nav.nothing_today": "Nothing today"
 }
