@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { parseISO } from "date-fns";
 
 import {
   AppChart,
@@ -9,7 +10,7 @@ import {
   type ChartType,
 } from "@/components/charts";
 import { useMemberDirectory } from "@/features/tenant-members/hooks/use-member-directory";
-import { cn } from "@/lib/utils";
+import { cn, date } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
 import { formatMetric, toNumber } from "../lib/format";
@@ -24,7 +25,7 @@ type Sort = { key: string; desc: boolean };
 
 /** Display label of one `dimension` value (agent/team uuid, channel, day). */
 export function useDimensionLabel(dimension: ReportDimension | null) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const directory = useMemberDirectory();
   return useCallback(
     (value: unknown) => {
@@ -41,12 +42,12 @@ export function useDimensionLabel(dimension: ReportDimension | null) {
             ? raw
             : t(`sla.channel.${raw}`);
         case "day":
-          return raw;
+          return date(parseISO(raw), "d MMM yyyy", locale);
         default:
           return t("reports.result.all");
       }
     },
-    [dimension, directory, t],
+    [dimension, directory, locale, t],
   );
 }
 
@@ -73,7 +74,10 @@ export function ReportTable({
     const list = [...rows];
     list.sort((a, b) => {
       let cmp: number;
-      if (sort.key === "dimension") {
+      if (sort.key === "dimension" && dimension === "day") {
+        // ISO days sort as text; the localized labels would not.
+        cmp = String(a.dimension).localeCompare(String(b.dimension));
+      } else if (sort.key === "dimension") {
         cmp = label(a.dimension).localeCompare(label(b.dimension), locale);
       } else {
         const x = toNumber(a[sort.key]);
@@ -86,7 +90,7 @@ export function ReportTable({
       return sort.desc ? -cmp : cmp;
     });
     return list;
-  }, [rows, sort, label, locale]);
+  }, [rows, sort, dimension, label, locale]);
 
   const header = (key: string, text: string, numeric: boolean) => {
     const active = sort.key === key;
@@ -190,8 +194,9 @@ export function ReportChart({
   const pie = chartType === "pie";
   const data = useMemo(
     () =>
-      // Bars and slices show the 12 largest; lines keep the row order.
-      (chartType === "line"
+      // Bars and slices show the 12 largest; lines and days keep the row
+      // order, so that time runs left to right.
+      (chartType === "line" || (dimension === "day" && chartType === "bar")
         ? rows.slice(0, 400)
         : [...rows]
             .sort(
@@ -205,7 +210,7 @@ export function ReportChart({
         name: label(row.dimension),
         [metric]: toNumber(row[metric]) ?? 0,
       })),
-    [rows, metric, label, chartType, pie],
+    [rows, metric, label, chartType, dimension, pie],
   );
   const config = useMemo(
     () =>

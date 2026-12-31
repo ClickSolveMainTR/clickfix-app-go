@@ -51,7 +51,11 @@ export function useEditor(): Editor {
 export function FieldIssues({ path }: { path: string }) {
   const { t } = useLocale();
   const { issues } = useEditor();
-  const list = issuesAt(issues, path);
+  // Several bad entries of one list would repeat the same sentence.
+  const list = issuesAt(issues, path).filter(
+    (i, n, all) =>
+      all.findIndex((o) => issueText(t, o) === issueText(t, i)) === n,
+  );
   if (!list.length) return null;
   return (
     <ul className="space-y-0.5" data-testid={`issues-${path}`}>

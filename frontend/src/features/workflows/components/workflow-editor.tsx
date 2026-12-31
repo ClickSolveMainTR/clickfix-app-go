@@ -924,6 +924,8 @@ function Editor({ initial }: { initial: Workflow }) {
             >
               <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
               <MiniMap
+                // On a phone it would cover half of the canvas.
+                className="max-sm:!hidden"
                 pannable
                 zoomable
                 nodeStrokeWidth={3}

@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useDepartmentOptions } from "@/features/departments";
 import {
   useCustomRoleMeta,
@@ -345,7 +346,18 @@ export function CustomRolesTab() {
   const department = picked || (departments.options[0]?.value ?? "");
 
   if (!department) {
-    return departments.isLoading ? null : (
+    if (departments.isLoading) return <Skeleton className="h-40" />;
+    if (departments.isError) {
+      return (
+        <ErrorState
+          title={t("common.error_generic")}
+          description={t("work.access.units_load_failed")}
+          onRetry={() => void departments.refetch()}
+          retryLabel={t("common.retry")}
+        />
+      );
+    }
+    return (
       <p className="text-muted-foreground text-sm">
         {t("work.access.custom.no_departments")}
       </p>

@@ -359,6 +359,14 @@ export function RoleAssignmentsTab() {
           className="sm:max-w-sm"
         />
       </div>
+      {query.isError ? (
+        <ErrorState
+          title={t("common.error_generic")}
+          description={t("work.access.units_load_failed")}
+          onRetry={() => void query.refetch()}
+          retryLabel={t("common.retry")}
+        />
+      ) : null}
       {mayReadUnits ? null : (
         <p className="text-muted-foreground text-sm">
           {t("work.access.units_unreadable")}

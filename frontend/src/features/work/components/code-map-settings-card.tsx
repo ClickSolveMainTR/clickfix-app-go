@@ -13,6 +13,7 @@ import {
   useCodeMapSettings,
   useSaveCodeMapSettings,
 } from "@/features/work/hooks/use-code-map";
+import { SettingsCardState } from "@/features/work/components/settings-card-state";
 import { useLocale } from "@/providers/locale-provider";
 
 /** Turns the code map of projects on for the organization (CF-292). */
@@ -20,9 +21,9 @@ export function CodeMapSettingsCard() {
   const { t } = useLocale();
   const query = useCodeMapSettings();
   const save = useSaveCodeMapSettings();
-  if (!query.data) return null;
+  if (!query.data) return <SettingsCardState query={query} />;
   return (
-    <Card className="mb-4">
+    <Card>
       <CardHeader>
         <CardTitle>{t("work.code_map.settings.title")}</CardTitle>
         <CardDescription>

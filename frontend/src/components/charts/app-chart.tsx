@@ -252,7 +252,7 @@ export function AppChart({
       type={type === "bar-horizontal" ? "category" : "number"}
       tickLine={false}
       axisLine={false}
-      width={type === "bar-horizontal" ? 72 : 48}
+      width={type === "bar-horizontal" ? 88 : 48}
       tickFormatter={
         type === "bar-horizontal"
           ? categoryFormatter

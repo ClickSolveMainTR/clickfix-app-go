@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/repository"
@@ -13,7 +14,7 @@ import (
 func TestTranscriptQuery(t *testing.T) {
 	for transcript, want := range map[string]string{
 		"Customer: Kargom nerede kaldı acaba, üç gün oldu":                                        "Kargom nerede kaldı acaba, üç gün oldu",
-		"contact: Masa\nbot: 2 yıl garantili\ncontact: Pazar günü mağaza açık mı\nbilir misiniz?": "Pazar günü mağaza açık mı\nbilir misiniz?",
+		"contact: Masa\nbot: 2 yıl garantili\ncontact: Pazar günü mağaza açık mı\nbilir misiniz?": "Pazar günü mağaza açık mı\nbilir misiniz?\nMasa",
 		"Müşteri: Bornoza isim yazıyor musunuz?\nBot: Evet.\nMüşteri: Ücreti ne kadar?":           "Ücreti ne kadar?\nBornoza isim yazıyor musunuz?",
 		"Kargo ücreti nedir":                 "",
 		"agent: Merhaba\nnot: müşteri aradı": "",
@@ -34,7 +35,8 @@ func (s querySources) SearchScoped(ctx context.Context, scope vectorstore.Scope,
 	return s.fakeSources.SearchScoped(ctx, scope, query, locale, public)
 }
 
-// MCF-10: a live reply searches for the customer's question, never for what
+// MCF-10: a live reply searches for the customer's question and the message
+// before it (the fixture's "Question from ..."), never for what
 // the AI or an agent wrote, prefetched (concurrency 3) or not (1).
 func TestReplySearchesForTheCustomersQuestion(t *testing.T) {
 	ctx := context.Background()
@@ -67,7 +69,7 @@ func TestReplySearchesForTheCustomersQuestion(t *testing.T) {
 		if len(bot.texts) != 1 || len(sources.queries) != 1 {
 			t.Fatalf("concurrency %d: answers %q, %d searches", concurrency, bot.texts, len(sources.queries))
 		}
-		if got := <-sources.queries; got != "Pazar günü mağazanız açık mı" {
+		if got := <-sources.queries; !strings.HasPrefix(got, "Pazar günü mağazanız açık mı\nQuestion from ") || strings.Contains(got, "garantilidir") {
 			t.Fatalf("concurrency %d: searched for %q", concurrency, got)
 		}
 	}

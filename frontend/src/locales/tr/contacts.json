@@ -57,6 +57,8 @@
   "revenue.edit": "Düzenle",
   "revenue.empty": "Henüz gelir verisi yok. Elle girin veya faturalama sisteminizden API ile gönderin.",
   "revenue.clear": "Temizle",
+  "revenue.clear_confirm": "Gelir bilgisi temizlensin mi?",
+  "revenue.clear_confirm_body": "MRR, plan ve faturalama bilgileri silinir. Değişiklik geçmişi korunur.",
   "revenue.cancel": "İptal",
   "revenue.history": "Geçmiş ({{count}})",
   "revenue.fields.mrr": "MRR",

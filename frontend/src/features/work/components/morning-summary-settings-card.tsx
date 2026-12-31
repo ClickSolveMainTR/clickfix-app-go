@@ -25,6 +25,7 @@ import {
 } from "@/features/work/hooks/use-morning-summary";
 import { hourLabel, validHours } from "@/features/work/lib/morning-summary";
 import type { WorkMorningSummarySettings } from "@/features/work/types";
+import { SettingsCardState } from "@/features/work/components/settings-card-state";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -34,7 +35,7 @@ const END_HOURS = Array.from({ length: 24 }, (_, hour) => hour + 1);
 /** Turns the morning summary on for the organization and sets its hours (CF-296). */
 export function MorningSummarySettingsCard() {
   const query = useMorningSummarySettings();
-  if (!query.data) return null;
+  if (!query.data) return <SettingsCardState query={query} />;
   // A new draft whenever the saved hours change.
   return (
     <SettingsForm
@@ -59,7 +60,7 @@ function SettingsForm({ settings }: { settings: WorkMorningSummarySettings }) {
   const problem = valid ? refused : "work.morning_summary.errors.invalid_hours";
 
   return (
-    <Card className="mb-4">
+    <Card>
       <CardHeader>
         <CardTitle>{t("work.morning_summary.settings.title")}</CardTitle>
         <CardDescription>

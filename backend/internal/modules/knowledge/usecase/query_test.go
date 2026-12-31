@@ -17,7 +17,8 @@ func TestCustomerQuery(t *testing.T) {
 		"nothing":                   {nil, ""},
 		"blank messages":            {[]string{" ", ""}, ""},
 		"one message":               {[]string{"Kargo ücreti ne kadar?"}, "Kargo ücreti ne kadar?"},
-		"a full question alone":     {[]string{"Masanın garantisi kaç yıl?", "Kayıtlı bilgilerimin silinmesini istiyorum"}, "Kayıtlı bilgilerimin silinmesini istiyorum"},
+		"a long one keeps it too":   {[]string{"Fatura?", "İndirim kodum çalışmıyor", "Yazdım, boşluk da bırakmadım ama yine aynı hatayı veriyor"}, "Yazdım, boşluk da bırakmadım ama yine aynı hatayı veriyor\nİndirim kodum çalışmıyor"},
+		"a courtesy is skipped":     {[]string{"Kupam kırık geldi", "Tamam, teşekkürler", "Dün teslim aldım"}, "Dün teslim aldım\nKupam kırık geldi"},
 		"a short one keeps context": {[]string{"Faturam nerede?", "Bornoza isim yazıyor musunuz?", "Peki ücreti ne kadar?"}, "Peki ücreti ne kadar?\nBornoza isim yazıyor musunuz?"},
 		"an empty last message":     {[]string{"Mağaza pazar günü açık mı?", ""}, "Mağaza pazar günü açık mı?"},
 	} {

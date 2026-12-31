@@ -87,7 +87,7 @@ export function OAuthCallback({ type }: { type: OAuthChannelType }) {
   return (
     <EntityPage
       title={t(`channels.types.${type}`)}
-      description={t("channels.oauth.callback")}
+      description={failed || invalid ? undefined : t("channels.oauth.callback")}
       permission={permissions.tenant.channels.manage}
     >
       {failed || invalid ? (

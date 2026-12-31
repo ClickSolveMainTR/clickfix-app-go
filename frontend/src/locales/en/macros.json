@@ -40,5 +40,12 @@
   "actions.priority": "Priority",
   "actions.assign": "Assign",
   "actions.tag": "Add tag",
-  "actions.untag": "Remove tag"
+  "actions.untag": "Remove tag",
+  "delete_description": "This cannot be undone.",
+  "toast.canned_created": "Canned response created",
+  "toast.canned_saved": "Canned response saved",
+  "toast.canned_deleted": "Canned response deleted",
+  "toast.macro_created": "Macro created",
+  "toast.macro_saved": "Macro saved",
+  "toast.macro_deleted": "Macro deleted"
 }

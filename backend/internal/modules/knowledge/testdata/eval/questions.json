@@ -628,5 +628,243 @@
     "want": [
       "garanti"
     ]
+  },
+  {
+    "id": "f01",
+    "history": [
+      {
+        "from": "contact",
+        "text": "İndirim kodum çalışmıyor"
+      },
+      {
+        "from": "bot",
+        "text": "Kodu boşluk bırakmadan yazdığınızdan emin olun."
+      }
+    ],
+    "question": "Yazdım, boşluk da bırakmadım ama yine aynı hatayı veriyor",
+    "want": [
+      "kupon"
+    ]
+  },
+  {
+    "id": "f02",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Masanın garantisi devam ediyor mu?"
+      },
+      {
+        "from": "bot",
+        "text": "Masayı ne zaman satın aldınız?"
+      }
+    ],
+    "question": "Geçen yıl mart ayında almıştım, meşe olan",
+    "want": [
+      "garanti"
+    ]
+  },
+  {
+    "id": "f03",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Aldığım çarşafı geri vermek istiyorum"
+      },
+      {
+        "from": "bot",
+        "text": "Ürünü kullandınız mı?"
+      }
+    ],
+    "question": "Hayır hiç kullanmadım, etiketi de duruyor",
+    "want": [
+      "iade"
+    ]
+  },
+  {
+    "id": "f04",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Halımı nasıl temizleyebilirim?"
+      },
+      {
+        "from": "bot",
+        "text": "Halınız yün mü, pamuklu mu?"
+      }
+    ],
+    "question": "Yün olan, salonda duruyor, üzerine kahve döküldü",
+    "want": [
+      "hali"
+    ]
+  },
+  {
+    "id": "f05",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Yemek masasının ayaklarını nasıl takacağım?"
+      },
+      {
+        "from": "bot",
+        "text": "Cıvataları önce gevşek takın, sonra çapraz sırayla sıkın."
+      }
+    ],
+    "question": "Dediğiniz gibi yaptım fakat hâlâ sallanıyor",
+    "want": [
+      "montaj"
+    ]
+  },
+  {
+    "id": "f06",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Tabaklardan ikisi kırık çıktı"
+      },
+      {
+        "from": "bot",
+        "text": "Çok üzgünüm. Ne zaman teslim aldınız?"
+      }
+    ],
+    "question": "Dün akşam teslim aldım, kutusu da ezilmişti",
+    "want": [
+      "hasarli"
+    ]
+  },
+  {
+    "id": "f07",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Hangi nevresim takımını almalıyım?"
+      },
+      {
+        "from": "bot",
+        "text": "Yatağınızın ölçüsü nedir?"
+      }
+    ],
+    "question": "Yatağım 180 genişliğinde, iki kişi yatıyoruz",
+    "want": [
+      "nevresim-olcu"
+    ]
+  },
+  {
+    "id": "f08",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Kafemiz için toplu kupa almak istiyoruz"
+      },
+      {
+        "from": "bot",
+        "text": "Kaç adet düşünüyorsunuz?"
+      }
+    ],
+    "question": "Yaklaşık 120 adet, logomuz da olsun isterim",
+    "want": [
+      "toptan"
+    ]
+  },
+  {
+    "id": "f09",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Siparişten vazgeçtim, iptal edebilir miyim?"
+      },
+      {
+        "from": "bot",
+        "text": "Siparişi ne zaman verdiniz?"
+      }
+    ],
+    "question": "Bu sabah verdim, henüz yola çıkmamış görünüyor",
+    "want": [
+      "iptal"
+    ]
+  },
+  {
+    "id": "f10",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Faturam bana ulaşmadı"
+      },
+      {
+        "from": "bot",
+        "text": "E-posta kutunuzu kontrol eder misiniz?"
+      }
+    ],
+    "question": "Baktım orada da göremedim, gereksiz klasörü de boş",
+    "want": [
+      "fatura"
+    ]
+  },
+  {
+    "id": "f11",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Havlular çok tüy bırakıyor"
+      },
+      {
+        "from": "bot",
+        "text": "İlk yıkamalarda tüylenme normaldir."
+      }
+    ],
+    "question": "Üçüncü kez yıkadım, her seferinde makinenin içi doluyor",
+    "want": [
+      "havlu-bakim"
+    ]
+  },
+  {
+    "id": "f12",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Kapıda ödeme seçeneği çıkmıyor"
+      },
+      {
+        "from": "bot",
+        "text": "Sepet tutarınız ne kadar?"
+      }
+    ],
+    "question": "Toplam 6.200 tutuyor, nakit vermek istiyordum",
+    "want": [
+      "kapida-odeme"
+    ]
+  },
+  {
+    "id": "f13",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Seramik atölyesine çocukla gelebilir miyiz?"
+      },
+      {
+        "from": "bot",
+        "text": "Çocuğunuz kaç yaşında?"
+      }
+    ],
+    "question": "Kızım dokuz yaşında, ben de yanında olurum",
+    "want": [
+      "atolye"
+    ]
+  },
+  {
+    "id": "f14",
+    "history": [
+      {
+        "from": "contact",
+        "text": "Beğendiğim kase tükenmiş, tekrar gelecek mi?"
+      },
+      {
+        "from": "bot",
+        "text": "Hangi ürünü istiyordunuz?"
+      }
+    ],
+    "question": "Mavi olanı istiyordum, el yapımı büyük boy",
+    "want": [
+      "stok"
+    ]
   }
 ]

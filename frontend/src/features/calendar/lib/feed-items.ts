@@ -33,5 +33,6 @@ export function toViewItem(item: CalendarFeedItem): CalendarViewItem {
     resizable: item.layer === "appointments",
     muted: item.status === "cancelled" || item.status === "no_show",
     icon: LAYER_DEFS[item.layer].icon,
+    background: item.layer === "shifts",
   };
 }

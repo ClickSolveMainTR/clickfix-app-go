@@ -1,5 +1,11 @@
 package usecase
 
+import (
+	"encoding/json"
+
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
+)
+
 func objectSchema(properties map[string]any) map[string]any {
 	required := make([]string, 0, len(properties))
 	for key := range properties {
@@ -43,11 +49,30 @@ func makeReplySchema() map[string]any {
 	})
 	// The brief of a handoff is optional: an answer has none. The limits are
 	// far above one sentence, because a field over its limit would fail the
-	// whole reply; handoffBrief cuts it for storage.
-	for _, field := range []string{"need", "next_step", "handoff_reason"} {
+	// whole reply; handoffBrief cuts it for storage. A structured answer is
+	// written in the alphabetical order of the names: these sort after reply
+	// and summary, so the customer's reply is written before the brief and not
+	// after three sentences about a handoff.
+	for _, field := range []string{"team_need", "team_next_step", "team_reason"} {
 		schema["properties"].(map[string]any)[field] = textSchema(1000)
 	}
 	return schema
+}
+
+// parseReply reads an answer to replySchema.
+func parseReply(text string) (model.Reply, error) {
+	var raw struct {
+		model.Reply
+		TeamNeed     string `json:"team_need"`
+		TeamNextStep string `json:"team_next_step"`
+		TeamReason   string `json:"team_reason"`
+	}
+	if err := json.Unmarshal([]byte(text), &raw); err != nil {
+		return model.Reply{}, err
+	}
+	out := raw.Reply
+	out.Need, out.NextStep, out.HandoffReason = raw.TeamNeed, raw.TeamNextStep, raw.TeamReason
+	return out, nil
 }
 
 // copilotSchema keeps the composer's text free of headings, quotes and notes

@@ -173,6 +173,7 @@ export function WhatsAppTemplatesDialog({
           getRowId={(row) => row.id}
           isLoading={list.isLoading}
           isError={list.isError}
+          errorTitle={t("channels.templates.load_failed")}
           onRetry={() => void list.refetch()}
           emptyDescription={t("channels.templates.empty")}
           // The account's templates come in one response: search, sort and

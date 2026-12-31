@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -28,6 +29,10 @@ import (
 var ErrInvalid = errors.New("support operations: invalid input")
 var ErrConflict = errors.New("support operations: conflicting state")
 var ErrDenied = errors.New("support operations: forbidden")
+
+// ErrReportRecipient is an ErrInvalid the caller can tell apart: a report
+// schedule names a member who may not receive reports.
+var ErrReportRecipient = fmt.Errorf("report recipient: %w", ErrInvalid)
 
 type AI interface {
 	RunAgent(context.Context, int64, int64, aimodel.RunInput, aiusecase.AgentOptions) (aiusecase.RunResult, error)
@@ -59,6 +64,8 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 		// Plan gate (403 ENTITLEMENT_REQUIRED / PLAN_LIMIT_EXCEEDED) already written.
 	case errors.Is(err, pgx.ErrNoRows), errors.Is(err, billingmodel.ErrNotFound):
 		response.NotFound(w, r, "Record not found")
+	case errors.Is(err, ErrReportRecipient):
+		response.Error(w, r, http.StatusUnprocessableEntity, "REPORT_RECIPIENT_NOT_ALLOWED", "A recipient cannot see all conversations")
 	case errors.Is(err, ErrInvalid), errors.Is(err, billingmodel.ErrInvalid), errors.As(err, &pe) && (pe.Code == "23514" || pe.Code == "22001"):
 		response.ValidationError(w, r, []response.Detail{{Message: "Invalid input"}})
 	case errors.Is(err, ErrDenied):

@@ -381,13 +381,19 @@ export function ChannelSettingsDialog({
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
             />
-            <Label htmlFor="netgsm-ice">ICE sunucuları (JSON)</Label>
+            <Label htmlFor="netgsm-ice">
+              {t("channels.settings.ice_servers")}
+            </Label>
             <Textarea
               id="netgsm-ice"
               value={ice}
               onChange={(e) => setIce(e.target.value)}
             />
-            {iceError && <p role="alert">Geçerli bir JSON dizisi girin.</p>}
+            {iceError && (
+              <p role="alert" className="text-destructive text-xs">
+                {t("channels.settings.ice_invalid")}
+              </p>
+            )}
           </section>
         )}
         <DialogFooter>

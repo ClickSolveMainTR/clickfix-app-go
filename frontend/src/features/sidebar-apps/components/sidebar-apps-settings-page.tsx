@@ -223,7 +223,7 @@ export function SidebarAppsSettingsPage() {
               description={t("apps.empty_hint")}
             />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {items.map((app) => (
                 <InstalledAppCard
                   key={app.uuid}
@@ -352,7 +352,7 @@ function InstalledAppCard({
   const brand = appBrand(app.url);
   return (
     <Card className={app.enabled ? undefined : "opacity-70"}>
-      <CardContent className="flex items-start gap-3 py-4">
+      <CardContent className="flex flex-wrap items-start gap-3 py-4 sm:flex-nowrap">
         <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg border">
           {brand ? (
             <BrandLogo slug={brand} className="size-5" decorative />
@@ -381,14 +381,17 @@ function InstalledAppCard({
           </div>
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
+            className="text-muted-foreground hover:text-foreground flex items-start gap-1 text-left text-xs"
             onClick={() => copy(app.uuid, t("apps.toast.id_copied"))}
           >
-            <Copy className="size-3" />
-            {t("apps.app_id")}: <span className="font-mono">{app.uuid}</span>
+            <Copy className="mt-0.5 size-3 shrink-0" />
+            <span className="min-w-0">
+              {t("apps.app_id")}:{" "}
+              <span className="font-mono break-all">{app.uuid}</span>
+            </span>
           </button>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
           <Switch
             checked={app.enabled}
             disabled={!canManage || toggling}
@@ -507,6 +510,10 @@ function AppDialogForm({
       : (initial as SidebarAppInput),
   );
   const [preview, setPreview] = useState(false);
+  // Errors turn red only after the member edited a field and left it.
+  const [urlEdited, setUrlEdited] = useState(false);
+  const [urlLeft, setUrlLeft] = useState(false);
+  const [nameEdited, setNameEdited] = useState(false);
   const disabled = !canManage || pending;
   const required = REQUIRED_SCOPE[form.placement];
   const scopes =
@@ -518,6 +525,7 @@ function AppDialogForm({
   const canPreview =
     !urlInvalid && new URL(form.url).origin !== window.location.origin;
   const nameInvalid = !form.name.trim() || form.name.length > 120;
+  const showUrlError = urlInvalid && urlEdited && urlLeft;
   // Write scopes only work with conversation context.
   const actionScopesUseless =
     form.placement !== "conversation_sidebar" &&
@@ -558,8 +566,11 @@ function AppDialogForm({
             value={form.name}
             maxLength={120}
             disabled={disabled}
-            aria-invalid={nameInvalid}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            aria-invalid={nameInvalid && nameEdited}
+            onChange={(e) => {
+              setNameEdited(true);
+              setForm({ ...form, name: e.target.value });
+            }}
           />
         </div>
         <div className="space-y-2">
@@ -570,13 +581,18 @@ function AppDialogForm({
             maxLength={2048}
             inputMode="url"
             disabled={disabled}
-            aria-invalid={urlInvalid}
+            aria-invalid={showUrlError}
             className="font-mono text-xs"
-            onChange={(e) => setForm({ ...form, url: e.target.value.trim() })}
+            onFocus={() => setUrlLeft(false)}
+            onBlur={() => setUrlLeft(true)}
+            onChange={(e) => {
+              setUrlEdited(true);
+              setForm({ ...form, url: e.target.value.trim() });
+            }}
           />
           <p
             className={
-              urlInvalid
+              showUrlError
                 ? "text-destructive text-xs"
                 : "text-muted-foreground text-xs"
             }
@@ -626,8 +642,10 @@ function AppDialogForm({
               <SelectContent>
                 {Object.entries(APP_ICONS).map(([id, Icon]) => (
                   <SelectItem key={id} value={id}>
-                    <Icon className="size-4" />
-                    {id}
+                    <span className="flex items-center gap-2">
+                      <Icon className="size-4" />
+                      {t(`apps.icons.${id}`)}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>

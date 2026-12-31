@@ -43,7 +43,7 @@ export function ReportsPage() {
         </p>
       ) : (
         <Tabs defaultValue="scorecards">
-          <TabsList className="max-w-full overflow-x-auto">
+          <TabsList className="max-w-full overflow-x-auto overflow-y-hidden">
             <TabsTrigger value="scorecards">
               {t("reports.tabs.scorecards")}
             </TabsTrigger>

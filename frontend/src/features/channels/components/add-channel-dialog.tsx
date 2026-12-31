@@ -39,6 +39,7 @@ import {
   emailSettings,
 } from "@/features/channels/lib/email-setup";
 import { runEmbeddedSignup } from "@/features/channels/lib/facebook-sdk";
+import { translateOr } from "@/features/channels/lib/translate-or";
 import { channelsService } from "@/features/channels/services/channels.service";
 import type {
   ChannelInstance,
@@ -329,7 +330,7 @@ export function AddChannelDialog({
             key={f.key}
             id={f.key}
             type={f.secret ? "password" : "text"}
-            label={t(f.label_key, { defaultValue: f.key })}
+            label={translateOr(t, f.label_key, f.key)}
             value={values[f.key] ?? ""}
             onChange={set(f.key)}
           />
@@ -354,9 +355,7 @@ export function AddChannelDialog({
             {connected
               ? t("channels.setup.connected")
               : selected
-                ? t(`channels.add.describe.${selected.type}`, {
-                    defaultValue: "",
-                  })
+                ? translateOr(t, `channels.add.describe.${selected.type}`, "")
                 : t("channels.add.description")}
           </DialogDescription>
         </DialogHeader>

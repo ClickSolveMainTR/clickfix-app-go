@@ -15,6 +15,7 @@ import {
 } from "@/features/work/schemas/portal-form";
 import { portalService } from "@/features/work/services/portal.service";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 function Refused({ error }: { error: unknown }) {
   const { t } = useLocale();
@@ -115,7 +116,10 @@ export function PortalSignIn({ organization }: { organization: string }) {
             disabled={send.isPending}
             onClick={() => {
               signIn.reset();
-              send.mutate(email);
+              send.mutate(email, {
+                onSuccess: () =>
+                  appToast.success(t("work.portal.sign_in.resent")),
+              });
             }}
           >
             {t("work.portal.sign_in.resend")}

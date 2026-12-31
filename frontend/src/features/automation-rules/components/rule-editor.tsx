@@ -123,6 +123,8 @@ function RuleForm({
   const triggers = useRuleTriggers();
   const issues = validateRule(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  // An empty new form is not an error yet: say what is missing once edited.
+  const showIssues = dirty || uuid !== null;
 
   useUnsavedChangesGuard(dirty && !readOnly);
 
@@ -156,7 +158,12 @@ function RuleForm({
   const remove = useMutation({
     mutationFn: () => rulesService.remove(slug, uuid ?? ""),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ruleKeys.all(slug) });
+      // Asking for the deleted rule again would answer 404 and show
+      // "not found" next to the success toast.
+      await qc.invalidateQueries({
+        queryKey: ruleKeys.all(slug),
+        predicate: (query) => !query.queryKey.includes(uuid),
+      });
       appToast.success(t("rules.toast.deleted"));
       router.push(routes.cms.rules.root);
     },
@@ -232,7 +239,7 @@ function RuleForm({
             : t("rules.toast.failed")}
         </p>
       )}
-      <IssueList issues={issues.form} />
+      <IssueList issues={showIssues ? issues.form : []} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div className="space-y-6">
@@ -365,7 +372,9 @@ function RuleForm({
               <CardDescription>{t("rules.conditions_hint")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-              {issues.conditions && <IssueList issues={[issues.conditions]} />}
+              {showIssues && issues.conditions && (
+                <IssueList issues={[issues.conditions]} />
+              )}
               <ConditionEditor
                 value={draft.conditions}
                 disabled={readOnly}
@@ -384,7 +393,7 @@ function RuleForm({
             <CardContent className="space-y-3">
               <ol className="space-y-3">
                 {draft.actions.map((a, i) => {
-                  const issue = issues.actions[i];
+                  const issue = showIssues ? issues.actions[i] : null;
                   return (
                     <li
                       key={i}

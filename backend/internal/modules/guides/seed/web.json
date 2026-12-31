@@ -1,5 +1,5 @@
 {
- "version": 2,
+ "version": 3,
  "guides": [
   {
    "key": "web.dashboard",
@@ -652,13 +652,13 @@
    "setup_order": 0,
    "tr": {
     "title": "Özel nesneler",
-    "summary": "Özel nesneler; siparişler, cihazlar veya sözleşmeler gibi işinize özgü kayıtları tutar ve bunları kişi, şirket ve konuşmalara bağlar.",
+    "summary": "Özel nesneler; siparişler, cihazlar veya sözleşmeler gibi işinize özgü kayıtları tutar.",
     "steps": [
      {
       "id": "s1",
       "target": "",
       "title": "Bu sayfa ne işe yarar?",
-      "body": "Özel nesneler; siparişler, cihazlar veya sözleşmeler gibi işinize özgü kayıtları tutar ve bunları kişi, şirket ve konuşmalara bağlar.",
+      "body": "Özel nesneler; siparişler, cihazlar veya sözleşmeler gibi işinize özgü kayıtları tutar.",
       "placement": "auto"
      },
      {
@@ -682,13 +682,13 @@
    },
    "en": {
     "title": "Custom objects",
-    "summary": "Custom objects hold records specific to your business, such as orders, devices or contracts, and link them to contacts, companies and conversations.",
+    "summary": "Custom objects hold records specific to your business, such as orders, devices or contracts.",
     "steps": [
      {
       "id": "s1",
       "target": "",
       "title": "What is this page for?",
-      "body": "Custom objects hold records specific to your business, such as orders, devices or contracts, and link them to contacts, companies and conversations.",
+      "body": "Custom objects hold records specific to your business, such as orders, devices or contracts.",
       "placement": "auto"
      },
      {
@@ -2402,13 +2402,13 @@
    "setup_order": 0,
    "tr": {
     "title": "Özel nesne türleri",
-    "summary": "Özel nesne türlerini ve alanlarını tanımlarsınız; kayıtlar menüdeki nesne sayfasında tutulur.",
+    "summary": "Özel nesne türlerini ve alanlarını tanımlarsınız; kayıtlara nesne kartındaki Kayıtlar düğmesinden ulaşırsınız.",
     "steps": [
      {
       "id": "s1",
       "target": "",
       "title": "Bu sayfa ne işe yarar?",
-      "body": "Özel nesne türlerini ve alanlarını tanımlarsınız; kayıtlar menüdeki nesne sayfasında tutulur.",
+      "body": "Özel nesne türlerini ve alanlarını tanımlarsınız; kayıtlara nesne kartındaki Kayıtlar düğmesinden ulaşırsınız.",
       "placement": "auto"
      },
      {
@@ -2425,13 +2425,13 @@
    },
    "en": {
     "title": "Custom object types",
-    "summary": "Define custom object types and their fields; records live on the object page in the menu.",
+    "summary": "Define custom object types and their fields; open the records with the Records button on the object's card.",
     "steps": [
      {
       "id": "s1",
       "target": "",
       "title": "What is this page for?",
-      "body": "Define custom object types and their fields; records live on the object page in the menu.",
+      "body": "Define custom object types and their fields; open the records with the Records button on the object's card.",
       "placement": "auto"
      },
      {
