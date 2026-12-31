@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -414,7 +415,6 @@ func (r *RAG) SearchScoped(ctx context.Context, scope vectorstore.Scope, query, 
 		// own department plus organization-wide knowledge (still closed).
 		ctx = deptscope.With(ctx, deptscope.Only(scope.Departments...))
 	}
-	restrict, viewer := deptscope.Effective(ctx).Args()
 	if len(query) == 0 || len(query) > 4000 || (locale != "tr" && locale != "en") {
 		return nil, model.ErrInvalid
 	}
@@ -426,55 +426,10 @@ func (r *RAG) SearchScoped(ctx context.Context, scope vectorstore.Scope, query, 
 	defer func() {
 		slog.InfoContext(ctx, "ai_stage", "stage", "knowledge_search_total", "organization_id", org, "duration_ms", time.Since(started).Milliseconds())
 	}()
-	lists := [][]model.Citation{}
-	if r.Embedder != nil {
-		list, err := r.vectorCandidates(ctx, scope, query, locale, publicOnly)
-		switch {
-		case err == nil:
-			lists = append(lists, list)
-		case SkipReason(err) != "":
-			// AI is off, not configured or not in the plan: search still
-			// works on the lexical index alone.
-			slog.InfoContext(ctx, "knowledge_search_lexical_only", "organization_id", org, "reason", SkipReason(err))
-		default:
-			return nil, err
-		}
+	lists, err := r.candidates(ctx, scope, query, locale, publicOnly)
+	if err != nil {
+		return nil, err
 	}
-	lexicalStarted := time.Now()
-	lexical := []model.Citation{}
-	if r.Lexical != nil {
-		ids, err := r.Lexical.Search(ctx, org, query, locale, publicOnly)
-		if err != nil {
-			return nil, err
-		}
-		rows, err := r.KB.Repo.Q.KnowledgeValidChunks(ctx, db.KnowledgeValidChunksParams{OrganizationID: org, Locale: locale, Ids: ids, PublicOnly: publicOnly,
-			AllBrands: scope.AllBrands, BrandID: scope.BrandID, DepartmentID: scope.DepartmentID,
-			DeptRestrict: restrict, ViewerDepartments: viewer})
-		if err != nil {
-			return nil, err
-		}
-		byID := map[uuid.UUID]model.Citation{}
-		for _, c := range rows {
-			byID[c.Uuid] = model.Citation{ChunkUUID: c.Uuid, ArticleUUID: c.ArticleUuid, Version: c.Version, Title: c.Title, Content: c.Content, Slug: c.Slug, Locale: c.Locale, Specific: c.Specific}
-		}
-		for _, id := range ids {
-			if c, ok := byID[id]; ok {
-				lexical = append(lexical, c)
-			}
-		}
-	} else {
-		rows, err := r.KB.Repo.Q.KnowledgeSearchLexical(ctx, db.KnowledgeSearchLexicalParams{OrganizationID: org, Locale: locale, Q: query, PublicOnly: publicOnly,
-			AllBrands: scope.AllBrands, BrandID: scope.BrandID, DepartmentID: scope.DepartmentID,
-			DeptRestrict: restrict, ViewerDepartments: viewer})
-		if err != nil {
-			return nil, err
-		}
-		for _, c := range rows {
-			lexical = append(lexical, model.Citation{ChunkUUID: c.Uuid, ArticleUUID: c.ArticleUuid, Version: c.Version, Title: c.Title, Content: c.Content, Slug: c.Slug, Locale: c.Locale, Specific: c.Specific})
-		}
-	}
-	slog.InfoContext(ctx, "ai_stage", "stage", "lexical_search", "organization_id", org, "duration_ms", time.Since(lexicalStarted).Milliseconds())
-	lists = append(lists, lexical)
 	merged := map[uuid.UUID]model.Citation{}
 	for _, list := range lists {
 		for rank, c := range list {
@@ -526,4 +481,108 @@ func (r *RAG) SearchScoped(ctx context.Context, scope vectorstore.Scope, query, 
 		sort.SliceStable(out, func(i, j int) bool { return out[i].Specific && !out[j].Specific })
 	}
 	return out, nil
+}
+
+// candidates runs the vector and the lexical search at the same time and
+// returns their ranked lists, vector first. When one of them fails the other
+// one's list is used alone (MCF-8): a search service that is down for a moment
+// must not hand the customer over. Only when neither has a result to give is
+// the error returned.
+func (r *RAG) candidates(ctx context.Context, scope vectorstore.Scope, query, locale string, publicOnly bool) ([][]model.Citation, error) {
+	org := scope.OrganizationID
+	var vector []model.Citation
+	var vectorErr error
+	var wg sync.WaitGroup
+	if r.Embedder != nil {
+		wg.Go(func() { vector, vectorErr = r.vectorWithRetry(ctx, scope, query, locale, publicOnly) })
+	}
+	started := time.Now()
+	lexical, lexicalErr := r.lexicalCandidates(ctx, scope, query, locale, publicOnly)
+	slog.InfoContext(ctx, "ai_stage", "stage", "lexical_search", "organization_id", org, "duration_ms", time.Since(started).Milliseconds(), "failed", lexicalErr != nil)
+	wg.Wait()
+	if err := ctx.Err(); err != nil && (vectorErr != nil || lexicalErr != nil) {
+		// The caller gave up; half a result is no result of the search.
+		return nil, err
+	}
+	partial := func(method string, err error) {
+		slog.WarnContext(ctx, "knowledge_search_partial", "organization_id", org, "failed_method", method, "error_type", fmt.Sprintf("%T", err), "error", err)
+	}
+	switch {
+	case r.Embedder == nil:
+		return [][]model.Citation{lexical}, lexicalErr
+	case SkipReason(vectorErr) != "":
+		// AI is off, not configured or not in the plan: search still
+		// works on the lexical index alone.
+		slog.InfoContext(ctx, "knowledge_search_lexical_only", "organization_id", org, "reason", SkipReason(vectorErr))
+		return [][]model.Citation{lexical}, lexicalErr
+	case vectorErr != nil && lexicalErr != nil:
+		return nil, errors.Join(vectorErr, lexicalErr)
+	case vectorErr != nil:
+		partial("vector", vectorErr)
+		return [][]model.Citation{lexical}, nil
+	case lexicalErr != nil:
+		partial("lexical", lexicalErr)
+		return [][]model.Citation{vector}, nil
+	}
+	return [][]model.Citation{vector, lexical}, nil
+}
+
+// embeddingSlotWait is how long the vector search waits for a free slot of
+// the organization's AI call limit. The caller used to repeat the whole search
+// on that error; now the lexical list would hide it.
+const embeddingSlotWait = time.Second
+
+func (r *RAG) vectorWithRetry(ctx context.Context, scope vectorstore.Scope, query, locale string, publicOnly bool) ([]model.Citation, error) {
+	deadline := time.Now().Add(embeddingSlotWait)
+	for {
+		list, err := r.vectorCandidates(ctx, scope, query, locale, publicOnly)
+		if !errors.Is(err, aimodel.ErrConcurrency) || !time.Now().Before(deadline) {
+			return list, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
+}
+
+// lexicalCandidates searches words: Meilisearch when configured, else
+// Postgres. Both follow the scope and the department scope of ctx.
+func (r *RAG) lexicalCandidates(ctx context.Context, scope vectorstore.Scope, query, locale string, publicOnly bool) ([]model.Citation, error) {
+	org := scope.OrganizationID
+	restrict, viewer := deptscope.Effective(ctx).Args()
+	list := []model.Citation{}
+	if r.Lexical == nil {
+		rows, err := r.KB.Repo.Q.KnowledgeSearchLexical(ctx, db.KnowledgeSearchLexicalParams{OrganizationID: org, Locale: locale, Q: query, PublicOnly: publicOnly,
+			AllBrands: scope.AllBrands, BrandID: scope.BrandID, DepartmentID: scope.DepartmentID,
+			DeptRestrict: restrict, ViewerDepartments: viewer})
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range rows {
+			list = append(list, model.Citation{ChunkUUID: c.Uuid, ArticleUUID: c.ArticleUuid, Version: c.Version, Title: c.Title, Content: c.Content, Slug: c.Slug, Locale: c.Locale, Specific: c.Specific})
+		}
+		return list, nil
+	}
+	ids, err := r.Lexical.Search(ctx, org, query, locale, publicOnly)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.KB.Repo.Q.KnowledgeValidChunks(ctx, db.KnowledgeValidChunksParams{OrganizationID: org, Locale: locale, Ids: ids, PublicOnly: publicOnly,
+		AllBrands: scope.AllBrands, BrandID: scope.BrandID, DepartmentID: scope.DepartmentID,
+		DeptRestrict: restrict, ViewerDepartments: viewer})
+	if err != nil {
+		return nil, err
+	}
+	byID := map[uuid.UUID]model.Citation{}
+	for _, c := range rows {
+		byID[c.Uuid] = model.Citation{ChunkUUID: c.Uuid, ArticleUUID: c.ArticleUuid, Version: c.Version, Title: c.Title, Content: c.Content, Slug: c.Slug, Locale: c.Locale, Specific: c.Specific}
+	}
+	for _, id := range ids {
+		if c, ok := byID[id]; ok {
+			list = append(list, c)
+		}
+	}
+	return list, nil
 }
