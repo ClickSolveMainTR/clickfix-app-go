@@ -107,7 +107,11 @@ export function IssueDetailPage({ uuid }: { uuid: string }) {
               badge={commentItems.length || undefined}
             >
               <div className="flex flex-col gap-4">
-                {commentItems.length === 0 ? (
+                {comments.isError && !comments.data ? (
+                  <p className="text-destructive text-sm">
+                    {t("engineering.comments.load_failed")}
+                  </p>
+                ) : commentItems.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
                     {t("engineering.comments.empty")}
                   </p>
@@ -120,9 +124,10 @@ export function IssueDetailPage({ uuid }: { uuid: string }) {
                         </p>
                         <p className="text-muted-foreground mt-0.5 text-xs">
                           {[
-                            sourceLabelKey(c.source)
-                              ? t(sourceLabelKey(c.source)!)
-                              : humanLabel(c.source, locale),
+                            c.author_name ||
+                              (sourceLabelKey(c.source)
+                                ? t(sourceLabelKey(c.source)!)
+                                : humanLabel(c.source, locale)),
                             datetime(c.created_at, "dd.MM.yyyy HH:mm", locale),
                           ]
                             .filter(Boolean)
@@ -274,7 +279,8 @@ export function IssueDetailPage({ uuid }: { uuid: string }) {
                         <Inbox className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium">
-                            {l.subject || l.conversation_uuid.slice(0, 8)}
+                            {l.subject ||
+                              t("engineering.conversations.no_subject")}
                           </span>
                           <span className="text-muted-foreground block text-xs">
                             {[
@@ -291,6 +297,12 @@ export function IssueDetailPage({ uuid }: { uuid: string }) {
                     </li>
                   ))}
                 </ul>
+              </EntitySectionCard>
+            ) : links.isError && !links.data ? (
+              <EntitySectionCard title={t("engineering.conversations.title")}>
+                <p className="text-destructive text-sm">
+                  {t("engineering.conversations.load_failed")}
+                </p>
               </EntitySectionCard>
             ) : null}
           </div>

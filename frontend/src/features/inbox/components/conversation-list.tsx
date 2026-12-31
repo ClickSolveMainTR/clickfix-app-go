@@ -239,7 +239,7 @@ export function ConversationList({
                   {onToggle && (
                     <Checkbox
                       aria-label={t("inbox.bulk.select", {
-                        name: contactLabel(c),
+                        name: contactLabel(c, t("inbox.contact.unnamed")),
                       })}
                       checked={selected?.has(c.uuid) ?? false}
                       onCheckedChange={() => onToggle(c.uuid)}
@@ -280,7 +280,7 @@ const ConversationRow = memo(function ConversationRow({
 } & Omit<ComponentPropsWithoutRef<"button">, "onSelect">) {
   const { t, locale } = useLocale();
   const unread = c.unread_count > 0;
-  const name = contactLabel(c);
+  const name = contactLabel(c, t("inbox.contact.unnamed"));
   return (
     <button
       {...rest}

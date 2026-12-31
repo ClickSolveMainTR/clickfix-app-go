@@ -31,7 +31,8 @@ export type IssuePage = {
 /** The API sorts by latest change only (`-updated_at`). */
 export type ListIssuesParams = Pick<ServerListParams, "limit" | "offset"> & {
   q?: string;
-  status?: IssueStatus;
+  /** "active": every status except done and canceled. */
+  status?: IssueStatus | "active";
   priority?: IssuePriority;
 };
 

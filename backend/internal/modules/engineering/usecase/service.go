@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
+	convmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/model"
 	conv "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/conversations/usecase"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/engineering/model"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/engineering/repository"
@@ -103,7 +104,8 @@ func (s *Service) List(ctx context.Context, org int64, query apiquery.Query, sta
 			return apiquery.Page[model.Issue]{}, invalid("only -updated_at sort is supported")
 		}
 	}
-	if status != "" && !slices.Contains([]string{"backlog", "todo", "in_progress", "done", "canceled"}, status) {
+	// "active" is a filter only: every status except done and canceled.
+	if status != "" && !slices.Contains([]string{"active", "backlog", "todo", "in_progress", "done", "canceled"}, status) {
 		return apiquery.Page[model.Issue]{}, invalid("unknown status")
 	}
 	if priority != "" && !slices.Contains([]string{"low", "normal", "high", "urgent"}, priority) {
@@ -178,16 +180,6 @@ func (s *Service) Create(ctx context.Context, org, actor int64, in model.CreateI
 		if err != nil {
 			return model.Issue{}, missing(err)
 		}
-		if in.Title == "" {
-			in.Title = d.Subject
-			if strings.TrimSpace(in.Title) == "" {
-				r := []rune(conversation.LastMessagePreview)
-				if len(r) > 240 {
-					r = r[:240]
-				}
-				in.Title = string(r)
-			}
-		}
 		if in.Description == "" {
 			in.Description = conversation.LastMessagePreview
 		}
@@ -196,6 +188,12 @@ func (s *Service) Create(ctx context.Context, org, actor int64, in model.CreateI
 		messages, e := s.Inbox.Messages(ctx, org, *in.Conversation, uuid.Nil, 30)
 		if e != nil {
 			return model.Issue{}, e
+		}
+		if strings.TrimSpace(in.Title) == "" {
+			in.Title = d.Subject
+			if strings.TrimSpace(in.Title) == "" {
+				in.Title = titleFromMessages(messages.Items, conversation.Number)
+			}
 		}
 		diagnostics := []map[string]any{}
 		diagnosticBytes := 0
@@ -273,6 +271,31 @@ func (s *Service) Create(ctx context.Context, org, actor int64, in model.CreateI
 		return model.Issue{}, err
 	}
 	return s.dto(ctx, s.Store.Q, row)
+}
+
+// titleFromMessages names a request after the customer's latest message, then
+// after the latest public reply. The title is quoted to the customer when the
+// request is resolved (ResolutionText), so internal notes and AI drafts must
+// never become one.
+func titleFromMessages(items []convmodel.Message, number int64) string {
+	reply := ""
+	for i := len(items) - 1; i >= 0; i-- {
+		m := items[i]
+		if m.Private || m.Direction == convmodel.DirectionInternal || m.Kind == convmodel.KindNote || m.Kind == convmodel.KindEvent {
+			continue
+		}
+		if m.Direction == convmodel.DirectionIn {
+			if text := convmodel.Preview(m.Content); text != "" {
+				return text
+			}
+		} else if reply == "" {
+			reply = convmodel.PreviewOutbound(m.Content)
+		}
+	}
+	if reply != "" {
+		return reply
+	}
+	return fmt.Sprintf("Konuşma #%d", number)
 }
 func parseRef(value *string) (*uuid.UUID, error) {
 	if value == nil || *value == "" {

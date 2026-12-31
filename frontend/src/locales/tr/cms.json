@@ -6,6 +6,7 @@
   "home.empty_title": "Henüz konuşma yok",
   "home.empty_description": "İlk kanalınızı bağladığınızda gelen müşteri mesajları burada görünür. Web widget'ı veya e-posta ile birkaç dakikada başlayabilirsiniz.",
   "home.stats_label": "Genel bakışta konuşma sayıları",
+  "home.stats_error": "Gelen kutusu sayıları yüklenemedi",
   "home.stats_mine": "Bana atanan",
   "home.stats_unassigned": "Atanmamış",
   "home.stats_open": "Açık",
