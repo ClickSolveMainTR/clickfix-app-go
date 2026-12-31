@@ -58,9 +58,10 @@ export function DatePicker({
   const { locale, t } = useLocale();
   const selected = parseDateValue(value);
   const dfLocale = dateFnsLocale(locale);
+  const [open, setOpen] = React.useState(false);
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -88,6 +89,7 @@ export function DatePicker({
           selected={selected}
           onSelect={(date) => {
             onChange?.(date ? format(date, "yyyy-MM-dd") : "");
+            setOpen(false);
           }}
           defaultMonth={selected}
           captionLayout={captionLayout}

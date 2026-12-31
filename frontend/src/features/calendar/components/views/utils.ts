@@ -83,6 +83,21 @@ export function layoutTimedSegments(
   items: CalendarViewItem[],
   day: Date,
 ): TimedSegment[] {
+  // Background items get columns of their own and are drawn first, so
+  // bookings keep the full width of the day on top of them.
+  return [
+    ...layoutColumns(
+      items.filter((i) => i.background),
+      day,
+    ),
+    ...layoutColumns(
+      items.filter((i) => !i.background),
+      day,
+    ),
+  ];
+}
+
+function layoutColumns(items: CalendarViewItem[], day: Date): TimedSegment[] {
   const dayStart = startOfDay(day);
   const dayEnd = addDays(dayStart, 1);
   const segments: TimedSegment[] = [];

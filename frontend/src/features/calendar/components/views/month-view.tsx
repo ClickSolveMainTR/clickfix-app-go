@@ -74,7 +74,7 @@ export function MonthView({
               className="text-muted-foreground px-2 py-1.5 text-center text-xs font-medium capitalize sm:text-left"
             >
               <span className="sm:hidden">
-                {format(day, "EEEEE", { locale: dfLocale })}
+                {format(day, "EEEEEE", { locale: dfLocale })}
               </span>
               <span className="hidden sm:inline">
                 {format(day, "EEE", { locale: dfLocale })}
@@ -92,7 +92,10 @@ export function MonthView({
             <MonthCell
               key={dayKey(day)}
               day={day}
-              items={itemsForDay(items, day)}
+              // A cell shows only a few items: bookings before shifts.
+              items={itemsForDay(items, day).sort(
+                (a, b) => Number(a.background) - Number(b.background),
+              )}
               outside={!isSameMonth(day, date)}
               today={now !== null && isSameDay(day, now)}
               dfLocale={dfLocale}
