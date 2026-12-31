@@ -17,6 +17,7 @@ import {
   IncidentSeverityBadge,
   IncidentStatusChip,
   IncidentVisibilityBadge,
+  useIncidentLabels,
 } from "@/features/oncall/components/incident-badges";
 import {
   oncallService,
@@ -122,6 +123,7 @@ export function IncidentsPage() {
 /** Same fields as the mobile incident card: badges, times, last 3 updates. */
 function IncidentDetail({ incident }: { incident: StatusIncident }) {
   const { t, locale } = useLocale();
+  const labels = useIncidentLabels();
   const at = (value: string) => datetime(value, "dd.MM.yyyy HH:mm", locale);
   const updates = latestUpdates(incident, 3);
   return (
@@ -157,7 +159,7 @@ function IncidentDetail({ incident }: { incident: StatusIncident }) {
               <li key={u.uuid} className="space-y-0.5 border-l-2 pl-3">
                 <p className="text-xs font-semibold">
                   {[
-                    u.status,
+                    u.status ? labels.status(u.status) : null,
                     u.created_at
                       ? relativeDatetime(u.created_at, locale)
                       : null,

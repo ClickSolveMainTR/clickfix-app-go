@@ -3,6 +3,7 @@
 import { Siren } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Permission } from "@/config/permissions";
@@ -59,10 +60,13 @@ export function OncallPage() {
           {t("oncall.no_organization")}
         </p>
       ) : !canRead ? (
-        <p className="text-muted-foreground text-sm">{t("oncall.forbidden")}</p>
+        <ErrorState
+          title={t("common.error_forbidden")}
+          description={t("oncall.forbidden")}
+        />
       ) : (
         <Tabs value={tab} onValueChange={(v) => go(v as Tab)}>
-          <TabsList className="max-w-full overflow-x-auto">
+          <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
             {TABS.map((k) => (
               <TabsTrigger key={k} value={k}>
                 {t(`oncall.tabs.${k}`)}

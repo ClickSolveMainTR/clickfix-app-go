@@ -8,16 +8,18 @@ import {
   IncidentSeverityBadge,
   IncidentStatusChip,
   IncidentVisibilityBadge,
+  useIncidentLabels,
 } from "@/features/oncall/components/incident-badges";
 import type { StatusIncident } from "@/features/oncall/services/oncall.service";
 import { datetime, relativeDatetime } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
-/** Updates of one incident, newest first. */
+/**
+ * Updates of one incident, newest first. The API sends them oldest first;
+ * updates written together share a time, so sorting by it would mix them up.
+ */
 export function latestUpdates(incident: StatusIncident, count: number) {
-  return [...(incident.updates ?? [])]
-    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
-    .slice(0, count);
+  return [...(incident.updates ?? [])].reverse().slice(0, count);
 }
 
 /**
@@ -26,6 +28,7 @@ export function latestUpdates(incident: StatusIncident, count: number) {
  */
 export function useIncidentsColumns() {
   const { locale } = useLocale();
+  const labels = useIncidentLabels();
 
   return useMemo<ColumnDef<StatusIncident>[]>(() => {
     const when = (value?: string | null) =>
@@ -94,7 +97,7 @@ export function useIncidentsColumns() {
             <div className="max-w-md min-w-0">
               <p className="text-muted-foreground text-xs">
                 {[
-                  last.status,
+                  last.status ? labels.status(last.status) : null,
                   last.created_at
                     ? relativeDatetime(last.created_at, locale)
                     : null,
@@ -110,5 +113,5 @@ export function useIncidentsColumns() {
         },
       }),
     ];
-  }, [locale]);
+  }, [labels, locale]);
 }
