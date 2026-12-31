@@ -23,6 +23,7 @@ import (
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/ai"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/entitlement"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/safeconv"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -189,9 +190,9 @@ func (s *NightAgents) SaveSettings(ctx context.Context, org, user int64, project
 		min, max int
 		set      func(int)
 	}{
-		{"max_runs", in.MaxRuns, 1, 20, func(v int) { next.MaxRuns = int16(v) }},
-		{"max_minutes", in.MaxMinutes, 5, 120, func(v int) { next.MaxMinutes = int16(v) }},
-		{"max_cost_cents", in.MaxCostCents, 50, 5000, func(v int) { next.MaxCostCents = int32(v) }},
+		{"max_runs", in.MaxRuns, 1, 20, func(v int) { next.MaxRuns = safeconv.ToInt16(v) }},
+		{"max_minutes", in.MaxMinutes, 5, 120, func(v int) { next.MaxMinutes = safeconv.ToInt16(v) }},
+		{"max_cost_cents", in.MaxCostCents, 50, 5000, func(v int) { next.MaxCostCents = safeconv.ToInt32(v) }},
 	} {
 		if f.v == nil {
 			continue
@@ -392,7 +393,7 @@ func (s *NightAgents) runProject(ctx context.Context, p db.ListWorkNightAgentPro
 		}
 	}
 	candidates, err := s.q().ListWorkNightAgentCandidates(ctx, db.ListWorkNightAgentCandidatesParams{
-		OrganizationID: p.OrganizationID, ProjectID: p.ProjectID, WindowStart: ts(from), WindowEnd: ts(now), MaxRows: int32(left),
+		OrganizationID: p.OrganizationID, ProjectID: p.ProjectID, WindowStart: ts(from), WindowEnd: ts(now), MaxRows: safeconv.ToInt32(left),
 	})
 	if err != nil || len(candidates) == 0 {
 		return 0, err
@@ -577,7 +578,7 @@ func (s *NightAgents) Report(ctx context.Context, id uuid.UUID, token string, in
 func (s *NightAgents) finish(ctx context.Context, run db.WorkNightAgentRun, res model.NightAgentResult, cost int) (bool, error) {
 	done, err := s.q().FinishWorkNightAgentRun(ctx, db.FinishWorkNightAgentRunParams{
 		OrganizationID: run.OrganizationID, ID: run.ID, Status: res.Status, Reason: res.Reason, PullRequestUrl: res.PullRequestURL,
-		PreviewUrl: res.PreviewURL, Summary: cutRunes(res.Summary, maxNightText), Tests: cutRunes(res.Tests, maxNightText), CostCents: int32(cost),
+		PreviewUrl: res.PreviewURL, Summary: cutRunes(res.Summary, maxNightText), Tests: cutRunes(res.Tests, maxNightText), CostCents: safeconv.ToInt32(cost),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
