@@ -10,8 +10,11 @@ export function initials(name: string | null | undefined): string {
 }
 
 /** Display name of a conversation's contact. */
-export function contactLabel(c: Pick<Conversation, "contact">): string {
-  return c.contact.name || c.contact.email || c.contact.phone || "—";
+export function contactLabel(
+  c: Pick<Conversation, "contact">,
+  unnamed: string,
+): string {
+  return c.contact.name || c.contact.email || c.contact.phone || unnamed;
 }
 
 /** Short relative time: "şimdi", "5 dk", "3 sa", "2 g", else date. */

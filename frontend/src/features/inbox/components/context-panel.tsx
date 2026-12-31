@@ -43,7 +43,7 @@ export function ContextPanel({
   const { t, locale } = useLocale();
   const history = useContactHistory(c.contact.uuid);
   const others = (history.data?.items ?? []).filter((x) => x.uuid !== c.uuid);
-  const name = contactLabel(c);
+  const name = contactLabel(c, t("inbox.contact.unnamed"));
   return (
     <aside
       className="flex h-full flex-col overflow-y-auto [&>*]:px-4 [&>*]:py-4 [&>*+*]:border-t [&>*:empty]:hidden"
