@@ -227,13 +227,13 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
       {query.isLoading ? <Loading label={t("common.loading")} /> : null}
       {query.isError && !project ? (
         <ErrorState
-          title={t("common.error_generic")}
+          title={t(
+            notFound ? "work.projects.not_found" : "common.error_generic",
+          )}
           description={
-            notFound
-              ? t("work.projects.not_found")
-              : t("work.projects.load_one_failed")
+            notFound ? undefined : t("work.projects.load_one_failed")
           }
-          onRetry={() => void query.refetch()}
+          onRetry={notFound ? undefined : () => void query.refetch()}
           retryLabel={t("common.retry")}
           action={notFound ? requestButton : null}
         />
@@ -241,7 +241,7 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
       {project ? (
         <>
           {archived ? (
-            <Alert className="mb-4">
+            <Alert>
               <Archive />
               <AlertDescription>
                 {t("work.projects.archived_notice")}
@@ -280,7 +280,11 @@ export function ProjectDetailPage({ uuid }: { uuid: string }) {
             <TabsContent value="wiki">
               <WikiSpace space={{ scope: "project", uuid: project.uuid }} />
             </TabsContent>
-            <TabsContent value="general">
+            <TabsContent
+              value="general"
+              forceMount={formDirty ? true : undefined}
+              className="data-[state=inactive]:hidden"
+            >
               <ProjectForm
                 project={project}
                 disabled={!canEditSettings}

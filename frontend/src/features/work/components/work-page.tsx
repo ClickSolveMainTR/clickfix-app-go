@@ -107,7 +107,8 @@ export function WorkPage() {
     !listQuery.isLoading &&
     !listQuery.isError &&
     listQuery.data?.total === 0 &&
-    !overview.isLoading;
+    !overview.isLoading &&
+    !overview.isError;
 
   return (
     <EntityPage

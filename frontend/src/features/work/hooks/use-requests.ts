@@ -109,15 +109,18 @@ export function useSuggestRequestLabels(uuid: string) {
 
 function useRequestMutation<V, R>(
   run: (slug: string, variables: V) => Promise<R>,
-  toastKey?: string,
+  toastKey?: string | ((variables: V) => string),
 ) {
   const slug = useSlug();
   const { t } = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (variables: V) => run(slug, variables),
-    onSuccess: () => {
-      if (toastKey) appToast.success(t(toastKey));
+    onSuccess: (_, variables) => {
+      if (toastKey)
+        appToast.success(
+          t(typeof toastKey === "function" ? toastKey(variables) : toastKey),
+        );
     },
     onError: (error) => {
       const key = isApiError(error) ? requestErrorKey(error) : null;
@@ -180,8 +183,13 @@ export const useRemoveRequestTask = (uuid: string) =>
   );
 
 export const useSetRequestTarget = (project: string) =>
-  useRequestMutation((slug, body: WorkRequestRuleInput) =>
-    requestsService.setTarget(slug, project, body),
+  useRequestMutation(
+    (slug, body: WorkRequestRuleInput) =>
+      requestsService.setTarget(slug, project, body),
+    ({ project_uuid }) =>
+      project_uuid
+        ? "work.request_targets.saved"
+        : "work.request_targets.removed",
   );
 
 export const useUnlinkRequest = (uuid: string) =>

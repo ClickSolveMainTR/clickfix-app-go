@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorState } from "@/components/common/error-state";
+import { Loading } from "@/components/common/loading";
 import { EntitySectionCard } from "@/components/entity";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -42,10 +44,16 @@ export function ProjectSlaCard({
       description={t("work.project_sla.description")}
       contentClassName="space-y-3"
     >
-      {query.isError ? (
-        <p role="alert" className="text-destructive text-sm">
-          {t("work.project_sla.load_failed")}
-        </p>
+      {!data ? (
+        query.isError ? (
+          <ErrorState
+            className="py-6"
+            title={t("work.project_sla.load_failed")}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <Loading label={t("common.loading")} />
+        )
       ) : null}
       {data ? (
         <>

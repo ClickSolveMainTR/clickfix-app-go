@@ -9,6 +9,7 @@ import type {
   WorkAutomationScope,
 } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
+import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 const automationKeys = {
@@ -49,12 +50,14 @@ export function useAutomationRuns(uuid: string) {
 /** A rule of a department is also in the lists of its projects. */
 function useAutomationMutation<T>(
   run: (slug: string, input: T) => Promise<unknown>,
-  { toast = true } = {},
+  { toast = true, success }: { toast?: boolean; success?: string } = {},
 ) {
+  const { t } = useLocale();
   const slug = useSlug();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: T) => run(slug, input),
+    onSuccess: success ? () => appToast.success(t(success)) : undefined,
     onError: toast
       ? (error: Error) => appToast.error(error.message)
       : undefined,
@@ -86,6 +89,7 @@ export const useToggleAutomation = () =>
   );
 
 export const useDeleteAutomation = () =>
-  useAutomationMutation((slug, rule: string) =>
-    automationsService.remove(slug, rule),
+  useAutomationMutation(
+    (slug, rule: string) => automationsService.remove(slug, rule),
+    { success: "work.automations.deleted" },
   );

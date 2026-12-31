@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { milestonesService } from "@/features/work/services/milestones.service";
 import type { WorkMilestoneCreate } from "@/features/work/types";
+import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
 const milestoneKeys = {
@@ -43,12 +44,16 @@ export function useMilestone(uuid: string) {
 /** A task can move between milestones, so all of them are read again. */
 function useMilestoneMutation<T, R = unknown>(
   run: (slug: string, input: T) => Promise<R>,
-  { toast = true } = {},
+  { toast = true, success = "" } = {},
 ) {
   const slug = useSlug();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: T) => run(slug, input),
+    onSuccess: () => {
+      if (success) appToast.success(t(success));
+    },
     onError: toast
       ? (error: Error) => appToast.error(error.message)
       : undefined,
@@ -75,8 +80,9 @@ export const useSaveMilestone = () =>
   );
 
 export const useDeleteMilestone = () =>
-  useMilestoneMutation((slug, uuid: string) =>
-    milestonesService.remove(slug, uuid),
+  useMilestoneMutation(
+    (slug, uuid: string) => milestonesService.remove(slug, uuid),
+    { success: "work.milestones.toast.deleted" },
   );
 
 export const useSetTaskMilestone = () =>

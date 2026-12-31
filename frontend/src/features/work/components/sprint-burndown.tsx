@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/chart";
 import { burndownSeries } from "@/features/work/lib/burndown";
 import type { WorkSprintDetail } from "@/features/work/types";
+import { date } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 
 /** Remaining work of a sprint by day, next to the ideal line (TMS-32). */
@@ -21,7 +22,7 @@ export function SprintBurndown({
   detail: WorkSprintDetail;
   unit: "tasks" | "points";
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const data = burndownSeries(detail, unit);
   if (data.length === 0)
     return (
@@ -49,7 +50,7 @@ export function SprintBurndown({
           dataKey="date"
           tickLine={false}
           axisLine={false}
-          tickFormatter={(value: string) => value.slice(5)}
+          tickFormatter={(value: string) => date(value, "d MMM", locale)}
         />
         <YAxis allowDecimals={false} width={32} />
         <ChartTooltip content={<ChartTooltipContent />} />
