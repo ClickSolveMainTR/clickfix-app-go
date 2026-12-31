@@ -342,9 +342,8 @@ export function PasskeyManager() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!loading ? (
           <p className="text-muted-foreground text-sm">
-            {items.length > 0
-              ? t("auth.passkey.registered_count", { count: items.length })
-              : t("auth.passkey.empty")}
+            {items.length > 0 &&
+              t("auth.passkey.registered_count", { count: items.length })}
           </p>
         ) : (
           <Skeleton className="h-4 w-36" />

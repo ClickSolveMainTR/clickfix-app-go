@@ -828,7 +828,19 @@ func (r *Postgres) DeletePasskeyByCredentialID(ctx context.Context, credentialID
 }
 
 func (r *Postgres) DeletePasskeyByUUID(ctx context.Context, userUUID, passkeyUUID uuid.UUID) error {
-	return nil
+	// The delete is :exec, so look the credential up first: an unknown or
+	// foreign passkey must not report success.
+	if _, err := r.q.GetWebAuthnCredentialByUUID(ctx, db.GetWebAuthnCredentialByUUIDParams{
+		Uuid: passkeyUUID, Uuid_2: userUUID,
+	}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	return r.q.DeleteWebAuthnCredentialByUUID(ctx, db.DeleteWebAuthnCredentialByUUIDParams{
+		Uuid: passkeyUUID, Uuid_2: userUUID,
+	})
 }
 
 func mapOAuthAccount(row db.GetOAuthAccountByProviderAccountRow) model.OAuthAccountRecord {
