@@ -444,7 +444,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	}
 	if trace.triageFirst {
 		triageStarted := time.Now()
-		if err = s.triage(ctx, org, msg, conv, cfg, transcript); err != nil {
+		if err = s.triage(ctx, org, msg, conv, cfg, transcript, trace); err != nil {
 			return err
 		}
 		trace.triage = time.Since(triageStarted)
@@ -453,20 +453,28 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 		return nil
 	}
 	err = s.reply(ctx, org, msg, conv, cfg, revision, transcript, query, knowledge, memory, trace)
+	if queue.IsDeferral(err) {
+		// The organization's AI calls are all in use: the routing and the
+		// triage behind the reply would only take the next free one. They
+		// follow the reply when the message comes back.
+		return err
+	}
 	if routeLater {
 		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
 		ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
 	}
 	if triaging && !trace.triageFirst {
 		// A failed reply is retried with the event; triage is not lost with it.
-		if triageErr := s.triage(ctx, org, msg, conv, cfg, transcript); err == nil {
+		if triageErr := s.triage(ctx, org, msg, conv, cfg, transcript, nil); err == nil {
 			err = triageErr
 		}
 	}
 	return err
 }
 
-func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, transcript string) error {
+// triage classifies the message. trace is set when the reply waits for it:
+// then a full AI call limit sends the message back to the queue.
+func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db.Conversation, cfg model.Config, transcript string, trace *replyTrace) error {
 	job, err := s.Repo.Q.AIAgentClaim(ctx, db.AIAgentClaimParams{OrganizationID: org, ConversationID: conv.ID, MessageID: msg.ID, Task: "triage"})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -499,6 +507,12 @@ func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db
 	result, runErr := s.Engine.RunAgent(ctx, org, 0, coremodel.RunInput{Task: "triage", Input: triageInput, Locale: cfg.Locale, MaxTokens: triageMaxTokens}, core.AgentOptions{
 		ConversationID: conv.ID, Instructions: triageInstructions, Schema: triageSchema,
 	})
+	if trace != nil {
+		if deferral := s.deferJob(ctx, job, msg, runErr); deferral != nil {
+			trace.log(ctx, org, conv, msg, result.UUID, "deferred", "deferred")
+			return deferral
+		}
+	}
 	status, reason := "completed", ""
 	output := model.Triage{}
 	if runErr != nil {
@@ -789,6 +803,10 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		run, runErr = s.Engine.RunAgent(runCtx, org, 0, coremodel.RunInput{Task: "reply", Input: input, Locale: cfg.Locale, Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, options)
 		cancelRun()
 		trace.model = time.Since(trace.modelStarted)
+		if deferral := s.deferJob(ctx, job, msg, runErr); deferral != nil {
+			trace.log(ctx, org, conv, msg, run.UUID, "deferred", "deferred")
+			return deferral
+		}
 		if runErr != nil {
 			slog.WarnContext(ctx, "ai_reply_failed", "organization_id", org, "conversation_id", conv.ID, "run_uuid", run.UUID,
 				"timed_out", errors.Is(runErr, context.DeadlineExceeded), "error", clipInput(runErr.Error(), 300))

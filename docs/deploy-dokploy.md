@@ -274,8 +274,10 @@ uzun bir backfill ana `worker`'ı doldursa bile cevap beklemez. Ana `worker` da
   ve Postgres'in varsayılan `max_connections=100` sınırına sığar; replika ya da
   eşzamanlılık artırılırken Postgres `max_connections` da yükseltilmelidir.
 - Organizasyon başına eşzamanlı AI çağrısı ayrıca `ai.concurrency` plan hakkıyla
-  sınırlıdır (varsayılan 3). Sınır doluyken cevap 5 sn'ye kadar boş yer bekler;
-  yoğun müşterilerde bu hakkı yükseltin.
+  sınırlıdır (varsayılan 3). Sınır doluyken cevap 5 sn'ye kadar boş yer bekler,
+  sonra iş kuyruğa döner ve yarım saniye sonra yeniden denenir (MCF-11). Müşteri mesajı 1 dakikayı geçince
+  konuşma insana devredilir. Ertelemeler `ai_stage` logunda `outcome=deferred` ile görünür; sık görülüyorsa
+  bu hakkı yükseltin.
 - Ölçüm: her cevap işi `ai_reply_latency` log satırı yazar
   (`received_to_reply_ms` = mesajın kaydı → cevabın gönderimi; `queue_wait_ms`,
   `triage_ms`, `prepare_ms`, `model_ms`, `outcome`). Hedef p50 < 5 sn, p90 < 10 sn.

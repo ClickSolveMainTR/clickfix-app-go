@@ -32,6 +32,9 @@ type Querier interface {
 	// The newest reply jobs with their conversation (CF-263). summary is the
 	// model's or the masked text, never the raw message.
 	AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRepliesParams) ([]AIAgentRecentRepliesRow, error)
+	// Gives a claimed job back, so that the deferred message can be claimed again
+	// (MCF-11). Only a job that has not ended.
+	AIAgentRelease(ctx context.Context, arg AIAgentReleaseParams) (int64, error)
 	AIAgentReplyCounts(ctx context.Context, arg AIAgentReplyCountsParams) ([]AIAgentReplyCountsRow, error)
 	// Median wait of the customers the agent answered: message to queued answer.
 	AIAgentReplySeconds(ctx context.Context, arg AIAgentReplySecondsParams) (float64, error)
