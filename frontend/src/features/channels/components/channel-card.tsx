@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChannelIcon } from "@/features/channels/components/channel-icon";
+import { translateOr } from "@/features/channels/lib/translate-or";
 import type { ChannelInstance } from "@/features/channels/types";
 import { relativeDatetime } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
@@ -84,11 +85,11 @@ export function ChannelCard({
   return (
     <Card className="gap-4">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex min-w-0 items-center gap-2 text-base">
           <ChannelIcon type={channel.type} className="size-4" />
           <span className="truncate">{channel.name}</span>
         </CardTitle>
-        <CardDescription className="truncate">
+        <CardDescription className="min-w-0 truncate">
           {t(`channels.types.${channel.type}`)}
           {account ? ` · ${account}` : ""}
         </CardDescription>
@@ -165,9 +166,11 @@ export function ChannelCard({
                       `channels.health.identity_code.${h.detail.slice("identity_rejected:".length)}`,
                     ),
                   })
-                : t(`channels.health.detail.${h.detail}`, {
-                    defaultValue: h.detail,
-                  })}
+                : translateOr(
+                    t,
+                    `channels.health.detail.${h.detail}`,
+                    h.detail,
+                  )}
           </p>
         ) : null}
         <dl className="text-muted-foreground grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
