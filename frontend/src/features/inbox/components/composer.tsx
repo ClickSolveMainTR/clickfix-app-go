@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn, fileSize } from "@/lib/utils";
+import { cn, fileSize, uuid as newUuid } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
@@ -209,6 +209,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     }
   };
 
+  // A clicked tab must leave the cursor in the box: otherwise the typed
+  // letters run the inbox shortcuts.
+  const pickMode = (m: "reply" | "note") => {
+    setMode(m);
+    requestAnimationFrame(() => area.current?.focus());
+  };
+
   useImperativeHandle(ref, () => ({
     focus: (m) => {
       if (m) setMode(m);
@@ -274,7 +281,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     const sentUploads = ready;
     send.mutate(
       {
-        client_id: crypto.randomUUID(),
+        client_id: newUuid(),
         content,
         private: mode === "note",
         ...(mode === "note" && used.length > 0 ? { mentions: used } : {}),
@@ -441,7 +448,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const addFiles = (files: FileList | null) => {
     if (!files) return;
     for (const file of Array.from(files)) {
-      const id = crypto.randomUUID();
+      const id = newUuid();
       setUploads((u) => [...u, { id, file }]);
       inboxService
         .upload(file)
@@ -546,14 +553,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         <div className="flex items-center gap-1 px-2 pt-2">
           <ModeTab
             active={mode === "reply"}
-            onClick={() => setMode("reply")}
+            onClick={() => pickMode("reply")}
             shortcut="R"
           >
             {t("inbox.composer.reply")}
           </ModeTab>
           <ModeTab
             active={mode === "note"}
-            onClick={() => setMode("note")}
+            onClick={() => pickMode("note")}
             shortcut="N"
           >
             <Lock className="size-3" />
@@ -562,7 +569,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           {mode === "reply" &&
             conversation.window_ends_at &&
             conversation.window_open && (
-              <span className="text-muted-foreground ml-auto text-[11px]">
+              <span className="text-muted-foreground ml-auto min-w-0 text-right text-[11px]">
                 {t("inbox.composer.window_until", {
                   time: new Date(
                     conversation.window_ends_at,
@@ -835,7 +842,7 @@ function ModeTab({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
+        "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors",
         active
           ? "bg-foreground/[0.06] text-foreground"
           : "text-muted-foreground hover:text-foreground",

@@ -314,7 +314,7 @@ const MessageItem = memo(function MessageItem({
         )}
         <div
           className={cn(
-            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap shadow-xs",
+            "max-w-full rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap shadow-xs",
             mine && "bg-ink text-paper rounded-tr-md",
             note &&
               "rounded-tr-md border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100",
