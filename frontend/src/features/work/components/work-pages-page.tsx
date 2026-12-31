@@ -25,7 +25,8 @@ export function WorkPagesPage() {
   const router = useRouter();
   const pathname = usePathname();
   const department = useSearchParams().get("department") ?? "";
-  const departments = usePageDepartments().data ?? [];
+  const departmentsQuery = usePageDepartments();
+  const departments = departmentsQuery.data ?? [];
 
   return (
     <EntityPage
@@ -45,6 +46,13 @@ export function WorkPagesPage() {
       ]}
     >
       <div className="space-y-4">
+        {departmentsQuery.isError && !departmentsQuery.data ? (
+          <ErrorState
+            className="py-6"
+            title={t("common.error_generic")}
+            onRetry={() => void departmentsQuery.refetch()}
+          />
+        ) : null}
         {departments.length ? (
           <Select
             value={department || OWN}

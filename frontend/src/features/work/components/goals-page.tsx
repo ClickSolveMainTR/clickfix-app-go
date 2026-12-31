@@ -16,13 +16,14 @@ import { GoalPanel } from "@/features/work/components/goal-panel";
 import { useGoals } from "@/features/work/hooks/use-goals";
 import { goalTree } from "@/features/work/lib/goal-tree";
 import type { WorkGoal } from "@/features/work/types";
+import { date } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 
 type Editing = { goal?: WorkGoal; parent?: WorkGoal } | null;
 
 /** `/work/goals`: the goal tree with its progress (TMS-34). */
 export function GoalsPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const query = useGoals();
   const [picked, setPicked] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
@@ -79,7 +80,7 @@ export function GoalsPage() {
                   </Badge>
                   {goal.due_date ? (
                     <span className="text-muted-foreground text-xs">
-                      {goal.due_date}
+                      {date(goal.due_date, "d MMM yyyy", locale)}
                     </span>
                   ) : null}
                   <span className="text-sm tabular-nums">{goal.progress}%</span>
