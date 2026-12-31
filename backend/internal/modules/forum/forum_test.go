@@ -92,6 +92,17 @@ func TestForumIsolationModerationNotificationsAndPublicProjection(t *testing.T) 
 	if n != 0 {
 		t.Fatal("pending topic visible")
 	}
+	// The queue tells the moderator who wrote the post and where (CF-317).
+	queue, err := q.ForumModeration(ctx, db.ForumModerationParams{OrganizationID: org, Limit: 20})
+	must(err)
+	if len(queue) != 1 || queue[0].Uuid != topic.Uuid || queue[0].CategoryName != "General" || queue[0].ContactName != "Author" {
+		t.Fatalf("moderation queue lacks category or author: %+v", queue)
+	}
+	otherQueue, err := q.ForumModeration(ctx, db.ForumModerationParams{OrganizationID: other, Limit: 20})
+	must(err)
+	if len(otherQueue) != 0 {
+		t.Fatal("cross-org moderation queue leak")
+	}
 	_, err = s.Moderate(ctx, other, actor, topic.Uuid, "published")
 	if err == nil {
 		t.Fatal("cross-org moderation allowed")
@@ -273,6 +284,13 @@ func TestForumModerationDecidesAPendingPostOnce(t *testing.T) {
 		var v string
 		must(pool.QueryRow(ctx, "SELECT status FROM forum_posts WHERE organization_id=$1 AND uuid=$2", org, id).Scan(&v))
 		return v
+	}
+
+	// Limits count characters, so a Turkish title gets the full 200 (CF-317).
+	_, err = s.Create(ctx, org, author, nil, model.PostInput{Category: "general", Title: strings.Repeat("ş", 200), Body: "Uzun başlık"})
+	must(err)
+	if _, err = s.Create(ctx, org, author, nil, model.PostInput{Category: "general", Title: strings.Repeat("ş", 201), Body: "Uzun başlık"}); !errors.Is(err, supportops.ErrInvalid) {
+		t.Fatal("title over 200 characters accepted", err)
 	}
 
 	decisions := []string{"published", "rejected"}

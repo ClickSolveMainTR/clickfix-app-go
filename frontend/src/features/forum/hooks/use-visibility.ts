@@ -39,7 +39,23 @@ export function useVisibility(
         ? forumService.unpublish(r.uuid, r.reason)
         : forumService.republish(r.uuid),
     onSuccess: async (_d, r) => {
-      await invalidate();
+      if (r.action === "unpublish" && r.kind === "topic") {
+        // The open topic is gone from the public read: mark it stale without
+        // reading it again, or its 404 shows an error next to the success.
+        const topicKey = forumKeys.topic(org, "");
+        const isTopic = (key: readonly unknown[]) => key[3] === topicKey[3];
+        void qc.invalidateQueries({
+          queryKey: forumKeys.all(org),
+          predicate: (query) => isTopic(query.queryKey),
+          refetchType: "none",
+        });
+        await qc.invalidateQueries({
+          queryKey: forumKeys.all(org),
+          predicate: (query) => !isTopic(query.queryKey),
+        });
+      } else {
+        await invalidate();
+      }
       appToast.success(
         t(
           r.action === "unpublish"

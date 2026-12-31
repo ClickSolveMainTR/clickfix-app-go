@@ -366,7 +366,11 @@ func (q *Queries) ForumModerate(ctx context.Context, arg ForumModerateParams) (F
 }
 
 const forumModeration = `-- name: ForumModeration :many
-SELECT id, uuid, organization_id, category_id, topic_id, contact_id, slug, title, body, status, flag_reason, accepted_reply_id, conversation_id, created_at, updated_at, removed_at, removed_by_user_id, removed_reason FROM forum_posts WHERE organization_id=$1 AND status='pending' ORDER BY created_at,id LIMIT $2 OFFSET $3
+SELECT p.id, p.uuid, p.organization_id, p.category_id, p.topic_id, p.contact_id, p.slug, p.title, p.body, p.status, p.flag_reason, p.accepted_reply_id, p.conversation_id, p.created_at, p.updated_at, p.removed_at, p.removed_by_user_id, p.removed_reason,c.name AS category_name,ct.name AS contact_name
+FROM forum_posts p
+JOIN forum_categories c ON c.organization_id=p.organization_id AND c.id=p.category_id
+JOIN contacts ct ON ct.organization_id=p.organization_id AND ct.id=p.contact_id
+WHERE p.organization_id=$1 AND p.status='pending' ORDER BY p.created_at,p.id LIMIT $2 OFFSET $3
 `
 
 type ForumModerationParams struct {
@@ -375,15 +379,38 @@ type ForumModerationParams struct {
 	Offset         int32 `json:"offset"`
 }
 
-func (q *Queries) ForumModeration(ctx context.Context, arg ForumModerationParams) ([]ForumPost, error) {
+type ForumModerationRow struct {
+	ID              int64              `json:"id"`
+	Uuid            uuid.UUID          `json:"uuid"`
+	OrganizationID  int64              `json:"organization_id"`
+	CategoryID      int64              `json:"category_id"`
+	TopicID         pgtype.Int8        `json:"topic_id"`
+	ContactID       int64              `json:"contact_id"`
+	Slug            string             `json:"slug"`
+	Title           string             `json:"title"`
+	Body            string             `json:"body"`
+	Status          string             `json:"status"`
+	FlagReason      string             `json:"flag_reason"`
+	AcceptedReplyID pgtype.Int8        `json:"accepted_reply_id"`
+	ConversationID  pgtype.Int8        `json:"conversation_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	RemovedAt       pgtype.Timestamptz `json:"removed_at"`
+	RemovedByUserID pgtype.Int8        `json:"removed_by_user_id"`
+	RemovedReason   string             `json:"removed_reason"`
+	CategoryName    string             `json:"category_name"`
+	ContactName     string             `json:"contact_name"`
+}
+
+func (q *Queries) ForumModeration(ctx context.Context, arg ForumModerationParams) ([]ForumModerationRow, error) {
 	rows, err := q.db.Query(ctx, forumModeration, arg.OrganizationID, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ForumPost{}
+	items := []ForumModerationRow{}
 	for rows.Next() {
-		var i ForumPost
+		var i ForumModerationRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Uuid,
@@ -403,6 +430,8 @@ func (q *Queries) ForumModeration(ctx context.Context, arg ForumModerationParams
 			&i.RemovedAt,
 			&i.RemovedByUserID,
 			&i.RemovedReason,
+			&i.CategoryName,
+			&i.ContactName,
 		); err != nil {
 			return nil, err
 		}
