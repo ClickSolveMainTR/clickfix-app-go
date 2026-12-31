@@ -412,6 +412,25 @@ func (q *Queries) AIAgentRecentReplies(ctx context.Context, arg AIAgentRecentRep
 	return items, nil
 }
 
+const aIAgentRelease = `-- name: AIAgentRelease :execrows
+DELETE FROM ai_agent_jobs WHERE organization_id=$1 AND id=$2 AND status='running'
+`
+
+type AIAgentReleaseParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// Gives a claimed job back, so that the deferred message can be claimed again
+// (MCF-11). Only a job that has not ended.
+func (q *Queries) AIAgentRelease(ctx context.Context, arg AIAgentReleaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aIAgentRelease, arg.OrganizationID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const aIAgentReplyCounts = `-- name: AIAgentReplyCounts :many
 SELECT status, reason, count(*) AS total FROM ai_agent_jobs
 WHERE organization_id = $1 AND task = 'reply' AND status <> 'skipped'

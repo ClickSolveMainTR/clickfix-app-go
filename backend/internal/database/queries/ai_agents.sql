@@ -6,6 +6,10 @@ ON CONFLICT(organization_id) DO UPDATE SET config=excluded.config,updated_by=exc
 -- name: AIAgentClaim :one
 INSERT INTO ai_agent_jobs(organization_id,conversation_id,message_id,task) VALUES($1,$2,$3,$4)
 ON CONFLICT(organization_id,message_id,task) DO NOTHING RETURNING *;
+-- name: AIAgentRelease :execrows
+-- Gives a claimed job back, so that the deferred message can be claimed again
+-- (MCF-11). Only a job that has not ended.
+DELETE FROM ai_agent_jobs WHERE organization_id=$1 AND id=$2 AND status='running';
 -- name: AIAgentFinish :exec
 UPDATE ai_agent_jobs j SET status=sqlc.arg(status),
 run_uuid=(SELECT a.uuid FROM ai_runs a WHERE a.organization_id=j.organization_id AND a.uuid=sqlc.narg(run_uuid)::uuid),

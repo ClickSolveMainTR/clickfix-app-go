@@ -57,14 +57,20 @@ func NewWorker(cfg config.Config, log *slog.Logger, deliver DeliverNotificationF
 	if concurrency <= 0 {
 		concurrency = 10
 	}
+	queues := workerQueues(cfg.Queue.Queues)
 	server := asynq.NewServer(RedisOpt(cfg.Redis), asynq.Config{
 		Concurrency: concurrency,
-		Queues:      workerQueues(cfg.Queue.Queues),
+		Queues:      queues,
 		// How soon an idle worker sees a new task (asynq's own default is 1s).
-		TaskCheckInterval: cfg.Queue.TaskCheckInterval,
+		TaskCheckInterval:        cfg.Queue.TaskCheckInterval,
+		DelayedTaskCheckInterval: delayedCheck(queues),
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
+			if IsDeferral(err) {
+				return // the handler logged why
+			}
 			handleTaskFailure(taskContext(ctx, task), log, task, err)
 		}),
+		IsFailure:      isFailure,
 		RetryDelayFunc: retryDelay,
 	})
 	mux := asynq.NewServeMux()
