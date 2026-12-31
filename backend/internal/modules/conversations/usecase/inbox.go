@@ -1045,6 +1045,7 @@ func (s *Service) toConversation(c db.Conversation, unread int, tags []uuid.UUID
 		CustomFields: decodeJSON(c.CustomFields), UnreadCount: unread, MessageCount: int(c.MessageCount),
 		LastMessagePreview: c.LastMessagePreview, LastMessageDirection: c.LastMessageDirection,
 		LastMessageAt: c.LastMessageAt.Time.UTC(), LastInboundAt: timePtr(c.LastInboundAt), WaitingSince: timePtr(c.WaitingSince),
+		OwnerType:       c.OwnerType,
 		FirstResponseAt: timePtr(c.FirstResponseAt), FirstResponseDueAt: timePtr(c.FirstResponseDueAt),
 		NextResponseDueAt: timePtr(c.NextResponseDueAt), ResolutionDueAt: timePtr(c.ResolutionDueAt),
 		SLABreachedAt: timePtr(c.SlaBreachedAt), SnoozedUntil: timePtr(c.SnoozedUntil), ResolvedAt: timePtr(c.ResolvedAt),

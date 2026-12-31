@@ -133,14 +133,35 @@ func (p *fakeProvider) Stream(ctx context.Context, r Request, _ Delta) (Result, 
 	return p.Generate(ctx, r)
 }
 
-func TestFailoverDoesNotBypassSafetyOrAmbiguousFailure(t *testing.T) {
-	for _, err := range []error{ErrRefused, ErrUnavailable, &Rejected{Status: 429}} {
+func TestFailoverDoesNotBypassSafety(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		next bool
+	}{
+		{&Rejected{Status: 429}, true},
+		{&Rejected{Status: 500}, true},
+		{&Rejected{Status: 502}, true},
+		{&Rejected{Status: 503}, true},
+		{&Rejected{Status: 504}, true},
+		{&Rejected{Status: 529}, true},
+		{ErrUnavailable, true},
+		{&Rejected{Status: 400}, false},
+		{&Rejected{Status: 401}, false},
+		{&Rejected{Status: 501}, false},
+		{ErrRefused, false},
+		{ErrTruncated, false},
+		{ErrInvalidOutput, false},
+		{&requestRejected{}, false},
+		{ErrInjection, false},
+		{ErrNotConfigured, false},
+	} {
+		err := tc.err
 		primary := &fakeProvider{err: err}
 		secondary := &fakeProvider{result: Result{Text: "ok"}}
 		f := &Failover{Primary: primary, Fallbacks: []Fallback{{Provider: secondary, Model: "fake"}}}
 		_, _ = f.Generate(context.Background(), Request{})
 		want := 0
-		if canFailover(err) {
+		if tc.next {
 			want = 1
 		}
 		if secondary.calls != want {

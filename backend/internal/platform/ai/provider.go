@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptrace"
 	"regexp"
@@ -187,10 +188,11 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 func (b *limitedBody) Close() error { return b.c.Close() }
 
 // providerError maps an SDK call error to this package's errors. Rejections,
-// unavailability and context ends pass through; anything else (a body the SDK
+// unavailability, lost connections and context ends pass through; anything else (a body the SDK
 // could not decode, an oversized body) is invalid provider output.
 func providerError(err error) error {
 	var rejected *Rejected
+	var network net.Error
 	switch {
 	case err == nil:
 		return nil
@@ -201,6 +203,9 @@ func providerError(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		// The request may have been accepted: same class as a transport error.
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	case errors.Is(err, io.ErrUnexpectedEOF), errors.As(err, &network):
+		// The connection was lost while the answer was read.
+		return ErrUnavailable
 	}
 	return ErrInvalidOutput
 }
