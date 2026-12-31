@@ -930,7 +930,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	}
 	trace.memory = answer.Memory
 	trace.log(ctx, org, conv, msg, run.UUID, status, outcome)
-	return s.finish(ctx, job, run.UUID, status, reason, answer, event)
+	return s.finish(ctx, job, run.UUID, status, reason, handoffBrief(answer, status == "handoff"), event)
 }
 
 var localePattern = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)

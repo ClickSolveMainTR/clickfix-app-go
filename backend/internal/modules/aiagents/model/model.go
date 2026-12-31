@@ -145,6 +145,13 @@ type Reply struct {
 	Confidence float64     `json:"confidence"`
 	Handoff    bool        `json:"handoff"`
 	Citations  []uuid.UUID `json:"citation_ids"`
+	// Need, NextStep and HandoffReason brief the teammate who takes over
+	// (MCF-16): what the customer needs, what to do next and why the AI
+	// stopped. Internal: they never go to the customer. Empty when no model
+	// wrote them.
+	Need          string `json:"need,omitempty"`
+	NextStep      string `json:"next_step,omitempty"`
+	HandoffReason string `json:"handoff_reason,omitempty"`
 	// UnitUUID is the knowledge unit that answered without a generation
 	// call, Memory the cache outcome ("exact" or "semantic"; CF-216).
 	UnitUUID *uuid.UUID `json:"unit_uuid,omitempty"`
