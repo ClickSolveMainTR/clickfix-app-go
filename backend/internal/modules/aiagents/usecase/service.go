@@ -404,10 +404,11 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	// CF-215: a first message without the customer's pick gets the AI's
 	// department guess; knowledge and business context follow the
 	// conversation's department from here on. It waits for the reply when no
-	// department would change it (CF-262).
-	routeLater := answering && !trace.triageFirst && !s.routesBeforeReply(ctx, org, conv)
+	// department would change it (CF-262), also behind a triage that the
+	// reply waits for (MCF-12).
+	routeLater := answering && !s.routesBeforeReply(ctx, org, conv)
 	if !routeLater {
-		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale, answering)
 	}
 	ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
 	if !cfg.TriageEnabled && cfg.Mode == "off" {
@@ -460,7 +461,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 		return err
 	}
 	if routeLater {
-		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale)
+		conv = s.routeDepartment(ctx, org, msg, conv, cfg.Locale, false)
 		ctx = deptscope.With(ctx, deptscope.Of(conv.DepartmentID))
 	}
 	if triaging && !trace.triageFirst {

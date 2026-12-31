@@ -2326,8 +2326,10 @@ type Querier interface {
 	ListRoutingAgents(ctx context.Context, organizationID int64) ([]ListRoutingAgentsRow, error)
 	ListRoutingConversationTagUUIDs(ctx context.Context, arg ListRoutingConversationTagUUIDsParams) ([]uuid.UUID, error)
 	// Candidates of the AI department prediction. shapes_reply: the AI answers
-	// differently in this department (turned off, own instructions or own
-	// knowledge), so the prediction has to precede the reply (CF-262).
+	// differently in this department, so the prediction has to precede the reply
+	// (CF-262): the AI is off, it has instructions of its own, or a customer
+	// answer may use knowledge of its own. Drafts and internal articles never
+	// reach a customer and do not count (MCF-12).
 	ListRoutingDepartments(ctx context.Context, organizationID int64) ([]ListRoutingDepartmentsRow, error)
 	ListRoutingEvents(ctx context.Context, arg ListRoutingEventsParams) ([]ListRoutingEventsRow, error)
 	ListRoutingRules(ctx context.Context, organizationID int64) ([]ListRoutingRulesRow, error)
