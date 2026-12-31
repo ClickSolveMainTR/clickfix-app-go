@@ -50,7 +50,7 @@ func (q *Queries) AIAgentClaim(ctx context.Context, arg AIAgentClaimParams) (AiA
 }
 
 const aIAgentConfig = `-- name: AIAgentConfig :one
-SELECT id, organization_id, config, revision, updated_by, created_at, updated_at FROM ai_agent_configs WHERE organization_id=$1
+SELECT id, organization_id, config, revision, updated_by, created_at, updated_at, owner_rule FROM ai_agent_configs WHERE organization_id=$1
 `
 
 func (q *Queries) AIAgentConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error) {
@@ -64,6 +64,7 @@ func (q *Queries) AIAgentConfig(ctx context.Context, organizationID int64) (AiAg
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerRule,
 	)
 	return i, err
 }
@@ -256,7 +257,7 @@ func (q *Queries) AIAgentJobs(ctx context.Context, arg AIAgentJobsParams) ([]AiA
 }
 
 const aIAgentLockConfig = `-- name: AIAgentLockConfig :one
-SELECT id, organization_id, config, revision, updated_by, created_at, updated_at FROM ai_agent_configs WHERE organization_id=$1 FOR SHARE
+SELECT id, organization_id, config, revision, updated_by, created_at, updated_at, owner_rule FROM ai_agent_configs WHERE organization_id=$1 FOR SHARE
 `
 
 func (q *Queries) AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error) {
@@ -270,6 +271,7 @@ func (q *Queries) AIAgentLockConfig(ctx context.Context, organizationID int64) (
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerRule,
 	)
 	return i, err
 }
@@ -520,7 +522,7 @@ func (q *Queries) AIAgentResolution(ctx context.Context, arg AIAgentResolutionPa
 
 const aIAgentSaveConfig = `-- name: AIAgentSaveConfig :one
 INSERT INTO ai_agent_configs(organization_id,config,updated_by) VALUES($1,$2,$3)
-ON CONFLICT(organization_id) DO UPDATE SET config=excluded.config,updated_by=excluded.updated_by,revision=ai_agent_configs.revision+1 RETURNING id, organization_id, config, revision, updated_by, created_at, updated_at
+ON CONFLICT(organization_id) DO UPDATE SET config=excluded.config,updated_by=excluded.updated_by,revision=ai_agent_configs.revision+1 RETURNING id, organization_id, config, revision, updated_by, created_at, updated_at, owner_rule
 `
 
 type AIAgentSaveConfigParams struct {
@@ -540,6 +542,7 @@ func (q *Queries) AIAgentSaveConfig(ctx context.Context, arg AIAgentSaveConfigPa
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerRule,
 	)
 	return i, err
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/database/db"
 	agentmodel "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/model"
+	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/aiagents/ownership"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/businesshours"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/eventdispatch"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/platform/events"
@@ -242,7 +243,7 @@ func (s *Service) OnMessage(ctx context.Context, org int64, message uuid.UUID) e
 // with an answer or with its handoff message, which needs the handoff notice
 // to be on.
 func (s *Service) aiAnswers(ctx context.Context, conv db.Conversation, msg db.Message, settings Settings, open bool) (bool, error) {
-	if !settings.Handoff.Enabled || conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
+	if !settings.Handoff.Enabled || conv.Status == "closed" || conv.Status == "resolved" {
 		return false, nil
 	}
 	row, err := s.q.AIAgentConfig(ctx, conv.OrganizationID)
@@ -265,7 +266,9 @@ func (s *Service) aiAnswers(ctx context.Context, conv db.Conversation, msg db.Me
 		return false, nil
 	}
 	// The agent stays out once a person has replied.
-	human, err := s.q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: conv.OrganizationID, ConversationID: conv.ID, TriggerID: 0})
+	human, err := ownership.PersonAnswers(row.OwnerRule, conv.OwnerChangedAt.Valid, ownership.Owner(conv.OwnerType), conv.AssigneeUserID.Valid, func() (bool, error) {
+		return s.q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: conv.OrganizationID, ConversationID: conv.ID, TriggerID: 0})
+	})
 	return err == nil && !human, err
 }
 

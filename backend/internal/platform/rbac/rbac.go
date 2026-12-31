@@ -129,6 +129,9 @@ const (
 	PermTenantOnboardingManage     = "tenant.onboarding.manage"
 )
 
+// PermTenantConversationsHandToAI gives a conversation to the AI (MCF-15).
+const PermTenantConversationsHandToAI = "tenant.conversations.hand_to_ai"
+
 // IsSystemRole reports whether slug is a protected system role.
 func IsSystemRole(slug string) bool {
 	return slug == RoleSuperAdmin

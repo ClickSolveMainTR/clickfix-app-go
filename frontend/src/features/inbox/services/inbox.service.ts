@@ -235,6 +235,15 @@ export const inboxService = {
     return res.items;
   },
 
+  /** Gives the conversation to the AI (MCF-15). */
+  async handToAI(uuid: string) {
+    return unwrap<ConversationDetail>(
+      await apiClient.POST("/v1/tenant/conversations/{uuid}/hand-to-ai", {
+        params: { header: header(), path: { uuid } },
+      }),
+    );
+  },
+
   /** Marks the conversation unread for the caller again (CF-247). */
   async markUnread(uuid: string) {
     return unwrap(

@@ -52,10 +52,11 @@ func (s *Service) PostAI(ctx context.Context, org int64, trigger uuid.UUID, cont
 		if policy.Revision != revision || cfg.Mode != "autonomous" {
 			return ErrInvalid
 		}
-		if conv.AssigneeUserID.Valid || conv.Status == model.StatusClosed || conv.Status == model.StatusResolved || !conv.ChannelInstanceID.Valid {
+		if conv.Status == model.StatusClosed || conv.Status == model.StatusResolved || !conv.ChannelInstanceID.Valid {
 			return ErrInvalid
 		}
-		human, err := tx.Q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: 0})
+		human, err := ownership.PersonAnswers(policy.OwnerRule, conv.OwnerChangedAt.Valid, ownership.Owner(conv.OwnerType), conv.AssigneeUserID.Valid,
+			func() (bool, error) { return tx.PersonWrote(ctx, conv) })
 		if err != nil {
 			return err
 		}

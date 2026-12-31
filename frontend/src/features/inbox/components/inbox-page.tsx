@@ -832,6 +832,7 @@ export function InboxPage() {
                 ref={composerRef}
                 conversation={detail.data}
                 canReply={scope.canReply}
+                canHandToAI={scope.canHandToAI}
                 canNote={scope.canNote}
                 onTypingChange={setTyping}
               />

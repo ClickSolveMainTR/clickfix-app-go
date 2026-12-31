@@ -11542,6 +11542,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenant/conversations/{uuid}/hand-to-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the conversation to the AI
+         * @description Requires `tenant.conversations.hand_to_ai`. The AI becomes the conversation's owner, the assignee is removed and the team stays. When nobody answered the customer's last message, the AI answers it now. Nothing changes while the AI already has the conversation. `409 AI_UNAVAILABLE` when the AI does not answer customers here: the feature is off for the organization, the agent is not autonomous, or the channel or working hours exclude it. `400` for a resolved or closed conversation. `can_hand_to_ai` of the conversation says beforehand whether this works.
+         */
+        post: operations["handTenantConversationToAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenant/conversations/{uuid}/tags": {
         parameters: {
             query?: never;
@@ -30785,6 +30805,8 @@ export interface components {
             role: "watcher" | "collaborator";
         };
         ConversationDetail: components["schemas"]["Conversation"] & {
+            /** @description The conversation can be given to the AI now (`POST /v1/tenant/conversations/{uuid}/hand-to-ai`). Always false while the feature is off for the organization. */
+            can_hand_to_ai: boolean;
             tags: components["schemas"]["Tag"][];
             participants: components["schemas"]["ConversationParticipant"][];
             /** @description Page and events the widget sent with the latest inbound message (CF-197) */
@@ -65940,6 +65962,41 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["TenantForbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    handTenantConversationToAi: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Organization of a `/v1/tenant/*` request: its slug (preferred, readable
+                 *     in logs) or uuid. The BFF forwards it on `/api/v1/tenant/*` only.
+                 */
+                "X-Organization": components["parameters"]["XOrganization"];
+            };
+            path: {
+                /** @description Resource UUID */
+                uuid: components["parameters"]["ResourceUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeConversationDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["TenantForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
         };
     };

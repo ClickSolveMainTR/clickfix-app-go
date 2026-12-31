@@ -80,6 +80,8 @@ type Querier interface {
 	AIEvaluationWatchSave(ctx context.Context, arg AIEvaluationWatchSaveParams) (AiEvaluationWatch, error)
 	AIFinishRun(ctx context.Context, arg AIFinishRunParams) (int64, error)
 	AIGetRun(ctx context.Context, arg AIGetRunParams) (AiRun, error)
+	// The AI left its last message to the team since it owns the conversation.
+	AIHandedOff(ctx context.Context, arg AIHandedOffParams) (bool, error)
 	AIInsertRun(ctx context.Context, arg AIInsertRunParams) (AiRun, error)
 	// Answer cache lookups and hits (CF-216); the counters are daily, so the
 	// window is widened to whole days. With a department,
@@ -284,6 +286,8 @@ type Querier interface {
 	AppointmentVideoDue(ctx context.Context, scheduledEndAt pgtype.Timestamptz) ([]Appointment, error)
 	AppointmentVideoFinish(ctx context.Context, arg AppointmentVideoFinishParams) (int64, error)
 	ArchiveCategoryDescendants(ctx context.Context, arg ArchiveCategoryDescendantsParams) error
+	// Makes room for a new reply job of the message (MCF-15).
+	ArchiveReplyJob(ctx context.Context, arg ArchiveReplyJobParams) error
 	AssignArticleBrand(ctx context.Context, arg AssignArticleBrandParams) (int64, error)
 	AssignUserRoleBySlug(ctx context.Context, arg AssignUserRoleBySlugParams) error
 	AssistantDocumentCreate(ctx context.Context, arg AssistantDocumentCreateParams) (AssistantDocument, error)
@@ -805,6 +809,9 @@ type Querier interface {
 	// Whether the AI agent answered the customer in this conversation.
 	ConversationHasAIReply(ctx context.Context, arg ConversationHasAIReplyParams) (bool, error)
 	ConversationHasParent(ctx context.Context, arg ConversationHasParentParams) (bool, error)
+	// MCF-15: a teammate gave it to the AI and the AI has not handed it off
+	// since, so routing leaves it alone.
+	ConversationHeldByAI(ctx context.Context, arg ConversationHeldByAIParams) (bool, error)
 	// Sidebar badges of the inbox for one agent (open work only).
 	ConversationInboxCounts(ctx context.Context, arg ConversationInboxCountsParams) (ConversationInboxCountsRow, error)
 	// The id range of an organization's conversations without a recorded owner.
@@ -2047,6 +2054,9 @@ type Querier interface {
 	LastEmailDeliveryError(ctx context.Context) (string, error)
 	LastSideMessageExternalID(ctx context.Context, arg LastSideMessageExternalIDParams) (string, error)
 	LatestMessageID(ctx context.Context, arg LatestMessageIDParams) (int64, error)
+	// MCF-15: the customer's last message when nobody answered it. Automatic
+	// notices (receipt, out of hours, handoff) are no answer.
+	LatestUnansweredMessage(ctx context.Context, arg LatestUnansweredMessageParams) (LatestUnansweredMessageRow, error)
 	LatestWidgetVersion(ctx context.Context, arg LatestWidgetVersionParams) (int32, error)
 	// The last alarm of a rule about somebody; about nobody for broken_chain.
 	LatestWorkAlert(ctx context.Context, arg LatestWorkAlertParams) (WorkAlert, error)
@@ -3357,6 +3367,7 @@ type Querier interface {
 	// CF-276: platform admins only. Verifying stamps the time and the user;
 	// clearing removes both.
 	SetOrganizationVerification(ctx context.Context, arg SetOrganizationVerificationParams) (Organization, error)
+	SetOwnerRule(ctx context.Context, arg SetOwnerRuleParams) (int64, error)
 	SetRolePermissions(ctx context.Context, roleID int64) error
 	// Moves a team with its whole branch of sub-teams. A sub-team that leaves its
 	// parent's department becomes a top-level team (TMS-4).
@@ -3511,6 +3522,7 @@ type Querier interface {
 	TranscriptVoiceSource(ctx context.Context, arg TranscriptVoiceSourceParams) (TranscriptVoiceSourceRow, error)
 	// Transaction-scoped platform worker lock, key derived from the instance id.
 	TryEmailIMAPLock(ctx context.Context, lockKey int64) (bool, error)
+	UnassignConversation(ctx context.Context, arg UnassignConversationParams) (Conversation, error)
 	UnassignWorkTask(ctx context.Context, arg UnassignWorkTaskParams) error
 	// CF-247: the read marker that leaves the latest customer message unread
 	// (without one, the latest message the viewer did not write); 0 when

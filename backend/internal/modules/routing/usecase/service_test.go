@@ -220,3 +220,28 @@ func TestRuleTeamQueueAndSkills(t *testing.T) {
 		t.Fatalf("skill → %d", pick)
 	}
 }
+
+// MCF-15: a conversation given to the AI is not assigned to a person until
+// the AI hands it off.
+func TestRoutingLeavesWhatTheAIHolds(t *testing.T) {
+	f := setup(t, 1)
+	ctx := context.Background()
+	f.enable(t, "round_robin", nil)
+	f.exec(t, `INSERT INTO ai_agent_configs (organization_id, config, owner_rule) VALUES ($1, '{"mode":"autonomous"}', TRUE)`, f.org)
+	conv := f.conversation(t, "widget")
+	f.exec(t, "UPDATE conversations SET owner_type = 'ai', owner_changed_at = NOW(), owner_changed_by = $2 WHERE id = $1", conv, f.agents[0])
+	route := func(want int64) {
+		t.Helper()
+		if pick, err := f.svc.Route(ctx, f.org, conv, usecase.ReasonNew, 0); err != nil || pick != want {
+			t.Fatalf("routed to %d (%v), want %d", pick, err, want)
+		}
+	}
+	route(0)
+	f.enable(t, "round_robin", nil) // drains the queue
+	if got := f.assignee(t, conv); got != 0 {
+		t.Fatalf("the queue took it: %d", got)
+	}
+	msg := scalar(t, f.pool, "INSERT INTO messages (organization_id, conversation_id, direction, sender_type, status, content) VALUES ($1, $2, 'in', 'contact', 'received', 'x') RETURNING id", f.org, conv)
+	f.exec(t, "INSERT INTO ai_agent_jobs (organization_id, conversation_id, message_id, task, status) VALUES ($1, $2, $3, 'reply', 'handoff')", f.org, conv, msg)
+	route(f.agents[0])
+}

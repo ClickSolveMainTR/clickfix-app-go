@@ -333,9 +333,16 @@ func (q *Queries) ListCapacityLimits(ctx context.Context, organizationID int64) 
 }
 
 const listOrganizationQueue = `-- name: ListOrganizationQueue :many
-SELECT id FROM conversations
-WHERE organization_id = $1 AND assignee_user_id IS NULL AND status = 'open' AND deleted_at IS NULL
-ORDER BY created_at
+SELECT c.id FROM conversations c
+WHERE c.organization_id = $1 AND c.assignee_user_id IS NULL AND c.status = 'open' AND c.deleted_at IS NULL
+  -- Held by the AI (ConversationHeldByAI).
+  AND NOT EXISTS (
+      SELECT 1 FROM ai_agent_configs a
+      WHERE a.organization_id = c.organization_id AND a.owner_rule AND a.config->>'mode' = 'autonomous'
+        AND c.owner_type = 'ai' AND c.owner_changed_by IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id = c.organization_id AND j.conversation_id = c.id
+                        AND j.task = 'reply' AND j.status = 'handoff' AND j.updated_at > c.owner_changed_at))
+ORDER BY c.created_at
 LIMIT $2
 `
 
@@ -368,6 +375,13 @@ const listQueuedConversations = `-- name: ListQueuedConversations :many
 SELECT c.organization_id, c.id FROM conversations c
 JOIN routing_settings s ON s.organization_id = c.organization_id AND s.enabled
 WHERE c.assignee_user_id IS NULL AND c.status = 'open' AND c.deleted_at IS NULL
+  -- Held by the AI (ConversationHeldByAI).
+  AND NOT EXISTS (
+      SELECT 1 FROM ai_agent_configs a
+      WHERE a.organization_id = c.organization_id AND a.owner_rule AND a.config->>'mode' = 'autonomous'
+        AND c.owner_type = 'ai' AND c.owner_changed_by IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id = c.organization_id AND j.conversation_id = c.id
+                        AND j.task = 'reply' AND j.status = 'handoff' AND j.updated_at > c.owner_changed_at))
 ORDER BY c.created_at
 LIMIT $1
 `

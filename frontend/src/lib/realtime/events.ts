@@ -34,6 +34,7 @@ export const RealtimeEvents = {
   ConversationsAssigned: "conversations.assigned",
   ConversationsResolved: "conversations.resolved",
   ConversationsReopened: "conversations.reopened",
+  ConversationsHandedToAI: "conversations.handed_to_ai",
   MessagesReceived: "messages.received",
   MessagesSent: "messages.sent",
   MessagesStatusChanged: "messages.status_changed",

@@ -27,6 +27,7 @@ const (
 	CodeTagExists = "TAG_EXISTS"
 	// CF-248: editing a sent message.
 	CodeEditWindowClosed = "MESSAGE_EDIT_WINDOW_CLOSED"
+	CodeAIUnavailable    = "AI_UNAVAILABLE"
 	CodeNotEditable      = "MESSAGE_NOT_EDITABLE"
 	maxBodyBytes         = 128 << 10
 	activityResouce      = "conversations"
@@ -376,6 +377,24 @@ func (h *Handler) Unread(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, http.StatusOK, map[string]any{"unread": true})
 }
 
+// HandToAI gives the conversation to the AI and returns it (MCF-15).
+func (h *Handler) HandToAI(w http.ResponseWriter, r *http.Request) {
+	scope, actor, id, ok := whoAndID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.HandToAI(r.Context(), scope.ID, actor, id); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	detail, err := h.svc.Get(r.Context(), scope.ID, actor.ID, id)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	response.JSON(w, r, http.StatusOK, detail)
+}
+
 // updateRequest uses raw JSON for assignee so null (unassign) and absent differ.
 type updateRequest struct {
 	Status   *string `json:"status"`
@@ -643,6 +662,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		response.NotFound(w, r, "Not found")
 	case errors.Is(err, usecase.ErrNoChannel):
 		response.Conflict(w, r, CodeNoChannel, "This conversation has no channel to reply on")
+	case errors.Is(err, usecase.ErrAIUnavailable):
+		response.Conflict(w, r, CodeAIUnavailable, "The AI does not answer this conversation's channel right now")
 	case errors.Is(err, usecase.ErrTagExists):
 		response.Conflict(w, r, CodeTagExists, "A tag with this name already exists")
 	case errors.Is(err, usecase.ErrStatusExists):

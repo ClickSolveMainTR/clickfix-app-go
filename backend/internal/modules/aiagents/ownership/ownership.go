@@ -99,3 +99,17 @@ func Next(s State, e Event) (State, error) {
 func invalid(s State, e Event) error {
 	return fmt.Errorf("%w: %s with owner %s (closed: %t)", ErrTransition, e, s.Owner, s.Closed)
 }
+
+// PersonAnswers reports whether the AI stays silent in an open conversation.
+// ownerRule is the organization's flag (MCF-15). Without it, or while no
+// owner is recorded, the old rule holds: a person is assigned or ever wrote
+// to the customer (asked only when needed).
+func PersonAnswers(ownerRule, recorded bool, owner Owner, assigned bool, personWrote func() (bool, error)) (bool, error) {
+	if ownerRule && recorded {
+		return owner == Human, nil
+	}
+	if assigned {
+		return true, nil
+	}
+	return personWrote()
+}

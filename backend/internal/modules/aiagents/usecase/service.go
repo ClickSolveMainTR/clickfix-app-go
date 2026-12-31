@@ -219,7 +219,7 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 	case handoffUnanswered:
 		// Generation takes a while: stay quiet when a person replied,
 		// took the conversation or closed it in the meantime.
-		if !s.unattended(ctx, org, conv.ID) {
+		if !s.unattended(ctx, org, conv.ID, cfg) {
 			return false
 		}
 	}
@@ -235,7 +235,7 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 	// conversation the customer still gets an answer (CF-254): the agent's
 	// own safe message, or the waiting note.
 	follower, ok := s.Notices.(HandoffFollower)
-	if !ok || !s.unattended(ctx, org, conv.ID) {
+	if !ok || !s.unattended(ctx, org, conv.ID, cfg) {
 		return false
 	}
 	sent, err = follower.FollowUpHandoff(ctx, org, conv.ID, asked, message)
@@ -248,12 +248,12 @@ func (s *Service) notifyHandoff(ctx context.Context, org int64, conv db.Conversa
 
 // unattended reports whether no person owns, answered or closed the
 // conversation now.
-func (s *Service) unattended(ctx context.Context, org, conversationID int64) bool {
+func (s *Service) unattended(ctx context.Context, org, conversationID int64, cfg model.Config) bool {
 	conv, err := s.Repo.Q.GetConversationByID(ctx, db.GetConversationByIDParams{OrganizationID: org, ID: conversationID})
-	if err != nil || conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
+	if err != nil || conv.Status == "closed" || conv.Status == "resolved" {
 		return false
 	}
-	human, err := s.Repo.Q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: org, ConversationID: conversationID, TriggerID: 0})
+	human, err := s.personAnswers(ctx, conv, cfg)
 	return err == nil && !human
 }
 
@@ -296,7 +296,7 @@ func New(repo *repository.Store, engine Engine, sender BotSender) *Service {
 // ResolutionConsumer; this handler still accepts those events for tasks
 // enqueued before the split.
 func (s *Service) Consumer() eventdispatch.Consumer {
-	return eventdispatch.Consumer{Name: "ai.conversation", Queue: queue.QueueAI, Events: []string{events.MessagesReceived}, Handle: s.handleEvent, Detached: true}
+	return eventdispatch.Consumer{Name: "ai.conversation", Queue: queue.QueueAI, Events: []string{events.MessagesReceived, events.ConversationsHandedToAI}, Handle: s.handleEvent, Detached: true}
 }
 
 // ResolutionConsumer counts AI resolutions (conversation resolved, bot
@@ -310,7 +310,7 @@ func (s *Service) handleEvent(ctx context.Context, ev events.Event) error {
 	if ev.TenantID == nil {
 		return model.ErrInvalid
 	}
-	if ev.Name != events.MessagesReceived {
+	if ev.Name != events.MessagesReceived && ev.Name != events.ConversationsHandedToAI {
 		if ev.EntityUUID == nil {
 			return nil
 		}
@@ -393,7 +393,7 @@ func (s *Service) Inbound(ctx context.Context, org int64, message uuid.UUID) err
 	if err != nil {
 		return err
 	}
-	trace := newReplyTrace(msg)
+	trace := newReplyTrace(waitingSince(msg, conv))
 	triaging := cfg.TriageEnabled || cfg.Mode == "summary"
 	answering := cfg.Mode != "off" && cfg.Mode != "summary"
 	// CF-251: triage serves the agents; the customer waits for the reply.
@@ -509,7 +509,7 @@ func (s *Service) triage(ctx context.Context, org int64, msg db.Message, conv db
 		ConversationID: conv.ID, Instructions: triageInstructions, Schema: triageSchema,
 	})
 	if trace != nil {
-		if deferral := s.deferJob(ctx, job, msg, runErr); deferral != nil {
+		if deferral := s.deferJob(ctx, job, msg, waitingSince(msg, conv), runErr); deferral != nil {
 			trace.log(ctx, org, conv, msg, result.UUID, "deferred", "deferred")
 			return deferral
 		}
@@ -581,7 +581,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		return err
 	}
 	if trace == nil {
-		trace = newReplyTrace(msg)
+		trace = newReplyTrace(waitingSince(msg, conv))
 	}
 	// stepAside ends the job without an answer and logs its timing.
 	stepAside := func(kind handoffKind, reason string) error {
@@ -611,13 +611,15 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	// The customer asked for a person: say so even when the agent never
 	// spoke in this conversation.
 	requestedHuman := func(reason string) error { return stepAside(handoffRequested, reason) }
-	s.checkOwner(ctx, org, conv.ID)
-	if conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
-		return handoff("Human owns the conversation or conversation is closed")
+	if !cfg.OwnerRule {
+		s.checkOwner(ctx, org, conv.ID)
 	}
-	human, err := s.Repo.Q.AIAgentHumanSince(ctx, db.AIAgentHumanSinceParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: 0})
+	human, err := s.personAnswers(ctx, conv, cfg)
 	if err != nil {
 		return err
+	}
+	if human && conv.AssigneeUserID.Valid || conv.Status == "closed" || conv.Status == "resolved" {
+		return handoff("Human owns the conversation or conversation is closed")
 	}
 	if human {
 		return handoff("Human public reply exists in this conversation")
@@ -804,7 +806,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 		run, runErr = s.Engine.RunAgent(runCtx, org, 0, coremodel.RunInput{Task: "reply", Input: input, Locale: cfg.Locale, Retrieve: true, MaxTokens: replyMaxTokens, Unmask: true}, options)
 		cancelRun()
 		trace.model = time.Since(trace.modelStarted)
-		if deferral := s.deferJob(ctx, job, msg, runErr); deferral != nil {
+		if deferral := s.deferJob(ctx, job, msg, waitingSince(msg, conv), runErr); deferral != nil {
 			trace.log(ctx, org, conv, msg, run.UUID, "deferred", "deferred")
 			return deferral
 		}

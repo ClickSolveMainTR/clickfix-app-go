@@ -112,6 +112,7 @@
   "labels.tenant.conversations.read_all": "Tüm konuşmaları görüntüle (her ekip)",
   "labels.tenant.conversations.note": "İç not yaz",
   "labels.tenant.conversations.assign": "Konuşmaları ata",
+  "labels.tenant.conversations.hand_to_ai": "Konuşmayı AI'a ver",
   "labels.tenant.conversations.delete": "Konuşmaları sil",
   "labels.tenant.conversations.export": "Konuşmaları dışa aktar",
   "labels.tenant.tickets.read": "Ürün taleplerini görüntüle (yalnızca kendi ekipleri)",

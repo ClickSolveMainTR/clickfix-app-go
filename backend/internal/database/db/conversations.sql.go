@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const aIHandedOff = `-- name: AIHandedOff :one
+SELECT COALESCE((
+    SELECT j.status = 'handoff' AND j.updated_at > c.owner_changed_at
+    FROM ai_agent_jobs j JOIN conversations c ON c.organization_id = j.organization_id AND c.id = j.conversation_id
+    WHERE j.organization_id = $1 AND j.conversation_id = $2 AND j.task = 'reply'
+    ORDER BY j.id DESC LIMIT 1), FALSE)::boolean
+`
+
+type AIHandedOffParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+// The AI left its last message to the team since it owns the conversation.
+func (q *Queries) AIHandedOff(ctx context.Context, arg AIHandedOffParams) (bool, error) {
+	row := q.db.QueryRow(ctx, aIHandedOff, arg.OrganizationID, arg.ConversationID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const addConversationParticipant = `-- name: AddConversationParticipant :execrows
 
 INSERT INTO conversation_participants (organization_id, conversation_id, user_id, role, added_by)
@@ -255,6 +276,27 @@ func (q *Queries) ApplyOutboundToConversation(ctx context.Context, arg ApplyOutb
 	return i, err
 }
 
+const archiveReplyJob = `-- name: ArchiveReplyJob :exec
+WITH old AS (
+    DELETE FROM ai_agent_jobs j
+    WHERE j.organization_id = $1 AND j.message_id = $2 AND j.task = 'reply'
+    RETURNING j.uuid, j.organization_id, j.conversation_id, j.message_id, j.task, j.status, j.run_uuid, j.created_at
+)
+INSERT INTO ai_agent_job_archive (job_uuid, organization_id, conversation_id, message_id, task, status, run_uuid, created_at)
+SELECT uuid, organization_id, conversation_id, message_id, task, status, run_uuid, created_at FROM old
+`
+
+type ArchiveReplyJobParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	MessageID      int64 `json:"message_id"`
+}
+
+// Makes room for a new reply job of the message (MCF-15).
+func (q *Queries) ArchiveReplyJob(ctx context.Context, arg ArchiveReplyJobParams) error {
+	_, err := q.db.Exec(ctx, archiveReplyJob, arg.OrganizationID, arg.MessageID)
+	return err
+}
+
 const attachPortalFilesToMessage = `-- name: AttachPortalFilesToMessage :execrows
 UPDATE attachments SET owner_type = 'message', owner_id = $1
 WHERE organization_id = $2 AND uuid = ANY($3::uuid[])
@@ -433,6 +475,29 @@ func (q *Queries) ClearConversationStatusMismatch(ctx context.Context, arg Clear
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const conversationHeldByAI = `-- name: ConversationHeldByAI :one
+SELECT EXISTS (
+    SELECT 1 FROM conversations c JOIN ai_agent_configs a ON a.organization_id = c.organization_id
+    WHERE c.organization_id = $1 AND c.id = $2
+      AND a.owner_rule AND a.config->>'mode' = 'autonomous' AND c.owner_type = 'ai' AND c.owner_changed_by IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM ai_agent_jobs j WHERE j.organization_id = c.organization_id AND j.conversation_id = c.id
+                      AND j.task = 'reply' AND j.status = 'handoff' AND j.updated_at > c.owner_changed_at))::boolean
+`
+
+type ConversationHeldByAIParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+// MCF-15: a teammate gave it to the AI and the AI has not handed it off
+// since, so routing leaves it alone.
+func (q *Queries) ConversationHeldByAI(ctx context.Context, arg ConversationHeldByAIParams) (bool, error) {
+	row := q.db.QueryRow(ctx, conversationHeldByAI, arg.OrganizationID, arg.ID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const conversationInboxCounts = `-- name: ConversationInboxCounts :one
@@ -2197,6 +2262,36 @@ func (q *Queries) LatestMessageID(ctx context.Context, arg LatestMessageIDParams
 	return column_1, err
 }
 
+const latestUnansweredMessage = `-- name: LatestUnansweredMessage :one
+SELECT m.id, m.uuid FROM messages m
+WHERE m.organization_id = $1 AND m.conversation_id = $2
+  AND m.direction = 'in' AND m.sender_type = 'contact' AND NOT m.private AND m.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM messages o
+      WHERE o.organization_id = m.organization_id AND o.conversation_id = m.conversation_id AND o.id > m.id
+        AND o.direction = 'out' AND o.deleted_at IS NULL AND NOT o.content_attributes ? 'auto_reply')
+ORDER BY m.id DESC LIMIT 1
+`
+
+type LatestUnansweredMessageParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ConversationID int64 `json:"conversation_id"`
+}
+
+type LatestUnansweredMessageRow struct {
+	ID   int64     `json:"id"`
+	Uuid uuid.UUID `json:"uuid"`
+}
+
+// MCF-15: the customer's last message when nobody answered it. Automatic
+// notices (receipt, out of hours, handoff) are no answer.
+func (q *Queries) LatestUnansweredMessage(ctx context.Context, arg LatestUnansweredMessageParams) (LatestUnansweredMessageRow, error) {
+	row := q.db.QueryRow(ctx, latestUnansweredMessage, arg.OrganizationID, arg.ConversationID)
+	var i LatestUnansweredMessageRow
+	err := row.Scan(&i.ID, &i.Uuid)
+	return i, err
+}
+
 const listAgentsByUUIDs = `-- name: ListAgentsByUUIDs :many
 SELECT u.id, u.uuid, u.name, u.surname
 FROM organization_members om
@@ -3557,6 +3652,23 @@ func (q *Queries) SetConversationSLA(ctx context.Context, arg SetConversationSLA
 	return err
 }
 
+const setOwnerRule = `-- name: SetOwnerRule :execrows
+UPDATE ai_agent_configs SET owner_rule = $1 WHERE organization_id = $2
+`
+
+type SetOwnerRuleParams struct {
+	OwnerRule      bool  `json:"owner_rule"`
+	OrganizationID int64 `json:"organization_id"`
+}
+
+func (q *Queries) SetOwnerRule(ctx context.Context, arg SetOwnerRuleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setOwnerRule, arg.OwnerRule, arg.OrganizationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const softDeleteConversation = `-- name: SoftDeleteConversation :one
 UPDATE conversations SET deleted_at = NOW()
 WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL
@@ -3663,6 +3775,73 @@ func (q *Queries) SoftDeleteMessage(ctx context.Context, arg SoftDeleteMessagePa
 		&i.CreatedAt,
 		&i.EditedAt,
 		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const unassignConversation = `-- name: UnassignConversation :one
+UPDATE conversations SET assignee_user_id = NULL
+WHERE organization_id = $1 AND id = $2
+RETURNING id, uuid, organization_id, number, channel_type, channel_instance_id, contact_id, company_id, subject, status, status_id, priority, source, assignee_user_id, assignee_team_id, custom_fields, external_thread_id, sla_policy_id, first_response_due_at, next_response_due_at, resolution_due_at, sla_breached_at, first_response_at, waiting_since, snoozed_until, resolved_at, closed_at, last_message_at, last_inbound_at, last_outbound_at, last_message_preview, last_message_direction, message_count, meta, created_at, updated_at, deleted_at, merged_into_id, merged_at, anonymized_at, brand_id, department_id, department_source, department_confidence, department_routed_at, owner_type, owner_changed_at, owner_changed_by
+`
+
+type UnassignConversationParams struct {
+	OrganizationID int64 `json:"organization_id"`
+	ID             int64 `json:"id"`
+}
+
+func (q *Queries) UnassignConversation(ctx context.Context, arg UnassignConversationParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, unassignConversation, arg.OrganizationID, arg.ID)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.OrganizationID,
+		&i.Number,
+		&i.ChannelType,
+		&i.ChannelInstanceID,
+		&i.ContactID,
+		&i.CompanyID,
+		&i.Subject,
+		&i.Status,
+		&i.StatusID,
+		&i.Priority,
+		&i.Source,
+		&i.AssigneeUserID,
+		&i.AssigneeTeamID,
+		&i.CustomFields,
+		&i.ExternalThreadID,
+		&i.SlaPolicyID,
+		&i.FirstResponseDueAt,
+		&i.NextResponseDueAt,
+		&i.ResolutionDueAt,
+		&i.SlaBreachedAt,
+		&i.FirstResponseAt,
+		&i.WaitingSince,
+		&i.SnoozedUntil,
+		&i.ResolvedAt,
+		&i.ClosedAt,
+		&i.LastMessageAt,
+		&i.LastInboundAt,
+		&i.LastOutboundAt,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.MessageCount,
+		&i.Meta,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
+		&i.AnonymizedAt,
+		&i.BrandID,
+		&i.DepartmentID,
+		&i.DepartmentSource,
+		&i.DepartmentConfidence,
+		&i.DepartmentRoutedAt,
+		&i.OwnerType,
+		&i.OwnerChangedAt,
+		&i.OwnerChangedBy,
 	)
 	return i, err
 }
