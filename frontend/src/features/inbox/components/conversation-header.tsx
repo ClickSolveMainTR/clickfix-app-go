@@ -193,7 +193,7 @@ export const ConversationHeader = forwardRef<HeaderHandle, Props>(
 
         {/* Room for every button: one row under the title. Narrow pane (contact
             panel open): the pickers keep that row, the actions join the title. */}
-        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 @min-[55rem]:order-none @min-[55rem]:basis-auto">
+        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 @max-[30rem]:[scrollbar-width:none] @max-[30rem]:flex-nowrap @max-[30rem]:overflow-x-auto @min-[55rem]:order-none @min-[55rem]:basis-auto">
           {/* Status (CF-249): base statuses and the organization's own. */}
           <Popover {...pickerProps("status")}>
             <PopoverTrigger asChild>

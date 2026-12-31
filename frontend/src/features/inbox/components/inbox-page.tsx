@@ -575,8 +575,9 @@ export function InboxPage() {
 
   return (
     <div
-      className="bg-background -mx-4 -mb-6 flex h-[calc(100svh-4.5rem)] min-h-[480px] overflow-hidden border-t md:-mx-6"
+      className="bg-background -mx-4 -mb-6 flex min-h-0 flex-1 overflow-hidden border-t md:-mx-6"
       data-inbox
+      data-layout="fixed"
     >
       {/* Pane 1: list */}
       <section
@@ -797,6 +798,8 @@ export function InboxPage() {
               conversationUuid={activeUuid}
               items={messages.items}
               loading={messages.isLoading}
+              error={messages.isError}
+              onReload={() => void messages.refetch()}
               hasOlder={Boolean(messages.hasNextPage)}
               loadingOlder={messages.isFetchingNextPage}
               onLoadOlder={() => void messages.fetchNextPage()}
