@@ -1964,6 +1964,9 @@ type Conversation struct {
 	DepartmentSource     pgtype.Text        `json:"department_source"`
 	DepartmentConfidence pgtype.Float4      `json:"department_confidence"`
 	DepartmentRoutedAt   pgtype.Timestamptz `json:"department_routed_at"`
+	OwnerType            string             `json:"owner_type"`
+	OwnerChangedAt       pgtype.Timestamptz `json:"owner_changed_at"`
+	OwnerChangedBy       pgtype.Int8        `json:"owner_changed_by"`
 }
 
 type ConversationBulkOp struct {
