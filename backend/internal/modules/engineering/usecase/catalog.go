@@ -61,7 +61,10 @@ func (s *Service) Comments(ctx context.Context, org int64, id uuid.UUID) ([]map[
 	}
 	out := []map[string]any{}
 	for _, r := range rows {
-		out = append(out, CommentDTO(r))
+		item := CommentDTO(r.EngineeringComment)
+		// Empty for comments from an external tracker or a deleted user.
+		item["author_name"] = r.AuthorName
+		out = append(out, item)
 	}
 	return out, nil
 }

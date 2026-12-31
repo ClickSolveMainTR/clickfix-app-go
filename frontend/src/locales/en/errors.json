@@ -17,6 +17,7 @@
   "codes.FORBIDDEN": "You don't have permission for this action.",
   "codes.NOT_FOUND": "Record not found.",
   "codes.CONFLICT": "This conflicts with an existing record.",
+  "codes.REVISION_CONFLICT": "Someone else just changed this request. The latest version is loaded; try again.",
   "codes.INTERNAL_ERROR": "Something went wrong. Try again.",
   "codes.INVALID_CREDENTIALS": "Email or password is incorrect.",
   "codes.INVALID_RESET_CODE": "The reset code is invalid or expired.",
