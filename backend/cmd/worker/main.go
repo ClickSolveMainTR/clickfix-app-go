@@ -51,6 +51,7 @@ import (
 	githubusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/github/usecase"
 	systemsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/integrations/systems/usecase"
 	logsusecase "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/logs/usecase"
+	messoramodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/messora"
 	mobileextmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/mobileext"
 	notifmodule "github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications"
 	"github.com/furkanmeclis/clickfix-app-go/backend/internal/modules/notifications/providers"
@@ -317,6 +318,18 @@ func main() {
 	}
 	inboxCore.RecordingCompleted = transcriptSvc.Sweep
 	channelStatus.Channels = inboxCore.Channels
+	// MCF-2/3: outbound messages through Messora are sent here, so the
+	// adapter needs the same lookup as in the API server; without it every
+	// send fails with "channel is not wired". Behind MESSORA_CHANNEL_ENABLED.
+	var messoraSvc *messoramodule.Service
+	if a := inboxCore.Adapters.Messora; a != nil {
+		messoraSvc = messoramodule.New(pool, queries, a.Client, inboxCore.Vault, inboxCore.Channels, messoramodule.Config{
+			PublicAPIURL: cfg.Channels.PublicAPIURL, FrontendURL: cfg.Auth.FrontendURL, Key: cfg.Encryption.Key,
+		}, log)
+		messoraEvents := messoramodule.NewEvents(messoraSvc, inboxCore.Conversations, nil)
+		messoraSvc.WithEvents(messoraEvents)
+		a.WithLookup(messoraEvents)
+	}
 	// Appointment reminders (CF-138); booking runs in the API server.
 	appointmentsSvc := appointmentsusecase.New(appointmentsusecase.Deps{
 		Pool: pool, Queries: queries, Notifier: notifSvc, Timeline: inboxCore.Conversations, Video: videoSvc, Activity: activityRec,
@@ -417,6 +430,12 @@ func main() {
 			return errors.Join(videoSvc.PurgeExpired(ctx), remoteSupportSvc.PurgeRecordings(ctx))
 		}).
 		Handle(queue.TaskRemoteSupportSweep, func(ctx context.Context, _ *asynq.Task) error { return remoteSupportSvc.Sweep(ctx) }).
+		Handle(queue.TaskMessoraSweep, func(ctx context.Context, _ *asynq.Task) error {
+			if messoraSvc == nil {
+				return nil
+			}
+			return messoraSvc.Sweep(ctx)
+		}).
 		Handle(queue.TaskReportsSweep, func(ctx context.Context, _ *asynq.Task) error { return reportsSvc.Sweep(ctx) }).
 		Handle(retention.Task, func(ctx context.Context, _ *asynq.Task) error {
 			return (retention.Service{Q: queries, Store: store}).Purge(ctx)
