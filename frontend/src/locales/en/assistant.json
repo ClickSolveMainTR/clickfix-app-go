@@ -157,7 +157,7 @@
   "mode.undock": "Back to the drawer",
   "mode.page": "Open full page",
   "close": "Close",
-  "page.description": "Answers questions and sets things up with you; your past chats are on the left.",
+  "page.description": "Answers questions and sets things up with you; your past chats are kept.",
   "queued": "{{count}} message queued; sent when the reply finishes",
   "queued_drop": "Drop",
   "failed_turn": "The reply could not be produced.",
