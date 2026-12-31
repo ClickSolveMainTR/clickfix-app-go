@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Building2,
   Pencil,
@@ -64,6 +65,7 @@ const FILTER_KINDS: Record<Filter, CompanyTimelineKind[]> = {
 export function AccountPage({ uuid }: { uuid: string }) {
   const { t, locale } = useLocale();
   const scope = useContactsScope();
+  const router = useRouter();
   const overview = useCompanyOverview(uuid);
   const [editing, setEditing] = useState(false);
 
@@ -163,7 +165,11 @@ export function AccountPage({ uuid }: { uuid: string }) {
         }
       />
       {editing && (
-        <CompanyDialog company={company} onClose={() => setEditing(false)} />
+        <CompanyDialog
+          company={company}
+          onClose={() => setEditing(false)}
+          onDeleted={() => router.replace(routes.cms.companies.root)}
+        />
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -203,7 +209,7 @@ export function AccountPage({ uuid }: { uuid: string }) {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <section className="bg-card flex flex-col gap-3 rounded-xl border p-4 lg:col-span-2">
           <Timeline uuid={uuid} />
         </section>
@@ -259,7 +265,7 @@ function Timeline({ uuid }: { uuid: string }) {
           type="single"
           size="sm"
           variant="outline"
-          className="ml-auto"
+          className="ml-auto max-w-full overflow-x-auto"
           value={filter}
           onValueChange={(v) => v && setFilter(v as Filter)}
         >
@@ -549,7 +555,12 @@ function CompanyContacts({ uuid }: { uuid: string }) {
           })}
         </Link>
       </div>
-      {!list.isLoading && items.length === 0 && (
+      {list.isError && items.length === 0 ? (
+        <p role="alert" className="text-destructive text-sm">
+          {t("common.error_generic")}
+        </p>
+      ) : null}
+      {!list.isLoading && !list.isError && items.length === 0 && (
         <p className="text-muted-foreground text-sm">
           {t("contacts.account.no_contacts")}
         </p>
@@ -561,7 +572,9 @@ function CompanyContacts({ uuid }: { uuid: string }) {
               href={routes.cms.contacts.detail(c.uuid)}
               className="hover:bg-muted focus-visible:ring-ring -mx-2 block rounded-md px-2 py-1 outline-none focus-visible:ring-2"
             >
-              <p className="truncate font-medium">{c.name || c.email}</p>
+              <p className="truncate font-medium">
+                {c.name || c.email || c.phone || t("inbox.contact.unnamed")}
+              </p>
               <p className="text-muted-foreground truncate text-xs">
                 {[c.job_title, c.email ?? c.phone].filter(Boolean).join(" · ")}
               </p>
