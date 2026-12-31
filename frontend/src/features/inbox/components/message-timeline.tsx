@@ -47,6 +47,8 @@ type Props = {
   conversationUuid: string;
   items: OptimisticMessage[];
   loading: boolean;
+  error: boolean;
+  onReload: () => void;
   hasOlder: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
@@ -68,6 +70,8 @@ export function MessageTimeline({
   conversationUuid,
   items,
   loading,
+  error,
+  onReload,
   hasOlder,
   loadingOlder,
   onLoadOlder,
@@ -132,6 +136,26 @@ export function MessageTimeline({
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, [hasOlder, loadingOlder, onLoadOlder]);
+
+  // A failed load must not look like an empty conversation.
+  if (error && items.length === 0) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"
+      >
+        <p className="text-sm font-medium">
+          {t("inbox.conversation.load_failed")}
+        </p>
+        <p className="text-muted-foreground max-w-xs text-xs">
+          {t("inbox.conversation.load_failed_hint")}
+        </p>
+        <Button size="sm" variant="outline" onClick={onReload}>
+          {t("common.retry")}
+        </Button>
+      </div>
+    );
+  }
 
   if (loading && items.length === 0) {
     return (

@@ -798,6 +798,8 @@ export function InboxPage() {
               conversationUuid={activeUuid}
               items={messages.items}
               loading={messages.isLoading}
+              error={messages.isError}
+              onReload={() => void messages.refetch()}
               hasOlder={Boolean(messages.hasNextPage)}
               loadingOlder={messages.isFetchingNextPage}
               onLoadOlder={() => void messages.fetchNextPage()}
