@@ -323,6 +323,7 @@
   "config.scope": "Kimin ayarları?",
   "config.scope_organization": "Şirket varsayılanı",
   "config.load_failed": "Görev ayarları yüklenemedi. Tekrar deneyin.",
+  "config.departments_load_failed": "Departmanlar yüklenemedi. Tekrar deneyin.",
   "config.saved": "Görev ayarları kaydedildi.",
   "config.discard": "Vazgeç",
   "config.changed_meanwhile": "Bu listeyi siz düzenlerken başka biri değiştirdi. Güncel hali yüklendi, değişikliğinizi yeniden yapın.",

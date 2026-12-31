@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { useActiveOrganization } from "@/features/organizations/lib/use-active-organization";
 import { estimationService } from "@/features/work/services/estimation.service";
+import { SettingsCardState } from "@/features/work/components/settings-card-state";
 import { useLocale } from "@/providers/locale-provider";
 import { appToast } from "@/providers/toast-provider";
 
@@ -55,9 +56,9 @@ export function EstimationCard({ department }: { department: string }) {
     onError: () => appToast.error(t("common.error_generic")),
   });
 
-  if (!query.data) return null;
+  if (!query.data) return <SettingsCardState query={query} />;
   return (
-    <Card className="mb-4">
+    <Card>
       <CardHeader>
         <CardTitle>{t("work.estimation.title")}</CardTitle>
         <CardDescription>{t("work.estimation.description")}</CardDescription>
