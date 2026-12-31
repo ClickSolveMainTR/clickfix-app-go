@@ -228,7 +228,9 @@ func (q *Queries) EngineeringCommentSyncMark(ctx context.Context, arg Engineerin
 }
 
 const engineeringComments = `-- name: EngineeringComments :many
-SELECT id, uuid, organization_id, issue_id, author_user_id, body, source, external_id, created_at, updated_at FROM engineering_comments WHERE organization_id=$1 AND issue_id=$2 ORDER BY id LIMIT 500
+SELECT c.id, c.uuid, c.organization_id, c.issue_id, c.author_user_id, c.body, c.source, c.external_id, c.created_at, c.updated_at,COALESCE(TRIM(u.name || ' ' || u.surname),'')::text AS author_name
+FROM engineering_comments c LEFT JOIN users u ON u.id=c.author_user_id
+WHERE c.organization_id=$1 AND c.issue_id=$2 ORDER BY c.id LIMIT 500
 `
 
 type EngineeringCommentsParams struct {
@@ -236,26 +238,32 @@ type EngineeringCommentsParams struct {
 	IssueID        int64 `json:"issue_id"`
 }
 
-func (q *Queries) EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringComment, error) {
+type EngineeringCommentsRow struct {
+	EngineeringComment EngineeringComment `json:"engineering_comment"`
+	AuthorName         string             `json:"author_name"`
+}
+
+func (q *Queries) EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringCommentsRow, error) {
 	rows, err := q.db.Query(ctx, engineeringComments, arg.OrganizationID, arg.IssueID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []EngineeringComment{}
+	items := []EngineeringCommentsRow{}
 	for rows.Next() {
-		var i EngineeringComment
+		var i EngineeringCommentsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Uuid,
-			&i.OrganizationID,
-			&i.IssueID,
-			&i.AuthorUserID,
-			&i.Body,
-			&i.Source,
-			&i.ExternalID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.EngineeringComment.ID,
+			&i.EngineeringComment.Uuid,
+			&i.EngineeringComment.OrganizationID,
+			&i.EngineeringComment.IssueID,
+			&i.EngineeringComment.AuthorUserID,
+			&i.EngineeringComment.Body,
+			&i.EngineeringComment.Source,
+			&i.EngineeringComment.ExternalID,
+			&i.EngineeringComment.CreatedAt,
+			&i.EngineeringComment.UpdatedAt,
+			&i.AuthorName,
 		); err != nil {
 			return nil, err
 		}
@@ -352,7 +360,7 @@ func (q *Queries) EngineeringConsumeState(ctx context.Context, arg EngineeringCo
 
 const engineeringCountIssues = `-- name: EngineeringCountIssues :one
 SELECT count(*) FROM engineering_issues WHERE organization_id=$1
- AND ($2::text='' OR status=$2)
+ AND ($2::text='' OR status=$2 OR ($2::text='active' AND status NOT IN ('done','canceled')))
  AND ($3::text='' OR priority=$3)
  AND ($4::text='' OR title ILIKE '%'||$4||'%' OR description ILIKE '%'||$4||'%')
 `
@@ -1314,7 +1322,7 @@ func (q *Queries) EngineeringLinks(ctx context.Context, arg EngineeringLinksPara
 
 const engineeringListIssues = `-- name: EngineeringListIssues :many
 SELECT id, uuid, organization_id, project_id, release_id, title, description, status, priority, labels, cycle, assignee_user_id, created_by, context, revision, resolved_at, created_at, updated_at FROM engineering_issues WHERE organization_id=$1
- AND ($2::text='' OR status=$2)
+ AND ($2::text='' OR status=$2 OR ($2::text='active' AND status NOT IN ('done','canceled')))
  AND ($3::text='' OR priority=$3)
  AND ($4::text='' OR title ILIKE '%'||$4||'%' OR description ILIKE '%'||$4||'%')
 ORDER BY updated_at DESC,id DESC LIMIT $6 OFFSET $5

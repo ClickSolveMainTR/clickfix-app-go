@@ -61,20 +61,13 @@ export function IssuesPage() {
       limit,
       offset,
       q,
-      status: status === "active" || status === "all" ? undefined : status,
+      status: status === "all" ? undefined : status,
       priority: priority === "all" ? undefined : priority,
     };
   }, [listState.params, priority, status]);
 
   const listQuery = useIssues(listParams);
-  // The API has no "open" filter, so done and canceled rows are dropped from
-  // the loaded page, as on mobile; such a page can be shorter than its size.
-  const rows = useMemo(() => {
-    const items = listQuery.data?.items ?? [];
-    return status === "active"
-      ? items.filter((i) => i.status !== "done" && i.status !== "canceled")
-      : items;
-  }, [listQuery.data?.items, status]);
+  const rows = listQuery.data?.items ?? [];
   const columns = useIssuesColumns();
   const openIssue = useCallback(
     (issue: Issue) => router.push(routes.cms.engineering.detail(issue.uuid)),
@@ -124,7 +117,11 @@ export function IssuesPage() {
         }
         total={total}
         state={listState.tableState}
-        features={{ persistKey: "tenant-engineering-issues-v1" }}
+        features={{
+          persistKey: "tenant-engineering-issues-v1",
+          // No bulk actions here, so rows are not selectable.
+          rowSelection: false,
+        }}
         toolbarExtra={
           <>
             <Select

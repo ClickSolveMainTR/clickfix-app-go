@@ -19,13 +19,13 @@ SELECT * FROM engineering_issues WHERE organization_id=$1 AND uuid=$2;
 SELECT * FROM engineering_issues WHERE organization_id=$1 AND uuid=$2 FOR UPDATE;
 -- name: EngineeringListIssues :many
 SELECT * FROM engineering_issues WHERE organization_id=sqlc.arg(organization_id)
- AND (sqlc.arg(status)::text='' OR status=sqlc.arg(status))
+ AND (sqlc.arg(status)::text='' OR status=sqlc.arg(status) OR (sqlc.arg(status)::text='active' AND status NOT IN ('done','canceled')))
  AND (sqlc.arg(priority)::text='' OR priority=sqlc.arg(priority))
  AND (sqlc.arg(q)::text='' OR title ILIKE '%'||sqlc.arg(q)||'%' OR description ILIKE '%'||sqlc.arg(q)||'%')
 ORDER BY updated_at DESC,id DESC LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: EngineeringCountIssues :one
 SELECT count(*) FROM engineering_issues WHERE organization_id=sqlc.arg(organization_id)
- AND (sqlc.arg(status)::text='' OR status=sqlc.arg(status))
+ AND (sqlc.arg(status)::text='' OR status=sqlc.arg(status) OR (sqlc.arg(status)::text='active' AND status NOT IN ('done','canceled')))
  AND (sqlc.arg(priority)::text='' OR priority=sqlc.arg(priority))
  AND (sqlc.arg(q)::text='' OR title ILIKE '%'||sqlc.arg(q)||'%' OR description ILIKE '%'||sqlc.arg(q)||'%');
 -- name: EngineeringUpdateIssue :one
@@ -56,7 +56,9 @@ WHERE r.organization_id=$1 AND r.company_id IN (
 INSERT INTO engineering_comments(organization_id,issue_id,author_user_id,body,source,external_id) VALUES($1,$2,$3,$4,$5,$6)
 ON CONFLICT(organization_id,issue_id,source,external_id) WHERE external_id<>'' DO UPDATE SET body=EXCLUDED.body RETURNING *;
 -- name: EngineeringComments :many
-SELECT * FROM engineering_comments WHERE organization_id=$1 AND issue_id=$2 ORDER BY id LIMIT 500;
+SELECT sqlc.embed(c),COALESCE(TRIM(u.name || ' ' || u.surname),'')::text AS author_name
+FROM engineering_comments c LEFT JOIN users u ON u.id=c.author_user_id
+WHERE c.organization_id=$1 AND c.issue_id=$2 ORDER BY c.id LIMIT 500;
 -- name: EngineeringCreateDelivery :exec
 INSERT INTO engineering_deliveries(organization_id,issue_id,conversation_id,release_id,generation,content,actor_user_id,resolution_at)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(organization_id,issue_id,conversation_id,generation) DO NOTHING;
