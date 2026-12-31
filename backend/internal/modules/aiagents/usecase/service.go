@@ -568,9 +568,11 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	handoff := func(reason string) error { return stepAside(handoffQuiet, reason) }
 	// superseded: the customer wrote again before this answer was ready. The
 	// newer message's own job reads the whole conversation and answers both;
-	// this one ends without a word (CF-262).
+	// this one ends without a word (CF-262). A customer who never stops
+	// writing would hear nothing that way, so the wait is bounded (MCF-7):
+	// past the limit this answer goes out and the newer job answers the rest.
 	superseded := func(run uuid.UUID) (bool, error) {
-		newer, err := s.Repo.Q.AIAgentNewerInbound(ctx, db.AIAgentNewerInboundParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID})
+		newer, err := s.Repo.Q.AIAgentSuperseded(ctx, db.AIAgentSupersededParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID, WaitLimitSeconds: cfg.ReplyWaitSeconds()})
 		if err != nil || !newer {
 			return false, err
 		}

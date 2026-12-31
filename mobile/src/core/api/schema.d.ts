@@ -26002,6 +26002,11 @@ export interface components {
             business_hours_only: boolean;
             confidence_threshold: number;
             handoff_keywords: string[];
+            /**
+             * @description MCF-7: how long a customer who keeps writing waits at most. Past it the answer being prepared is sent although a newer message arrived; the newer message gets its own answer. 10 to 600; anything else, 0 included, applies the default. Always present in responses.
+             * @default 60
+             */
+            reply_wait_limit_seconds: number;
         };
         AICopilotInput: {
             /** @enum {string} */
