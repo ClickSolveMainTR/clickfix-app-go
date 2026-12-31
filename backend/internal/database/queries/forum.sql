@@ -33,7 +33,11 @@ SELECT count(*) FROM forum_posts WHERE organization_id=$1 AND topic_id=$2 AND st
 INSERT INTO forum_posts(organization_id,category_id,topic_id,contact_id,slug,title,body,flag_reason,conversation_id)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *;
 -- name: ForumModeration :many
-SELECT * FROM forum_posts WHERE organization_id=$1 AND status='pending' ORDER BY created_at,id LIMIT $2 OFFSET $3;
+SELECT p.*,c.name AS category_name,ct.name AS contact_name
+FROM forum_posts p
+JOIN forum_categories c ON c.organization_id=p.organization_id AND c.id=p.category_id
+JOIN contacts ct ON ct.organization_id=p.organization_id AND ct.id=p.contact_id
+WHERE p.organization_id=$1 AND p.status='pending' ORDER BY p.created_at,p.id LIMIT $2 OFFSET $3;
 -- name: ForumModerationCount :one
 SELECT count(*) FROM forum_posts WHERE organization_id=$1 AND status='pending';
 -- name: ForumModerate :one

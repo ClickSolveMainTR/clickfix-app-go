@@ -9,10 +9,9 @@ import Link from "next/link";
 
 import { routes } from "@/config/routes";
 import { translate } from "@/lib/i18n/messages";
-import { date } from "@/lib/utils/format";
 
 import type { ForumCategory, ForumTopicSummary, HelpLocale } from "../lib/api";
-import type { ForumLabels } from "./forum-client";
+import { ForumTime, type ForumLabels } from "./forum-client";
 
 export const FORUM_PAGE_SIZE = 20;
 
@@ -124,9 +123,7 @@ export function ForumTopicList({
               </span>
               <span className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 <span>{name(topic.category_slug)}</span>
-                <time dateTime={topic.created_at}>
-                  {date(topic.created_at, "dd.MM.yyyy", locale)}
-                </time>
+                <ForumTime iso={topic.created_at} locale={locale} short />
                 <span className="flex items-center gap-1">
                   <ThumbsUp aria-hidden className="size-3" />
                   {forumText(locale, "votes", { count: topic.votes })}

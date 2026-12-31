@@ -23,6 +23,9 @@ export type ForumModerationItem = {
   status: string;
   flag_reason: string;
   topic_id: number | null;
+  category_name: string;
+  /** The visitor who wrote the post; empty when the contact has no name. */
+  contact_name: string;
   created_at: string;
 };
 
@@ -32,6 +35,16 @@ export type ForumPage<T> = {
   limit: number;
   offset: number;
 };
+
+/**
+ * The public forum endpoints answer `Cache-Control: public, max-age=30`. A
+ * moderator must see what was just changed, so the panel's reads skip the
+ * HTTP cache.
+ */
+const FRESH = { cache: "no-store" } as const;
+
+/** The forum screens show their own message for a failed action: one toast. */
+const OWN_ERROR = { silent: true } as const;
 
 /** Tenant routes are scoped by the active organization. */
 function orgHeader() {
@@ -53,7 +66,7 @@ export const forumService = {
     return unwrap<ForumCategory[]>(
       await apiClient.GET(
         "/v1/public/help/{organization_slug}/forum/categories",
-        { params: { path: { organization_slug: orgSlug() } } },
+        { ...FRESH, params: { path: { organization_slug: orgSlug() } } },
       ),
     );
   },
@@ -66,6 +79,7 @@ export const forumService = {
   }) {
     return unwrap<ForumPage<ForumTopicSummary>>(
       await apiClient.GET("/v1/public/help/{organization_slug}/forum/topics", {
+        ...FRESH,
         params: {
           path: { organization_slug: orgSlug() },
           query: {
@@ -84,6 +98,7 @@ export const forumService = {
       await apiClient.GET(
         "/v1/public/help/{organization_slug}/forum/topics/{topic_slug}",
         {
+          ...FRESH,
           params: {
             path: { organization_slug: orgSlug(), topic_slug: slug },
             query: { limit, offset },
@@ -99,6 +114,7 @@ export const forumService = {
         params: { header: orgHeader() },
         body,
       }),
+      OWN_ERROR,
     );
   },
 
@@ -116,6 +132,7 @@ export const forumService = {
         params: { header: orgHeader(), path: { uuid } },
         body: { status },
       }),
+      OWN_ERROR,
     );
   },
 
@@ -138,6 +155,7 @@ export const forumService = {
         params: { header: orgHeader(), path: { uuid } },
         body: reason.trim() ? { reason: reason.trim() } : {},
       }),
+      OWN_ERROR,
     );
   },
 
@@ -147,6 +165,7 @@ export const forumService = {
       await apiClient.POST("/v1/tenant/forum/posts/{uuid}/republish", {
         params: { header: orgHeader(), path: { uuid } },
       }),
+      OWN_ERROR,
     );
   },
 
@@ -156,6 +175,7 @@ export const forumService = {
       await apiClient.POST("/v1/tenant/forum/posts/{uuid}/assist", {
         params: { header: orgHeader(), path: { uuid } },
       }),
+      OWN_ERROR,
     );
   },
 
@@ -165,6 +185,7 @@ export const forumService = {
         params: { header: orgHeader(), path: { uuid: topicUuid } },
         body: { reply_uuid: replyUuid },
       }),
+      OWN_ERROR,
     );
   },
 
@@ -175,6 +196,7 @@ export const forumService = {
         params: { header: orgHeader() },
         body,
       }),
+      OWN_ERROR,
     );
   },
 
@@ -185,6 +207,7 @@ export const forumService = {
         params: { header: orgHeader(), path: { uuid: topicUuid } },
         body: { inbox_uuid: inboxUuid },
       }),
+      OWN_ERROR,
     );
   },
 };
@@ -205,6 +228,6 @@ export function slugify(name: string) {
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, "");
 }
