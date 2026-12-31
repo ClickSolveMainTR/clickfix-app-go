@@ -16,6 +16,8 @@ export function useWebPushSync(enabled = true) {
     if (!enabled || syncedRef.current) return;
     if (
       typeof window === "undefined" ||
+      // iOS Safari outside an installed web app has no Notification global.
+      typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     ) {
       return;
