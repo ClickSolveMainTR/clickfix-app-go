@@ -172,12 +172,14 @@ export const authService = {
   async forgotPassword(body: ForgotPasswordRequest) {
     return unwrap<StatusPayload>(
       await apiClient.POST("/v1/auth/password/forgot", { body }),
+      { silent: true },
     );
   },
 
   async resetPassword(body: ResetPasswordRequest) {
     return unwrap<StatusPayload>(
       await apiClient.POST("/v1/auth/password/reset", { body }),
+      { silent: true },
     );
   },
 
@@ -186,12 +188,14 @@ export const authService = {
       await apiClient.POST("/v1/auth/email/verify-request", {
         body: email ? { email } : {},
       }),
+      { silent: true },
     );
   },
 
   async verifyEmail(body: VerifyEmailRequest) {
     return unwrap<StatusPayload>(
       await apiClient.POST("/v1/auth/email/verify", { body }),
+      { silent: true },
     );
   },
 
