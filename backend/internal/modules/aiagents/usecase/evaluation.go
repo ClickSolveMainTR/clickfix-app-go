@@ -233,11 +233,9 @@ func (s *Service) Simulate(ctx context.Context, org, actor int64, in SimulationI
 		out.Outcome = "handoff"
 		out.Reply.Handoff = true
 	}
-	for _, keyword := range cfg.HandoffKeywords {
-		if strings.Contains(strings.ToLower(in.Transcript), strings.ToLower(keyword)) {
-			out.Outcome = "handoff"
-			out.Reply.Handoff = true
-		}
+	if asksForPerson(cfg.HandoffKeywords, in.Transcript) {
+		out.Outcome = "handoff"
+		out.Reply.Handoff = true
 	}
 	if cfg.Mode == "off" {
 		out.Outcome = "disabled"

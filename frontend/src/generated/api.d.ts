@@ -24056,6 +24056,8 @@ export interface components {
             /** Format: uuid */
             uuid: string;
             body: string;
+            /** @description Set in the comment list. Empty for comments from an external tracker or a deleted user. */
+            author_name?: string;
             source: string;
             /** Format: date-time */
             created_at: string;
@@ -26002,6 +26004,11 @@ export interface components {
             business_hours_only: boolean;
             confidence_threshold: number;
             handoff_keywords: string[];
+            /**
+             * @description MCF-7: how long a customer who keeps writing waits at most. Past it the answer being prepared is sent although a newer message arrived; the newer message gets its own answer. 10 to 600; anything else, 0 included, applies the default. Always present in responses.
+             * @default 60
+             */
+            reply_wait_limit_seconds: number;
         };
         AICopilotInput: {
             /** @enum {string} */
@@ -63728,7 +63735,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                status?: "backlog" | "todo" | "in_progress" | "done" | "canceled";
+                /** @description active returns every status except done and canceled. */
+                status?: "active" | "backlog" | "todo" | "in_progress" | "done" | "canceled";
                 priority?: "low" | "normal" | "high" | "urgent";
                 sort?: "-updated_at";
                 limit?: number;

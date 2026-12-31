@@ -12736,9 +12736,11 @@ paths:
         {
           "name": "status",
           "in": "query",
+          "description": "active returns every status except done and canceled.",
           "schema": {
             "type": "string",
             "enum": [
+              "active",
               "backlog",
               "todo",
               "in_progress",
@@ -47988,6 +47990,10 @@ components:
         "body": {
           "type": "string"
         },
+        "author_name": {
+          "type": "string",
+          "description": "Set in the comment list. Empty for comments from an external tracker or a deleted user."
+        },
         "source": {
           "type": "string"
         },
@@ -52757,6 +52763,13 @@ components:
             "type": "string",
             "maxLength": 100
           }
+        },
+        "reply_wait_limit_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600,
+          "default": 60,
+          "description": "MCF-7: how long a customer who keeps writing waits at most. Past it the answer being prepared is sent although a newer message arrived; the newer message gets its own answer. 10 to 600; anything else, 0 included, applies the default. Always present in responses."
         }
       },
       "required": [

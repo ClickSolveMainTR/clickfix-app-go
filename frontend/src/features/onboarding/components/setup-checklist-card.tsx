@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils";
+import { useDialogs } from "@/providers/dialog-provider";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 import { useOnboarding, useOnboardingActions } from "../hooks/use-onboarding";
 import { stepIcon } from "../lib/steps";
@@ -21,6 +23,7 @@ import { ProgressRing } from "./progress-ring";
  */
 export function SetupChecklistCard() {
   const { t } = useLocale();
+  const { confirm } = useDialogs();
   const { slug, data, isLoading, isError, refetch } = useOnboarding();
   const { finish } = useOnboardingActions(slug);
 
@@ -43,6 +46,23 @@ export function SetupChecklistCard() {
   // steps stay as warnings and count towards finishing (CF-198).
   const next = data.steps.find((s) => !s.done && !s.skipped);
   const allDone = !next;
+
+  // Hiding finishes the checklist for the whole organization, with no way
+  // back, so it asks first while steps are still open.
+  const hide = async () => {
+    if (!allDone) {
+      const ok = await confirm({
+        title: t("onboarding.card.hide_confirm_title"),
+        description: t("onboarding.card.hide_confirm_body"),
+        confirmLabel: t("onboarding.card.hide_confirm_action"),
+        variant: "destructive",
+      });
+      if (!ok) return;
+    }
+    finish.mutate(undefined, {
+      onSuccess: () => appToast.success(t("onboarding.card.hidden")),
+    });
+  };
 
   return (
     <section
@@ -76,7 +96,7 @@ export function SetupChecklistCard() {
           className="text-muted-foreground -mt-1 -mr-2 rounded-lg"
           aria-label={t("onboarding.card.hide")}
           disabled={finish.isPending}
-          onClick={() => finish.mutate()}
+          onClick={() => void hide()}
         >
           <X className="size-4" />
         </Button>
@@ -115,9 +135,7 @@ export function SetupChecklistCard() {
                   <Icon className="size-3.5" aria-hidden />
                 )}
               </span>
-              <span
-                className={cn("min-w-0 truncate", step.done && "line-through")}
-              >
+              <span className={cn("min-w-0", step.done && "line-through")}>
                 {t(`onboarding.steps.${step.key}_title`)}
               </span>
               <span className="sr-only">

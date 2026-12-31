@@ -17,6 +17,7 @@
   "codes.FORBIDDEN": "Bu işlem için yetkiniz yok.",
   "codes.NOT_FOUND": "Kayıt bulunamadı.",
   "codes.CONFLICT": "Bu işlem mevcut kayıtla çakışıyor.",
+  "codes.REVISION_CONFLICT": "Bu talebi az önce başka biri değiştirdi. Güncel hâli getirildi, tekrar deneyin.",
   "codes.INTERNAL_ERROR": "Beklenmeyen bir hata oluştu. Tekrar deneyin.",
   "codes.INVALID_CREDENTIALS": "E-posta veya şifre hatalı.",
   "codes.INVALID_RESET_CODE": "Şifre sıfırlama kodu geçersiz veya süresi dolmuş.",

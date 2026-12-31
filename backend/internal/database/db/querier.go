@@ -27,7 +27,6 @@ type Querier interface {
 	AIAgentJobs(ctx context.Context, arg AIAgentJobsParams) ([]AiAgentJob, error)
 	AIAgentLockConfig(ctx context.Context, organizationID int64) (AiAgentConfig, error)
 	AIAgentMessages(ctx context.Context, arg AIAgentMessagesParams) ([]Message, error)
-	AIAgentNewerInbound(ctx context.Context, arg AIAgentNewerInboundParams) (bool, error)
 	// Clarifying questions the agent sent in a conversation (CF-262).
 	AIAgentQuestionsAsked(ctx context.Context, arg AIAgentQuestionsAskedParams) (int64, error)
 	// The newest reply jobs with their conversation (CF-263). summary is the
@@ -40,6 +39,14 @@ type Querier interface {
 	AIAgentResolution(ctx context.Context, arg AIAgentResolutionParams) (AiResolution, error)
 	AIAgentSaveConfig(ctx context.Context, arg AIAgentSaveConfigParams) (AiAgentConfig, error)
 	AIAgentStale(ctx context.Context, organizationID int64) error
+	// Whether the answer to trigger_id is left to a newer customer message's own
+	// job. Not once the oldest message this answer covers has waited longer than
+	// wait_limit_seconds (MCF-7): somebody who keeps writing is answered too.
+	// Answered is every message up to the trigger of an AI answer (a message that
+	// arrived while it was written is not), and everything before an agent's
+	// message or a handoff notice. A message older than an hour is history, not
+	// somebody waiting.
+	AIAgentSuperseded(ctx context.Context, arg AIAgentSupersededParams) (bool, error)
 	AIConfiguredTokens(ctx context.Context, organizationID int64) (bool, error)
 	AICountRuns(ctx context.Context, organizationID int64) (int64, error)
 	AICreditBalance(ctx context.Context, organizationID int64) (int64, error)
@@ -1222,7 +1229,7 @@ type Querier interface {
 	EngineeringAttachError(ctx context.Context, arg EngineeringAttachErrorParams) (EngineeringErrorEvent, error)
 	EngineeringClaimDeliveries(ctx context.Context) ([]EngineeringDelivery, error)
 	EngineeringCommentSyncMark(ctx context.Context, arg EngineeringCommentSyncMarkParams) error
-	EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringComment, error)
+	EngineeringComments(ctx context.Context, arg EngineeringCommentsParams) ([]EngineeringCommentsRow, error)
 	EngineeringCommentsToSync(ctx context.Context, arg EngineeringCommentsToSyncParams) ([]EngineeringComment, error)
 	EngineeringCompanyCount(ctx context.Context, arg EngineeringCompanyCountParams) (int64, error)
 	EngineeringConsumeState(ctx context.Context, arg EngineeringConsumeStateParams) (int64, error)

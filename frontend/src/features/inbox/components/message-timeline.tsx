@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   AlertCircle,
   ArrowDown,
+  Bot,
   Check,
   CheckCheck,
   Clock,
@@ -314,6 +315,8 @@ const MessageItem = memo(function MessageItem({
           >
             {fromMessora ? (
               <BrandLogo slug="messora" decorative className="size-5" />
+            ) : m.sender.type === "bot" && !m.sender.name ? (
+              <Bot className="size-4" aria-hidden />
             ) : (
               initials(m.sender.name)
             )}

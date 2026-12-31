@@ -6,6 +6,7 @@
   "home.empty_title": "No conversations yet",
   "home.empty_description": "Once you connect your first channel, incoming customer messages show up here. The web widget or email gets you started in a few minutes.",
   "home.stats_label": "Conversation counts",
+  "home.stats_error": "Could not load the inbox counts",
   "home.stats_mine": "Assigned to me",
   "home.stats_unassigned": "Unassigned",
   "home.stats_open": "Open",

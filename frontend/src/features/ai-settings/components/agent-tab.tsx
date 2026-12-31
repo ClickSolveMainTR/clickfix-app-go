@@ -54,6 +54,9 @@ const MODES: { value: AIAgentMode; icon: typeof Bot }[] = [
   { value: "autonomous", icon: Bot },
 ];
 
+/** Seconds; the server applies it when the setting is missing (MCF-7). */
+const DEFAULT_REPLY_WAIT_LIMIT = 60;
+
 export { agentKey };
 
 /**
@@ -371,6 +374,34 @@ export function AgentTab({ slug, canWrite, canRun }: AISettingsTabProps) {
                 />
                 <span className="w-12 text-end text-sm font-medium tabular-nums">
                   %{Math.round(form.confidence_threshold * 100)}
+                </span>
+              </div>
+            </SettingRow>
+
+            <SettingRow
+              label={t("ai_settings.agent.wait_limit")}
+              hint={t("ai_settings.agent.wait_limit_hint")}
+            >
+              <div className="flex items-center gap-4">
+                <Slider
+                  min={10}
+                  max={600}
+                  step={10}
+                  value={[
+                    form.reply_wait_limit_seconds || DEFAULT_REPLY_WAIT_LIMIT,
+                  ]}
+                  disabled={readOnly}
+                  aria-label={t("ai_settings.agent.wait_limit")}
+                  onValueChange={([value]) =>
+                    set("reply_wait_limit_seconds", value)
+                  }
+                  className="flex-1"
+                />
+                <span className="w-16 text-end text-sm font-medium tabular-nums">
+                  {t("ai_settings.agent.wait_limit_value", {
+                    seconds:
+                      form.reply_wait_limit_seconds || DEFAULT_REPLY_WAIT_LIMIT,
+                  })}
                 </span>
               </div>
             </SettingRow>

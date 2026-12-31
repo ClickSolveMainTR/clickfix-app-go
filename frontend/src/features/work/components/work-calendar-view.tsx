@@ -141,7 +141,7 @@ export function WorkCalendarView({ project }: { project?: string }) {
             const Icon = KINDS[kind].icon;
             return (
               <ToggleGroupItem key={kind} value={kind}>
-                <Icon className="size-4" />
+                <Icon className="hidden size-4 sm:block" />
                 {t(`work.calendar.layers.${kind}`)}
               </ToggleGroupItem>
             );

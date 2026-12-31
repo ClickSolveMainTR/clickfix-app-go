@@ -568,9 +568,11 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	handoff := func(reason string) error { return stepAside(handoffQuiet, reason) }
 	// superseded: the customer wrote again before this answer was ready. The
 	// newer message's own job reads the whole conversation and answers both;
-	// this one ends without a word (CF-262).
+	// this one ends without a word (CF-262). A customer who never stops
+	// writing would hear nothing that way, so the wait is bounded (MCF-7):
+	// past the limit this answer goes out and the newer job answers the rest.
 	superseded := func(run uuid.UUID) (bool, error) {
-		newer, err := s.Repo.Q.AIAgentNewerInbound(ctx, db.AIAgentNewerInboundParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID})
+		newer, err := s.Repo.Q.AIAgentSuperseded(ctx, db.AIAgentSupersededParams{OrganizationID: org, ConversationID: conv.ID, TriggerID: msg.ID, WaitLimitSeconds: cfg.ReplyWaitSeconds()})
 		if err != nil || !newer {
 			return false, err
 		}
@@ -611,9 +613,7 @@ func (s *Service) reply(ctx context.Context, org int64, msg db.Message, conv db.
 	if err != nil {
 		return err
 	}
-	asksPerson := widgetFlags.HandoffRequested || slices.ContainsFunc(cfg.HandoffKeywords, func(keyword string) bool {
-		return strings.Contains(strings.ToLower(msg.Content), strings.ToLower(keyword))
-	})
+	asksPerson := widgetFlags.HandoffRequested || asksForPerson(cfg.HandoffKeywords, msg.Content)
 	// CF-257: once the customer was told that a person takes over, "when will
 	// the agent get back to me?" is a question, not a new request for a person:
 	// the keywords no longer keep the model from answering it.
@@ -905,7 +905,7 @@ var localePattern = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
 func (s *Service) Copilot(ctx context.Context, org, actor int64, id uuid.UUID, in model.CopilotInput) (core.RunResult, error) {
 	instruction, ok := map[string]string{
 		"suggest_reply": "Draft a reply grounded in public knowledge. Do not send anything.",
-		"summarize":     "Summarize the support conversation and pending commitments.",
+		"summarize":     "Summarize the support conversation and pending commitments for the support agent. This is not a reply to the customer: no greeting or sign-off, never address the customer, refer to them in the third person.",
 		"rewrite":       "Rewrite the agent draft clearly without changing facts or commitments.",
 		"translate":     "Translate the agent draft faithfully into the requested locale.",
 		"tone":          "Adjust the draft to the requested tone without changing facts or commitments.",

@@ -87,7 +87,7 @@
         "Not, sınav sonucu veya burs hakkında karar bildirme; öğrenci işlerine devret.",
         "Öğrencinin kişisel bilgilerini veliye teyit etmeden paylaşma."
       ],
-      "handoff_keywords": ["şikayet", "iade", "burs", "disiplin"],
+      "handoff_keywords": ["şikayet", "burs", "disiplin"],
       "procedures": [
         { "intent": "course_access", "title": "Ders erişimi", "steps": ["Öğrenci numarasını ve programı sor.", "Ödemenin onaylandığını teyit etmesini iste.", "Erişim hâlâ yoksa teknik ekibe devret."] }
       ]

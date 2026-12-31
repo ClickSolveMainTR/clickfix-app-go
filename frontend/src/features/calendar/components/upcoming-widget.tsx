@@ -8,16 +8,24 @@ import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 
+import { ErrorState } from "@/components/common/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { permissions } from "@/config/permissions";
 import { routes } from "@/config/routes";
 import { COLOR_CLASSES } from "@/features/calendar/components/views/types";
 import { useUpcomingAppointments } from "@/features/calendar/hooks/use-calendar";
 import type { Appointment } from "@/features/calendar/types";
+import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { dateFnsLocale } from "@/lib/utils/format";
 import { useLocale } from "@/providers/locale-provider";
 import { usePermission } from "@/providers/permission-provider";
+
+function subtitle(item: Appointment) {
+  return item.invitee.name
+    ? `${item.type.name} · ${item.invitee.name}`
+    : item.type.name;
+}
 
 /** Dashboard card: my next appointments. */
 export function AppointmentsUpcomingWidget() {
@@ -39,8 +47,20 @@ export function AppointmentsUpcomingWidget() {
     return out;
   }, [upcoming.data]);
 
+  if (!canRead) return null;
+
   // Hidden when the module is off for the organization (403).
-  if (!canRead || upcoming.isError) return null;
+  if (upcoming.isError && !upcoming.data) {
+    if (isApiError(upcoming.error) && upcoming.error.status === 403)
+      return null;
+    return (
+      <ErrorState
+        className="py-8"
+        title={t("calendar.widget.error")}
+        onRetry={() => void upcoming.refetch()}
+      />
+    );
+  }
 
   const dayLabel = (day: Date) => {
     if (isSameDay(day, today)) return t("calendar.today");
@@ -102,10 +122,13 @@ export function AppointmentsUpcomingWidget() {
                         <span className="block truncate text-sm font-medium">
                           {item.title}
                         </span>
-                        <span className="text-muted-foreground block truncate text-xs">
-                          {item.type.name}
-                          {item.invitee.name ? ` · ${item.invitee.name}` : ""}
-                        </span>
+                        {/* A booked appointment's title already reads
+                            "type · invitee": do not say it twice. */}
+                        {subtitle(item) !== item.title ? (
+                          <span className="text-muted-foreground block truncate text-xs">
+                            {subtitle(item)}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                         {format(parseISO(item.starts_at), "HH:mm")}
