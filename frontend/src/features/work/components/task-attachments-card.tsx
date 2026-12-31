@@ -16,6 +16,7 @@ import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkTaskAttachment, WorkTaskDetail } from "@/features/work/types";
 import { fileSize, relativeDatetime } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 /** Files of a task (TMS-25). A quarantined one is listed but cannot be opened. */
 export function TaskAttachmentsCard({ task }: { task: WorkTaskDetail }) {
@@ -141,6 +142,8 @@ export function TaskAttachmentsCard({ task }: { task: WorkTaskDetail }) {
         onConfirm={() => {
           if (deleting) {
             remove.mutate(deleting.uuid, {
+              onSuccess: () =>
+                appToast.success(t("work.tasks.toast.attachment_deleted")),
               onSettled: () => setDeleting(null),
             });
           }

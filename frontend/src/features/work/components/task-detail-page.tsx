@@ -40,6 +40,7 @@ import { tasksService } from "@/features/work/services/tasks.service";
 import type { WorkTaskDetail } from "@/features/work/types";
 import { isApiError } from "@/lib/api/client";
 import { useLocale } from "@/providers/locale-provider";
+import { appToast } from "@/providers/toast-provider";
 
 function TaskBody({ task }: { task: WorkTaskDetail }) {
   const { t } = useLocale();
@@ -205,7 +206,8 @@ export function TaskDetailPage({ uuid }: { uuid: string }) {
           description={t(
             notFound ? "work.tasks.not_found" : "work.tasks.load_failed",
           )}
-          onRetry={() => void query.refetch()}
+          // Asking again does not bring a missing task back.
+          onRetry={notFound ? undefined : () => void query.refetch()}
           retryLabel={t("common.retry")}
         />
       ) : null}
@@ -225,8 +227,12 @@ export function TaskDetailPage({ uuid }: { uuid: string }) {
         onConfirm={() => {
           if (!task) return;
           remove.mutate(task.uuid, {
-            onSuccess: () =>
-              router.replace(routes.cms.workProject(task.project.uuid)),
+            onSuccess: () => {
+              appToast.success(
+                t("work.tasks.toast.deleted", { code: task.code }),
+              );
+              router.replace(routes.cms.workProject(task.project.uuid));
+            },
             onError: () => setConfirmDelete(false),
           });
         }}

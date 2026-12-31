@@ -4,14 +4,23 @@ import Link from "next/link";
 
 import { EntitySectionCard } from "@/components/entity";
 import { routes } from "@/config/routes";
-import { ItemChip } from "@/features/work/components/task-parts";
+import { CardLoadError, ItemChip } from "@/features/work/components/task-parts";
 import { useTaskRequests } from "@/features/work/hooks/use-tasks";
 import { useLocale } from "@/providers/locale-provider";
 
 /** The customer requests behind a task (TMS-51); nothing without one. */
 export function TaskRequestsCard({ task }: { task: string }) {
   const { t } = useLocale();
-  const { data } = useTaskRequests(task);
+  const query = useTaskRequests(task);
+  const { data } = query;
+  if (query.isError && !data) {
+    return (
+      <CardLoadError
+        title={t("work.request_tasks.requests_title")}
+        query={query}
+      />
+    );
+  }
   if (!data || !(data.items.length + data.hidden)) return null;
   return (
     <EntitySectionCard
