@@ -263,6 +263,8 @@
   "setup.build.item_exists": "Already there",
   "setup.build.summary": "{{created}} items created, {{skipped}} skipped.",
   "setup.build.undo": "Undo",
+  "setup.build.undo_confirm_title": "Undo this setup?",
+  "setup.build.undo_confirm_body": "The teams, tags, canned replies and other items this setup created are deleted, and the settings it changed are restored.",
   "setup.build.undo_hint": "You can undo this setup until {{time}}.",
   "setup.build.continue": "Invite your team",
   "setup.build.start_over": "Start over",
