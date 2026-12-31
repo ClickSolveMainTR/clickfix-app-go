@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
+import { isToday } from "date-fns";
 import { BellRing, Check, MessagesSquare, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
@@ -62,6 +63,8 @@ export function AlertsTab({
   const incidents = useQuery({
     queryKey: ["tenant", slug, "status", "incidents"],
     queryFn: () => oncallService.incidents(slug),
+    // Same pace as the alerts, which show the incident's title.
+    refetchInterval: 30_000,
   });
   const ack = useMutation({
     mutationFn: (uuid: string) => oncallService.acknowledge(slug, uuid),
@@ -83,12 +86,19 @@ export function AlertsTab({
     const names = new Map((policies.data ?? []).map((p) => [p.uuid, p.name]));
     return (uuid: string) => names.get(uuid) ?? uuid.slice(0, 8);
   }, [policies.data]);
+  // How many steps a policy has; an alert past the last one notifies nobody.
+  const stepCount = useMemo(() => {
+    const counts = new Map(
+      (policies.data ?? []).map((p) => [p.uuid, p.steps.length]),
+    );
+    return (uuid: string) => counts.get(uuid) ?? Infinity;
+  }, [policies.data]);
   const incidentTitle = useMemo(() => {
     const titles = new Map(
       (incidents.data ?? []).map((i) => [i.uuid, i.title]),
     );
-    return (uuid: string) => titles.get(uuid) ?? uuid.slice(0, 8);
-  }, [incidents.data]);
+    return (uuid: string) => titles.get(uuid) ?? t("oncall.alerts.incident");
+  }, [incidents.data, t]);
 
   const columns = useMemo(
     () =>
@@ -136,10 +146,20 @@ export function AlertsTab({
                   })}
                   {!a.acknowledged_at &&
                     !a.resolved_at &&
-                    ` · ${t("oncall.alerts.next_step", {
-                      step: a.next_step + 1,
-                      time: datetime(a.next_notify_at, "HH:mm", locale),
-                    })}`}
+                    ` · ${
+                      a.next_step >= stepCount(a.policy_uuid)
+                        ? t("oncall.alerts.steps_done")
+                        : t("oncall.alerts.next_step", {
+                            step: a.next_step + 1,
+                            time: datetime(
+                              a.next_notify_at,
+                              isToday(new Date(a.next_notify_at))
+                                ? "HH:mm"
+                                : "dd.MM.yyyy HH:mm",
+                              locale,
+                            ),
+                          })
+                    }`}
                 </p>
               </div>
             );
@@ -164,7 +184,7 @@ export function AlertsTab({
             ) : null,
         }),
       ] as ColumnDef<OncallAlert, unknown>[],
-    [ack, incidentTitle, locale, onOpenIncident, policyName, t],
+    [ack, incidentTitle, locale, onOpenIncident, policyName, stepCount, t],
   );
 
   return (

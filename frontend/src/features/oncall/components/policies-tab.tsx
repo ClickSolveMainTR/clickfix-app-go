@@ -157,16 +157,16 @@ export function PoliciesTab({
               {p.steps.map((s, i) => (
                 <li
                   key={i}
-                  className="bg-muted/50 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2.5 py-1.5 text-sm"
+                  className="bg-muted/50 flex flex-col gap-x-3 gap-y-1 rounded-md px-2.5 py-1.5 text-sm sm:flex-row sm:items-center"
                 >
-                  <span className="text-muted-foreground w-24 shrink-0 text-xs tabular-nums">
+                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums sm:w-24">
                     {s.after_minutes === 0
                       ? t("oncall.policies.immediately")
                       : t("oncall.policies.after", {
                           minutes: s.after_minutes,
                         })}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 break-words sm:flex-1">
                     {targetLabel(s)}
                   </span>
                   <span className="text-muted-foreground text-xs">

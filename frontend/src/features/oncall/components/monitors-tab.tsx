@@ -343,7 +343,11 @@ function Sparkline({
   if (points.length === 0)
     return (
       <span className="text-muted-foreground w-[120px] text-xs">
-        {results.isLoading ? "…" : t("oncall.monitors.no_results")}
+        {results.isLoading
+          ? "…"
+          : results.isError
+            ? t("oncall.error.title")
+            : t("oncall.monitors.no_results")}
       </span>
     );
   const up = points.filter((p) => p.up).length;
