@@ -1,13 +1,17 @@
 "use client";
 
-import { Blocks } from "lucide-react";
+import { Blocks, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { Loading } from "@/components/common/loading";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Permission } from "@/config/permissions";
 import { routes } from "@/config/routes";
+import { useActiveOrganization } from "@/features/organizations";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -25,6 +29,10 @@ export function NavAppsPage() {
   const router = useRouter();
   const params = useSearchParams();
   const apps = usePlacedApps("nav");
+  const { active: org } = useActiveOrganization();
+  const canManage = (org?.permissions ?? []).includes(
+    Permission.TenantSettingsWrite,
+  );
   const items = apps.data;
   const current = items.find((a) => a.uuid === params.get("app")) ?? items[0];
 
@@ -44,11 +52,23 @@ export function NavAppsPage() {
         />
       )}
       {apps.isSuccess && items.length === 0 && (
-        <Card>
-          <CardContent className="text-muted-foreground py-10 text-center text-sm">
-            {t("apps.nav.empty")}
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<Blocks className="text-signal size-5" />}
+          title={t("apps.nav.empty")}
+          description={t(
+            canManage ? "apps.nav.empty_manage" : "apps.nav.empty_ask",
+          )}
+          action={
+            canManage ? (
+              <Button asChild size="sm">
+                <Link href={routes.cms.settings.apps}>
+                  <Plus className="size-4" />
+                  {t("apps.nav.install")}
+                </Link>
+              </Button>
+            ) : undefined
+          }
+        />
       )}
       {current && (
         <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">

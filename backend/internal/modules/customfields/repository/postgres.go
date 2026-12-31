@@ -37,7 +37,11 @@ func (r *Repository) ListRecords(ctx context.Context, f model.RecordList) ([]db.
 	where := []string{"r.organization_id = $1", "r.object_type_id = $2"}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		args = append(args, "%"+strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)+"%")
-		where = append(where, fmt.Sprintf("r.display_name ILIKE $%d", len(args)))
+		exprs := append([]string{"r.display_name"}, customfields.SearchExprs("r.custom_fields", f.Defs)...)
+		for i, expr := range exprs {
+			exprs[i] = fmt.Sprintf("%s ILIKE $%d", expr, len(args))
+		}
+		where = append(where, "("+strings.Join(exprs, " OR ")+")")
 	}
 	if len(f.Filters) > 0 {
 		clause, extra := customfields.SQL("r.custom_fields", f.Filters, len(args)+1)

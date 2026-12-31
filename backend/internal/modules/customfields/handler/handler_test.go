@@ -263,3 +263,44 @@ func TestCustomObjectRecordsValidateAndFilter(t *testing.T) {
 		t.Fatalf("archived type create status %d", r.status)
 	}
 }
+
+// The free-text search reads the name and the text-like fields, but never a
+// sensitive one, and still combines with cf.* filters.
+func TestCustomObjectRecordSearchReadsTextFields(t *testing.T) {
+	e := newEnv(t)
+	ot := e.must(t, http.StatusCreated, e.do(t, "a", "POST", "/v1/tenant/custom-objects", map[string]any{
+		"key": "vehicle", "singular_label": "Araç", "plural_label": "Araçlar",
+	}))
+	otID := ot["uuid"].(string)
+	for _, f := range []map[string]any{
+		{"key": "plate", "label": "Plaka", "type": "text"},
+		{"key": "fuel", "label": "Yakıt", "type": "text"},
+		{"key": "secret", "label": "Gizli", "type": "text", "sensitive": true},
+	} {
+		f["entity_type"] = "object"
+		f["object_type_uuid"] = otID
+		e.must(t, http.StatusCreated, e.do(t, "a", "POST", "/v1/tenant/custom-fields", f))
+	}
+	base := "/v1/tenant/custom-objects/" + otID + "/records"
+	for name, values := range map[string]map[string]any{
+		"One": {"plate": "34 ABC 123", "fuel": "gas", "secret": "hidden-1"},
+		"Two": {"plate": "06 XYZ 456", "fuel": "gas"},
+	} {
+		e.must(t, http.StatusCreated, e.do(t, "a", "POST", base, map[string]any{"display_name": name, "custom_fields": values}))
+	}
+	for query, want := range map[string]float64{
+		"q=34+abc":          1,
+		"q=two":             1,
+		"q=gas":             2,
+		"q=gas&cf.plate=x":  0,
+		"q=abc&cf.fuel=gas": 1,
+		"q=hidden-1":        0,
+		"q=%25":             0,
+		"q=gas&offset=50":   2,
+	} {
+		page := e.must(t, http.StatusOK, e.do(t, "a", "GET", base+"?"+query, nil))
+		if page["total"].(float64) != want {
+			t.Errorf("%s: total %v, want %v", query, page["total"], want)
+		}
+	}
+}
